@@ -204,7 +204,7 @@ func (d *Desk) Pill(roomy func() bool) {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), kit.Recede()).Children(func() {
 				switch k {
 				case ready:
-					kit.Icon("arrow.down.circle.fill", theme.IconBar, theme.Label)
+					kit.Icon(kit.SymUpdateReady, theme.IconBar, theme.Label)
 				case fetching:
 					kit.Ring(func() float64 { return share(d.status.Get()) })
 				default:
@@ -268,7 +268,7 @@ func (d *Desk) notes(panel ui.Element) {
 		d.under(panel)
 		return
 	}
-	title := "mywhale " + at.Version
+	title := "MyWhale " + at.Version
 	panel.Label(title)
 	ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 	if at.Notes != "" {
@@ -277,7 +277,7 @@ func (d *Desk) notes(panel ui.Element) {
 		})
 	}
 	kit.Choices(func(big kit.Large) {
-		big.Button(locales.UpdateSkip(), kit.Quiet, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
+		big.Button(locales.UpdateSkip(), kit.Plain, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
 		ui.Spacer()
 		big.Button(locales.UpdateLater(), kit.Plain, func() {
 			until := d.now().Add(24 * time.Hour)
@@ -311,13 +311,13 @@ func (d *Desk) tell(panel ui.Element) {
 	}
 	panel.Role(ui.RoleAlertDialog).Label(title)
 	more := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary)).Selectable()
-		ui.Show(more, func() { ui.Text(reason).Style(theme.Code).Selectable() })
+		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.PaddingTop(theme.SM)).Selectable()
+		kit.Reveal(more.Get, func() { ui.Text(reason).Style(theme.Code, s.PaddingTop(theme.SM)).Selectable() })
 	})
 	kit.Choices(func(big kit.Large) {
-		big.Button(locales.UpdateDetails(), kit.Quiet, func() { more.Set(!more.Peek()) })
+		big.Button(locales.UpdateDetails(), kit.Plain, func() { more.Set(!more.Peek()) })
 		ui.Spacer()
 		big.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})

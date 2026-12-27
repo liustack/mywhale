@@ -38,6 +38,12 @@ func TestTheComputerSwitch(t *testing.T) {
 		if u := sw.Computer(); u.Has(one) || !u.Has(other) || u.Pending {
 			t.Errorf("关掉一头以后 %+v", u)
 		}
+		r.must(sw.SetEveryone(false))
+		r.must(sw.LetWhale(one, true))
+		r.Sleep(3 * time.Second)
+		if u := sw.Computer(); !u.On || u.Everyone || !u.Has(one) || u.Has(other) {
+			t.Errorf("改成点名以后 %+v", u)
+		}
 	}, on("15.1"))
 	run(t, func(r *rig) {
 		if u := r.sv.Computer.Computer(); u.Supported {

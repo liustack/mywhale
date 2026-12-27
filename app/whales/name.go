@@ -170,7 +170,7 @@ func EditDialog(e *Editing, r *Roster, do Actions) {
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		kit.Fields(panel, title, func() { f.fields(beside, e.onDuty) })
+		kit.Fields(panel, title, f.save, func() { f.fields(beside, e.onDuty) })
 		kit.Wrong(f.wrong)
 		kit.Choices(func(big kit.Large) {
 			if !k.Main {

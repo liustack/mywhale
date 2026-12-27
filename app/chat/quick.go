@@ -65,19 +65,24 @@ func (q *Quick) View(lead func(), keys func(ui.TextKey) bool) {
 	})
 }
 
-// bag 是放进来的文件，一样一颗小片，能去掉。这里不看里面，看一眼要另开窗口，面板就收起来了。
+// bag 是放进来的文件，和输入框上面那一排一个样子。这里不看里面，看一眼要另开窗口，面板就收起来了。
 func (q *Quick) bag() {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Wrap(true), s.Padding(theme.QuickPad, theme.QuickPad, 0, theme.QuickPad)).Children(func() {
 		ui.For(q.Files, func(a Attachment) string { return a.Path + a.Name }, func(a Attachment) {
-			icon := FileIcon(a.Name)
+			icon := kit.FileIcon(a.Name)
 			if a.Folder {
-				icon = "folder"
+				icon = kit.SymFolder
 			}
-			ui.Row().Style(s.Height(theme.Pt(theme.HeightLarge)), s.MaxWidth(theme.ChipWidth), s.Padding(0, theme.XS, 0, theme.SM), s.Gap(theme.XS), s.Align(s.Center),
-				s.Radius(theme.RadiusRow), s.Background(theme.Fill), kit.Arrive).Children(func() {
-				kit.Icon(icon, theme.IconRow, theme.Secondary)
-				ui.Text(a.Name).Style(theme.Body, theme.OneLine, s.MinWidth(0)).TruncateMiddle()
-				kit.QuietIcon("xmark", locales.ChatDetach(a.Name), func() { q.Detach(a); q.Focus() })
+			ui.Box().Group().Style(s.Position(s.Relative), kit.Arrive).Children(func() {
+				ui.Row().Style(chipped()).Children(func() {
+					kit.Icon(icon, theme.IconRow, theme.Secondary)
+					kit.Two(func() { ui.Text(a.Name).Style(theme.Body, theme.OneLine).TruncateMiddle() }, func() {
+						if !a.Folder {
+							ui.Text(kit.Bytes(a.Size)).Style(theme.Note, theme.Figures, theme.OneLine)
+						}
+					})
+				})
+				q.pluck(a)
 			})
 		})
 	})

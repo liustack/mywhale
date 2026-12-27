@@ -54,10 +54,17 @@ func controls() []control {
 		{name: "Large.Button", off: true, draw: button(func() ui.Element { return kit.Large{}.Button("存储", kit.Prominent, do) })},
 		{name: "Large.Delete", off: true, draw: button(func() ui.Element { return kit.Large{}.Delete("删掉", "控件", do) })},
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
-		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
-		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("info.circle", "右栏", do) })},
-		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
+		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton(kit.SymInfo, "右栏", do) })},
+		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon(kit.SymAdd, "添加", do) })},
+		{name: "TakeOut", draw: button(func() ui.Element { return kit.TakeOut("笔记", do) })},
+		{name: "RoundButton", off: true, draw: button(func() ui.Element {
+			return kit.RoundButton("发送", kit.Prominent, func() { kit.Icon(kit.SymUp, theme.IconPush, theme.OnAccent) }).OnClick(do)
+		})},
+		{name: "RoundButton", draw: button(func() ui.Element {
+			return kit.RoundButton("添加", kit.Quiet, func() { kit.Icon(kit.SymAdd, theme.IconPush, theme.Label) }).OnClick(do)
+		})},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
+		{name: "ToolNews", draw: button(func() ui.Element { return kit.ToolNews(kit.SymVisit, "小鲸回你了", "去对话里看", false, do) })},
 		{name: "MenuButton", draw: button(func() ui.Element { return kit.MenuButton("放宽上限", kit.Prominent, func(*ui.Menu) {}) })},
 		{name: "PopUp", draw: button(func() ui.Element {
 			return kit.PopUp("多久", func() string { return "每天" }, func(*ui.Menu) {})
@@ -67,8 +74,11 @@ func controls() []control {
 		{name: "Segments", draw: button(func() ui.Element { return kit.Segments(ui.NewSignal(0), "哪一种", "网址", "程序") })},
 		{name: "Field", draw: button(func() ui.Element { return kit.Field(ui.NewSignal(""), "名字").Label("名字").Style(s.Width(s.Fill)) })},
 		{name: "SearchField", draw: button(func() ui.Element { return kit.SearchField(ui.NewSignal(""), "搜索").Style() })},
+		{name: "Stepper", off: true, draw: button(func() ui.Element {
+			return kit.Stepper("上一处", "下一处", func() bool { return true }, func(int) {})
+		})},
 		{name: "Area", draw: button(func() ui.Element {
-			return kit.Area(ui.NewSignal(""), "可以先空着", theme.FieldHeight).Label("目标")
+			return kit.Area(ui.NewSignal(""), "可以先空着", theme.HeightRegular).Label("目标")
 		})},
 		{name: "Tabs", high: 2 * cellH, draw: button(func() ui.Element {
 			name := func(w string) func() string { return func() string { return w } }
@@ -79,9 +89,18 @@ func controls() []control {
 				kit.Setting("多久", func() string { return "" }, func() { kit.PopUp("多久", func() string { return "每天" }, func(*ui.Menu) {}) })
 			})
 		})},
+		{name: "Pair", inert: true, draw: button(func() ui.Element {
+			return kit.Pair(func() string { return "下一次" }, func() string { return "今天 17:00" }, theme.Body, theme.FormLabel, nil)
+		})},
 		{name: "Unfold", draw: button(func() ui.Element {
 			return boxed(func() { kit.Unfold(ui.NewSignal(false), "逐个设置", do) })
 		})},
+		{name: "Tuck", draw: button(func() ui.Element {
+			return boxed(func() { kit.Tuck(ui.NewSignal(false), "怎么算做成", do) })
+		})},
+		{name: "Opener", picked: true, draw: func(on *ui.Signal[bool]) ui.Element {
+			return kit.Opener("就地展开", on.Get, do, words("点开就在底下"))
+		}},
 		{name: "TimeOfDay", draw: button(func() ui.Element { return kit.TimeOfDay(ui.NewSignal(noon)) })},
 		{name: "DayOf", draw: button(func() ui.Element { return kit.DayOf(ui.NewSignal(noon)) })},
 		{name: "EntryButton", draw: button(func() ui.Element {
@@ -92,8 +111,7 @@ func controls() []control {
 		}},
 		{name: "EntryRadio", draw: button(func() ui.Element { return kit.EntryRadio(theme.Row, "挑一行", do, words("挑一个")) })},
 		{name: "Line", draw: button(func() ui.Element { return kit.Line("一行", theme.Row, do, words("右栏里的一行")) })},
-		{name: "AddLine", draw: button(func() ui.Element { return kit.AddLine("新建一样…", theme.Row, theme.MD, do) })},
-		{name: "AddLine", draw: button(func() ui.Element { return kit.AddLine("添加一样…", theme.Row, theme.Lead, do) })},
+		{name: "AddLine", draw: button(func() ui.Element { return kit.AddLine("添加一样…", do) })},
 		{name: "Still", inert: true, draw: button(func() ui.Element { return kit.Still(theme.Row, words("点不动的一行")) })},
 		{name: "Entry", inert: true, draw: button(func() ui.Element { return kit.Entry(theme.Row, do, words("卡片里的字")) })},
 		{name: "Head", inert: true, draw: button(func() ui.Element { return kit.Head("terminal", "标题", nil) })},
@@ -122,6 +140,10 @@ func controls() []control {
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Raise", inert: true, draw: button(func() ui.Element {
+			return kit.Raise(ui.Column(), theme.Float).Children(func() { kit.Still(theme.Row, words("浮起来的面")) })
+		})},
+		{name: "None", inert: true, draw: button(func() ui.Element { return kit.None("没找到") })},
 		{name: "Inset", inert: true, high: 2 * cellH, draw: button(func() ui.Element {
 			return kit.Card(func() {
 				kit.Inset(func() {
@@ -154,7 +176,7 @@ var offSheet = map[string]string{
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
 	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
-	"IconMenu": "就是 IconButton，按下去弹出系统菜单", "PageHead": "占满一整条工具栏，在画廊和网页的样图里",
+	"FindBar": "是搜索框、Stepper 和按钮排成一条，在查找的样图里", "PageHead": "占满一整条工具栏，在每一个推进来的页的样图里",
 	"PageFoot": "只管占住一页的底，画什么由里面定", "FlipTool": "就是 ToolButton，按一下换一个图标和名字", "FillTool": "是给定了两个图标的 FlipTool",
 }
 

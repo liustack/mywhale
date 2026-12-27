@@ -41,7 +41,7 @@ func Page(p Purse, o Around) {
 	})
 	ui.Show(func() bool { return have.Get().err != nil }, func() {
 		kit.Group("", "", func() {
-			kit.Fact("exclamationmark.circle", locales.SpendingUnreadable(), have.Peek().err.Error(), nil)
+			kit.Fact(kit.SymTrouble, locales.SpendingUnreadable(), have.Peek().err.Error(), nil)
 		})
 	}, func() {
 		today(func() Today { return have.Get().today }, o)

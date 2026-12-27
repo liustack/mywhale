@@ -272,6 +272,37 @@ func TestTheBrowserFromBeforeTheRules(t *testing.T) {
 	}
 }
 
+// Before, the browser was off when nobody had it. That is now a switch of its own,
+// and behind it are all whales. Where one had it alone it stays on for that one.
+func TestTheBrowserFromBeforeTheSwitch(t *testing.T) {
+	for _, c := range []struct {
+		name          string
+		has           int // whale 3 has a switch of its own, and which way
+		off, everyone bool
+	}{{"nobody had it", 0, true, true}, {"one had it", 1, false, false}} {
+		path := filepath.Join(t.TempDir(), "old.db")
+		upTo := slices.IndexFunc(connector.Migrations, func(m db.Migration) bool { return m.ID == "connector/0006-off" })
+		d, err := db.Open(ctx, path, connector.Migrations[:upTo]...)
+		must(t, err)
+		_, err = d.Exec(`INSERT INTO connectors (id, name, title, builtin, transport, command, args, url, everyone, created_at, updated_at)
+			VALUES (7, 'browser', 'Browser', 'browser', 'stdio', 'browser', '[]', '', 0, 1, 1), (8, 'mine', 'Mine', '', 'http', '', '[]', 'https://a.test', 0, 1, 1)`)
+		must(t, err)
+		_, err = d.Exec(`INSERT INTO connector_switches (connector_id, whale_id, enabled) VALUES (7, 3, ?)`, c.has)
+		must(t, err)
+		must(t, d.Close())
+		d, err = db.Open(ctx, path, connector.Migrations...)
+		must(t, err)
+		t.Cleanup(func() { d.Close() })
+		s := connector.NewStore(d, connector.Config{Now: time.Now, Secrets: &vault{}})
+		if b, err := s.Connector(ctx, 7); err != nil || b.Off != c.off || b.Everyone != c.everyone {
+			t.Errorf("%s: %+v, %v", c.name, b, err)
+		}
+		if other, err := s.Connector(ctx, 8); err != nil || other.Off || other.Everyone {
+			t.Errorf("%s, another connector: %+v, %v", c.name, other, err)
+		}
+	}
+}
+
 // The user's word on a tool still goes before the rules.
 func TestTheUsersWordOnATool(t *testing.T) {
 	x := market(t)

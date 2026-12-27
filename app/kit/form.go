@@ -115,7 +115,7 @@ func Setting(title string, under func() string, right func()) {
 			})
 		})
 		ui.Row().Style(s.AlignSelf(s.Center), s.Shrink(0)).Children(right)
-	})
+	}).Style(TallWhen(func() bool { return under() != "" }))
 }
 
 // SwitchRow 是右边放一个开关的 Setting。
@@ -123,11 +123,23 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 	Setting(title, func() string { return under }, func() { Switch(get, title, set) })
 }
 
+// Pair 是一项只读的名字和值：名字在左，灰的，wide 宽，值从同一条线起，跟在后面。look 是字号，跟着所在的地方。
+// 能改的用 Setting，填表的用 Slot。more 是值后面再跟的一点，没有就是 nil。
+func Pair(name, value func() string, look s.Attr, wide float32, more func()) ui.Element {
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
+		ui.Text(name).Style(look, theme.OneLine, s.Width(theme.Pt(wide)), s.Shrink(0), s.TextColor(theme.Secondary))
+		ui.Text(value).Style(look, theme.Figures, s.MaxLines(2), s.MinWidth(0), s.TextColor(theme.Label))
+		if more != nil {
+			more()
+		}
+	})
+}
+
 // Fact 是打开一样东西之前要知道的一件事：图标、一句话、再说清楚一点。图标和第一行对齐。
 func Fact(icon, title, detail string, right func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.MD), s.Gap(theme.SM), s.Align(s.Start)).Children(func() {
 		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Height(theme.Pt(theme.SizeBody*1.25)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
-			Icon(icon, theme.IconRow, theme.Label)
+			Icon(icon, theme.IconRow, theme.Secondary)
 		})
 		Two(func() { ui.Text(title).Style(theme.Body) }, func() {
 			if detail != "" {
@@ -193,7 +205,7 @@ func (m Mark) more(from float32) {
 		return
 	}
 	open := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(Start(from))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(Start(from))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Center)).Children(func() {
 			ui.Text(m.Why).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Grow(1), s.MinWidth(0))
 			if m.Raw != "" {
@@ -206,10 +218,12 @@ func (m Mark) more(from float32) {
 				Turning(verb, func() { open.Set(!open.Peek()) }).Expanded(open)
 			}
 			if m.Fix != "" {
-				Button(m.Fix, Quiet, m.Do)
+				Button(m.Fix, Plain, m.Do)
 			}
 		})
-		ui.Show(open, func() { ui.Text(m.Raw).Style(theme.Code, s.TextColor(theme.Secondary)).Selectable() })
+		Reveal(open.Get, func() {
+			ui.Text(m.Raw).Style(theme.Code, s.TextColor(theme.Secondary), s.PaddingTop(theme.SM)).Selectable()
+		})
 	})
 }
 
@@ -233,8 +247,8 @@ func SearchField(value *ui.Signal[string], label string) *ui.TextInputElement {
 // Area 是写一段话的框，和 Field 是一家。height 是它多高，再长就在里面滚。
 func Area(value *ui.Signal[string], placeholder string, height float32) *ui.TextAreaElement {
 	a := ui.TextArea(value).Placeholder(placeholder)
-	a.Style(s.Width(s.Fill), s.Height(theme.Pt(height)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator),
-		s.Padding(theme.BubbleInset, theme.SM), theme.Body, theme.Passage, s.PlaceholderColor(theme.Secondary), glow())
+	a.Style(s.Width(s.Fill), s.Height(theme.Pt(height)), s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator),
+		s.Padding(theme.RowInset, theme.SM), theme.Body, theme.Passage, s.PlaceholderColor(theme.Secondary), glow())
 	a.FocusRing(false)
 	return a
 }
@@ -245,7 +259,9 @@ func glow() s.Attr {
 }
 
 // Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。
-func Fields(panel ui.Element, label string, fn func()) {
+// submit 是交这张表，停在哪一格按 ⌘Return 都算，没填齐由它自己拦。一行字的格子另外认回车，一段话的格子里回车是换行。
+func Fields(panel ui.Element, label string, submit, fn func()) {
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, submit)
 	panel.Style(s.MaxHeight(s.Percent(94)))
 	// 往外让出一圈，聚焦的光晕才不会被切掉。装不下时滚动条一直在，看得出底下还有格子。
 	// 右边让得多一点，滚动条落在那儿，不压着格子。
@@ -255,7 +271,7 @@ func Fields(panel ui.Element, label string, fn func()) {
 // Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。
 func Slot[V ui.StringValue](name V, under string, fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Start)).Children(func() {
-		ui.Row().Style(s.Width(theme.Pt(theme.FormLabel)), s.Height(theme.Pt(theme.FieldHeight)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
+		ui.Row().Style(s.Width(theme.Pt(theme.FormLabel)), s.Height(theme.Pt(theme.HeightRegular)), s.Align(s.Center), s.Justify(s.End), s.Shrink(0)).Children(func() {
 			ui.Text(name).Style(theme.Body, theme.OneLine)
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
@@ -284,7 +300,7 @@ func Refused(why *ui.Signal[string]) ui.Element {
 
 // Check 是一个小勾选框，右边带字。
 func Check(on *ui.Signal[bool], label string, change func()) ui.Element {
-	return ui.CheckboxBase(on).Label(label).OnChange(change).Style(s.Gap(theme.XS), s.Align(s.Center), s.Height(theme.Pt(theme.FieldHeight)), s.Radius(theme.RadiusControl), s.Shrink(0)).Children(func() {
+	return ui.CheckboxBase(on).Label(label).OnChange(change).Style(s.Gap(theme.XS), s.Align(s.Center), s.Height(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Shrink(0)).Children(func() {
 		tickBox(on.Get)
 		ui.Text(label).Style(theme.Body, theme.OneLine)
 	})

@@ -23,7 +23,7 @@ func TestToggleSwellsWhileHeld(t *testing.T) {
 			theme.Apply(ui.Current())
 			on = ui.NewSignal(false)
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Canvas), s.Padding(theme.XL)).Children(func() {
-				kit.Toggle(on, "例行任务", func() { changed++ })
+				kit.Toggle(on, "自动化", func() { changed++ })
 			})
 		}, 100, 80, ui.TesterOptions{Dark: dark})
 		tt.SetScale(2)

@@ -67,14 +67,14 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 	some := func() bool { return len(have.Get()) > 0 }
 	rows := func() {
 		kit.Rows(paths, theme.Lead, func(path string) {
-			kit.Entry(theme.RowTall, func() { kit.Icon("folder", theme.IconRow, theme.Label) }, func() {
+			kit.Entry(theme.RowTall, func() { kit.Icon(kit.SymFolder, theme.IconRow, theme.Secondary) }, func() {
 				kit.Two(func() { ui.Text(filepath.Base(path)).Style(theme.Body, theme.OneLine).TruncateMiddle().Tooltip(path) }, func() {
 					ui.Text(short(path)).Style(theme.Note, theme.OneLine).TruncateStart()
 					ui.Show(func() bool { return through(find(path), pod()) != "" }, func() {
 						ui.Text(func() string { return through(find(path), pod()) }).Style(theme.Note, theme.OneLine)
 					})
 				})
-				kit.IconButton("minus.circle", locales.FoldersRemoveNamed(filepath.Base(path)), func() { take(ui.Untrack(func() Folder { return find(path) })) })
+				kit.TakeOut(filepath.Base(path), func() { take(ui.Untrack(func() Folder { return find(path) })) })
 			})
 		})
 	}
@@ -96,14 +96,8 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 				})
 			})
 			if pick != nil {
-				ui.DynamicOn(some, func(some bool) {
-					if some {
-						kit.Rule(theme.Lead)
-						kit.AddLine(locales.FoldersAdd(), theme.RowTall, theme.Lead, choose)
-						return
-					}
-					kit.AddLine(locales.FoldersAdd(), theme.Row, theme.Lead, choose)
-				})
+				ui.Show(some, func() { kit.Rule(theme.Lead) })
+				kit.AddLine(locales.FoldersAdd(), choose)
 			}
 		})
 		kit.Caption(func() string {
@@ -112,14 +106,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 			}
 			return locales.FoldersNoneDetail()
 		})
-		ui.Show(over, func() {
-			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(-theme.LG), s.Bottom(-theme.LG), s.Left(-theme.LG), s.Right(-theme.LG), s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
-				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-					kit.Icon("folder", theme.IconRow, theme.Accent)
-					ui.Text(locales.FoldersDrop()).Style(theme.Headline)
-				})
-			})
-		})
+		ui.Show(over, func() { kit.DropHint(kit.SymFolder, locales.FoldersDrop, theme.LG) })
 	})
 }
 

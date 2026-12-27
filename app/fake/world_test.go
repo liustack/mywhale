@@ -91,7 +91,7 @@ func TestDecidingEmptiesTheTray(t *testing.T) {
 	if err := s.Desk.Answer(701, []int{0}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Desk.Approve(611); err != nil { // 后台任务里问的
+	if err := s.Desk.Approve(611); err != nil { // 支线里问的
 		t.Fatal(err)
 	}
 	if got := len(s.Pending.Items()); got != before-3 {

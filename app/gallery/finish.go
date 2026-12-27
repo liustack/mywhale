@@ -159,14 +159,14 @@ func (sit *sitting) sheetCell(look looks, i int) {
 	ui.ButtonBase().Label(name).OnClick(func() {
 		sit.go_(i)
 		sit.grid.Set(false)
-	}).Style(s.Width(theme.GridCell), s.Radius(theme.RadiusSmall), s.Padding(theme.XS), s.Hover(s.Background(look.hover)),
+	}).Style(s.Width(theme.GridCell), s.Radius(theme.RadiusRow), s.Padding(theme.XS),
 		s.Background(func() s.Color {
 			if now() {
-				return look.held
+				return theme.Parked
 			}
 			return s.Transparent
 		})).Children(func() {
-		ui.Column().PassThrough(true).Style(s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+		ui.Column().PassThrough(true).Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			ui.Box().PassThrough(true).Style(s.Width(s.Fill), s.AspectRatio(1), s.Radius(theme.RadiusSmall), s.Overflow(s.Clip), s.Background(look.hover),
 				s.Align(s.Center), s.Justify(s.Center)).Children(func() { sit.square(i, ui.Contain) })
 			ui.Text(name).TruncateMiddle().AccessHidden(true).Style(theme.Note, theme.OneLine, s.TextColor(look.ink))
@@ -230,13 +230,10 @@ func (sit *sitting) infoOf(i int) []about1 {
 
 func (sit *sitting) infoPanel() {
 	ui.Show(sit.info.Get, func() {
-		ui.Column().OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Right(theme.StageMargin), s.Width(theme.InfoWide),
-			s.Padding(theme.SM, theme.MD), s.Gap(theme.XS), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.Shadow(theme.Float)).Children(func() {
+		kit.Raise(ui.Column().OnHover(sit.hovered), theme.Float).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Right(theme.StageMargin), s.Width(theme.InfoWide),
+			s.Padding(theme.MD), s.Gap(theme.XS)).Children(func() {
 			ui.For(func() []about1 { return sit.infoOf(sit.at.Get()) }, func(a about1) string { return a.what + "\x00" + a.value }, func(a about1) {
-				ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-					ui.Text(a.what).Style(theme.Note, theme.OneLine, s.TextColor(theme.Secondary), s.Width(theme.InfoLabel), s.Shrink(0))
-					ui.Text(a.value).Style(theme.Note, theme.Figures, s.Shrink(1), s.MinWidth(0))
-				})
+				kit.Pair(func() string { return a.what }, func() string { return a.value }, theme.Note, theme.InfoLabel, nil)
 			})
 		})
 	})

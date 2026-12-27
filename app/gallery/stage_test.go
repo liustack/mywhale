@@ -96,7 +96,10 @@ func (b *book) Find(text string, way int) (int, int) {
 	if text == "" {
 		return 0, 0
 	}
-	return 1, 3
+	if text == "鲸" {
+		return 1, 3
+	}
+	return 100, 3000
 }
 func (b *book) EndFind()            { b.ends++ }
 func (b *book) ZoomBy(way int)      { b.zooms = append(b.zooms, way) }

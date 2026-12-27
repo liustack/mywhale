@@ -1,8 +1,6 @@
 package whales
 
 import (
-	"cmp"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -19,14 +17,7 @@ type Access struct {
 	On          func(id int64) bool
 	// Set 只管这一头。拨成和 Everyone 一样，它就又跟着大家，由数据那头做。
 	Set func(id int64, on bool) error
-	// Unset 是一头都没给时写什么，空着就照实写还没给谁。
-	Unset string
-	// Locked 说这会儿拨不动，nil 是一直拨得动。
-	Locked func() bool
 }
-
-// everyone 是开给了所有鲸鱼。
-func (a Access) everyone() bool { return a.Everyone != nil && a.Everyone() }
 
 // Words 说谁能用。
 func (a Access) Words() string {
@@ -38,7 +29,7 @@ func (a Access) Words() string {
 			off = append(off, k)
 		}
 	}
-	switch everyone := a.everyone(); {
+	switch everyone := a.Everyone(); {
 	case everyone && len(off) == 0:
 		return locales.WhaleEveryone()
 	case everyone && len(off) == 1:
@@ -46,7 +37,7 @@ func (a Access) Words() string {
 	case everyone:
 		return locales.AccessAllButSome(len(off))
 	case len(on) == 0:
-		return cmp.Or(a.Unset, locales.AccessNone())
+		return locales.AccessNone()
 	case len(on) == 1:
 		return locales.AccessOnly(on[0].Name)
 	}
@@ -55,7 +46,7 @@ func (a Access) Words() string {
 
 // Usual 说它是不是还是默认的样子：给了所有鲸鱼，谁都没单独关掉。
 func (a Access) Usual() bool {
-	if !a.everyone() {
+	if !a.Everyone() {
 		return false
 	}
 	for _, k := range a.All() {
@@ -68,25 +59,19 @@ func (a Access) Usual() bool {
 
 // Menu 是那个菜单按钮。
 func (a Access) Menu() ui.Element {
-	b := kit.PopUp(locales.AccessTitle(), a.Words, func(m *ui.Menu) {
+	return kit.PopUp(locales.AccessTitle(), a.Words, func(m *ui.Menu) {
 		ui.Untrack(func() bool {
 			item := func(label string, on bool, set func(on bool) error) *ui.MenuItem {
 				return m.Item(label).Checked(on).OnClick(func() { kit.Tell(locales.CommonNotChanged(), set(!on)) })
 			}
-			if a.Everyone != nil {
-				item(locales.AccessEveryone(), a.Everyone(), a.SetEveryone)
-				m.Separator()
-			}
+			item(locales.AccessEveryone(), a.Everyone(), a.SetEveryone)
+			m.Separator()
 			for _, k := range a.All() {
 				item(k.Name, a.On(k.ID), func(on bool) error { return a.Set(k.ID, on) }).Icon(MenuFace(k.Look))
 			}
 			return true
 		})
 	})
-	if a.Locked != nil {
-		b.Disabled(a.Locked)
-	}
-	return b
 }
 
 // Row 是详情里的那一行。

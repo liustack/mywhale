@@ -13,7 +13,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// TestTourTasks 拍任务的三层：对话里那一行连着右栏，和每一种样子的任务那一页，浅色深色各一套。
+// TestTourTasks 拍支线的三层：对话里那一行连着右栏，和每一种样子的支线那一页，浅色深色各一套。
 // 设了 MYWHALE_SHOTS 才跑。
 func TestTourTasks(t *testing.T) {
 	if os.Getenv("MYWHALE_SHOTS") == "" {
@@ -85,7 +85,7 @@ func TestTourTasks(t *testing.T) {
 	}
 }
 
-// opens 点对话里那个任务的一行，推进来它自己的那一页。对话里没有那一行的，点右栏里的。
+// opens 点对话里那条支线的一行，推进来它自己的那一页。对话里没有那一行的，点右栏里的。
 func (d *desk) opens(t *testing.T, k tasks.Task) {
 	t.Helper()
 	name := kit.Say(k.Title, tasks.Where(k), tasks.Status(k))

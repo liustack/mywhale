@@ -22,7 +22,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 		}
 		return out
 	}
-	kit.SectionWith(locales.RoutineHeading(), lines, func(r Routine) int64 { return r.ID }, func(n int) string { return locales.TaskAll(n) },
+	kit.SectionWith(locales.RoutineHeading(), lines, func(r Routine) int64 { return r.ID }, func(n int) string { return locales.RoutineAll(n) },
 		kit.SectionMore{Add: func() { d.New(whale) }, AddName: locales.RoutineAdd(), Empty: locales.RoutineEmpty()}, func(r Routine) {
 			now := func() Routine { return find(rs.Get(), r.ID) }
 			off := func() bool { return now().Paused }
@@ -88,16 +88,16 @@ func (d *Desk) toggle(now func() Routine) {
 
 func (d *Desk) menu(m *ui.Menu, r Routine) {
 	if r.Spec.Remind == "" {
-		m.Item(locales.RoutineRunNow()).Icon(kit.MenuIcon("play")).OnClick(func() { d.run(r.ID) })
+		m.Item(locales.RoutineRunNow()).Icon(kit.MenuIcon(kit.SymRun)).OnClick(func() { d.run(r.ID) })
 	}
 	turn := locales.RoutineTurnOff()
 	if r.Paused {
 		turn = locales.RoutineTurnOn()
 	}
-	m.Item(turn).Icon(kit.MenuIcon("power")).OnClick(func() { kit.Tell(locales.CommonNotChanged(), d.Book.SetPaused(r.ID, !r.Paused)) })
-	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon("pencil")).OnClick(func() { d.Edit(r) })
+	m.Item(turn).Icon(kit.MenuIcon(kit.SymPower)).OnClick(func() { kit.Tell(locales.CommonNotChanged(), d.Book.SetPaused(r.ID, !r.Paused)) })
+	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { d.Edit(r) })
 	m.Separator()
-	m.Item(locales.RoutineDelete()).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { d.Remove(r) })
+	m.Item(locales.RoutineDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { d.Remove(r) })
 }
 
 func (d *Desk) run(id int64) { kit.Tell(locales.CommonFailed(), d.Book.RunNow(id)) }

@@ -16,8 +16,7 @@ import (
 
 // 一个任务自己的那一页，和画廊一样推进来，从左栏右边起盖住中栏、右栏和工具栏，左栏照旧在。
 // 头上是名字、在哪个文件夹做、花了多久，开了副本的才写分支。头底下是从哪来的，做了好一会儿的再有最近几步。
-// 中间是它的经过，底下是输入框，
-// 完了、停不掉的时候输入框上面多一张卡片。
+// 中间是它的经过，底下是输入框，完了、停不掉的时候输入框上面多一张卡片。
 // 在这里说的话直接交给这个任务，不进目标的对话。左上角返回，Esc、⌘W 也退出这一页。
 
 // work 是推进来的那个任务，和它那一页上的经过。
@@ -109,7 +108,7 @@ func (w *Window) workPage(id int64) {
 			size := lines.Size()
 			ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) { above.Set(h) })
 		})
-		kit.PageHead(kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title }, Tools: func() {},
+		kit.PageHead(kit.PageTop{Lead: w.pageLead, Back: func() { w.shutWork() }, Name: func() string { return k.Get().Title },
 			About: func() string { return about(k.Get(), w.sv.Now()) }})
 	})
 }

@@ -167,7 +167,7 @@ func (b *board) draw(c scene.Cell) {
 			p.el = kit.Button(c.Text, kit.Plain, no).Disabled(c.State == "disabled")
 		}
 	case "tool":
-		p.el = kit.IconButton(c.Text, "展开左栏", no)
+		p.el = kit.ToolButton(c.Text, "展开左栏", no)
 		if b.proposed {
 			below(p.el)
 		}

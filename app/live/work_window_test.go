@@ -20,13 +20,13 @@ import (
 
 // 第二轮的能力，从窗口走到假的 dsh 再回来。
 
-// hands 让鲸鱼把一件事放到后台做，scenes 是那个后台任务一回合一回合怎么做。
+// hands 让鲸鱼把一件事放到后台做，scenes 是那条支线一回合一回合怎么做。
 func (d *desk) hands(whale int64, title string, scenes ...enginetest.Scene) {
 	d.T.Helper()
 	d.Dsh.PlayTask(whale, scenes...)
 	d.Dsh.Play(whale, func(t *enginetest.Turn) {
 		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
-			d.T.Errorf("任务没起来：%s", answer)
+			d.T.Errorf("支线没起来：%s", answer)
 		}
 		t.Say("放后台了")
 	})
@@ -73,7 +73,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 			}
 		})
 		d.shows("放后台了")
-		d.grouped("任务：整理发票，在做")
+		d.grouped("支线：整理发票，在做")
 		d.press("整理发票，在做")
 		d.shows("在看第 3 张") // 它报的进度就写在经过里，不用点开
 		if d.ui.HasText("报进度 1 次") {
@@ -82,7 +82,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		d.ui.Key(0, ui.KeyEscape)
 		d.pass(time.Second)
 		d.pass(time.Minute)
-		d.grouped("任务：整理发票，等你批准")
+		d.grouped("支线：整理发票，等你批准")
 		d.shows("等你批准")
 
 		d.inbox()
@@ -93,7 +93,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 
 		d.back()
 		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
-		d.grouped("任务：整理发票，做完了，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
+		d.grouped("支线：整理发票，做完了，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
 		row, ok := d.ui.AccessByRole(ui.RoleButton, "整理发票，做完了，已核对") // 核对过的收成一行，点开看证据
 		if !ok {
 			t.Fatal("卡片点不开")
@@ -124,7 +124,7 @@ func TestWindowStopsATask(t *testing.T) {
 		d.shows("正在停")
 		d.hides("已停")
 		d.pass(5 * time.Second)
-		d.grouped("任务：整理照片，已停")
+		d.grouped("支线：整理照片，已停")
 		d.shows("运行 mv a b")
 	})
 }
@@ -139,13 +139,13 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 			t.Hang()
 		})
 		d.pass(5 * time.Second)
-		d.grouped("任务：翻译，中断了")
+		d.grouped("支线：翻译，中断了")
 		d.shows("到上限了")
 	})
 }
 
-// 例行任务：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
-// 引擎的钟在 UTC，这台电脑的钟定在东八区，例行任务后面才写着（UTC），不看跑测试的电脑在哪。
+// 自动化：到点就做，停着就不做，右键能马上做一次，睡过头几次只补一次。
+// 引擎的钟在 UTC，这台电脑的钟定在东八区，自动化后面才写着（UTC），不看跑测试的电脑在哪。
 func TestWindowRoutines(t *testing.T) {
 	was := time.Local
 	time.Local = time.FixedZone("CST", 8*60*60)
@@ -174,7 +174,7 @@ func TestWindowRoutines(t *testing.T) {
 		d.Sleep(10 * time.Hour) // 从半夜睡到九点以后
 		d.pass(time.Second)
 		runs(1)
-		d.grouped("任务：看天气，它说做完了")
+		d.grouped("支线：看天气，它说做完了")
 		d.shows("今天晴")
 
 		turn := func(item string) {
@@ -213,7 +213,7 @@ func TestWindowRoutines(t *testing.T) {
 	})
 }
 
-// 归档从头走到尾：收起，它的例行任务不再做，说一句话回来，问一次例行任务接不接着。
+// 归档从头走到尾：收起，它的自动化不再做，说一句话回来，问一次自动化接不接着。
 func TestWindowArchive(t *testing.T) {
 	window(t, func(d *desk) {
 		d.main()
@@ -326,7 +326,7 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 	})
 }
 
-// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那个后台任务的卡片。
+// 通知：窗口在最前面又正看着它就不弹，别的时候弹，静音了也不弹。点了回到那条支线的卡片。
 func TestWindowAndNotifications(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -364,14 +364,14 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.inbox()
 		d.win.Visit(id, 0, got[0].TaskID) // 没说哪一条，就去卡片
 		d.pass(time.Second)
-		d.grouped("任务：整理发票，它说做完了")
+		d.grouped("支线：整理发票，它说做完了")
 		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
 		d.pass(time.Second)
 		d.shows("没有待处理的事")
 	})
 }
 
-// unseen 不经过窗口起一个后台任务，给没在看对话的时候用。
+// unseen 不经过窗口起一条支线，给没在看对话的时候用。
 func unseen(d *desk, whale int64) []engine.Notification {
 	d.T.Helper()
 	d.Notifications()
@@ -380,7 +380,7 @@ func unseen(d *desk, whale int64) []engine.Notification {
 	return d.Notifications()
 }
 
-// 后台任务交上来的文件，右栏里有，点得开。
+// 支线交上来的文件，右栏里有，点得开。
 func TestWindowFiles(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -417,7 +417,7 @@ func TestWindowFiles(t *testing.T) {
 	})
 }
 
-// 搜到的话是后台任务经过里的，要落到那一条上：主对话停在它的卡片，经过打开，停在搜到的那句。
+// 搜到的话是支线经过里的，要落到那一条上：主对话停在它的卡片，经过打开，停在搜到的那句。
 func TestWindowSearchGoesInsideATask(t *testing.T) {
 	const word = "暗号是向日葵"
 	work := func(t *enginetest.Turn) {
@@ -449,7 +449,7 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.say(fmt.Sprintf("闲聊 %d", i))
 				}
 				d.hides(word)
-				if d.group("任务：整理发票，它说做完了") {
+				if d.group("支线：整理发票，它说做完了") {
 					t.Fatal("卡片还在眼前，试不出来")
 				}
 				d.inbox()
@@ -458,16 +458,16 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.ui.Type("向日葵")
 					d.enter()
 					d.pass(time.Second)
-					d.grouped("任务里的对话：整理发票")
+					d.grouped("支线里的对话：整理发票")
 					d.shows(word)
-					d.grouped("任务：整理发票，它说做完了")
+					d.grouped("支线：整理发票，它说做完了")
 				}
 			})
 		})
 	}
 }
 
-// 在任务那一页说的话交给引擎里的那个任务，它在手上这一回合里就听到，话留在它的经过里。
+// 在支线那一页说的话交给引擎里的那条支线，它在手上这一回合里就听到，话留在它的经过里。
 func TestWindowTalksToATask(t *testing.T) {
 	window(t, func(d *desk) {
 		id := d.main()
@@ -484,17 +484,17 @@ func TestWindowTalksToATask(t *testing.T) {
 		select {
 		case got := <-heard:
 			if !strings.Contains(got, "先做 12 月的") {
-				t.Errorf("任务听到的是 %q", got)
+				t.Errorf("支线听到的是 %q", got)
 			}
 		case <-time.After(10 * time.Second):
-			t.Fatal("任务没听到")
+			t.Fatal("支线没听到")
 		}
 		d.pass(time.Second)
 		d.shows("先做 12 月的")
 	})
 }
 
-// Cmd+K 搜到后台任务经过里的话，推进来的任务那一页停在写着那几个字的地方。一条话常常比一屏高，
+// Cmd+K 搜到支线经过里的话，推进来的支线那一页停在写着那几个字的地方。一条话常常比一屏高，
 // 停在这一条上不够。
 func TestWindowSearchLandsOnTheLine(t *testing.T) {
 	const word = "灯塔那张发票少了抬头。"

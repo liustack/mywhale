@@ -60,13 +60,17 @@ func TestTheEngineKnowsNoLanguage(t *testing.T) {
 	}
 }
 
+// appWords are the two words of the app a whale is told in Chinese too, as it says
+// them to the user. Nothing else in a prompt is.
+var appWords = strings.NewReplacer("支线 in Chinese", "", "自动化 in Chinese", "")
+
 // So is what a whale is told about itself, however that came about.
 func TestWhatAWhaleIsToldAboutItselfIsEnglish(t *testing.T) {
 	for _, w := range []whale.Whale{
 		{Name: "Whale", Primary: true}, {Name: "Plan five…"}, {Name: "Blue", NameByUser: true}, {Name: "Blue", DutyByUser: true},
 		{Name: "Tokyo Trip", Duty: "Five days"}, {Name: "Tokyo Trip", Duty: "Five days", DutyByUser: true},
 	} {
-		if text := engine.PersonaText(w.Primary) + engine.YouText(w); han.MatchString(text) {
+		if text := engine.PersonaText(w.Primary) + engine.YouText(w); han.MatchString(appWords.Replace(text)) {
 			t.Errorf("%+v is told:\n%s", w, text)
 		}
 	}

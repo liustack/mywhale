@@ -86,14 +86,14 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	if _, ok := d.starts("返回"); !ok {
 		t.Error("回来以后那一页没了")
 	}
-	if err := d.Click("收起右栏"); err != nil {
+	if err := d.Click("隐藏右栏"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if d.inspectorButton(t).Name != "展开右栏" {
+	if d.inspectorButton(t).Name != "显示右栏" {
 		t.Error("点那颗按钮应当收起右栏")
 	}
-	if err := d.Click("展开右栏"); err != nil {
+	if err := d.Click("显示右栏"); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
@@ -102,8 +102,8 @@ func TestPageStaysWithItsWhale(t *testing.T) {
 	}
 }
 
-// 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，右端关掉，两样不同时有。
-// 任务那一页不在右栏里，见 work_test.go。
+// 一页的头写它自己的名字。从右栏里点进来的，左上角退回去，从对话里打开的，同一个地方是个叉，两样不同时有。
+// 支线那一页不在右栏里，见 work_test.go。
 func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -131,8 +131,12 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		if _, shut := d.starts("关上"); ok != c.back || shut == c.back {
 			t.Errorf("%s：退回去 %v，关掉 %v", c.name, ok, shut)
 		}
-		if want := 1240 - theme.InspectorWidth + theme.PanelInset + theme.MD; !c.back && head.X != want {
-			t.Errorf("%s：名字从 %v 起，应当和底下的字一条线，%v", c.name, head.X, want)
+		leave := back
+		if !c.back {
+			leave, _ = d.starts("关上")
+		}
+		if want := 1240 - theme.InspectorWidth + theme.SM; leave.Bounds.X != want || leave.Bounds.W != theme.Tool || head.X != want+theme.Tool+theme.XS {
+			t.Errorf("%s：离开的那颗在 %+v，名字从 %v 起，箭头和叉应当都在 %v，名字跟在后面", c.name, leave.Bounds, head.X, want)
 		}
 		if c.back {
 			d.ClickAt(center(back.Bounds))

@@ -50,7 +50,7 @@ func (d *desk) clickCapsule(t *testing.T) {
 	d.Advance(settle)
 }
 
-// 胶囊里写着的那件事，点它就到眼前：批准和提问都算，任务里的推进来任务那一页。
+// 胶囊里写着的那件事，点它就到眼前：批准和提问都算，支线里的推进来支线那一页。
 func TestClickingTheCapsuleGoesToWhatWaits(t *testing.T) {
 	var asked, inside bool
 	seen := map[int64]bool{}
@@ -67,18 +67,18 @@ func TestClickingTheCapsuleGoesToWhatWaits(t *testing.T) {
 			t.Fatalf("翻走以后 %q 还在眼前，试不出来", words)
 		}
 		d.clickCapsule(t)
-		if it.In != 0 { // 任务里的事在任务那一页的经过里定
+		if it.In != 0 { // 支线里的事在支线那一页的经过里定
 			k, _ := d.world.Services().Tasks.Task(it.In)
 			if head, _ := d.workHead(); head.Name != k.Title || !d.onPage(words) {
 				t.Errorf("鲸鱼 %d：点了胶囊，没推进来「%s」那一页，或者 %q 不在眼前", it.Whale, k.Title, words)
 			}
 		} else if !d.inTalk(words) {
-			t.Errorf("鲸鱼 %d：点了胶囊，%q 没到眼前（在后台任务里 %v）", it.Whale, words, it.In != 0)
+			t.Errorf("鲸鱼 %d：点了胶囊，%q 没到眼前（在支线里 %v）", it.Whale, words, it.In != 0)
 		}
 		d.Close()
 	}
 	if !asked || !inside {
-		t.Fatalf("假数据里没试到提问（%v）或者后台任务里的事（%v）", asked, inside)
+		t.Fatalf("假数据里没试到提问（%v）或者支线里的事（%v）", asked, inside)
 	}
 }
 

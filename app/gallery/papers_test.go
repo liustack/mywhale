@@ -10,6 +10,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -103,12 +104,21 @@ func TestAPDFOnTheStage(t *testing.T) {
 	r.Advance(time.Second)
 	r.Key(0, ui.KeyEnter)
 	r.Key(ui.Shift, ui.KeyEnter)
+	r.Key(ui.Cmd, ui.KeyG)
+	r.Key(ui.Cmd|ui.Shift, ui.KeyG)
 	r.Advance(time.Second)
-	if want := []string{"鲸 0", "鲸 1", "鲸 -1"}; !slices.Equal(b.finds, want) {
+	if want := []string{"鲸 0", "鲸 1", "鲸 -1", "鲸 1", "鲸 -1"}; !slices.Equal(b.finds, want) {
 		t.Errorf("the view was asked to find %q, want %q", b.finds, want)
 	}
-	if !r.HasText("1 / 3") {
+	if _, ok := r.AccessByRole(ui.RoleButton, locales.CommonDone()); !ok || !r.HasText(locales.FindPlace(1, 3)) {
 		t.Error("the bar does not say which of how many it found")
+	}
+	arrow := func() ui.Rect { a, _ := r.AccessByRole(ui.RoleButton, locales.FindNext()); return a.Bounds }
+	was := arrow()
+	r.Type("鱼")
+	r.Advance(time.Second)
+	if now := arrow(); now != was {
+		t.Errorf("the arrows went from %+v to %+v as what the bar says changed", was, now)
 	}
 	r.Key(0, ui.KeyEscape) // the field's: the bar goes, and the gallery stays
 	r.Advance(time.Second)
