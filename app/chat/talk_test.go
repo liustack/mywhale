@@ -425,7 +425,7 @@ func TestActivitySaysWhatWasReallyDone(t *testing.T) {
 		{"写了 1 个文件，没写成 b.txt", "Wrote 1 file · Couldn’t write b.txt", []chat.Step{did(chat.DeedWrite, "a.txt"), failed(chat.DeedWrite, "b.txt")}},
 		{"读了 1 个文件，有 2 步没成", "Read 1 file · 2 steps didn’t work",
 			[]chat.Step{failed(chat.DeedWrite, "b.txt"), did(chat.DeedRead, "a.txt"), failed(chat.DeedChange, "c.txt")}},
-		{"看手上的任务 没成", "Didn’t work: Check its tasks", []chat.Step{failed(chat.DeedTasks, "")}},
+		{"看手上的支线 没成", "Didn’t work: Check its threads", []chat.Step{failed(chat.DeedTasks, "")}},
 		{"跳过了 1 次", "Skipped 1 step", []chat.Step{skipped}},
 		{"写了 1 个文件，交出文件 1 次", "Wrote 1 file · Handed over files once", []chat.Step{did(chat.DeedWrite, "a.txt"), did(chat.DeedPresent, "a.txt")}},
 		{"移到废纸篓 1 次，没能移到废纸篓 b.png", "Moved files to the Trash once · Couldn’t move b.png to the Trash", []chat.Step{did(chat.DeedTrash, "a.png"), failed(chat.DeedTrash, "b.png")}},

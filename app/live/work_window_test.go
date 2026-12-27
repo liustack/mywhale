@@ -73,7 +73,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 			}
 		})
 		d.shows("放后台了")
-		d.grouped("任务：整理发票，在做")
+		d.grouped("支线：整理发票，在做")
 		d.press("整理发票，在做")
 		d.shows("在看第 3 张") // 它报的进度就写在经过里，不用点开
 		if d.ui.HasText("报进度 1 次") {
@@ -82,7 +82,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		d.ui.Key(0, ui.KeyEscape)
 		d.pass(time.Second)
 		d.pass(time.Minute)
-		d.grouped("任务：整理发票，等你批准")
+		d.grouped("支线：整理发票，等你批准")
 		d.shows("等你批准")
 
 		d.inbox()
@@ -93,7 +93,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 
 		d.back()
 		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
-		d.grouped("任务：整理发票，做完了，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
+		d.grouped("支线：整理发票，做完了，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
 		row, ok := d.ui.AccessByRole(ui.RoleButton, "整理发票，做完了，已核对") // 核对过的收成一行，点开看证据
 		if !ok {
 			t.Fatal("卡片点不开")
@@ -124,7 +124,7 @@ func TestWindowStopsATask(t *testing.T) {
 		d.shows("正在停")
 		d.hides("已停")
 		d.pass(5 * time.Second)
-		d.grouped("任务：整理照片，已停")
+		d.grouped("支线：整理照片，已停")
 		d.shows("运行 mv a b")
 	})
 }
@@ -139,7 +139,7 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 			t.Hang()
 		})
 		d.pass(5 * time.Second)
-		d.grouped("任务：翻译，中断了")
+		d.grouped("支线：翻译，中断了")
 		d.shows("到上限了")
 	})
 }
@@ -174,7 +174,7 @@ func TestWindowRoutines(t *testing.T) {
 		d.Sleep(10 * time.Hour) // 从半夜睡到九点以后
 		d.pass(time.Second)
 		runs(1)
-		d.grouped("任务：看天气，它说做完了")
+		d.grouped("支线：看天气，它说做完了")
 		d.shows("今天晴")
 
 		turn := func(item string) {
@@ -364,7 +364,7 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.inbox()
 		d.win.Visit(id, 0, got[0].TaskID) // 没说哪一条，就去卡片
 		d.pass(time.Second)
-		d.grouped("任务：整理发票，它说做完了")
+		d.grouped("支线：整理发票，它说做完了")
 		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
 		d.pass(time.Second)
 		d.shows("没有待处理的事")
@@ -449,7 +449,7 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.say(fmt.Sprintf("闲聊 %d", i))
 				}
 				d.hides(word)
-				if d.group("任务：整理发票，它说做完了") {
+				if d.group("支线：整理发票，它说做完了") {
 					t.Fatal("卡片还在眼前，试不出来")
 				}
 				d.inbox()
@@ -458,9 +458,9 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.ui.Type("向日葵")
 					d.enter()
 					d.pass(time.Second)
-					d.grouped("任务里的对话：整理发票")
+					d.grouped("支线里的对话：整理发票")
 					d.shows(word)
-					d.grouped("任务：整理发票，它说做完了")
+					d.grouped("支线：整理发票，它说做完了")
 				}
 			})
 		})

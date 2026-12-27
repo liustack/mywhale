@@ -428,7 +428,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	window(t, func(d *desk) {
 		d.main()
 		d.say("你好")
-		for _, s := range []string{"任务", "产物", "出错了"} {
+		for _, s := range []string{"支线", "产物", "出错了"} {
 			for _, a := range d.ui.AccessAll() {
 				if a.Role == ui.RoleGroup && a.Name == s {
 					t.Errorf("还没有%s，右栏里却有这一组", s)

@@ -386,11 +386,11 @@ func TestUsualLimitIsSpelledOut(t *testing.T) {
 	d.Usual, d.Typical = func() int64 { return 2_000_000 }, func() int64 { return 400_000 }
 	d.EditOf(fake.Main, 952)
 	tt.Advance(time.Second)
-	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 个任务") {
+	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 条支线") {
 		t.Errorf("没写出数，也没换算：%q", tt.Texts())
 	}
 	choose(t, tt, "一次最多", "20 万 token")
-	if !tt.HasText("照最近一周，一个任务大约要 40 万 token，这些多半不够") {
+	if !tt.HasText("照最近一周，一条支线大约要 40 万 token，这些多半不够") {
 		t.Errorf("不够没说：%q", tt.Texts())
 	}
 }

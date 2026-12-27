@@ -455,7 +455,7 @@ func TestTabWalksTheSettings(t *testing.T) {
 // 拨开关，开关自己一个像素也不动：底下的字变长变短都不能挪它。
 func TestSwitchesStayPutWhenFlipped(t *testing.T) {
 	d := prefs(t, prefsSetup{})
-	const name = "任务做完了"
+	const name = "支线做完了"
 	at := d.switched(t, name)
 	d.ClickAt(center(at.Bounds))
 	for i := range 90 {
@@ -548,10 +548,10 @@ func TestSpendingLeadsToWhereItWent(t *testing.T) {
 // 上限旁边写着够做什么，换一档跟着变，照最近一周真做完的算。一件都没做完过就不写。
 func TestTheLimitSaysWhatItIsGoodFor(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true, pane: app.PaneSpending}) // 做完的两件是 42 万和 18 万
-	if !d.HasText("照最近一周，大约够做 70 个任务") {
+	if !d.HasText("照最近一周，大约够做 70 条支线") {
 		t.Errorf("没换算：%q", d.Texts())
 	}
-	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 个任务", 200_000: "照最近一周，不够做完一个任务"} {
+	for n, want := range map[int64]string{3_000_000: "照最近一周，大约够做 10 条支线", 200_000: "照最近一周，不够做完一条支线"} {
 		if err := d.world.Services().Spending.SetDay(n); err != nil {
 			t.Fatal(err)
 		}

@@ -114,15 +114,15 @@
   },
   "limitReached": "At the limit",
   "@limitReached": {
-    "description": "Beside a task or a run whose usage has reached its limit."
+    "description": "Beside a thread or a run whose usage has reached its limit."
   },
   "limitNear90": "90% of the limit used",
   "@limitNear90": {
-    "description": "Beside a task or a run that has used nine tenths of its limit."
+    "description": "Beside a thread or a run that has used nine tenths of its limit."
   },
   "limitNear80": "80% of the limit used",
   "@limitNear80": {
-    "description": "Beside a task or a run that has used eight tenths of its limit."
+    "description": "Beside a thread or a run that has used eight tenths of its limit."
   },
   "joinPause": "{a}, {b}",
   "@joinPause": {
@@ -739,7 +739,7 @@
   "@jumpGroupWhales": {
     "description": "Heading over results."
   },
-  "jumpGroupWork": "Artifacts and Tasks",
+  "jumpGroupWork": "Artifacts and Threads",
   "@jumpGroupWork": {
     "description": "Heading over results."
   },
@@ -767,9 +767,9 @@
       }
     }
   },
-  "leafTaskChat": "Inside the task: {title}",
+  "leafTaskChat": "Inside the thread: {title}",
   "@leafTaskChat": {
-    "description": "VoiceOver name of the page that shows how a task went.",
+    "description": "VoiceOver name of the page that shows how a thread went.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -778,7 +778,7 @@
   },
   "leafTaskEmpty": "It hasn’t started yet",
   "@leafTaskEmpty": {
-    "description": "On the page of a task that has done nothing so far."
+    "description": "On the page of a thread that has done nothing so far."
   },
   "leafCloseRoutine": "Close Automation",
   "@leafCloseRoutine": {
@@ -875,15 +875,15 @@
   },
   "doubtFile": "Says it’s done, file not confirmed",
   "@doubtFile": {
-    "description": "A line in Pending about a task whose proof failed."
+    "description": "A line in Pending about a thread whose proof failed."
   },
   "doubtCommand": "Says it’s done, command not confirmed",
   "@doubtCommand": {
-    "description": "A line in Pending about a task whose proof failed."
+    "description": "A line in Pending about a thread whose proof failed."
   },
   "doubtLink": "Says it’s done, link not confirmed",
   "@doubtLink": {
-    "description": "A line in Pending about a task whose proof failed."
+    "description": "A line in Pending about a thread whose proof failed."
   },
   "handTitle": "Memory and More",
   "@handTitle": {
@@ -1324,7 +1324,7 @@
   "@noticesNeedsYouDetail": {
     "description": "Below that switch. It covers all of these."
   },
-  "noticesTaskDone": "A task is done",
+  "noticesTaskDone": "A thread is done",
   "@noticesTaskDone": {
     "description": "Switch."
   },
@@ -1417,7 +1417,7 @@
   },
   "spendingInChat": "In its chat",
   "@spendingInChat": {
-    "description": "Under a whale whose usage was not for a task."
+    "description": "Under a whale whose usage was not for a thread."
   },
   "spendingPart": "{who}, {tokens}",
   "@spendingPart": {
@@ -1448,11 +1448,11 @@
   "@spendingLimitDay": {
     "description": "A row with a menu: the most all whales together spend in a day while nobody watches."
   },
-  "spendingNotEnough": "Based on the past week, not enough for one task",
+  "spendingNotEnough": "Based on the past week, not enough to finish one thread",
   "@spendingNotEnough": {
     "description": "Under the daily limit."
   },
-  "spendingEnough": "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about # tasks}}",
+  "spendingEnough": "{count, plural, one {Based on the past week, enough for about # thread} other {Based on the past week, enough for about # threads}}",
   "@spendingEnough": {
     "description": "Under the daily limit.",
     "placeholders": {
@@ -1463,11 +1463,11 @@
   },
   "spendingPlaceTask": "Working",
   "@spendingPlaceTask": {
-    "description": "What the usage of a task went to."
+    "description": "What the usage of a thread went to."
   },
   "spendingPlaceTidy": "Tidying up the chat",
   "@spendingPlaceTidy": {
-    "description": "What the usage of a task went to: shortening what the model has read so far."
+    "description": "What the usage of a thread went to: shortening what the model has read so far."
   },
   "spendingPlaceGone": "A deleted whale",
   "@spendingPlaceGone": {
@@ -2263,7 +2263,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Tasks of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to read only still ask.",
+  "foldersDetail": "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to read only still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },
@@ -2886,11 +2886,11 @@
       }
     }
   },
-  "stepTask": "Start a task",
+  "stepTask": "Start a thread",
   "@stepTask": {
-    "description": "A task of its own."
+    "description": "A thread of its own."
   },
-  "stepTaskNow": "Starting a task {what}",
+  "stepTaskNow": "Starting a thread {what}",
   "@stepTaskNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -2899,7 +2899,7 @@
       }
     }
   },
-  "stepTaskDid": "{count, plural, one {Started # task} other {Started # tasks}}",
+  "stepTaskDid": "{count, plural, one {Started # thread} other {Started # threads}}",
   "@stepTaskDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2908,20 +2908,20 @@
       }
     }
   },
-  "stepWake": "Pick a task back up",
+  "stepWake": "Wake a thread",
   "@stepWake": {
-    "description": "A task of its own that was done, for more of the same job."
+    "description": "A thread of its own that was done, for more of the same job."
   },
-  "stepWakeNow": "Picking a task back up {what}",
+  "stepWakeNow": "Waking a thread {what}",
   "@stepWakeNow": {
-    "description": "what is the number of the task.",
+    "description": "what is the number of the thread.",
     "placeholders": {
       "what": {
         "type": "String"
       }
     }
   },
-  "stepWakeDid": "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}",
+  "stepWakeDid": "{count, plural, one {Woke # thread} other {Woke # threads}}",
   "@stepWakeDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2930,11 +2930,11 @@
       }
     }
   },
-  "stepTasks": "Check its tasks",
+  "stepTasks": "Check its threads",
   "@stepTasks": {
-    "description": "Its tasks."
+    "description": "Its threads."
   },
-  "stepTasksNow": "Checking its tasks {what}",
+  "stepTasksNow": "Checking its threads {what}",
   "@stepTasksNow": {
     "description": "what is mostly empty.",
     "placeholders": {
@@ -2943,7 +2943,7 @@
       }
     }
   },
-  "stepTasksDid": "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}",
+  "stepTasksDid": "{count, plural, one {Checked its threads once} other {Checked its threads # times}}",
   "@stepTasksDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2954,7 +2954,7 @@
   },
   "stepProgress": "Report progress",
   "@stepProgress": {
-    "description": "On a task."
+    "description": "On a thread."
   },
   "stepProgressNow": "Reporting progress {what}",
   "@stepProgressNow": {
@@ -2976,7 +2976,7 @@
   },
   "stepFinish": "Wrap up",
   "@stepFinish": {
-    "description": "A task."
+    "description": "A thread."
   },
   "stepFinishNow": "Wrapping up {what}",
   "@stepFinishNow": {
@@ -3795,9 +3795,9 @@
   "@reachedNothingToCheck": {
     "description": "On the card where a whale says its goal is done, when it gave no proof."
   },
-  "reachedTask": "Task #{id}",
+  "reachedTask": "Thread #{id}",
   "@reachedTask": {
-    "description": "Proof on the card where a whale says its goal is done: one of its background tasks, whose title is not known.",
+    "description": "Proof on the card where a whale says its goal is done: one of its threads, whose title is not known.",
     "placeholders": {
       "id": {
         "type": "String"
@@ -3876,7 +3876,7 @@
   "@reachedWhyAnswering": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyTask": "a task is running",
+  "reachedWhyTask": "a thread is running",
   "@reachedWhyTask": {
     "description": "Why a whale was not archived."
   },
@@ -4184,7 +4184,7 @@
   "@approvalOwnFolder": {
     "description": "Where a command runs."
   },
-  "approvalTaskFolder": "The folder of this task",
+  "approvalTaskFolder": "The folder of this thread",
   "@approvalTaskFolder": {
     "description": "Where a command runs."
   },
@@ -4373,32 +4373,32 @@
   "@draftWhyNothing": {
     "description": "Why a draft was not written."
   },
-  "taskHeading": "Tasks",
+  "taskHeading": "Threads",
   "@taskHeading": {
     "description": "Heading in the panel on the right."
   },
   "taskGroupNeedsYou": "Needs You",
   "@taskGroupNeedsYou": {
-    "description": "Group of background tasks in the right column that wait for the user: an approval, an answer, or whether to go on after a stop."
+    "description": "Group of threads in the right column that wait for the user: an approval, an answer, or whether to go on after a stop."
   },
   "taskGroupWorking": "Working",
   "@taskGroupWorking": {
-    "description": "Group of background tasks in the right column that are under way."
+    "description": "Group of threads in the right column that are under way."
   },
   "taskGroupOver": "Ended",
   "@taskGroupOver": {
-    "description": "Group of background tasks in the right column that ended: done, failed or stopped. Only the latest shows at first."
+    "description": "Group of threads in the right column that ended: done, failed or stopped. Only the latest shows at first."
   },
   "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
   "@taskAll": {
-    "description": "Button that unfolds a list of tasks or routines.",
+    "description": "Button that unfolds a list of threads or routines.",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "taskLabel": "Task: {title}, {state}",
+  "taskLabel": "Thread: {title}, {state}",
   "@taskLabel": {
     "description": "VoiceOver name of a card. state is one of the following.",
     "placeholders": {
@@ -4412,47 +4412,47 @@
   },
   "taskWorking": "Working",
   "@taskWorking": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskNeedsApproval": "Needs approval",
   "@taskNeedsApproval": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskNeedsAnswer": "Needs an answer",
   "@taskNeedsAnswer": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskNeedsLook": "Needs a look",
   "@taskNeedsLook": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskChecked": "Done and checked",
   "@taskChecked": {
-    "description": "State of a task: done, and the app has seen the proof."
+    "description": "State of a thread: done, and the app has seen the proof."
   },
   "taskClaimed": "Says it’s done",
   "@taskClaimed": {
-    "description": "State of a task: the whale says so, the app could not check it."
+    "description": "State of a thread: the whale says so, the app could not check it."
   },
   "taskUnconfirmed": "Says it’s done, not confirmed",
   "@taskUnconfirmed": {
-    "description": "State of a task whose whale says it is done, while a file or command it named did not check out."
+    "description": "State of a thread whose whale says it is done, while a file or command it named did not check out."
   },
   "taskFailed": "Didn’t work out",
   "@taskFailed": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskCutOff": "Cut off",
   "@taskCutOff": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskStopped": "Stopped",
   "@taskStopped": {
-    "description": "State of a task, and of an answer."
+    "description": "State of a thread, and of an answer."
   },
   "taskStopping": "Stopping",
   "@taskStopping": {
-    "description": "State of a task."
+    "description": "State of a thread."
   },
   "taskStopAgain": "Stop Again",
   "@taskStopAgain": {
@@ -4460,7 +4460,7 @@
   },
   "taskWontStop": "Won’t stop, still running",
   "@taskWontStop": {
-    "description": "On a task that could not be stopped."
+    "description": "On a thread that could not be stopped."
   },
   "taskWontStopWhich": "Won’t stop, still running: {what}",
   "@taskWontStopWhich": {
@@ -4477,11 +4477,11 @@
   },
   "taskNothingDone": "It was stopped before it started",
   "@taskNothingDone": {
-    "description": "On a task or answer that was stopped."
+    "description": "On a thread or answer that was stopped."
   },
   "taskDidBefore": "Done before it stopped",
   "@taskDidBefore": {
-    "description": "Heading over the steps of a stopped task."
+    "description": "Heading over the steps of a stopped thread."
   },
   "taskNotResumed": "Couldn’t continue",
   "@taskNotResumed": {
@@ -4489,7 +4489,7 @@
   },
   "taskForgot": "It lost its place. If you continue, it goes over everything again first.",
   "@taskForgot": {
-    "description": "On a task that was cut off."
+    "description": "On a thread that was cut off."
   },
   "taskGiveUp": "Give Up",
   "@taskGiveUp": {
@@ -4497,11 +4497,11 @@
   },
   "taskContinue": "Continue",
   "@taskContinue": {
-    "description": "Button that goes on with a task that was cut off."
+    "description": "Button that goes on with a thread that was cut off."
   },
   "taskRaise": "Raise Limit",
   "@taskRaise": {
-    "description": "Button with a menu, on a task that reached its limit."
+    "description": "Button with a menu, on a thread that reached its limit."
   },
   "taskRaiseHalf": "To {tokens} (50% more)",
   "@taskRaiseHalf": {
@@ -4545,7 +4545,7 @@
   },
   "taskProofGood": "Checked",
   "@taskProofGood": {
-    "description": "Right end of a proof line on a task card: the file is there, the command ran."
+    "description": "Right end of a proof line on a thread card: the file is there, the command ran."
   },
   "taskProofGoodLabel": "{name}, checked",
   "@taskProofGoodLabel": {
@@ -4570,7 +4570,7 @@
   },
   "taskGiveNew": "Give It a New One…",
   "@taskGiveNew": {
-    "description": "Button on a task that failed for want of a file."
+    "description": "Button on a thread that failed for want of a file."
   },
   "taskGiveNewSay": "Do “{title}” again with this:",
   "@taskGiveNewSay": {
@@ -4583,7 +4583,7 @@
   },
   "taskDoAgain": "Do It Again",
   "@taskDoAgain": {
-    "description": "Button on a task that failed."
+    "description": "Button on a thread that failed."
   },
   "taskDoAgainSay": "“{title}” didn’t work out. Do it again.",
   "@taskDoAgainSay": {
@@ -4596,7 +4596,7 @@
   },
   "taskRecheck": "Check Again",
   "@taskRecheck": {
-    "description": "Button on a task that says it’s done without proof."
+    "description": "Button on a thread that says it’s done without proof."
   },
   "taskRecheckSay": "You said “{title}” is done, but this didn’t check out: {list}. Go over it again and give me what you really made.",
   "@taskRecheckSay": {
@@ -4624,11 +4624,11 @@
   },
   "taskKeep": "Save as Skill…",
   "@taskKeep": {
-    "description": "Button on a task that is done."
+    "description": "Button on a thread that is done."
   },
   "taskRepeat": "Make It an Automation…",
   "@taskRepeat": {
-    "description": "Button on a task that is done."
+    "description": "Button on a thread that is done."
   },
   "taskProofFile": "File",
   "@taskProofFile": {
@@ -4682,9 +4682,9 @@
   "@taskWhyPageNotSeen": {
     "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
   },
-  "taskWhyTaskUnverified": "That task wasn’t checked",
+  "taskWhyTaskUnverified": "That thread wasn’t checked",
   "@taskWhyTaskUnverified": {
-    "description": "Why a background task given as proof that a goal is done does not count."
+    "description": "Why a thread given as proof that a goal is done does not count."
   },
   "taskWhyOwnCommand": "A command of the app’s own proves nothing",
   "@taskWhyOwnCommand": {
@@ -4692,11 +4692,11 @@
   },
   "taskNoResult": "It didn’t say how it went",
   "@taskNoResult": {
-    "description": "In place of the result of a task."
+    "description": "In place of the result of a thread."
   },
   "taskClaimedUnchecked": "Says it’s done, {name} not confirmed",
   "@taskClaimedUnchecked": {
-    "description": "The one line a finished task folds into, in its card, when something it says it made did not check out.",
+    "description": "The one line a finished thread folds into, in its card, when something it says it made did not check out.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -4705,7 +4705,7 @@
   },
   "taskBehind": "Waiting behind “{title}”",
   "@taskBehind": {
-    "description": "Status of a task that waits for another task, named, to be done with the same folder.",
+    "description": "Status of a thread that waits for another thread, named, to be done with the same folder.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -4714,7 +4714,7 @@
   },
   "taskChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
   "@taskChanged": {
-    "description": "Added to the status of a task that is done: how many files its last round changed in the folder.",
+    "description": "Added to the status of a thread that is done: how many files its last round changed in the folder.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4723,7 +4723,7 @@
   },
   "taskInCopy": "Working in a copy, on branch {branch}",
   "@taskInCopy": {
-    "description": "Under the name of a task on its own page, when it works in a git copy of the folder because another task was changing the folder.",
+    "description": "Under the name of a thread on its own page, when it works in a git copy of the folder because another thread was changing the folder.",
     "placeholders": {
       "branch": {
         "type": "String"
@@ -4732,7 +4732,7 @@
   },
   "taskHint": "Message this thread",
   "@taskHint": {
-    "description": "Placeholder of the input at the bottom of a task's own page."
+    "description": "Placeholder of the input at the bottom of a thread's own page."
   },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
@@ -4813,7 +4813,7 @@
       }
     }
   },
-  "inboxToTask": "Go to the task: {title}",
+  "inboxToTask": "Go to the thread: {title}",
   "@inboxToTask": {
     "description": "VoiceOver name of the row over a card.",
     "placeholders": {
@@ -4826,9 +4826,9 @@
   "@inboxGoChat": {
     "description": "At the right of a line on the Pending page: where clicking goes."
   },
-  "inboxGoTask": "Open Task",
+  "inboxGoTask": "Open Thread",
   "@inboxGoTask": {
-    "description": "The same, when it is about a task."
+    "description": "The same, when it is about a thread."
   },
   "inboxWaiting": "Pending: {line}",
   "@inboxWaiting": {
@@ -5016,7 +5016,7 @@
       }
     }
   },
-  "routineTooLittle": "Based on the past week, a task takes about {tokens}, so this may not be enough",
+  "routineTooLittle": "Based on the past week, a thread takes about {tokens}, so this may not be enough",
   "@routineTooLittle": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -5025,7 +5025,7 @@
       }
     }
   },
-  "routineEnough": "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about # tasks}}",
+  "routineEnough": "{count, plural, one {Based on the past week, enough for about # thread} other {Based on the past week, enough for about # threads}}",
   "@routineEnough": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -5507,7 +5507,7 @@
   },
   "runChecked": "Done and checked: {summary}",
   "@runChecked": {
-    "description": "What came of a run or a task whose name stands beside it. summary is in the whale’s own words.",
+    "description": "What came of a run or a thread whose name stands beside it. summary is in the whale’s own words.",
     "placeholders": {
       "summary": {
         "type": "String"
@@ -5516,7 +5516,7 @@
   },
   "runClaimed": "It says it’s done: {summary}",
   "@runClaimed": {
-    "description": "What came of a run or a task whose name stands beside it, when the app could not check it. summary is in the whale’s own words.",
+    "description": "What came of a run or a thread whose name stands beside it, when the app could not check it. summary is in the whale’s own words.",
     "placeholders": {
       "summary": {
         "type": "String"
@@ -5525,7 +5525,7 @@
   },
   "runFailedWhy": "Didn’t work out: {summary}",
   "@runFailedWhy": {
-    "description": "What came of a run or a task whose name stands beside it. summary is in the whale’s own words.",
+    "description": "What came of a run or a thread whose name stands beside it. summary is in the whale’s own words.",
     "placeholders": {
       "summary": {
         "type": "String"
@@ -6520,7 +6520,7 @@
   },
   "noticeBeforeThat": "Before that: {steps}",
   "@noticeBeforeThat": {
-    "description": "Below the line that says how a task ended.",
+    "description": "Below the line that says how a thread ended.",
     "placeholders": {
       "steps": {
         "type": "String"
@@ -6551,11 +6551,11 @@
   },
   "noticeQuit": "MyWhale was closed before this was finished. Click Continue to pick up where it left off.",
   "@noticeQuit": {
-    "description": "On a task."
+    "description": "On a thread."
   },
   "noticeQuitWhich": "MyWhale was closed before this was finished, and these commands stopped with it: {commands}",
   "@noticeQuitWhich": {
-    "description": "On a task.",
+    "description": "On a thread.",
     "placeholders": {
       "commands": {
         "type": "String"
@@ -6621,9 +6621,9 @@
       }
     }
   },
-  "noticeFolderGone": "This task’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}",
+  "noticeFolderGone": "This thread’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}",
   "@noticeFolderGone": {
-    "description": "In the chat, about a task.",
+    "description": "In the chat, about a thread.",
     "placeholders": {
       "folder": {
         "type": "String"
@@ -6649,7 +6649,7 @@
       }
     }
   },
-  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
+  "noticeOverTask": "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverTask": {
     "description": "As above.",
     "placeholders": {
@@ -6890,9 +6890,9 @@
       }
     }
   },
-  "waitFolder": "Waiting for another task to finish with this folder",
+  "waitFolder": "Waiting for another thread to finish with this folder",
   "@waitFolder": {
-    "description": "On a task that waits its turn to change a folder."
+    "description": "On a thread that waits its turn to change a folder."
   },
   "waitHarness": "Waiting for DeepSeek Harness",
   "@waitHarness": {
@@ -6908,7 +6908,7 @@
   },
   "busyTask": "{name} is working on “{title}”",
   "@busyTask": {
-    "description": "name is a whale, title a task.",
+    "description": "name is a whale, title a thread.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -6920,7 +6920,7 @@
   },
   "busyTaskAsking": "“{title}” from {name} is pending",
   "@busyTaskAsking": {
-    "description": "name is a whale, title a task.",
+    "description": "name is a whale, title a thread.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -7012,7 +7012,7 @@
       }
     }
   },
-  "notifyTaskDone": "{count, plural, one {# task is done} other {# tasks are done}}",
+  "notifyTaskDone": "{count, plural, one {# thread is done} other {# threads are done}}",
   "@notifyTaskDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7021,7 +7021,7 @@
       }
     }
   },
-  "notifyTaskFailed": "{count, plural, one {# task didn’t work out} other {# tasks didn’t work out}}",
+  "notifyTaskFailed": "{count, plural, one {# thread didn’t work out} other {# threads didn’t work out}}",
   "@notifyTaskFailed": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7149,37 +7149,37 @@
   "@errorConnectorGone": {
     "description": "Any action on a connector."
   },
-  "errorTaskOver": "This task has already ended.",
+  "errorTaskOver": "This thread has already ended.",
   "@errorTaskOver": {
-    "description": "Any action on a task."
+    "description": "Any action on a thread."
   },
   "errorTaskFolderGone": "This thread’s folder is gone. Tell the whale in the chat where it went.",
   "@errorTaskFolderGone": {
-    "description": "Shown when the user writes to a done task whose folder was moved or deleted."
+    "description": "Shown when the user writes to a done thread whose folder was moved or deleted."
   },
   "errorTaskCopyGone": "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
   "@errorTaskCopyGone": {
-    "description": "Shown when the user writes to a done task whose git copy of the folder was deleted."
+    "description": "Shown when the user writes to a done thread whose git copy of the folder was deleted."
   },
   "errorTooManyTasks": "Too many threads are running. Try again when one is done.",
   "@errorTooManyTasks": {
-    "description": "Shown when the user writes to a done task while the whale already runs as many tasks as it can."
+    "description": "Shown when the user writes to a done thread while the whale already runs as many threads as it can."
   },
   "errorTaskEnding": "This thread is just finishing. Try again in a moment.",
   "@errorTaskEnding": {
-    "description": "Shown when the user writes to a task in the moment it closes."
+    "description": "Shown when the user writes to a thread in the moment it closes."
   },
   "errorOverLimit": "It’s at the limit. Raise the limit, then continue.",
   "@errorOverLimit": {
-    "description": "Continuing a task."
+    "description": "Continuing a thread."
   },
   "errorLimits": "A limit must be above 0.",
   "@errorLimits": {
     "description": "Setting a limit."
   },
-  "errorTaskGone": "This task is gone.",
+  "errorTaskGone": "This thread is gone.",
   "@errorTaskGone": {
-    "description": "Any action on a task."
+    "description": "Any action on a thread."
   },
   "errorRoutineGone": "This automation is gone.",
   "@errorRoutineGone": {
@@ -7304,7 +7304,7 @@
   },
   "errorNoReview": "It isn’t waiting for your review.",
   "@errorNoReview": {
-    "description": "Any action on a task."
+    "description": "Any action on a thread."
   },
   "errorRestarting": "MyWhale is about to reopen. Try again once it’s back.",
   "@errorRestarting": {
@@ -7432,7 +7432,7 @@
   "@readChat": {
     "description": "Goes into readFailed."
   },
-  "readTaskChat": "what happened in the task",
+  "readTaskChat": "what happened in the thread",
   "@readTaskChat": {
     "description": "Goes into readFailed."
   },
@@ -7444,7 +7444,7 @@
   "@readSearch": {
     "description": "Goes into readFailed."
   },
-  "readTasks": "the tasks",
+  "readTasks": "the threads",
   "@readTasks": {
     "description": "Goes into readFailed."
   },
@@ -7700,7 +7700,7 @@
   },
   "oneThingAtWork": "It’s still busy. Wait until it’s done or stop it, then archive it.",
   "@oneThingAtWork": {
-    "description": "Archiving a whale that is answering, at a background task, or waits for you or for another whale."
+    "description": "Archiving a whale that is answering, at a thread, or waits for you or for another whale."
   },
   "oneThingMainStays": "“{name}” can’t be archived.",
   "@oneThingMainStays": {

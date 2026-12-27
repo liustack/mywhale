@@ -169,12 +169,15 @@ func TestNoWordsOfScoring(t *testing.T) {
 	}
 }
 
-// 交出去等结果的一件事只有一个叫法：Background Task，后台任务。早先的「long task」不上界面。
-func TestOneWordForABackgroundTask(t *testing.T) {
-	says, _ := catalog(t, source)
-	for _, key := range slices.Sorted(maps.Keys(says)) {
-		if strings.Contains(strings.ToLower(says[key]), "long task") {
-			t.Errorf("%s 说 long task：%q", key, says[key])
+// 交出去等结果的只有一个叫法：Thread，支线。早先的「task」「任务」不上界面。
+func TestOneWordForAThread(t *testing.T) {
+	old := regexp.MustCompile(`(?i)\btasks?\b|任务`)
+	for _, tag := range append(others(t), source) {
+		says, _ := catalog(t, tag)
+		for _, key := range slices.Sorted(maps.Keys(says)) {
+			if w := old.FindString(says[key]); w != "" {
+				t.Errorf("%s 的 %s 说「%s」：%q", tag, key, w, says[key])
+			}
 		}
 	}
 }

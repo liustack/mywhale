@@ -28,7 +28,7 @@ func (d *desk) groups() []string {
 // 右栏从上到下：为什么有它，在做什么，以后自己会做什么，做出了什么，最后是它记得的和会的。
 // 第一组的标题从工具栏底下起。
 func TestInspectorPutsWhatMattersFirst(t *testing.T) {
-	want := []string{"目标", "任务", "自动化", "产物", "记忆与其他"}
+	want := []string{"目标", "支线", "自动化", "产物", "记忆与其他"}
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
 	if got := d.groups(); !slices.Equal(got, want) {
 		t.Errorf("右栏是 %q，应当是 %q", got, want)

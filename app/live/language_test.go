@@ -241,7 +241,7 @@ func TestBannersInBothLanguages(t *testing.T) {
 		both("同一头的两件", later(), "Blue：2 件｜A：它说做完了：ok\nB：它说做完了：ok", "Blue: 2 things｜A: It says it’s done: ok\nB: It says it’s done: ok")
 		r.StartTask(id, "A", done)
 		r.StartTask(other, "B", done)
-		both("两头的", later(), "2 个任务做完了｜Blue：A：它说做完了：ok\nBai：B：它说做完了：ok", "2 tasks are done｜Blue: A: It says it’s done: ok\nBai: B: It says it’s done: ok")
+		both("两头的", later(), "2 条支线做完了｜Blue：A：它说做完了：ok\nBai：B：它说做完了：ok", "2 threads are done｜Blue: A: It says it’s done: ok\nBai: B: It says it’s done: ok")
 		r.StartTask(id, "A", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
 		both("没做成", later(), "Blue｜A：没做完：网络断了", "Blue｜A: Not finished: no internet connection")
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"rm -r build"}`, "") })
