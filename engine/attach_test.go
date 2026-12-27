@@ -41,20 +41,53 @@ func TestAFolderGoesAlongByItsPath(t *testing.T) {
 func TestALargeFileGoesAlongByItsPath(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
+		kept := inbox(w, id)
 		_, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "看看", Attachments: []engine.Attachment{
-			{Path: "/a/刚好.mov", Name: "刚好.mov", Size: engine.UploadLimit}, {Path: "/a/多一点.mov", Name: "多一点.mov", Size: engine.UploadLimit + 1},
+			{Path: filepath.Join(kept, "刚好.mov"), Name: "刚好.mov", Size: engine.UploadLimit}, {Path: filepath.Join(kept, "多一点.mov"), Name: "多一点.mov", Size: engine.UploadLimit + 1},
 		}})
 		w.Must(err)
 		p := w.Dsh.Chat(id)[0]
 		if len(p.Attachments) != 1 || p.Attachments[0].Name != "刚好.mov" {
 			t.Errorf("dsh was to upload %+v", p.Attachments)
 		}
-		contains(t, "what the whale is told", p.Text, "\n- file: /a/多一点.mov\n")
+		contains(t, "what the whale is told", p.Text, "\n- file: "+filepath.Join(kept, "多一点.mov")+"\n")
 		lacks(t, "what the whale is told", p.Text, "刚好.mov", "folder_request")
 
 		// The next message has nothing with it.
 		w.Say(id, "好了吗")
 		lacks(t, "the next message", w.Dsh.Chat(id)[1].Text, "多一点.mov")
+	})
+}
+
+// inbox is where the app puts its copies of what the user attached.
+func inbox(w *enginetest.World, id int64) string {
+	return filepath.Join(whaleNow(w, id).Dir, engine.InboxDir)
+}
+
+// A file that was not copied is one the user has open as they write: the whale
+// is told where it is, to change it there. Of a picture it gets the picture too.
+func TestAFileTheUserLooksAtGoesAlongByItsPath(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		for _, f := range []struct {
+			name, mime string
+			uploaded   bool
+		}{{"灯笼.html", "text/html", false}, {"封面.png", "image/png", true}} {
+			path := "/a/" + f.name
+			_, err := w.Send(ctx, id, engine.Outgoing{Key: f.name, Text: "标题大一点", Attachments: []engine.Attachment{{Path: path, Name: f.name, MIME: f.mime, Size: 9}}})
+			w.Must(err)
+			w.Sleep(time.Minute)
+			all := w.Dsh.Chat(id)
+			p := all[len(all)-1]
+			if up := len(p.Attachments) == 1; up != f.uploaded {
+				t.Errorf("%s: dsh was to upload %+v", f.name, p.Attachments)
+			}
+			contains(t, "what the whale is told", p.Text, "looking at", "\n- file: "+path+"\n")
+			lacks(t, "what the whale is told", p.Text, "not uploaded")
+		}
+		w.Say(id, "好了吗")
+		all := w.Dsh.Chat(id)
+		lacks(t, "the next message", all[len(all)-1].Text, "封面.png")
 	})
 }
 

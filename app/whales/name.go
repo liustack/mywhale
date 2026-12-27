@@ -12,8 +12,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// form 是改一头鲸鱼的两格：名字，目标。什么都接的那头只有名字。小窗口里和对话里那一行都用它。
-// 小窗口里目标底下还收着「更多」：目标是哪一种，怎么算成。
+// form 是改一头鲸鱼的两格：名字，目标。小窗口里和对话里那一行都用它。
+// 小窗口里目标底下还收着「更多」：目标是哪一种，怎么算成。小鲸的目标一直守着，没有「更多」。
 type form struct {
 	r            *Roster
 	was          Whale // 打开时的样子，存好一样换一样
@@ -97,25 +97,23 @@ func (f *form) fields(asked func(what string, fn func()), onDuty bool) {
 			in.AutoFocus()
 		}
 	})
-	if f.was.Aims() {
-		asked(locales.WhaleJob(), func() {
-			in := kit.Area(f.duty, "", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
-				if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
-					f.save()
-					return true
-				}
-				return false
-			})
-			in.Label(locales.WhaleJob())
-			if onDuty {
-				end := utf8.RuneCountInString(f.duty.Peek())
-				in.SetTextSelection(end, end)
-				in.AutoFocus()
+	asked(locales.WhaleJob(), func() {
+		in := kit.Area(f.duty, "", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
+				f.save()
+				return true
 			}
+			return false
 		})
-		if f.more != nil {
-			kit.More(f.more, func() { f.counts(asked) })
+		in.Label(locales.WhaleJob())
+		if onDuty {
+			end := utf8.RuneCountInString(f.duty.Peek())
+			in.SetTextSelection(end, end)
+			in.AutoFocus()
 		}
+	})
+	if f.more != nil {
+		kit.More(f.more, func() { f.counts(asked) })
 	}
 }
 
@@ -166,7 +164,9 @@ func EditDialog(e *Editing, r *Roster, do Actions) {
 	kit.Dialog(e.Open, theme.EditorWidth, func(panel ui.Element) {
 		k := r.Peek(e.id)
 		f := newForm(r, e.id, func() { e.Open.Set(false) })
-		f.more = ui.NewSignal(k.Kind != Unknown || k.DoneWhen != "")
+		if !k.Main {
+			f.more = ui.NewSignal(k.Kind != Unknown || k.DoneWhen != "")
+		}
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)

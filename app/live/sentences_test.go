@@ -3,6 +3,7 @@ package live
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -80,6 +81,37 @@ func TestEveryCodeOfTheEngineHasWords(t *testing.T) {
 				t.Errorf("%s：不认识的%s说成 %q", tag, what, got)
 			}
 		}
+	}
+}
+
+// 没放回去的每一种原因都说得出来，两种语言都是，也不说成一样。
+func TestWhyAFileWasLeftHasWords(t *testing.T) {
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		seen := map[string]string{}
+		for _, code := range enginetest.CodesOf(t, "putback", "Why") {
+			got := leftWhy(engine.WhyLeft(code), "Operation not permitted")
+			if strings.TrimSpace(got) == "" || strings.Contains(got, "("+code+")") || strings.Contains(got, "（"+code+"）") || tag == "en" && han.MatchString(got) || seen[got] != "" {
+				t.Errorf("%s：%s 说成 %q", tag, code, got)
+			}
+			seen[got] = code
+		}
+		if got := leftWhy(later, ""); !strings.Contains(got, later) || got == later {
+			t.Errorf("%s：不认识的说成 %q", tag, got)
+		}
+	}
+}
+
+// 不能放回的时候说清为什么，被别的支线占着就说出是哪一条。
+func TestWhyNothingWasPutBackIsSaid(t *testing.T) {
+	for err, want := range map[error][2]string{
+		engine.ErrTaskAtWork:                            {"这条支线还在干活，等它停了再放回", "This thread is still working. Try again when it stops."},
+		engine.ErrNothingKept:                           {"原来的已经不在了，放不回去", "The originals are gone, so nothing can be put back."},
+		engine.ErrFolderGone:                            {"文件夹不在原来的地方了，挪回去再试", "The folder isn’t where it was. Move it back and try again."},
+		engine.ErrNotLookedYet:                          {"还没看完这次改了哪些文件，过一会儿再试", "Still looking at what this round changed. Try again in a moment."},
+		error(&engine.FolderBusy{Task: 2, Title: "对账"}): {"支线「对账」正在改这个文件夹，等它做完再试", "The thread “对账” is changing this folder. Try again when it’s done."},
+	} {
+		both(t, "放不回去", func() string { return plain(fmt.Errorf("x: %w", err)).Error() }, want[0], want[1])
 	}
 }
 

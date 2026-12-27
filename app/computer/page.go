@@ -20,11 +20,15 @@ var rows = []struct {
 }
 
 // Page 是连接器窗口里的操作电脑：一个开关，开了以后还差哪两样，和打开之前要知道的事。
-// more 记着「更多」开没开，比这一页长命。
-func Page(sw Switch, pod func() []whales.Whale, more *ui.Signal[bool]) {
+// 谁能用收在「更多」里，单独关掉过哪一头，一打开就摊开着。
+func Page(sw Switch, pod func() []whales.Whale) {
 	beat := kit.NewBeat()
 	beat.Follow(sw.Watch)
 	use := func() Use { beat.Heed(); return sw.Computer() }
+	access := whales.Access{
+		All: pod, Everyone: func() bool { return use().On }, SetEveryone: sw.Set,
+		On: func(whale int64) bool { return use().Has(whale) }, Set: sw.LetWhale,
+	}
 	kit.Leaf(ui.NewScrollState(), locales.SettingsComputer(), func() {
 		ui.DynamicOn(func() [2]bool { u := use(); return [2]bool{u.Supported, u.Usable} }, func([2]bool) {
 			switch u := ui.Untrack(use); {
@@ -37,33 +41,25 @@ func Page(sw Switch, pod func() []whales.Whale, more *ui.Signal[bool]) {
 					kit.Fact("exclamationmark.circle", locales.ComputerUnusable(), locales.ComputerUnusableMore(), nil)
 				})
 			default:
-				switches(sw, use)
+				switches(sw, use, access)
 				ui.Show(func() bool { return use().On }, func() { rights(sw, use) })
 			}
 		})
 		kit.Group(locales.OnceOnHeading(), "", facts)
-		ui.Show(func() bool { u := use(); return u.Open() && u.On && len(pod()) > 1 }, func() {
-			kit.Unfold(more, locales.CommonMore(), func() { except(sw, use, pod) })
+		ui.Show(func() bool { u := use(); return u.Open() && u.On }, func() {
+			kit.Unfold(ui.NewSignal(!ui.Untrack(access.Usual)), locales.CommonMore(), func() { kit.Group("", "", access.Row) })
 		})
 	})
 }
 
-// Heaviest 是开了它最重的后果，写在鲸鱼的右栏里。开不了的，换成为什么。
-func Heaviest(u Use) string {
-	switch {
-	case !u.Supported:
-		return locales.ComputerTooOldMore(u.Needs)
-	case !u.Usable:
-		return locales.ComputerUnusable()
-	}
-	return locales.ComputerWarning()
-}
-
-func switches(sw Switch, use func() Use) {
+func switches(sw Switch, use func() Use, access whales.Access) {
 	kit.Group("", "", func() {
 		kit.Setting(locales.ComputerSwitch(), func() string {
-			if use().Pending {
+			switch u := use(); {
+			case u.Pending:
 				return kit.NextTalk()
+			case u.On && !access.Usual():
+				return access.Words()
 			}
 			return locales.ComputerSwitchMore()
 		}, func() { kit.Switch(func() bool { return use().On }, locales.ComputerSwitch(), sw.Set) })
@@ -124,13 +120,4 @@ func facts() {
 	kit.Fact("questionmark.bubble", locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
 	kit.Fact("cursorarrow.click", locales.ComputerSees(), locales.ComputerSeesMore(), nil)
 	kit.Fact("lock", locales.ComputerNever(), locales.ComputerNeverMore(), nil)
-}
-
-// except 是一头一头单独关。多半用不着，所以收在「更多」里。
-func except(sw Switch, use func() Use, pod func() []whales.Whale) {
-	kit.Group(locales.AccessTitle(), locales.ComputerExceptDetail(), func() {
-		ui.For(pod, func(w whales.Whale) int64 { return w.ID }, func(w whales.Whale) {
-			kit.SwitchRow(w.Name, "", func() bool { return use().Has(w.ID) }, func(on bool) error { return sw.LetWhale(w.ID, on) })
-		})
-	})
 }

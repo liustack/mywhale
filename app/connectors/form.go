@@ -65,26 +65,23 @@ const (
 
 func newForm(rack Rack, pod func() []whales.Whale) *form {
 	text := func() *ui.Signal[string] { return ui.NewSignal("") }
-	return &form{rack: rack, pod: pod, everyone: ui.NewSignal(false), given: ui.NewSignalFunc(map[int64]bool(nil), nil), open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
+	return &form{rack: rack, pod: pod, everyone: ui.NewSignal(true), given: ui.NewSignalFunc(map[int64]bool(nil), nil), open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
 }
 
-// fresh 新接一个，whale 是正看着的那头，默认只给它。0 就谁都不给，等你选。
-func (f *form) fresh(whale int64) {
+// fresh 新接一个，默认给所有鲸鱼，以后新建的也有。
+func (f *form) fresh() {
 	if f.open.Peek() {
 		return
 	}
-	f.everyone.Set(false)
+	f.everyone.Set(true)
 	f.given.Set(nil)
-	if whale != 0 {
-		f.given.Set(map[int64]bool{whale: true})
-	}
 	f.start(0, Definition{Transport: Web}, Definition{Transport: Web})
 }
 
 // access 是新接的给谁用。选着玩的时候什么都没存，存下连接器以后才一起给出去。
 func (f *form) access() whales.Access {
 	return whales.Access{
-		All: f.pod, Unset: locales.AccessChoose(),
+		All:         f.pod,
 		Everyone:    f.everyone.Get,
 		SetEveryone: func(on bool) error { f.given.Set(nil); f.everyone.Set(on); return nil },
 		On: func(id int64) bool {
@@ -104,6 +101,9 @@ func (f *form) access() whales.Access {
 		},
 	}
 }
+
+// usual 说新接的谁能用还是默认的样子：所有鲸鱼，谁都没单独拿掉。
+func (f *form) usual() bool { return f.everyone.Peek() && len(f.given.Peek()) == 0 }
 
 // share 把刚建好的给出去。没给成的说一声，窗口里写着的也是实情。
 func (f *form) share(id int64) {
@@ -128,7 +128,7 @@ func (f *form) start(id int64, was, now Definition) {
 	f.fill(now)
 	f.config.Set("")
 	f.known.Set(false)
-	f.more.Set(false)
+	f.more.Set(id == 0 && !f.usual()) // 回来接着填，改过谁能用的还摊开着
 	f.failed.Set("")
 	f.open.Set(true)
 }
@@ -270,7 +270,7 @@ func (f *form) dialog(done func(id int64)) {
 			if web() {
 				at = f.url.Get()
 			}
-			return blank(f.title.Get()) || blank(at) || f.id == 0 && !f.everyone.Get() && len(f.given.Get()) == 0
+			return blank(f.title.Get()) || blank(at)
 		}
 		save := func() {
 			if ui.Untrack(lacking) { // 按回车也走这里
@@ -324,10 +324,10 @@ func (f *form) dialog(done func(id int64)) {
 				})
 			})
 			f.cells(web, save)
-			if f.id == 0 {
-				kit.Slot(locales.ConnectorFormAccess(), "", func() { f.access().Menu() })
-			}
 			kit.More(f.more, func() {
+				if f.id == 0 {
+					kit.Slot(locales.ConnectorFormAccess(), "", func() { f.access().Menu() })
+				}
 				kit.Slot(locales.CommonFieldShortName(), locales.CommonShortNameHint(), func() {
 					kit.Field(f.name, locales.ConnectorFormShortHint()).OnSubmit(save).Label(locales.CommonFieldShortName()).Style(s.Width(s.Fill))
 				})

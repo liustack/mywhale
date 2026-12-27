@@ -320,6 +320,14 @@ var said = []struct {
 	{connector.ErrNotFound, locales.ErrorConnectorGone},
 	{connector.ErrAllOff, locales.ErrorToolsAllOff},
 	{engine.ErrTaskOver, locales.ErrorTaskOver},
+	{engine.ErrTaskFolderGone, locales.ErrorTaskFolderGone},
+	{engine.ErrTaskAtWork, locales.ErrorPutBackAtWork},
+	{engine.ErrNothingKept, locales.ErrorPutBackGone},
+	{engine.ErrFolderGone, locales.ErrorPutBackFolder},
+	{engine.ErrNotLookedYet, locales.ErrorPutBackOpen},
+	{engine.ErrTaskCopyGone, locales.ErrorTaskCopyGone},
+	{engine.ErrTooManyTasks, locales.ErrorTooManyTasks},
+	{engine.ErrTaskEnding, locales.ErrorTaskEnding},
 	{engine.ErrOverLimit, locales.ErrorOverLimit},
 	{engine.ErrLimits, locales.ErrorLimits},
 	{task.ErrNotFound, locales.ErrorTaskGone},
@@ -367,6 +375,9 @@ func plain(err error) error {
 		if errors.Is(err, s.err) {
 			return told{s.text, err}
 		}
+	}
+	if busy := (*engine.FolderBusy)(nil); errors.As(err, &busy) {
+		return told{func() string { return locales.ErrorPutBackBusy(busy.Title) }, err}
 	}
 	return err
 }

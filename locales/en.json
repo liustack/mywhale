@@ -755,6 +755,76 @@
   "@jumpGroupCommands": {
     "description": "Heading over results: menu commands."
   },
+  "jumpByKind": "Kind",
+  "@jumpByKind": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to one kind."
+  },
+  "jumpByWhale": "Which whale",
+  "@jumpByWhale": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to one whale."
+  },
+  "jumpByTime": "Date",
+  "@jumpByTime": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to a time."
+  },
+  "jumpKindAny": "Any Kind",
+  "@jumpKindAny": {
+    "description": "In that pop-up: everything."
+  },
+  "jumpKindFiles": "Artifacts",
+  "@jumpKindFiles": {
+    "description": "In that pop-up, and heading over the results: files whales made."
+  },
+  "jumpKindThreads": "Threads",
+  "@jumpKindThreads": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindRoutines": "Automations",
+  "@jumpKindRoutines": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindSkills": "Skills",
+  "@jumpKindSkills": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindMemories": "Memories",
+  "@jumpKindMemories": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpWhaleAny": "Any Whale",
+  "@jumpWhaleAny": {
+    "description": "In the pop-up for whales: all of them."
+  },
+  "jumpTimeAny": "Any Time",
+  "@jumpTimeAny": {
+    "description": "In the pop-up for dates: no limit."
+  },
+  "jumpTimeToday": "Today",
+  "@jumpTimeToday": {
+    "description": "In the pop-up for dates."
+  },
+  "jumpTimeDays": "Past {count, plural, one {# Day} other {# Days}}",
+  "@jumpTimeDays": {
+    "description": "In the pop-up for dates: today and the days before it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpTimeBefore": "Over {count, plural, one {# Day} other {# Days}} Ago",
+  "@jumpTimeBefore": {
+    "description": "In the pop-up for dates: older than that.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpClear": "Clear",
+  "@jumpClear": {
+    "description": "Button next to those pop-ups that sets all three back to any."
+  },
   "jumpMorePlaces": "{detail} · {count, plural, one {# more} other {# more}}",
   "@jumpMorePlaces": {
     "description": "Under a result that has more places than the one shown.",
@@ -780,10 +850,6 @@
   "@leafTaskEmpty": {
     "description": "On the page of a task that has done nothing so far."
   },
-  "leafCloseTask": "Close Task",
-  "@leafCloseTask": {
-    "description": "Tooltip of the close button."
-  },
   "leafCloseRoutine": "Close Automation",
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
@@ -794,14 +860,6 @@
   },
   "leafCloseFiles": "Close Artifacts",
   "@leafCloseFiles": {
-    "description": "Tooltip of the close button."
-  },
-  "leafCloseSkills": "Close Skills",
-  "@leafCloseSkills": {
-    "description": "Tooltip of the close button."
-  },
-  "leafCloseConnectors": "Close Connectors",
-  "@leafCloseConnectors": {
     "description": "Tooltip of the close button."
   },
   "leafCloseMemory": "Close Memory",
@@ -975,33 +1033,9 @@
       }
     }
   },
-  "handPageSkills": "Its skills",
-  "@handPageSkills": {
-    "description": "VoiceOver name of the page."
-  },
-  "handPageConnectors": "Its connectors",
-  "@handPageConnectors": {
-    "description": "VoiceOver name of the page."
-  },
   "handPageMemory": "Its memory",
   "@handPageMemory": {
     "description": "VoiceOver name of the page."
-  },
-  "handNoSkills": "No skills yet",
-  "@handNoSkills": {
-    "description": "On the empty page of skills."
-  },
-  "handNoSkillsDetail": "A skill saves how something is done, so it’s done the same way next time.",
-  "@handNoSkillsDetail": {
-    "description": "Below that title."
-  },
-  "handNoConnectors": "No connectors yet",
-  "@handNoConnectors": {
-    "description": "On the empty page of connectors."
-  },
-  "handNoConnectorsDetail": "Connect other apps and websites so it can use them.",
-  "@handNoConnectorsDetail": {
-    "description": "Below that title."
   },
   "handBuiltIn": "Built In",
   "@handBuiltIn": {
@@ -1011,34 +1045,13 @@
   "@handConnected": {
     "description": "Heading over the connectors you added yourself."
   },
-  "handNewSkill": "New Skill…",
-  "@handNewSkill": {
-    "description": "Button."
-  },
-  "handNewConnector": "New Connector…",
-  "@handNewConnector": {
-    "description": "Button."
-  },
   "handDrafts": "Not Finished",
   "@handDrafts": {
     "description": "Heading over skills that are still being written."
   },
-  "handOnlyThisWhale": "These switches are only for {name}.",
-  "@handOnlyThisWhale": {
-    "description": "Under the switches on the page of one whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "handForeign": "From Elsewhere",
   "@handForeign": {
     "description": "Heading over skills found in the whale’s folder that the app did not put there."
-  },
-  "handForeignDetail": "You didn’t add these here. They were already in its folder.",
-  "@handForeignDetail": {
-    "description": "Below that heading."
   },
   "handDraftRewrite": "Write It Again",
   "@handDraftRewrite": {
@@ -1064,42 +1077,13 @@
   "@handDraftReady": {
     "description": "State of a skill that is written and waits for the user to keep it."
   },
-  "handDraftReadyLong": "Written and ready for you to review",
-  "@handDraftReadyLong": {
-    "description": "The same in full."
-  },
   "handDraftNew": "New skill",
   "@handDraftNew": {
     "description": "Name of a draft that has none yet."
   },
-  "handToolCount": "{count, plural, one {# tool} other {# tools}}",
-  "@handToolCount": {
-    "description": "Under a connector.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "handToolsDirect": "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}",
-  "@handToolsDirect": {
-    "description": "Under a connector that works. count is all of its tools, direct those that never ask.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "direct": {
-        "type": "int"
-      }
-    }
-  },
   "handTrying": "Testing",
   "@handTrying": {
     "description": "State of a connector that is being tested."
-  },
-  "handNotTried": "Not working: the connection hasn’t been tested",
-  "@handNotTried": {
-    "description": "State of a connector."
   },
   "handToolsOff": "Not working: all its tools are off",
   "@handToolsOff": {
@@ -1281,22 +1265,6 @@
   "@accessNone": {
     "description": "What the menu of accessTitle says now."
   },
-  "accessChoose": "Choose…",
-  "@accessChoose": {
-    "description": "A menu that says who can use a new connector, before anything is picked."
-  },
-  "accessHolders": "Whales that have it",
-  "@accessHolders": {
-    "description": "In the page of the browser and of computer use: a row that names the whales it is on for."
-  },
-  "accessHoldersNone": "None yet",
-  "@accessHoldersNone": {
-    "description": "Next to accessHolders when it is on for no whale."
-  },
-  "accessHoldersDetail": "Turn it on or off for a whale in its inspector, under Connectors.",
-  "@accessHoldersDetail": {
-    "description": "Under the row accessHolders."
-  },
   "accessNextTalk": "Starts with the next message to {names}",
   "@accessNextTalk": {
     "description": "Under who can use something: those it was just turned on or off for. names is one whale or several.",
@@ -1449,6 +1417,22 @@
   "noticesOpenSystem": "Open System Settings",
   "@noticesOpenSystem": {
     "description": "Button."
+  },
+  "noticesOffTaskDone": "Mute Finished Threads",
+  "@noticesOffTaskDone": {
+    "description": "Button on a system notification that says a thread is done. It turns off that kind. Ones that failed still notify."
+  },
+  "noticesOffRoutineDone": "Mute Finished Automations",
+  "@noticesOffRoutineDone": {
+    "description": "Button on a system notification that says an automation is done. It turns off that kind. Ones that failed still notify."
+  },
+  "noticesIsOffTaskDone": "Finished threads won’t notify you",
+  "@noticesIsOffTaskDone": {
+    "description": "Message in the window after that button, with an Undo button next to it."
+  },
+  "noticesIsOffRoutineDone": "Finished automations won’t notify you",
+  "@noticesIsOffRoutineDone": {
+    "description": "Message in the window after that button, with an Undo button next to it."
   },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
@@ -1617,6 +1601,46 @@
       }
     }
   },
+  "skillsDraftWriting": "{name} is writing it",
+  "@skillsDraftWriting": {
+    "description": "A skill draft in the skills window that a whale is still writing.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsDraftReady": "{name} wrote it. It’s ready for you to review",
+  "@skillsDraftReady": {
+    "description": "A skill draft in the skills window that is written and waits on its card in the chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsDraftFailed": "{name} couldn’t write it",
+  "@skillsDraftFailed": {
+    "description": "A skill draft in the skills window that came to nothing. The reason follows below it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsForeignIn": "In the skills folder of {name}",
+  "@skillsForeignIn": {
+    "description": "A skill the app didn’t add, found in the skills folder of one or more whales. name is one name or a list.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsForeignDetail": "It wasn’t added here. Whales can read it, and the app leaves it alone.",
+  "@skillsForeignDetail": {
+    "description": "Under skillsForeignIn."
+  },
   "skillsWhen": "When to Use It",
   "@skillsWhen": {
     "description": "Heading and field label."
@@ -1628,21 +1652,6 @@
   "skillsHow": "Steps",
   "@skillsHow": {
     "description": "Heading over the text of the skill."
-  },
-  "skillsHowDetail": "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} other {Changed {day}. Whales call it {name}.}}",
-  "@skillsHowDetail": {
-    "description": "Under the steps of a skill. when picks the case, day is a weekday or a date. name is the short name whales use.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      },
-      "day": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "skillsUnreadable": "The text can’t be read",
   "@skillsUnreadable": {
@@ -2357,14 +2366,6 @@
   "@computerNeverMore": {
     "description": "Below that line."
   },
-  "computerExceptDetail": "A whale you turn off here leaves your apps alone and works on as before.",
-  "@computerExceptDetail": {
-    "description": "Below a list of whales, each with a switch, under More."
-  },
-  "computerOffHere": "Off for all whales",
-  "@computerOffHere": {
-    "description": "In a whale’s connectors, while computer use is off."
-  },
   "computerNotAllowed": "Not allowed in System Settings yet",
   "@computerNotAllowed": {
     "description": "In a whale’s connectors, when a permission is missing."
@@ -2438,10 +2439,6 @@
   "computerRights": "Allow in System Settings",
   "@computerRights": {
     "description": "Heading."
-  },
-  "computerWarning": "Sees your screen, clicks and types. If you allow an app, it does anything there without asking.",
-  "@computerWarning": {
-    "description": "Under the switch for computer use in a whale’s connectors: the gravest thing about turning it on."
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {
@@ -4638,10 +4635,6 @@
   "@taskStopping": {
     "description": "State of a task."
   },
-  "taskStop": "Stop Task",
-  "@taskStop": {
-    "description": "Tooltip of the stop button."
-  },
   "taskStopAgain": "Stop Again",
   "@taskStopAgain": {
     "description": "Tooltip of the stop button after stopping failed."
@@ -4670,14 +4663,6 @@
   "taskDidBefore": "Done before it stopped",
   "@taskDidBefore": {
     "description": "Heading over the steps of a stopped task."
-  },
-  "taskSeeInside": "See How It Went",
-  "@taskSeeInside": {
-    "description": "Row that opens the page of a task."
-  },
-  "taskSeeProgress": "See Progress",
-  "@taskSeeProgress": {
-    "description": "Row in the card of a background task that isn’t over. Opens what the whale has done so far. taskSeeInside is the same row once the task is over."
   },
   "taskNotResumed": "Couldn’t continue",
   "@taskNotResumed": {
@@ -4895,6 +4880,328 @@
     "description": "The one line a finished task folds into, in its card, when something it says it made did not check out.",
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "taskBehind": "Waiting behind “{title}”",
+  "@taskBehind": {
+    "description": "Status of a task that waits for another task, named, to be done with the same folder.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@taskChanged": {
+    "description": "Added to the status of a task that is done: how many files its last round changed in the folder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskInCopy": "Working in a copy, on branch {branch}",
+  "@taskInCopy": {
+    "description": "Under the name of a task on its own page, when it works in a git copy of the folder because another task was changing the folder.",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "taskHint": "Message this thread",
+  "@taskHint": {
+    "description": "Placeholder of the input at the bottom of a task's own page."
+  },
+  "putBackOpen": "Put Back…",
+  "@putBackOpen": {
+    "description": "Button on the card of a thread that ended. Opens the list of files it changed in the user's folder, to put them back as they were."
+  },
+  "putBackChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@putBackChanged": {
+    "description": "Line on the card of a thread that ended, next to Put Back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackSome": "{back} of {count} files put back",
+  "@putBackSome": {
+    "description": "Same line once some of the files were put back.",
+    "placeholders": {
+      "back": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackAll": "{count, plural, one {# file is back as it was} other {# files are back as they were}}",
+  "@putBackAll": {
+    "description": "Same line once all were put back. Also the message after putting files back, with an Undo button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackKept": "Originals kept until {day}",
+  "@putBackKept": {
+    "description": "Small text under that line.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackUndoUntil": "You can undo this until {day}",
+  "@putBackUndoUntil": {
+    "description": "Small text under that line once all were put back.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackExpired": "The originals were kept until {day} and can’t be put back now",
+  "@putBackExpired": {
+    "description": "Small text under that line once the originals were cleared away.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackUnkept": "These changes can’t be put back",
+  "@putBackUnkept": {
+    "description": "Line on the card of a thread when the originals could not be kept. The reason stands under it."
+  },
+  "putBackTitle": "Put Files Back",
+  "@putBackTitle": {
+    "description": "Title of the window that lists the files."
+  },
+  "putBackAbout": "Checked files go back to how they were before the thread began. You can undo it. What you changed while the thread was at work is listed too.",
+  "@putBackAbout": {
+    "description": "Text under that title."
+  },
+  "putBackRound": "Changes from",
+  "@putBackRound": {
+    "description": "Name of the menu to choose a round of the thread, when it changed files more than once."
+  },
+  "putBackRoundOf": "{count, plural, one {{when}, # file} other {{when}, # files}}",
+  "@putBackRoundOf": {
+    "description": "An item of that menu. when is a day and time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackReading": "Looking at what changed…",
+  "@putBackReading": {
+    "description": "While the list is made."
+  },
+  "putBackWorking": "Putting files back…",
+  "@putBackWorking": {
+    "description": "While the files are put back."
+  },
+  "putBackUndoing": "Undoing…",
+  "@putBackUndoing": {
+    "description": "While putting back is undone."
+  },
+  "putBackEvery": "{count, plural, one {All # file} other {All # files}}",
+  "@putBackEvery": {
+    "description": "Checkbox above a list of files that checks them all.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackSince": "Changed Since",
+  "@putBackSince": {
+    "description": "Heading of the files that changed again after the thread ended."
+  },
+  "putBackSinceAbout": "These changed again after the thread ended and stay as they are. Check one to replace the later changes.",
+  "@putBackSinceAbout": {
+    "description": "Text under that heading."
+  },
+  "putBackLater": "{count, plural, one {# file changed since. It isn’t checked and stays as it is.} other {# files changed since. They aren’t checked and stay as they are.}}",
+  "@putBackLater": {
+    "description": "Small text under the list, about the files that changed again after the thread ended.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackCannot": "Can’t Be Put Back",
+  "@putBackCannot": {
+    "description": "Heading of the files whose originals were not kept. Each has its reason."
+  },
+  "putBackDoChanged": "Change back",
+  "@putBackDoChanged": {
+    "description": "Right end of a file in the list: what happens to it. The thread had changed it."
+  },
+  "putBackDoMade": "Remove",
+  "@putBackDoMade": {
+    "description": "Same. The thread had made the file, so it goes away."
+  },
+  "putBackDoGone": "Bring back",
+  "@putBackDoGone": {
+    "description": "Same. The thread had deleted the file."
+  },
+  "putBackFolderOf": "{count, plural, one {Whole folder, # file} other {Whole folder, # files}}",
+  "@putBackFolderOf": {
+    "description": "Small text of a whole folder in the list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackDo": "{count, plural, =0 {Put Back} one {Put Back # File} other {Put Back # Files}}",
+  "@putBackDo": {
+    "description": "Button of the window.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackOutside": "Anything outside the folder, or already sent, can’t be put back.",
+  "@putBackOutside": {
+    "description": "Small text under the list."
+  },
+  "putBackCommits": "Commits already in git stay.",
+  "@putBackCommits": {
+    "description": "Small text under the list, when commits were made."
+  },
+  "putBackRoom": "Originals are kept until {day} and take up {size}.",
+  "@putBackRoom": {
+    "description": "Small text under the list.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackNothing": "These files are already as they were",
+  "@putBackNothing": {
+    "description": "When there is nothing in the list."
+  },
+  "putBackLeft": "{count, plural, one {# file wasn’t put back} other {# files weren’t put back}}",
+  "@putBackLeft": {
+    "description": "Title of the window after putting back, when some were left alone. They are listed with their reasons.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackUndoLeft": "{count, plural, one {# file wasn’t undone} other {# files weren’t undone}}",
+  "@putBackUndoLeft": {
+    "description": "Title of the window after undoing, when some were left alone.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackUndone": "{count, plural, one {Undone. # file is as the thread left it.} other {Undone. # files are as the thread left them.}}",
+  "@putBackUndone": {
+    "description": "Message after undoing.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "putBackNotUndone": "Couldn’t undo it",
+  "@putBackNotUndone": {
+    "description": "Title of an error."
+  },
+  "putBackNotRead": "Couldn’t look at this folder",
+  "@putBackNotRead": {
+    "description": "Title of an error."
+  },
+  "putBackWhyOtherDisk": "On another disk, so no original was kept",
+  "@putBackWhyOtherDisk": {
+    "description": "Why a file or a folder can't be put back."
+  },
+  "putBackWhyTooMuch": "Too many files, so no originals were kept",
+  "@putBackWhyTooMuch": {
+    "description": "Why a folder can't be put back."
+  },
+  "putBackWhyNoRoom": "Not enough disk space, so no originals were kept",
+  "@putBackWhyNoRoom": {
+    "description": "Why a folder can't be put back."
+  },
+  "putBackWhyUnread": "It couldn’t be read, so no original was kept",
+  "@putBackWhyUnread": {
+    "description": "Why a file or a folder can't be put back."
+  },
+  "putBackWhyCloud": "It was only in the cloud, so no original was kept",
+  "@putBackWhyCloud": {
+    "description": "Why a file or a folder can't be put back."
+  },
+  "putBackWhySince": "It changed since, so it was left alone",
+  "@putBackWhySince": {
+    "description": "Why a file was not put back or undone."
+  },
+  "putBackWhyTaken": "Something else is in its place, so it was left alone",
+  "@putBackWhyTaken": {
+    "description": "Why a file was not put back or undone."
+  },
+  "putBackWhyFailed": "The system didn’t allow it: {detail}",
+  "@putBackWhyFailed": {
+    "description": "Why a file was not put back or undone. detail is what the system said.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "putBackWhyUnknown": "Left alone for an unknown reason ({why})",
+  "@putBackWhyUnknown": {
+    "description": "Why a file was not put back, for a code without words.",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "errorPutBackAtWork": "This thread is still working. Try again when it stops.",
+  "@errorPutBackAtWork": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackGone": "The originals are gone, so nothing can be put back.",
+  "@errorPutBackGone": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackFolder": "The folder isn’t where it was. Move it back and try again.",
+  "@errorPutBackFolder": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackOpen": "Still looking at what this round changed. Try again in a moment.",
+  "@errorPutBackOpen": {
+    "description": "Error when putting files back."
+  },
+  "errorPutBackBusy": "The thread “{title}” is changing this folder. Try again when it’s done.",
+  "@errorPutBackBusy": {
+    "description": "Error when putting files back.",
+    "placeholders": {
+      "title": {
         "type": "String"
       }
     }
@@ -7349,6 +7656,22 @@
   "@errorTaskOver": {
     "description": "Any action on a task."
   },
+  "errorTaskFolderGone": "This thread’s folder is gone. Tell the whale in the chat where it went.",
+  "@errorTaskFolderGone": {
+    "description": "Shown when the user writes to a done task whose folder was moved or deleted."
+  },
+  "errorTaskCopyGone": "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
+  "@errorTaskCopyGone": {
+    "description": "Shown when the user writes to a done task whose git copy of the folder was deleted."
+  },
+  "errorTooManyTasks": "Too many threads are running. Try again when one is done.",
+  "@errorTooManyTasks": {
+    "description": "Shown when the user writes to a done task while the whale already runs as many tasks as it can."
+  },
+  "errorTaskEnding": "This thread is just finishing. Try again in a moment.",
+  "@errorTaskEnding": {
+    "description": "Shown when the user writes to a task in the moment it closes."
+  },
   "errorOverLimit": "It’s at the limit. Raise the limit, then continue.",
   "@errorOverLimit": {
     "description": "Continuing a task."
@@ -7419,7 +7742,7 @@
   },
   "errorMainWhale": "“{name}” can’t be deleted.",
   "@errorMainWhale": {
-    "description": "Deleting the whale that takes anything. name is that whale.",
+    "description": "Deleting the whale that is there from the start. name is that whale.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -7702,7 +8025,11 @@
   },
   "oneThingFirstName": "Little Whale",
   "@oneThingFirstName": {
-    "description": "The name of the whale that is there when the app is opened for the first time. It takes on anything."
+    "description": "The name of the whale that is there when the app is opened for the first time. It looks after the user."
+  },
+  "oneThingFirstGoal": "My everyday things don’t slip, and anything with no place yet finds one",
+  "@oneThingFirstGoal": {
+    "description": "The goal of the whale that is there from the start, as the user would write it: what is to stay true, and my is the user. They can change it. Under its name in an empty chat, and in the group Goal in the right column, two lines at most."
   },
   "oneThingAsk": "What’s on your mind?",
   "@oneThingAsk": {
@@ -7880,7 +8207,7 @@
   },
   "oneThingMainStays": "“{name}” can’t be archived.",
   "@oneThingMainStays": {
-    "description": "Archiving the whale that takes anything. name is that whale.",
+    "description": "Archiving the whale that is there from the start. name is that whale.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -7932,9 +8259,48 @@
   "@galleryInfoLength": {
     "description": "In the viewer's info about a video: how long it plays."
   },
-  "galleryViewPage": "View Page",
-  "@galleryViewPage": {
-    "description": "Button on the viewer's card of a web page: opens it in the app's own page viewer."
+  "filesSource": "View Source",
+  "@filesSource": {
+    "description": "Button and menu item while a web page is open: shows the HTML it is written in, read only."
+  },
+  "filesShowPage": "View Page",
+  "@filesShowPage": {
+    "description": "Button and menu item while the source of a web page shows: goes back to the page itself."
+  },
+  "filesFill": "Fill Window",
+  "@filesFill": {
+    "description": "Button and menu item while a web page is open: the page takes all of the app's window, not of the display."
+  },
+  "filesUnfill": "Restore Size",
+  "@filesUnfill": {
+    "description": "Button and menu item while a web page fills the window: the sidebar and the rest come back. Escape does it too."
+  },
+  "filesTalk": "Ask {name} about this file",
+  "@filesTalk": {
+    "description": "Placeholder of the message field under a file that is open. name is the whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAnswering": "{name} is answering",
+  "@filesAnswering": {
+    "description": "Small button beside the name of an open file, after the user asked about it there: the whale is at work on it. It leads to the chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAnswered": "{name} answered",
+  "@filesAnswered": {
+    "description": "The same small button once the whale has answered. It leads to the chat, where the answer is.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "menuOverview": "Contact Sheet",
   "@menuOverview": {

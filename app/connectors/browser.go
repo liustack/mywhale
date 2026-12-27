@@ -11,7 +11,7 @@ import (
 
 const chrome = "https://www.google.com/chrome/"
 
-// browsing 是浏览器那一页：没装 Chrome 怎么办，谁开着它，它的工具，开了会怎样。连得怎么样和它的工具，建了才有。
+// browsing 是浏览器那一页：没装 Chrome 怎么办，谁能用它，开了会怎样，它的工具收在「更多」里。连得怎么样和它的工具，建了才有。
 func (k *Sockets) browsing() {
 	// 事实和没装 Chrome 对每头鲸鱼都一样，拿头一头的看。
 	of := func() Browser {
@@ -41,14 +41,11 @@ func (k *Sockets) browsing() {
 				}
 			})
 		})
-		whales.Holders(func() []string {
-			return whales.Names(k.pod(), func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On })
-		}, func() []string { return k.in(k.browser(), Waiting)() })
-		ui.DynamicOn(k.browser, func(id int64) {
-			if id != 0 {
-				k.tools(id, true)
-			}
-		})
+		ui.DynamicOn(k.browser, func(id int64) { k.notes(id, nil) })
+		kit.Group("", "", whales.Access{
+			All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
+			Set: func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },
+		}.Row)
 		// 连上过就是要的都有了，不再说第一次要下载。
 		needs := func() string {
 			if c, ok := k.find(k.browser()); !of().Downloads || ok && c.Trial == Works {
@@ -60,15 +57,13 @@ func (k *Sockets) browsing() {
 			b := ui.Untrack(of)
 			kit.Group(locales.OnceOnHeading(), now[1], func() { facts(b) })
 		})
+		ui.DynamicOn(k.browser, func(id int64) {
+			if id != 0 { // 它的工具，试连过才有
+				usual := ui.Untrack(func() bool { return k.usual(id) })
+				kit.Unfold(ui.NewSignal(!usual), locales.CommonMore(), func() { k.tools(id, true) })
+			}
+		})
 	})
-}
-
-// Heaviest 是开了浏览器最重的后果，写在开关底下。
-func Heaviest(b Browser) string {
-	if len(b.Unasked) > 0 {
-		return unasked(b.Unasked)
-	}
-	return locales.BrowserDetailAsk()
 }
 
 // facts 是打开之前要知道的几件事，一件一句。

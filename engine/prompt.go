@@ -33,8 +33,8 @@ func PersonaText(primary bool) string {
 ` + houseRules
 }
 
-// mainRules are for the main whale, which has no one thing of its own.
-const mainRules = `You are the main whale: anything new comes to you first. Before you start on it, see where it belongs:
+// mainRules are for the main whale, which looks after the user themself.
+const mainRules = `You are the main whale: you look after the user themself, so anything new comes to you first. Before you start on it, see where it belongs:
 - What you can do in a few steps without changing files of the user, such as an answer, a look at a file or a short draft in the chat, do here and now.
 - Any change to files of the user, however small, and whatever the user hands over and only waits for, such as writing something long: give it to a long task with task_start right away, and stay free to talk. Do not do it yourself in the chat.
 - What the user will come back to and go on talking about over days or weeks: propose a whale for it with whale_propose, in this same turn. Your own chat is no place to keep it.
@@ -68,6 +68,8 @@ func YouText(w whale.Whale) string {
 		b.WriteString("The user has not said what you look after. Help with what they bring.\n")
 	case w.DutyByUser:
 		b.WriteString("What you look after, in the user's words:\n" + quoted(duty) + "\n")
+	case w.Primary:
+		b.WriteString("What you look after, as the app or you wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	default:
 		b.WriteString("What you look after, as a whale understood it and wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	}
@@ -87,17 +89,17 @@ func countsText(w whale.Whale) string {
 	if w.CountsByUser {
 		whose = "in the user's words"
 	}
-	switch w.DutyKind {
-	case whale.DutyEvidence:
-		b.WriteString("It ends once there is proof the app can check.\n")
-	case whale.DutyUserSays:
-		b.WriteString("It ends once the user says it is done.\n")
-	case whale.DutyKeep:
+	switch {
+	case w.Kept():
 		b.WriteString("It has no end: it is to stay true.\n")
+	case w.DutyKind == whale.DutyEvidence:
+		b.WriteString("It ends once there is proof the app can check.\n")
+	case w.DutyKind == whale.DutyUserSays:
+		b.WriteString("It ends once the user says it is done.\n")
 	}
 	if done := strings.TrimSpace(w.DoneWhen); done != "" {
 		what := "What shows it is done"
-		if w.DutyKind == whale.DutyKeep {
+		if w.Kept() {
 			what = "What shows it holds"
 		}
 		fmt.Fprintf(&b, "%s, %s:\n%s\n", what, whose, quoted(done))
@@ -227,6 +229,9 @@ type Note struct {
 	// Pointed are the folders and large files that come with the message by
 	// their paths.
 	Pointed []Attachment
+	// Looking are the files the user had open as they wrote the message, where
+	// they are.
+	Looking []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -313,6 +318,14 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		add("%s", b.String())
 	}
+	if len(n.Looking) > 0 {
+		var b strings.Builder
+		b.WriteString("The user is looking at this as they write the message below, which is about it unless it says otherwise. It is no copy, so read it where it is, and make what they ask for in that same file:")
+		for _, a := range n.Looking {
+			fmt.Fprintf(&b, "\n- file: %s", pathText(a.Path))
+		}
+		add("%s", b.String())
+	}
 	if n.Correction {
 		add("The user rewrote their last message. The one below takes its place: drop what you were doing for the old one where they differ.")
 	}
@@ -389,7 +402,7 @@ type TaskBrief struct {
 func TaskText(b TaskBrief, loc *time.Location) string {
 	var s strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
-	p("%s\nYou are working on long task #%d, %q, on your own, beside the chat with the user. The user does not see this conversation unless they open the task, and nobody answers here.\n", noteOpen, b.ID, oneLine(b.Title))
+	p("%s\nYou are working on long task #%d, %q, on your own, beside the chat with the user. The user does not see this conversation unless they open the task. They may write to you there. Nobody else answers here.\n", noteOpen, b.ID, oneLine(b.Title))
 	if b.Run != "" {
 		p("%s\n", b.Run)
 	}
@@ -400,7 +413,7 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
 	}
 	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
-	if b.FollowUp != "" {
+	if b.FollowUp != "" || b.FollowWords != "" {
 		p("\nThat was done, and then the task was woken for more of the same job.\n")
 		followUp(p, b, "then")
 	}
@@ -441,7 +454,21 @@ func followUp(p func(string, ...any), b TaskBrief, when string) {
 	if b.FollowWords != "" {
 		p("What the user said %s, word for word:\n%s\n", when, quoted(b.FollowWords))
 	}
-	p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
+	if b.FollowUp != "" {
+		p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
+	}
+}
+
+// TaskUserText is what the user wrote to a task on its page. pointed are
+// files they gave that are not sent along, by where they are.
+func TaskUserText(text string, pointed []Attachment) string {
+	var s strings.Builder
+	fmt.Fprintf(&s, "%s\nThe user opened this task and wrote to you, word for word:\n%s\n", noteOpen, quoted(text))
+	for _, a := range pointed {
+		fmt.Fprintf(&s, "They gave %s, which you can read there.\n", a.Path)
+	}
+	fmt.Fprintf(&s, "Take it into the job and go on. Your answer shows on the task's page.\n%s\n", noteClose)
+	return s.String()
 }
 
 // WakeText is for a task that is done and goes on in the same session, for more
@@ -700,6 +727,25 @@ func ChangedText(paths []string, complete, atRest bool) string {
 		fmt.Fprintf(&b, "\n- and %d more", more)
 	}
 	return b.String() + "\n" + noteClose + "\n\n"
+}
+
+// PutBackText tells the whale that the user put files back that its long task had
+// changed. What the task reported of them does not hold any more. paths are files,
+// and folders with files of them.
+func PutBackText(id int64, title string, paths []string, files int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- The user put back what your long task #%d, %q, had changed in the folder: %d files are as they were before it. What it reported of them no longer holds. Do not change them again unless the user asks. Put back:", id, oneLine(title), files)
+	for _, path := range paths[:min(len(paths), maxChanged)] {
+		b.WriteString("\n  - " + pathText(path))
+	}
+	if more := len(paths) - maxChanged; more > 0 {
+		fmt.Fprintf(&b, "\n  - and %d more", more)
+	}
+	return b.String()
+}
+
+func putBackUndoneText(id int64, title string, files int) string {
+	return fmt.Sprintf("- The user undid that: %d files are again as your long task #%d, %q, had left them.", files, id, oneLine(title))
 }
 
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.

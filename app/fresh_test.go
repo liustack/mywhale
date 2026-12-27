@@ -124,7 +124,7 @@ func TestTheExamplesFillTheField(t *testing.T) {
 	d := open(t, setup{})
 	n := len(d.pod())
 	d.press(ui.Cmd, ui.KeyN)
-	for _, say := range whales.Starters("") {
+	for _, say := range whales.Starters() {
 		d.tap(t, say)
 		if got := d.win.Now().Fresh; got != say || d.holds() != hint {
 			t.Errorf("输入框里是 %q，焦点在 %q", got, d.holds())
@@ -222,7 +222,7 @@ func TestFirstLaunchLandsInTheChat(t *testing.T) {
 		if got := d.title(t); !strings.HasPrefix(got, "小鲸") {
 			t.Fatalf("应当在小鲸的对话里，在 %q", got)
 		}
-		if d.HasText("什么事都行") || !d.HasText(whales.Starters("")[0]) {
+		if !d.HasText(locales.OneThingFirstGoal()) || !d.HasText(whales.Starters()[0]) {
 			t.Errorf("小鲸的空对话里是 %q", d.Texts())
 		}
 		d.Type("你好")
@@ -267,7 +267,7 @@ func TestTheBlankPageByKeyboard(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd, ui.KeyN)
 	d.UseScreenReader()
-	said := whales.Starters("")
+	said := whales.Starters()
 	for range 40 {
 		d.press(ui.Shift, ui.KeyTab)
 		if slices.Contains(said, d.holds()) {
@@ -308,7 +308,7 @@ func TestAgreeingToANewWhaleTakesYouThere(t *testing.T) {
 			if got := d.world.Services().Conversations.Draft(made); got != said || !d.HasText(said) {
 				t.Errorf("输入框里是 %q", got)
 			}
-			if d.HasText(whales.Starters("")[0]) {
+			if d.HasText(whales.Starters()[0]) {
 				t.Error("已经有话要说了，还给示例")
 			}
 			d.press(0, ui.KeyEnter)

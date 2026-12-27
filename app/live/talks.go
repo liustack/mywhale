@@ -104,20 +104,38 @@ func (t talks) Send(whaleID int64, d chat.Draft) error {
 
 // send 把一句话交给引擎。
 func (l *Live) send(whaleID int64, d chat.Draft, give func(engine.Outgoing) error) error {
+	return l.sendIn(whaleID, whaleID, d, give)
+}
+
+// sendIn 同 send，slot 是这句话的号记在谁名下：一头鲸鱼的对话，或者一个任务的经过。
+func (l *Live) sendIn(slot, whaleID int64, d chat.Draft, give func(engine.Outgoing) error) error {
 	done, err := l.work.begin()
 	if err != nil {
 		return err
 	}
 	defer done()
-	o := engine.Outgoing{Key: l.keys.of(whaleID, d), Text: d.Text}
+	o := engine.Outgoing{Key: l.keys.of(slot, d), Text: d.Text}
 	if o.Attachments, err = l.keep(whaleID, d.Attachments); err != nil {
 		return plain(err)
 	}
 	if err := give(o); err != nil {
 		return plain(err)
 	}
-	l.keys.gone(whaleID)
+	l.keys.gone(slot)
 	return nil
+}
+
+// TellInside 的话记在任务自己的号下，负数，和鲸鱼的分开。
+func (t talks) TellInside(taskID int64, d chat.Draft) error {
+	k, ok := board{t.l}.Task(taskID)
+	if !ok {
+		return &saying{locales.ErrorTaskGone}
+	}
+	defer t.l.now(dirt{tasks: map[int64]bool{taskID: true}})
+	return t.l.sendIn(-taskID, k.Whale, d, func(o engine.Outgoing) error {
+		_, err := t.l.eng.TellTask(t.l.ctx, taskID, o)
+		return err
+	})
 }
 
 // Begin 出错时，那份还在写它的人手上，再按一次发送是同一个号，不会变成两头。
@@ -180,16 +198,18 @@ func (t talks) Stop(whaleID int64) error {
 	return t.l.using(func() error { return t.l.eng.Stop(t.l.ctx, whaleID) })
 }
 
-func (t talks) Search(query string, n int) []chat.Hit {
+func (t talks) Search(q chat.Quest, n int) []chat.Hit {
 	l := t.l
-	if strings.TrimSpace(query) == "" || n <= 0 {
+	if strings.TrimSpace(q.Text) == "" || n <= 0 {
 		return nil
 	}
 	fail := func(err error) []chat.Hit {
 		l.faults.tell(plain(reading(locales.ReadSearch, err)))
 		return nil
 	}
-	found, err := l.eng.Search(l.ctx, engine.SearchQuery{Text: query, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n})
+	found, err := l.eng.Search(l.ctx, engine.SearchQuery{
+		Text: q.Text, WhaleID: q.Whale, Since: q.Since, Until: q.Until, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n,
+	})
 	if err != nil {
 		return fail(err)
 	}
@@ -269,7 +289,7 @@ func (t *talk) attachments(m engine.Message) []chat.Attachment {
 }
 
 // keep 把附件收进这头鲸鱼的文件夹。你之后挪走、改掉原来那份，对话里的还是你给它的那份。
-// 文件夹不收，只记在哪。
+// 文件夹和正看着的那个文件不收，只记在哪。
 func (l *Live) keep(whaleID int64, as []chat.Attachment) ([]engine.Attachment, error) {
 	if len(as) == 0 {
 		return nil, nil
@@ -280,7 +300,7 @@ func (l *Live) keep(whaleID int64, as []chat.Attachment) ([]engine.Attachment, e
 		l.mu.Unlock()
 		return nil, whale.ErrWhaleNotFound
 	}
-	inbox := filepath.Join(l.all[i].Dir, "inbox")
+	inbox := filepath.Join(l.all[i].Dir, engine.InboxDir)
 	l.mu.Unlock()
 	if err := os.MkdirAll(inbox, 0o700); err != nil {
 		return nil, err
@@ -295,13 +315,16 @@ func keepIn(inbox string, as []chat.Attachment) ([]engine.Attachment, error) {
 			out[i] = engine.Attachment{Name: a.Name, Path: a.Path, MIME: engine.FolderMIME}
 			continue
 		}
-		path, err := place(inbox, a)
-		if err != nil {
-			return nil, told{func() string { return locales.ErrorAttach(a.Name, err.Error()) }, err}
+		path := a.Path
+		if !a.InPlace {
+			var err error
+			if path, err = place(inbox, a); err != nil {
+				return nil, told{func() string { return locales.ErrorAttach(a.Name, err.Error()) }, err}
+			}
 		}
 		info, err := os.Stat(path)
 		if err != nil {
-			return nil, err
+			return nil, told{func() string { return locales.ErrorAttach(a.Name, err.Error()) }, err}
 		}
 		kind := mime.TypeByExtension(filepath.Ext(path))
 		if chat.FileIcon(path) == "photo" && info.Size() < sniffed {

@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/live"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
@@ -126,7 +127,7 @@ func (h *house) build(up db.Upgrade) error {
 	if hand != nil { // 一个 nil 的 *computer.Helper 放进去就不是没有了
 		conf.Operator = hand
 	}
-	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
+	conf.FirstWhale, conf.FirstGoal = locales.OneThingFirstName(), locales.OneThingFirstGoal() // 头一次打开就有一头，名字和目标都有了
 	if h.pages != nil {
 		v, err := h.pages(h.ctx, h.log)
 		if err != nil {
@@ -161,7 +162,8 @@ func (h *house) build(up db.Upgrade) error {
 		return err
 	}
 	if tell != nil {
-		go tell.run(h.ctx, h.live.Banner, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
+		label := func(k engine.NotificationKind) string { return notices.Off[notices.Kind(k)]() }
+		go tell.run(h.ctx, h.live.Banner, label, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
 	}
 	return nil
 }

@@ -34,7 +34,7 @@ func (w *Window) inspector() {
 			return s.Padding(head(), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.goal(id)
-			tasks.Panel(ts, w.sv.Now, func(id int64) { w.show(w.whale.Peek(), w.thread().EntryOf(id)) })
+			tasks.Panel(ts, w.sv.Now, w.openWork)
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			w.shelf(id).Panel(fs, func() { w.into(filesLeaf, 0) })
 			w.knows(id, ms.Get, able, tools)
@@ -51,31 +51,29 @@ func (w *Window) shelf(whale int64) artifacts.List {
 	return artifacts.List{Shelf: w.sv.Artifacts, Peek: w.Peek, Now: w.sv.Now, Icon: chat.FileIcon, Visit: func(entry int64) { w.show(whale, entry) }}
 }
 
-// goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。什么都接的那头没有这一组。
+// goal 是它的目标，一段话，点一下就能改。没写的留一行让你写。
 // 有人说过怎么才算，底下收着「怎么才算」，点开是几行灰字。
 func (w *Window) goal(id int64) {
-	ui.Show(func() bool { return w.Roster.Find(id).Aims() }, func() {
-		duty := func() string { return w.Roster.Find(id).Duty }
-		counts := func() []string { return w.Roster.Find(id).Counts(w.sv.Now()) }
-		kit.Block(locales.InspectorDuty(), "", func() {
-			edit := func() { w.editing.EditDuty(w.Roster.Peek(id)) }
-			ui.Show(func() bool { return duty() == "" }, func() {
-				kit.AddLine(locales.InspectorJobEmpty(), theme.Row, theme.MD, edit)
-			}, func() {
-				kit.Line("", theme.Row, edit, func() {
-					kit.Renamed(ui.Text(duty).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0)))
-				}).Label(func() string { return locales.InspectorJob(duty()) }).Tooltip(locales.InspectorJobEdit)
-			})
-			ui.DynamicOn(func() string { return strings.Join(counts(), "\n") }, func(joined string) {
-				if joined != "" {
-					lines := strings.Split(joined, "\n")
-					kit.Tuck(w.counts, locales.GoalCounts(), func() {
-						for _, l := range lines {
-							ui.Text(l).Style(theme.Note, theme.Passage, s.TextColor(theme.Secondary))
-						}
-					})
-				}
-			})
+	duty := func() string { return w.Roster.Find(id).Duty }
+	counts := func() []string { return w.Roster.Find(id).Counts(w.sv.Now()) }
+	kit.Block(locales.InspectorDuty(), "", func() {
+		edit := func() { w.editing.EditDuty(w.Roster.Peek(id)) }
+		ui.Show(func() bool { return duty() == "" }, func() {
+			kit.AddLine(locales.InspectorJobEmpty(), theme.Row, theme.MD, edit)
+		}, func() {
+			kit.Line("", theme.Row, edit, func() {
+				kit.Renamed(ui.Text(duty).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0)))
+			}).Label(func() string { return locales.InspectorJob(duty()) }).Tooltip(locales.InspectorJobEdit)
+		})
+		ui.DynamicOn(func() string { return strings.Join(counts(), "\n") }, func(joined string) {
+			if joined != "" {
+				lines := strings.Split(joined, "\n")
+				kit.Tuck(w.counts, locales.GoalCounts(), func() {
+					for _, l := range lines {
+						ui.Text(l).Style(theme.Note, theme.Passage, s.TextColor(theme.Secondary))
+					}
+				})
+			}
 		})
 	})
 }

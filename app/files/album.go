@@ -248,7 +248,7 @@ func (p *Spot) Frame(w, h float32) *Frame {
 // never stretched. A narrow place makes the room smaller in both directions.
 func (f *Frame) Paint(look ...st.Attr) ui.Element {
 	box := ui.Box().AccessHidden(true).Style(st.Width(f.W), st.MaxWidth(st.Fill), st.AspectRatio(f.W/f.H), st.Position(st.Relative), st.Overflow(st.Clip),
-		st.Background(theme.Group), st.BorderWidth(theme.Hairline), st.BorderColor(theme.Separator)).Style(look...)
+		st.Background(theme.Group), st.BorderWidth(theme.Hairline), st.BorderColor(theme.PaperEdge)).Style(look...)
 	at := float32(0)
 	if s := f.seen.Peek(); s.shot != nil && s.atOnce {
 		at = 1

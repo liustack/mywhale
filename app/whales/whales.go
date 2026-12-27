@@ -56,9 +56,6 @@ func pick(all []Whale, archived bool) []Whale {
 	return slices.DeleteFunc(slices.Clone(all), func(k Whale) bool { return k.Archived != archived })
 }
 
-// Aims 报告它有没有目标这一栏。主鲸鱼什么都接，没有。以前给它写过的还看得到，清空了就没了。
-func (k Whale) Aims() bool { return !k.Main || k.Duty != "" }
-
 // Pod 是鲸群。Whales 按该显示的顺序给，置顶的在前，归档了的在最后。
 type Pod interface {
 	Whales() []Whale

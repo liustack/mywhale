@@ -92,6 +92,10 @@ func TestAWhaleIsRenamedWhenTheUserAsksInTheChat(t *testing.T) {
 		if !refused || whaleNow(w, id).Name != "阿蓝" {
 			t.Errorf("with words from long ago: refused %v, %q", refused, answer)
 		}
+		say("你就管发票", args{"duty": "管发票", "kind": "keep", "quote": "你就管发票"})
+		if got := whaleNow(w, id); !refused || !strings.Contains(answer, "Leave out kind") || got.Duty != "" {
+			t.Errorf("with a kind: refused %v, %q, it is %+v", refused, answer, got)
+		}
 		say("你就管发票", args{"duty": "管发票", "quote": "你就管发票"})
 		if got := whaleNow(w, id); refused || got.Name != "阿蓝" || got.Duty != "管发票" || got.DutyByUser {
 			t.Errorf("another duty: refused %v, %q, it is %+v", refused, answer, got)

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,16 +48,24 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	middle(theme.BarHeight + theme.MD + theme.SectionRow/2)
 }
 
-// 小鲸什么都接，没有目标这一组，编辑它的小窗口里也没有。刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
+// 小鲸和别的一样有目标，一直守着，所以没有「怎么才算」，编辑它的小窗口里也没有「更多」。
+// 刚建的一头还没写，留一行让你写，空的后台任务和产物整组不出现。
 func TestAWhaleHasAGoal(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Main)
-	if got := d.groups(); len(got) == 0 || got[0] != "任务" {
+	duty := d.world.Services().Whales.Whales()[0].Duty
+	if got := d.groups(); len(got) == 0 || got[0] != "目标" || !d.HasText(duty) || d.HasText("怎么才算") {
 		t.Errorf("小鲸的右栏是 %q", got)
 	}
-	d.command(t, "rename")
+	d.tap(t, "目标："+duty)
+	if !d.HasText("编辑「小鲸」") || d.holds() != "目标" || d.HasText("更多") {
+		t.Errorf("编辑小鲸的窗口里是 %q，焦点在 %q", d.Texts(), d.holds())
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type("家里的事")
+	d.press(0, ui.KeyEnter)
 	d.Advance(time.Second)
-	if !d.HasText("编辑「小鲸」") || slices.Contains(d.Texts(), "目标") {
-		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
+	if got := d.world.Services().Whales.Whales()[0].Duty; got != "家里的事" || !d.HasText("家里的事") {
+		t.Errorf("改了以后它的目标是 %q", got)
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
 	if got := d.groups(); !slices.Equal(got, []string{"目标", "自动化", "记忆与其他"}) {
@@ -139,7 +148,8 @@ func TestNoRoutinesStillOffersOne(t *testing.T) {
 	}
 }
 
-// 右栏里收成一行的技能和连接器，出了事当场看得见，点开的一页能关也能开，点一项去设置里的那一项。
+// 右栏的技能、连接器各一行，出了事写一句。点一下直接打开它们的窗口，停在出事的那一个上，
+// 右栏不推进来一页，也没有开关。
 func TestWhatAWhaleHasInHand(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1100, w: theme.WindowWidth})
 	for _, want := range []string{"「发布前检查」没生效", "「待办清单」少 1 个工具"} {
@@ -147,211 +157,63 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 			t.Errorf("右栏里没有「%s」", want)
 		}
 	}
-	var item int64
-	d.win.Connectors = func(at connectors.At) { item = at.ID }
-	d.win.Skills = func(at skills.At) { item = at.ID }
-	sv := d.world.Services()
-	skill := func(id int64) skills.State {
-		all := sv.Skills.OfWhale(fake.Builds).Uses
-		return all[slices.IndexFunc(all, func(u skills.Use) bool { return u.Skill == id })].State
-	}
-	tool := func(id int64) connectors.State {
-		all := sv.Connectors.OfWhale(fake.Builds)
-		return all[slices.IndexFunc(all, func(u connectors.Use) bool { return u.Connector == id })].State
-	}
-	flip := func(name string) {
-		t.Helper()
-		for _, a := range d.AccessAll() {
-			if a.Role == ui.RoleSwitch && a.Name == name {
-				d.ClickAt(center(a.Bounds))
-				d.Advance(time.Second)
-				return
-			}
-		}
-		t.Fatalf("没有「%s」的开关", name)
-	}
-
+	var skill skills.At
+	var plug connectors.At
+	d.win.Skills = func(at skills.At) { skill = at }
+	d.win.Connectors = func(at connectors.At) { plug = at }
 	d.tap(t, "技能")
-	if !d.HasText("没生效：没装上") {
-		t.Error("没说为什么没生效")
-	}
-	flip("发布前检查")
-	flip("对账")
-	if skill(1002) != skills.Off || skill(1003) == skills.Off {
-		t.Errorf("关了发布前检查是 %v，开了对账是 %v", skill(1002), skill(1003))
-	}
-	d.tap(t, "周报")
-	if item != 1001 {
-		t.Errorf("点周报去了技能窗口的第 %d 个", item)
-	}
-	d.tap(t, "返回")
-
 	d.tap(t, "连接器")
-	flip("待办清单")
-	flip("浏览器")
-	if tool(1102) != connectors.Off || !sv.Connectors.Browser(fake.Builds).On {
-		t.Errorf("关了待办清单是 %v，浏览器开没开 %v", tool(1102), sv.Connectors.Browser(fake.Builds).On)
+	if skill != (skills.At{ID: 1002}) || plug != (connectors.At{ID: 1102}) {
+		t.Errorf("技能那一行打开 %+v，连接器那一行打开 %+v", skill, plug)
 	}
-	d.tap(t, "待办清单")
-	if item != 1102 {
-		t.Errorf("点待办清单去了连接器窗口的第 %d 个", item)
+	if _, ok := d.starts("返回"); ok || slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleSwitch }) {
+		t.Errorf("右栏推进来了一页：%q", d.Texts())
 	}
 }
 
-// switchOf 是叫这个名字的开关。
-func (d *desk) switchOf(t *testing.T, name string) ui.AccessInfo {
-	t.Helper()
-	for _, a := range d.AccessAll() {
-		if a.Role == ui.RoleSwitch && a.Name == name {
-			return a
-		}
-	}
-	t.Fatalf("没有「%s」的开关，窗口里是 %q", name, d.Texts())
-	return ui.AccessInfo{}
-}
-
-func (d *desk) flip(t *testing.T, name string) {
-	t.Helper()
-	d.ClickAt(center(d.switchOf(t, name).Bounds))
-	d.Advance(50 * time.Millisecond)
-}
-
-// 浏览器和操作电脑固定在连接器那一页的最上面，没建过也在，后果写在开关底下，关着的时候就看得见。
-func TestTheBuiltInTwoAreAlwaysInHand(t *testing.T) {
-	const ask, sees = "点什么、填什么，每次先问你", "看得到你的屏幕，能点、能打字。答应一个应用，它在里面做什么都不再问"
-	w := fake.New(func() time.Time { return noon }, 0)
-	w.Bare()
-	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
-	d.tap(t, "连接器")
-	for _, want := range []string{"自带的", "接进来的", ask, sees, "新建连接器…", "开关只管「1.4 发版」这一头。"} {
-		if !d.HasText(want) {
-			t.Errorf("连接器那一页没写「%s」：%q", want, d.Texts())
-		}
-	}
-	sv := w.Services()
-	d.flip(t, "浏览器")
-	if !sv.Connectors.Browser(fake.Release).On || sv.Connectors.Browser(fake.Main).On {
-		t.Errorf("拨开以后，浏览器是 %+v，别的鲸鱼是 %+v", sv.Connectors.Browser(fake.Release), sv.Connectors.Browser(fake.Main))
-	}
-	d.tidy(t)
-}
-
-// 操作电脑在它那一页给所有鲸鱼打开，右栏里只能单独关掉这一头。没打开时点那一行就去那一页。
-func TestComputerInHandLeavesOneWhaleOut(t *testing.T) {
+// 操作电脑给所有鲸鱼开着，系统却还没允许，右栏那一行说出来，点一下去那一页。单独关掉的那头不说。
+func TestComputerNotAllowedShowsInHand(t *testing.T) {
+	const said = "「操作电脑」系统设置里还没允许"
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
 	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
 	went := int64(0)
 	d.win.Connectors = func(at connectors.At) { went = at.ID }
-	d.tap(t, "连接器")
-	if _, ok := d.AccessByRole(ui.RoleSwitch, "操作电脑"); ok || !d.HasText("还没打开，所有鲸鱼都用不了") {
-		t.Errorf("还没打开，却有开关，或者没说没打开：%q", d.Texts())
+	if d.HasText(said) {
+		t.Error("还没打开，就说没允许")
 	}
-	if d.tap(t, "操作电脑"); went != connectors.ComputerID {
+	w.Operate(func(u *computer.Use) { u.On = true })
+	d.Advance(time.Second)
+	if !d.HasText(said) {
+		t.Errorf("没说系统还没允许：%q", d.Texts())
+	}
+	if d.tap(t, "连接器"); went != connectors.ComputerID {
 		t.Errorf("点了去的是 %d", went)
 	}
-	sv := w.Services()
-	if err := sv.Computer.Set(true); err != nil {
-		t.Fatal(err)
-	}
+	w.Operate(func(u *computer.Use) { u.Except = []int64{fake.Release} })
 	d.Advance(time.Second)
-	if !d.HasText("下次说话时生效") {
-		t.Errorf("没写什么时候生效：%q", d.Texts())
-	}
-	d.step(60)
-	d.Advance(time.Second)
-	if d.HasText("下次说话时生效") || !d.HasText("系统设置里还没允许") {
-		t.Errorf("换上了，缺的授权没说：%q", d.Texts())
-	}
-	d.flip(t, "操作电脑")
-	d.step(60)
-	d.Advance(time.Second)
-	if u := sv.Computer.Computer(); u.Has(fake.Release) || !u.Has(fake.Main) || d.HasText("系统设置里还没允许") {
-		t.Errorf("关掉这一头以后 %+v，写着 %q", u, d.Texts())
+	if d.HasText(said) {
+		t.Error("这一头单独关掉了，还说没允许")
 	}
 	d.tidy(t)
 }
 
-// 有工具改成直接用了，浏览器底下那句跟着改口。普通的连接器也写着有几个直接用。
-func TestHandSaysWhatWontAsk(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, still: true})
-	d.tap(t, "连接器")
-	if !d.HasText("没连上") && !d.HasText("连不上") {
-		t.Errorf("待办清单在它这里掉了线，没说：%q", d.Texts())
-	}
-	rack := d.world.Services().Connectors
-	if err := rack.SetTool(1101, "browser_navigate", connectors.ToolDirect); err != nil {
-		t.Fatal(err)
-	}
-	d.Advance(time.Second)
-	if !d.HasText("「打开网页」不会先问你") {
-		t.Errorf("浏览器底下还是老话：%q", d.Texts())
-	}
-	d = open(t, setup{saved: app.Saved{Whale: fake.Main}, h: 1100, w: theme.WindowWidth, still: true})
-	d.tap(t, "连接器")
-	if !d.HasText("3 个工具，1 个直接用") {
-		t.Errorf("待办清单没说有几个直接用：%q", d.Texts())
-	}
-}
-
-// 系统太旧，或者动手的那个小程序不在，操作电脑没有开关，底下写着为什么。
-func TestComputerThatCannotBeOpened(t *testing.T) {
-	for want, change := range map[string]func(*fake.World){
-		"要 macOS 14 或更新的。": (*fake.World).AgeSystem,
-		"暂时用不了":            func(w *fake.World) { w.Operate(func(u *computer.Use) { u.Usable = false }) },
-	} {
-		w := fake.New(func() time.Time { return noon }, 0)
-		change(w)
-		d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
-		d.tap(t, "连接器")
-		if _, ok := d.AccessByRole(ui.RoleSwitch, "操作电脑"); ok || !d.HasText(want) {
-			t.Errorf("还拨得动，或者没说「%s」：%q", want, d.Texts())
-		}
-	}
-}
-
-// 写着的、没写成的草稿都在技能那一页，右栏那一行也说。
+// 写着的、没写成的草稿，右栏那一行也说，点一下打开技能窗口里的那一份。
 func TestDraftsShowUpWithTheSkills(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}, h: 1100, w: theme.WindowWidth, still: true})
 	if !d.HasText("「怎么归类错句」没写成") {
 		t.Errorf("右栏没说草稿没写成：%q", d.Texts())
 	}
+	var at skills.At
+	d.win.Skills = func(to skills.At) { at = to }
 	d.tap(t, "技能")
-	d.tap(t, "怎么归类错句")
-	if err := d.ChooseMenuItem("不要了"); err != nil {
-		t.Fatal(err)
-	}
-	d.Advance(time.Second)
-	if d.HasText("怎么归类错句") {
-		t.Error("不要了还在")
+	if at != (skills.At{Draft: 1052}) {
+		t.Errorf("打开的是 %+v", at)
 	}
 }
 
-// 拨开关，开关自己不动，底下那句话长了短了都一样。
-func TestSwitchOfAHandStaysPut(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1100, w: theme.WindowWidth})
-	d.tap(t, "技能")
-	find := func() ui.Rect {
-		for _, a := range d.AccessAll() {
-			if a.Role == ui.RoleSwitch && a.Name == "发布前检查" {
-				return a.Bounds
-			}
-		}
-		t.Fatal("开关不见了")
-		return ui.Rect{}
-	}
-	was := find()
-	d.ClickAt(center(was))
-	for i := range 60 {
-		d.step(1)
-		if now := find(); !near(center(now), center(was)) {
-			t.Fatalf("第 %d 帧它从 %v 挪到了 %v", i, was, now)
-		}
-	}
-}
-
-// 应用里一个都没有的时候，说清它是什么，给去设置新建的入口。
-func TestEmptyHandLeadsToSettings(t *testing.T) {
+// 应用里一个技能都没有的时候，点技能那一行照样打开窗口，新建在窗口里。
+func TestEmptyHandOpensTheWindow(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}, h: 1100, w: theme.WindowWidth})
 	lib := d.world.Services().Skills
 	for _, k := range lib.Skills() {
@@ -359,13 +221,12 @@ func TestEmptyHandLeadsToSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var at skills.At
-	d.win.Skills = func(to skills.At) { at = to }
+	opened := false
+	d.win.Skills = func(to skills.At) { opened = to == skills.At{} }
 	d.Advance(time.Second)
 	d.tap(t, "技能")
-	d.tap(t, "新建技能…")
-	if !at.New {
-		t.Error("没弹出新建技能")
+	if !opened {
+		t.Error("没打开技能窗口")
 	}
 }
 
@@ -400,7 +261,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 				return
 			}
 			for _, a := range d.AccessAll() {
-				if a.Role == ui.RoleButton && a.Name == "把 README 译成英文，做完了，已核对" && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
+				if a.Role == ui.RoleButton && strings.HasPrefix(a.Name, "把 README 译成英文，MyWhale，做完了，已核对") && a.Bounds.X < 900 && a.Bounds.Y > theme.BarHeight && a.Bounds.Y < 700 {
 					d.ClickAt(center(a.Bounds))
 					d.Advance(time.Second)
 				}
@@ -424,9 +285,9 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	}
 
 	d = open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
-	d.tap(t, "核对 12 月的账，没做成")
+	d.tap(t, "核对 12 月的账，对账，没做成") // 推进来它自己的那一页，再给它一份就是跟它说
 	d.tap(t, "给它一份新的…")
-	if d.holds() != "跟每月对账说" || !d.HasText("照这一份再做") && d.world.Services().Conversations.Draft(fake.Accounts) == "" {
+	if d.holds() != "跟这条支线说" || !d.HasText("照这一份再做") {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 }

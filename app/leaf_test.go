@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
-	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/fake"
 )
 
@@ -16,7 +15,7 @@ func TestTourLeaves(t *testing.T) {
 	tour(t, func(tag string, at func(whale int64, w float32) *desk) {
 		d := at(fake.Tokyo, 0)
 		d.shoot(t, "task-talk-0-card"+tag)
-		d.ClickAt(d.named(ui.RoleButton, "看它做到哪了")[0])
+		d.tap(t, survey+"，在做")
 		d.Advance(time.Second)
 		d.shoot(t, "task-talk-1-open"+tag)
 		d = at(fake.Practice, 0)
@@ -89,16 +88,6 @@ func TestTourLeaves(t *testing.T) {
 		d.step(80)
 		d.Advance(time.Second)
 		d.shoot(t, "skill-improve"+tag)
-
-		d = at(fake.Release, 0)
-		d.tap(t, "技能")
-		d.shoot(t, "hand-skills"+tag)
-		d = at(fake.Release, 0)
-		d.tap(t, "连接器")
-		d.shoot(t, "hand-connectors"+tag)
-		d.world.Operate(func(u *computer.Use) { u.On = true })
-		d.Advance(time.Second)
-		d.shoot(t, "hand-computer"+tag)
 	})
 }
 

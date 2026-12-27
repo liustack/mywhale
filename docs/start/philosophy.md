@@ -5,7 +5,7 @@ audience: user
 order: 2
 read_when:
   - Starting with MyWhale and wondering why it works the way it does
-  - Deciding whether something is a new goal, a task or just a question
+  - Deciding whether something is a new goal, a thread or just a question
   - Looking for new chat, group chat, roles or progress bars, and wondering why MyWhale has none
   - Writing about MyWhale, naming a feature or adding a new idea to it
 ---
@@ -20,7 +20,9 @@ When two ideas pull against each other, MyWhale decides in this order: never get
 
 ## One whale for each goal {#one-whale-for-each-goal}
 
-Each goal gets its own whale: one for shipping 1.4, one for the Tokyo trip, one for the monthly books. A whale has one chat that never ends, its own memory, and one goal. It knows only its own thing: the whale doing your books knows nothing about Tokyo. The first whale, Little Whale, has no goal and takes anything. When you're not sure where something goes, tell it.
+Each goal gets its own whale: one for shipping 1.4, one for the Tokyo trip, one for the monthly books. A whale has one chat that never ends, its own memory, and one goal. It knows only its own thing: the whale doing your books knows nothing about Tokyo. The first whale, Little Whale, looks after you: your everyday things, and whatever has no place yet. When you're not sure where something goes, tell it.
+
+A whale's chat is the main line: you and the whale set the direction there and check the results. For a piece of work, the whale starts a thread, a side line with one job. You can open a thread, talk to it, and wake it up later for more. You keep your mind on goals, and the whale does its work in threads.
 
 **Why.** One model can already write, count, translate and code, so there is no point splitting whales by skill. What a model runs short of is context: mix ten unrelated things into one chat and it starts to confuse and drop them. A goal draws a clean line around one context. Writing the release notes, fixing the code and answering feedback for 1.4 all belong to the same whale, because they share the same story.
 
@@ -51,7 +53,7 @@ There are three kinds of goals:
 | Has an end, and you decide | Settle the Tokyo plan | Done when you say so |
 | Has no end | Books balance every month | Never done, only kept or not |
 
-When a whale says something is done, it has to show proof that MyWhale checked, or you have to agree. A task that says it finished shows what it made. A memory points back to the sentence it came from.
+When a whale says something is done, it has to show proof that MyWhale checked, or you have to agree. A thread that says it finished shows what it made. A memory points back to the sentence it came from.
 
 **Why.** An agent that grades its own work is easy to build and hard to trust. One "done" that wasn't true, and you're back to checking everything yourself.
 
@@ -62,7 +64,7 @@ You get:
 
 ## It works while you're away, and stays quiet {#quiet}
 
-A whale moves without you. Automations run when they're due or when a new file lands in a folder. Tasks run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Pending.
+A whale moves without you. Automations run when they're due or when a new file lands in a folder. Threads run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Pending.
 
 **Why.** If it pings you to show it's busy, you're managing it again.
 
@@ -116,28 +118,30 @@ You get:
 
 | The thing | Where | Example |
 | --- | --- | --- |
-| A few steps | Done right in the chat | Rewrite a paragraph, look up a number |
-| You hand it off and wait for the result | A task | Turn 30 invoices into one table |
+| Can be answered on the spot | Right in the chat | Ask a question, look up a number, draft a few lines |
+| You hand it off and wait for the result | A thread | Turn 30 invoices into one table |
 | You'll come back and keep talking about it | A new goal | The Tokyo trip |
 | Do it at a time, or when a folder gets a new file | An automation | Write the daily report at 17:00 every workday |
 
-The line between a task and a new goal is one question: will you come back and keep talking about it? Size and time don't matter. A three-hour job where you only want the result is still a task.
+Any change to files in your folders gets a thread, however small, so you can see what changed.
+
+The line between a thread and a new goal is one question: will you come back and keep talking about it? Size and time don't matter. A three-hour job where you only want the result is still a thread.
 
 ## The words MyWhale uses {#the-words}
 
 | Word | What it is |
 | --- | --- |
-| Whale | Keeps one goal. Has a name, a face and its own memory. The first one, Little Whale, has no goal and takes anything |
+| Whale | Keeps one goal. Has a name, a face and its own memory. The first one, Little Whale, looks after you |
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
-| Task | Something handed off to run on its own. It leaves a card in the chat and tells you when it's done |
+| Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can be woken up later |
 | Pending | Everything any whale needs your decision on: approve a step, answer a question, accept a skill it wrote |
 | Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
 | Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |
 | About Me | What you've told all whales about yourself |
-| Skill | A way of doing something, saved to reuse. Turned on or off for each whale |
-| Connector | An outside tool connected to whales. Turned on or off for each whale |
+| Skill | A way of doing something, saved to reuse. Every whale has it by default, and decides from its "when to use" line whether to use it. To leave a whale out, open More in the Skills window |
+| Connector | An outside tool connected to whales. Every whale has it by default. To leave a whale out, open More in the Connectors window. The browser and computer use are turned on once, in that window |
 | Archive | Put a whale away when its goal is done or no longer needed. One message brings it back |
 
 ## What MyWhale leaves out {#what-mywhale-leaves-out}
@@ -148,7 +152,7 @@ Each of these was weighed and left out. The table says why, and what to do inste
 | --- | --- | --- |
 | New chat | You came to hand off a thing, not to open a conversation. When a chat grows too long for the model, MyWhale carries what matters into a fresh context by itself | Go back to the whale it belongs to. For a new thing, New Goal |
 | Group chat | You'd be the one deciding who's in, who talks first, who has the last word | A whale asks another whale directly |
-| Threads | They're for many people talking over each other. Here it's you and one whale | Say it in the same chat, or start a new goal if it's a different thing |
+| Reply threads | They're for many people talking over each other. Here it's you and one whale | Say it in the same chat, or start a new goal if it's a different thing |
 | Roles like writer, translator or manager | The same model does all of them. Splitting by role cuts one story in two | Save a way of doing something as a skill. Any whale can use it |
 | Progress bars, scores, streaks | They turn a goal into a test | The whale tells you when it's done, stuck or slipped |
 | Settings pages for how a whale behaves | Settings pile up and nobody reads them | Tell the whale. It remembers, and you can see and delete the memory |

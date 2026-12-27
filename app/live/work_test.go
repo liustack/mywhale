@@ -268,6 +268,8 @@ func TestInsideATask(t *testing.T) {
 		k := r.StartTask(id, "整理发票", func(t *enginetest.Turn) {
 			t.Settle("先看看。")
 			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Ours("task_progress", map[string]any{"task_id": t.Task(), "note": "在看第 3 张"})
+			t.Use("bash", `{"command":"pwd"}`, "a")
 			for _, p := range []string{"第", "三", "张"} {
 				t.Say(p)
 				t.Pause(time.Second)
@@ -290,7 +292,7 @@ func TestInsideATask(t *testing.T) {
 		}
 		same()
 		r.Sleep(4 * time.Second)
-		v.want("它: 先看看。", "做了: 运行 ls", "它: 第三张", "在做: 等批准 运行 make", "审批 pending: 运行一条命令")
+		v.want("它: 先看看。", "做了: 运行 ls", "进度: 在看第 3 张", "做了: 运行 pwd", "它: 第三张", "在做: 等批准 运行 make", "审批 pending: 运行一条命令")
 		if got := v.pieces(); !slices.Equal(got, []string{"三", "张"}) {
 			t.Errorf("长出来的是 %q", got)
 		}
@@ -357,7 +359,7 @@ func TestRoutines(t *testing.T) {
 		r.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("晴") })
 		r.must(b.RunNow(made.ID))
 		r.Sleep(time.Minute)
-		if got := b.Routines(id)[0]; !got.LastOK || got.Last != "它说做完了：晴" {
+		if got := b.Routines(id)[0]; !got.LastOK || got.Last != "它说做完了：晴" || got.Ran.IsZero() || !all[0].Ran.IsZero() {
 			t.Errorf("跑完是 %+v", got)
 		}
 		runs, err := b.Runs(made.ID)

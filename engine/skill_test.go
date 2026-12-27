@@ -221,16 +221,17 @@ func TestADraftedSkillTakesEffectOnlyWhenTheUserAgrees(t *testing.T) {
 		w.Sleep(time.Minute)
 		all, err := w.Skills(ctx)
 		w.Must(err)
-		if len(all) != 1 || all[0].Everyone {
+		if len(all) != 1 || !all[0].Everyone {
 			t.Fatalf("skills: %+v", all)
 		}
-		if u, o := use(w, id, all[0].ID), use(w, other, all[0].ID); u.State != engine.SkillInForce || o.State != engine.SkillOff {
+		// Like one the user wrote, it goes to every whale: each reads when to use it.
+		if u, o := use(w, id, all[0].ID), use(w, other, all[0].ID); u.State != engine.SkillInForce || o.State == engine.SkillOff {
 			t.Errorf("the whale %+v, the other %+v", u, o)
 		}
 		got, _ = whaleTool(w, id, nil, "skill_list", args{})
 		contains(t, "its own list", got, "weekly", "周报")
 		got, _ = whaleTool(w, other, nil, "skill_list", args{})
-		lacks(t, "the list of the other", got, "weekly")
+		contains(t, "the list of the other", got, "weekly")
 	})
 }
 
@@ -254,7 +255,7 @@ func TestTheUserAsksForASkillAndEditsTheDraft(t *testing.T) {
 		if d, _ = draft(w, d.ID); d.State != skill.DraftReady {
 			t.Fatalf("draft: %+v", d)
 		}
-		k, err := w.AcceptSkill(ctx, d.ID, weekly("先列要点，再展开"), true)
+		k, err := w.AcceptSkill(ctx, d.ID, weekly("先列要点，再展开"))
 		w.Must(err)
 		if !k.Everyone || k.Body != "先列要点，再展开" {
 			t.Errorf("skill: %+v", k)

@@ -23,7 +23,7 @@ func Empty(now func() time.Time) *World {
 // Hatch 是引擎建好了小鲸，Nobody 之后叫。
 func (w *World) Hatch() {
 	w.mu.Lock()
-	w.enlist([]whales.Whale{{ID: Main, Name: locales.OneThingFirstName(), Main: true, Pinned: true, State: whales.Idle}})
+	w.enlist([]whales.Whale{{ID: Main, Name: locales.OneThingFirstName(), Duty: locales.OneThingFirstGoal(), Main: true, Pinned: true, State: whales.Idle}})
 	w.mu.Unlock()
 	w.changed()
 }

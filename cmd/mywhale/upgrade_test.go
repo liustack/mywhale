@@ -79,6 +79,10 @@ func onStage(mode string) int {
 		data: data, harness: func(folder, *computer.Helper) engine.Harness { return demo.New() }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
 		log: func(err error) { fmt.Println("log:", err) }, open: func(string) error { return nil },
 	}
+	if mode == "off" {
+		onOff(d)
+		return run(d, p, time.Minute)
+	}
 	if mode == "link" {
 		onLink(d)
 		return run(d, p, time.Minute)

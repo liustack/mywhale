@@ -44,6 +44,9 @@ type work struct {
 	holds     bool                   // it changes folder, and nobody else may, see writers
 	queued    int64                  // the task it waits for, as that one changes folder
 	looked    bool                   // what is in its folder was noted as it began, see lookAround
+	keeping   func()                 // stops the copy of its folder that is being made, see keepOriginals
+	kept      bool                   // that was made
+	round     int                    // how often it was woken
 	toldPages map[string]pageVersion // the faulty pages it heard of, see toFix
 	title     string
 	brief     string
@@ -128,7 +131,7 @@ func newWork(e *Engine, k task.Task) *conversation {
 		c.work.folder = k.WorkDir
 	}
 	c.work.copy, c.work.branch = k.Copy, k.Branch
-	c.work.run = k.Run()
+	c.work.run, c.work.round = k.Run(), k.Round
 	if k.Round == 0 {
 		// Nor does a later round answer the request the task began with.
 		c.work.handoff = k.Origin.HandoffID
@@ -296,6 +299,18 @@ func (c *conversation) tell(kind, text string) {
 func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error) {
 	s := c.session
 	p.Text = o.text
+	if o.message != 0 { // what the user said on the task's page
+		m, err := c.e.whales.Message(c.e.ctx, o.message)
+		if err != nil {
+			return p, nil, err
+		}
+		var pointed, looking []Attachment
+		p.Attachments, pointed, looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
+		pointed = append(pointed, looking...) // a task is told the path of a file the user is looking at like any other
+		if !o.wake {
+			p.Text = TaskUserText(m.Body, pointed)
+		}
+	}
 	if !s.renewed && !o.wake {
 		return p, func() {}, nil
 	}
@@ -346,23 +361,23 @@ func (c *conversation) brief() (TaskBrief, error) {
 
 // briefFrom adds what the job comes from: the words of the user, when they are
 // what it came of or was woken over, and the goal of the whale. Its memories are
-// not for it.
+// not for it. The main whale looks after the user, which says nothing of a job.
 func (c *conversation) briefFrom(b *TaskBrief) error {
 	ctx, k := c.e.ctx, c.work
 	var err error
 	if b.Words, err = c.userSaid(k.message); err != nil {
 		return err
 	}
-	if b.FollowUp != "" {
-		if b.FollowWords, err = c.userSaid(k.wokenBy); err != nil {
-			return err
-		}
+	if b.FollowWords, err = c.userSaid(k.wokenBy); err != nil {
+		return err
 	}
 	w, err := c.e.whales.Whale(ctx, c.whale)
 	if err != nil {
 		return err
 	}
-	b.Goal = oneLine(w.Duty)
+	if !w.Primary {
+		b.Goal = oneLine(w.Duty)
+	}
 	return nil
 }
 
@@ -437,7 +452,7 @@ func (c *conversation) publishWork() {
 	}
 	if k.atWork() {
 		s.wait = c.waitsFor()
-		if k.queued != 0 {
+		if k.queued > 0 { // else for the moment it takes to put files back
 			s.wait = Wait{For: WaitFolder, Task: k.queued}
 		}
 	}
@@ -528,7 +543,10 @@ func (c *conversation) nudge() {
 // finished is for a task that was closed. Its turn may go on for a moment.
 func (c *conversation) finished(done task.Task) {
 	k := c.work
-	k.phase, c.outbox = done.Phase, nil
+	// What it had not been given yet, it will not get: the user can send it
+	// again, which wakes it.
+	k.phase = done.Phase
+	c.withdraw()
 	c.outcome(done, nil)
 	c.lookAgain(lastWords)
 	c.publish()
@@ -605,7 +623,7 @@ func (c *conversation) breakOff(to task.Phase, why Notice, doubt bool) {
 	if k.ending == nil || to == task.Stopped {
 		k.ending = &ending{to: to, why: why}
 	}
-	c.outbox = nil
+	c.withdraw()
 	k.idle()
 	switch {
 	case c.stopping != nil:
@@ -971,16 +989,19 @@ func (c *conversation) goAgain(kind, text string, limit int64) error {
 
 // wakeFor takes a task that is done up again for more of the same job: followUp is
 // what to do, and message what the whale was answering in the chat. The round
-// may spend limit more. It runs on the goroutine of the task, which the chat has
+// may spend limit more. heard is what the user said to the task itself, which the
+// wake brings it, or 0. It runs on the goroutine of the task, which the chat has
 // just loaded.
-func (c *conversation) wakeFor(followUp string, message, limit int64) error {
+func (c *conversation) wakeFor(followUp string, message, limit, heard int64) error {
 	ctx, k := c.e.ctx, c.work
 	used, err := c.e.spending.Task(ctx, k.id)
 	if err == nil {
 		err = c.e.tasks.SetTokenLimit(ctx, k.id, used.Sum()+limit)
 	}
 	if err == nil {
-		_, err = c.e.tasks.Wake(ctx, k.id, followUp, message)
+		var woken task.Task
+		woken, err = c.e.tasks.Wake(ctx, k.id, followUp, message)
+		k.round = woken.Round
 	}
 	if err != nil {
 		c.dismissWork()
@@ -989,7 +1010,7 @@ func (c *conversation) wakeFor(followUp string, message, limit int64) error {
 	k.phase, k.limit, k.nudged, k.note = task.Running, used.Sum()+limit, false, ""
 	k.followUp, k.wokenBy = followUp, message
 	k.told++
-	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("task-%d-wake-%d-%d", k.id, c.e.now().UnixMilli(), k.told), wake: true})
+	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("task-%d-wake-%d-%d", k.id, c.e.now().UnixMilli(), k.told), wake: true, message: heard})
 	c.e.workStates.Store(k.id, workState{who: c.who(), title: k.title, phase: k.phase})
 	c.post(c.next)
 	c.publish()

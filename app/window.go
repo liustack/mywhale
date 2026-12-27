@@ -77,6 +77,7 @@ type Window struct {
 	nook        func() float32 // 窗口右上角钉着的那一排连同它离边的空，有多宽
 
 	leaf    sheaf
+	work    work // 推进来的那个任务
 	stage   *chat.Stage
 	threads map[int64]*chat.Thread
 	foot    *ui.Signal[float32]
@@ -97,7 +98,9 @@ type Window struct {
 	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away    health.Problem             // 去外面办这件事了，回来替你试一次
 	put     put
-	early   []string // 头一次打开，小鲸还没建好就送来的文件
+	side    beside
+	early   []string             // 头一次打开，小鲸还没建好就送来的文件
+	hushes  *ui.Signal[[]hushed] // 在系统通知上关掉的，还没说
 
 	c     *ui.Context
 	saved Saved
@@ -105,10 +108,19 @@ type Window struct {
 }
 
 // UseGallery 让看文件走画廊：推进来一页，盖住中栏、右栏和它们上面的工具栏，左栏照旧在，
-// 开着时是一层模态。画廊翻得到网页，点它卡片上的「查看网页」进这里的网页查看页。
+// 开着时是一层模态。画廊翻得到网页，网页就在画廊里跑，跑它的还是 Pages。
 func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
-	o.Web = w.Peek.OpenPage
-	o.Lead = w.pageLead
+	kinds := o.Kinds
+	if kinds == nil {
+		kinds = gallery.System
+	}
+	o.Kinds = func(path string) gallery.Kind {
+		if files.IsPage(path) {
+			return w.Pages.Kind(w.Peek.Shown(path))
+		}
+		return kinds(path)
+	}
+	o.Lead, o.Talk = w.pageLead, w.pageTalk()
 	g := gallery.NewViewer(o)
 	w.Gallery = g
 	w.Peek.ShowsPages = true
@@ -119,16 +131,19 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	return g
 }
 
-// pageLead 是推进来的一页（画廊、网页）的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
+// pageLead 是推进来的一页（画廊、网页、任务）的头左边留多宽：左栏一收，红绿灯和开关左栏的按钮落在这一页上，给它们让开。
 func (w *Window) pageLead() float32 {
+	if w.fills() { // 盖住了左栏，开关它的按钮也让开了
+		return theme.SM + w.c.TitleBar().Get().Left
+	}
 	return max(theme.SM+w.c.TitleBar().Get().Left+theme.Tool+theme.SM-w.sides[0].room(), theme.SM)
 }
 
 // galleryOpen 报告画廊开着没有，读它的跟着变。
 func (w *Window) galleryOpen() bool { return w.Gallery != nil && w.Gallery.Showing() }
 
-// pushed 报告有没有推进来的一页（画廊、网页）盖着中栏和右栏：胶囊和开关右栏的按钮这时让开，头是那一页自己的。
-func (w *Window) pushed() bool { return w.galleryOpen() || w.Pages.Showing() }
+// pushed 报告有没有推进来的一页（画廊、网页、任务）盖着中栏和右栏：胶囊和开关右栏的按钮这时让开，头是那一页自己的。
+func (w *Window) pushed() bool { return w.galleryOpen() || w.Pages.Showing() || w.workOpen() }
 
 // NewWindow 用一组服务做一个主窗口，saved 是上次关掉时的样子。
 func NewWindow(sv Services, saved Saved) *Window {
@@ -146,7 +161,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		updates: updates.New(sv.Updates, sv.News, sv.Now), saved: saved,
 	}
 	w.Pages = pages.New(w.Peek, sv.Pages)
-	w.Pages.Lead = w.pageLead
+	w.Pages.Lead, w.Pages.Talk, w.side = w.pageLead, w.pageTalk(), newBeside()
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
@@ -157,8 +172,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{w.drafts, w}, w.replies, sv.Tasks, w.Roster)
-	w.inbox.Visit, w.inbox.Draft, w.inbox.Stopped, w.inbox.Peek = w.show, w.drafts.Card, w.halted, w.Peek
+	w.inbox.Visit, w.inbox.Work, w.inbox.Draft, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.drafts.Card, w.halted, w.Peek
 	w.leaf = newSheaf()
+	w.work = work{id: ui.NewSignal[int64](0)}
 	at := saved.Whale
 	if all := w.Roster.All.Peek(); w.Roster.Peek(at).ID == 0 && len(all) > 0 {
 		at = all[0].ID
@@ -174,10 +190,11 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.made = ui.NewSignalFunc(sv.Artifacts.Files(w.whale.Peek()), nil)
 	w.find = newFinder()
 	w.jump = newJump()
+	w.hushes = ui.NewSignalFunc[[]hushed](nil, nil)
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: func(task int64) { w.turn(leaf{kind: workLeaf, id: task}) }, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted,
+		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
@@ -286,7 +303,7 @@ func (w *Window) Shut(keys bool) bool {
 		w.Gallery.Hide()
 	}
 	if keys {
-		return gallery || w.Pages.Leave()
+		return gallery || w.Pages.Leave() || w.shutWork()
 	}
 	w.Pages.Close()
 	return false
@@ -295,6 +312,7 @@ func (w *Window) Shut(keys bool) bool {
 // Go 切到一头鲸鱼的对话，0 是「待处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
 	if was := w.at.Peek(); was != id {
+		w.work.id.Set(0) // 任务那一页是这头鲸鱼的
 		if was > 0 {
 			w.leaf.kept[was] = w.leaf.want.Peek()
 		}
@@ -309,13 +327,13 @@ func (w *Window) Go(id int64) {
 // show 切过去并停在某一条，entry 是 0 就只切过去。
 func (w *Window) show(whale, entry int64) {
 	w.Go(whale)
-	w.Pages.Leave()
+	w.leavePage()
 	if entry != 0 {
 		w.c.Post(func() { w.threadOf(whale).Reveal(entry) })
 	}
 }
 
-// showHit 去搜到的那一条里写着 words 的地方。它在一个后台任务的那段对话里的，主对话停在后台任务的卡片，右栏打开那段对话停在这一条。
+// showHit 去搜到的那一条里写着 words 的地方。它在一个任务的经过里的，主对话停在任务那一行，再推进来任务那一页停在那里。
 func (w *Window) showHit(h chat.Hit, words string) {
 	if h.Task == 0 {
 		w.show(h.Whale, 0)
@@ -323,9 +341,9 @@ func (w *Window) showHit(h chat.Hit, words string) {
 		return
 	}
 	w.show(h.Whale, h.Card)
-	w.turn(leaf{kind: workLeaf, id: h.Task})
+	w.openWork(h.Task)
 	w.c.Post(func() { // 等那一页画出来
-		if t := w.leaf.talk; t != nil {
+		if t := w.work.talk; t != nil {
 			t.RevealWords(h.Entry, words)
 		}
 	})
@@ -399,7 +417,9 @@ func (w *Window) View() {
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
+	w.hushing()
 	w.minding()
+	w.begins()
 	w.recount()
 	w.updates.Follow()
 
@@ -415,23 +435,29 @@ func (w *Window) View() {
 		w.bar(left, right)
 		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Background(theme.Canvas),
 			s.Left(func() s.Length { return s.Px(left.room()) }), s.Right(func() s.Length { return s.Px(right.room()) })).
-			Children(w.center)
+			AccessHidden(w.pushed).Children(w.center) // 推进来的一页盖着的，读屏不念
 		right.draw(w.column)
-		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。网页在画廊上面，画廊里也点得开
+		// 推进来的一页，从左栏右边起，盖住中栏、右栏和工具栏，钉在左上角的按钮还在它上面。铺满窗口时左栏也盖住
 		pushed := func() ui.Element {
 			return ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.ZIndex(4), s.Top(0), s.Bottom(0), s.Right(0),
-				s.Left(func() s.Length { return s.Px(left.room()) }))
+				s.Left(func() s.Length {
+					if w.fills() {
+						return s.Px(0)
+					}
+					return s.Px(left.room())
+				}))
 		}
+		pushed().Children(w.workView)
+		// 拖到这一页上的文件进它底下的输入框
 		if w.Gallery != nil {
-			pushed().Children(w.Gallery.View)
+			w.catches(pushed(), w.dropTo, w.dropSays, w.Gallery.View)
 		}
-		// 拖到网页上的文件和拖到对话上的一样进输入框，网页跟着收起
 		w.catches(pushed(), w.dropTo, w.dropSays, w.Pages.View)
 	})
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
-		if w.Pages.Leave() || w.shut() {
+		if w.Pages.Escape() || w.shutWork() || w.shut() {
 			return
 		}
 		if w.at.Peek() == fresh {
@@ -594,12 +620,14 @@ func (w *Window) follow() {
 			made()
 		}
 		w.find.open.Set(false)
-		w.Pages.Leave()
+		w.leavePage()
 		w.look()
 	})
-	ui.Watch(w.Pages.Showing, func(on, _ bool) {
+	ui.Watch(w.pushed, func(on, _ bool) {
 		if on { // 它盖在对话上，对话里的查找也跟着收起来
 			w.find.open.Set(false)
+		} else {
+			w.side.asked.Set(asked{})
 		}
 	})
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
@@ -702,6 +730,9 @@ func (w *Window) tray() {
 
 // dropTo 是拖进来的文件放进哪条对话的输入框，nil 是这会儿不接。
 func (w *Window) dropTo() *chat.Thread {
+	if t := ui.Untrack(w.aside); t != nil {
+		return t
+	}
 	if !ui.Untrack(w.canWrite) {
 		return nil
 	}
@@ -710,6 +741,9 @@ func (w *Window) dropTo() *chat.Thread {
 
 // dropSays 是拖着文件经过时说放开会怎样。
 func (w *Window) dropSays() string {
+	if t := w.aside(); t != nil {
+		return kit.Named(locales.WindowDrop, w.Roster.Find(t.Whale).Name)
+	}
 	if w.at.Get() == fresh {
 		return locales.WindowDropNew()
 	}
@@ -720,7 +754,7 @@ func (w *Window) dropSays() string {
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	w.catches(box, w.dropTo, w.dropSays, func() {
-		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.Pages.Showing).AccessHidden(w.Pages.Showing)
+		body := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).IgnoreInput(w.pushed).AccessHidden(w.pushed)
 		body.Children(func() {
 			ui.DynamicOn(func() page { return page{w.at.Get(), w.sick.Get().Blocking(), w.gone.Get()[w.at.Get()]} }, func(p page) {
 				switch {
@@ -888,7 +922,11 @@ func (w *Window) attach(t *chat.Thread, files []string) {
 	if len(files) == 0 {
 		return
 	}
-	w.Pages.Leave() // 放进输入区的，让你看得见
+	if t.Beside() { // 放进输入区的，让你看得见
+		w.unfill()
+	} else {
+		w.leavePage()
+	}
 	if n := t.Attach(files...); n > 0 {
 		w.Tell(locales.WindowDropRefused(n), locales.WindowDropRefusedDetail())
 	}
@@ -935,7 +973,7 @@ func (w *Window) folder(left *panel) {
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
-	})).Children(func() {
+	})).Hidden(w.fills).Children(func() {
 		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
@@ -1028,10 +1066,13 @@ func (w *Window) capsule(most func() float32) {
 	})
 }
 
-// toWaiting 去胶囊那句话说的那件事。后台任务里的事，在对话里它那张卡片上定，去卡片那里。
+// toWaiting 去胶囊那句话说的那件事。任务里的事在任务那一页的经过里定，推进来那一页。
 func (w *Window) toWaiting() {
 	if it, ok := w.oldest(w.whale.Peek()); ok {
 		w.show(it.Whale, it.Entry)
+		if it.In != 0 {
+			w.openWork(it.In)
+		}
 	}
 }
 

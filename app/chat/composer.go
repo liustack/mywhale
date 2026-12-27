@@ -61,7 +61,10 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys fu
 					}
 					return false
 				})
-			field.Label(hint).AutoFocus().FocusRing(false).Style(
+			if !t.beside { // 在文件底下的那个，键盘先归文件，点了才打字
+				field.AutoFocus()
+			}
+			field.Label(hint).FocusRing(false).Style(
 				s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
 				theme.Body, theme.Passage, s.Padding(theme.XS, theme.XS, theme.XS, theme.ComposerText), s.PlaceholderColor(theme.Secondary))
 			field.OnFocus(t.typing.Set)

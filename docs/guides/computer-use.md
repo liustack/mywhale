@@ -65,7 +65,7 @@ To stop it, click the stop button in the chat. What it has already clicked can't
 
 ## Leave one whale out {#leave-one-whale-out}
 
-In Connectors, Computer Use, open More and turn that whale off. The others are not affected. Turning off Let whales use this Mac stops it for all of them.
+In Connectors, Computer Use, open More and untick that whale in the menu that says who can use it. The others are not affected. Turning off Let whales use this Mac stops it for all of them.
 
 ## When it doesn't work {#when-it-does-not-work}
 

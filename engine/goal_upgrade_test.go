@@ -121,7 +121,8 @@ func TestOldGoalsStayWordForWordThroughAPowerCut(t *testing.T) {
 	must(err)
 	for i, w := range ws {
 		o := old[i]
-		if w.Name != o.name || w.Duty != o.duty || w.DutyByUser != o.byUser || w.Hidden != o.archived ||
+		// That the main whale had no goal was not the user's doing.
+		if w.Name != o.name || w.Duty != o.duty || w.DutyByUser != (o.byUser && !o.primary) || w.Hidden != o.archived ||
 			w.DutyKind != "" || w.DoneWhen != "" || w.CountsByUser || w.Reached() || w.ReachedBy != 0 {
 			t.Errorf("after the upgrade %+v", w)
 		}

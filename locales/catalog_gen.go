@@ -2395,6 +2395,252 @@ func (msgs Messages) JumpGroupCommands() string {
 	return Catalog.Format(msgs.locale, "jumpGroupCommands", nil)
 }
 
+// JumpByKind says "Kind"
+// in the language the app shows.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one kind.
+func JumpByKind() string {
+	return Catalog.Say("jumpByKind", nil)
+}
+
+// JumpByKind says "Kind"
+// in the language of msgs.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one kind.
+func (msgs Messages) JumpByKind() string {
+	return Catalog.Format(msgs.locale, "jumpByKind", nil)
+}
+
+// JumpByWhale says "Which whale"
+// in the language the app shows.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one whale.
+func JumpByWhale() string {
+	return Catalog.Say("jumpByWhale", nil)
+}
+
+// JumpByWhale says "Which whale"
+// in the language of msgs.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to one whale.
+func (msgs Messages) JumpByWhale() string {
+	return Catalog.Format(msgs.locale, "jumpByWhale", nil)
+}
+
+// JumpByTime says "Date"
+// in the language the app shows.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to a time.
+func JumpByTime() string {
+	return Catalog.Say("jumpByTime", nil)
+}
+
+// JumpByTime says "Date"
+// in the language of msgs.
+//
+// VoiceOver name of the pop-up under the search field that keeps the
+// results to a time.
+func (msgs Messages) JumpByTime() string {
+	return Catalog.Format(msgs.locale, "jumpByTime", nil)
+}
+
+// JumpKindAny says "Any Kind"
+// in the language the app shows.
+//
+// In that pop-up: everything.
+func JumpKindAny() string {
+	return Catalog.Say("jumpKindAny", nil)
+}
+
+// JumpKindAny says "Any Kind"
+// in the language of msgs.
+//
+// In that pop-up: everything.
+func (msgs Messages) JumpKindAny() string {
+	return Catalog.Format(msgs.locale, "jumpKindAny", nil)
+}
+
+// JumpKindFiles says "Artifacts"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results: files whales made.
+func JumpKindFiles() string {
+	return Catalog.Say("jumpKindFiles", nil)
+}
+
+// JumpKindFiles says "Artifacts"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results: files whales made.
+func (msgs Messages) JumpKindFiles() string {
+	return Catalog.Format(msgs.locale, "jumpKindFiles", nil)
+}
+
+// JumpKindThreads says "Threads"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindThreads() string {
+	return Catalog.Say("jumpKindThreads", nil)
+}
+
+// JumpKindThreads says "Threads"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindThreads() string {
+	return Catalog.Format(msgs.locale, "jumpKindThreads", nil)
+}
+
+// JumpKindRoutines says "Automations"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindRoutines() string {
+	return Catalog.Say("jumpKindRoutines", nil)
+}
+
+// JumpKindRoutines says "Automations"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindRoutines() string {
+	return Catalog.Format(msgs.locale, "jumpKindRoutines", nil)
+}
+
+// JumpKindSkills says "Skills"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindSkills() string {
+	return Catalog.Say("jumpKindSkills", nil)
+}
+
+// JumpKindSkills says "Skills"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindSkills() string {
+	return Catalog.Format(msgs.locale, "jumpKindSkills", nil)
+}
+
+// JumpKindMemories says "Memories"
+// in the language the app shows.
+//
+// In that pop-up, and heading over the results.
+func JumpKindMemories() string {
+	return Catalog.Say("jumpKindMemories", nil)
+}
+
+// JumpKindMemories says "Memories"
+// in the language of msgs.
+//
+// In that pop-up, and heading over the results.
+func (msgs Messages) JumpKindMemories() string {
+	return Catalog.Format(msgs.locale, "jumpKindMemories", nil)
+}
+
+// JumpWhaleAny says "Any Whale"
+// in the language the app shows.
+//
+// In the pop-up for whales: all of them.
+func JumpWhaleAny() string {
+	return Catalog.Say("jumpWhaleAny", nil)
+}
+
+// JumpWhaleAny says "Any Whale"
+// in the language of msgs.
+//
+// In the pop-up for whales: all of them.
+func (msgs Messages) JumpWhaleAny() string {
+	return Catalog.Format(msgs.locale, "jumpWhaleAny", nil)
+}
+
+// JumpTimeAny says "Any Time"
+// in the language the app shows.
+//
+// In the pop-up for dates: no limit.
+func JumpTimeAny() string {
+	return Catalog.Say("jumpTimeAny", nil)
+}
+
+// JumpTimeAny says "Any Time"
+// in the language of msgs.
+//
+// In the pop-up for dates: no limit.
+func (msgs Messages) JumpTimeAny() string {
+	return Catalog.Format(msgs.locale, "jumpTimeAny", nil)
+}
+
+// JumpTimeToday says "Today"
+// in the language the app shows.
+//
+// In the pop-up for dates.
+func JumpTimeToday() string {
+	return Catalog.Say("jumpTimeToday", nil)
+}
+
+// JumpTimeToday says "Today"
+// in the language of msgs.
+//
+// In the pop-up for dates.
+func (msgs Messages) JumpTimeToday() string {
+	return Catalog.Format(msgs.locale, "jumpTimeToday", nil)
+}
+
+// JumpTimeDays says "Past {count, plural, one {# Day} other {# Days}}"
+// in the language the app shows.
+//
+// In the pop-up for dates: today and the days before it.
+func JumpTimeDays(count int) string {
+	return Catalog.Say("jumpTimeDays", map[string]any{"count": count})
+}
+
+// JumpTimeDays says "Past {count, plural, one {# Day} other {# Days}}"
+// in the language of msgs.
+//
+// In the pop-up for dates: today and the days before it.
+func (msgs Messages) JumpTimeDays(count int) string {
+	return Catalog.Format(msgs.locale, "jumpTimeDays", map[string]any{"count": count})
+}
+
+// JumpTimeBefore says "Over {count, plural, one {# Day} other {# Days}} Ago"
+// in the language the app shows.
+//
+// In the pop-up for dates: older than that.
+func JumpTimeBefore(count int) string {
+	return Catalog.Say("jumpTimeBefore", map[string]any{"count": count})
+}
+
+// JumpTimeBefore says "Over {count, plural, one {# Day} other {# Days}} Ago"
+// in the language of msgs.
+//
+// In the pop-up for dates: older than that.
+func (msgs Messages) JumpTimeBefore(count int) string {
+	return Catalog.Format(msgs.locale, "jumpTimeBefore", map[string]any{"count": count})
+}
+
+// JumpClear says "Clear"
+// in the language the app shows.
+//
+// Button next to those pop-ups that sets all three back to any.
+func JumpClear() string {
+	return Catalog.Say("jumpClear", nil)
+}
+
+// JumpClear says "Clear"
+// in the language of msgs.
+//
+// Button next to those pop-ups that sets all three back to any.
+func (msgs Messages) JumpClear() string {
+	return Catalog.Format(msgs.locale, "jumpClear", nil)
+}
+
 // JumpMorePlaces says "{detail} · {count, plural, one {# more} other {# more}}"
 // in the language the app shows.
 //
@@ -2443,22 +2689,6 @@ func (msgs Messages) LeafTaskEmpty() string {
 	return Catalog.Format(msgs.locale, "leafTaskEmpty", nil)
 }
 
-// LeafCloseTask says "Close Task"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseTask() string {
-	return Catalog.Say("leafCloseTask", nil)
-}
-
-// LeafCloseTask says "Close Task"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseTask() string {
-	return Catalog.Format(msgs.locale, "leafCloseTask", nil)
-}
-
 // LeafCloseRoutine says "Close Automation"
 // in the language the app shows.
 //
@@ -2505,38 +2735,6 @@ func LeafCloseFiles() string {
 // Tooltip of the close button.
 func (msgs Messages) LeafCloseFiles() string {
 	return Catalog.Format(msgs.locale, "leafCloseFiles", nil)
-}
-
-// LeafCloseSkills says "Close Skills"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseSkills() string {
-	return Catalog.Say("leafCloseSkills", nil)
-}
-
-// LeafCloseSkills says "Close Skills"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseSkills() string {
-	return Catalog.Format(msgs.locale, "leafCloseSkills", nil)
-}
-
-// LeafCloseConnectors says "Close Connectors"
-// in the language the app shows.
-//
-// Tooltip of the close button.
-func LeafCloseConnectors() string {
-	return Catalog.Say("leafCloseConnectors", nil)
-}
-
-// LeafCloseConnectors says "Close Connectors"
-// in the language of msgs.
-//
-// Tooltip of the close button.
-func (msgs Messages) LeafCloseConnectors() string {
-	return Catalog.Format(msgs.locale, "leafCloseConnectors", nil)
 }
 
 // LeafCloseMemory says "Close Memory"
@@ -3113,38 +3311,6 @@ func (msgs Messages) HandItemState(name string, state string) string {
 	return Catalog.Format(msgs.locale, "handItemState", map[string]any{"name": name, "state": state})
 }
 
-// HandPageSkills says "Its skills"
-// in the language the app shows.
-//
-// VoiceOver name of the page.
-func HandPageSkills() string {
-	return Catalog.Say("handPageSkills", nil)
-}
-
-// HandPageSkills says "Its skills"
-// in the language of msgs.
-//
-// VoiceOver name of the page.
-func (msgs Messages) HandPageSkills() string {
-	return Catalog.Format(msgs.locale, "handPageSkills", nil)
-}
-
-// HandPageConnectors says "Its connectors"
-// in the language the app shows.
-//
-// VoiceOver name of the page.
-func HandPageConnectors() string {
-	return Catalog.Say("handPageConnectors", nil)
-}
-
-// HandPageConnectors says "Its connectors"
-// in the language of msgs.
-//
-// VoiceOver name of the page.
-func (msgs Messages) HandPageConnectors() string {
-	return Catalog.Format(msgs.locale, "handPageConnectors", nil)
-}
-
 // HandPageMemory says "Its memory"
 // in the language the app shows.
 //
@@ -3159,70 +3325,6 @@ func HandPageMemory() string {
 // VoiceOver name of the page.
 func (msgs Messages) HandPageMemory() string {
 	return Catalog.Format(msgs.locale, "handPageMemory", nil)
-}
-
-// HandNoSkills says "No skills yet"
-// in the language the app shows.
-//
-// On the empty page of skills.
-func HandNoSkills() string {
-	return Catalog.Say("handNoSkills", nil)
-}
-
-// HandNoSkills says "No skills yet"
-// in the language of msgs.
-//
-// On the empty page of skills.
-func (msgs Messages) HandNoSkills() string {
-	return Catalog.Format(msgs.locale, "handNoSkills", nil)
-}
-
-// HandNoSkillsDetail says "A skill saves how something is done, so it’s done the same way next time."
-// in the language the app shows.
-//
-// Below that title.
-func HandNoSkillsDetail() string {
-	return Catalog.Say("handNoSkillsDetail", nil)
-}
-
-// HandNoSkillsDetail says "A skill saves how something is done, so it’s done the same way next time."
-// in the language of msgs.
-//
-// Below that title.
-func (msgs Messages) HandNoSkillsDetail() string {
-	return Catalog.Format(msgs.locale, "handNoSkillsDetail", nil)
-}
-
-// HandNoConnectors says "No connectors yet"
-// in the language the app shows.
-//
-// On the empty page of connectors.
-func HandNoConnectors() string {
-	return Catalog.Say("handNoConnectors", nil)
-}
-
-// HandNoConnectors says "No connectors yet"
-// in the language of msgs.
-//
-// On the empty page of connectors.
-func (msgs Messages) HandNoConnectors() string {
-	return Catalog.Format(msgs.locale, "handNoConnectors", nil)
-}
-
-// HandNoConnectorsDetail says "Connect other apps and websites so it can use them."
-// in the language the app shows.
-//
-// Below that title.
-func HandNoConnectorsDetail() string {
-	return Catalog.Say("handNoConnectorsDetail", nil)
-}
-
-// HandNoConnectorsDetail says "Connect other apps and websites so it can use them."
-// in the language of msgs.
-//
-// Below that title.
-func (msgs Messages) HandNoConnectorsDetail() string {
-	return Catalog.Format(msgs.locale, "handNoConnectorsDetail", nil)
 }
 
 // HandBuiltIn says "Built In"
@@ -3257,38 +3359,6 @@ func (msgs Messages) HandConnected() string {
 	return Catalog.Format(msgs.locale, "handConnected", nil)
 }
 
-// HandNewSkill says "New Skill…"
-// in the language the app shows.
-//
-// Button.
-func HandNewSkill() string {
-	return Catalog.Say("handNewSkill", nil)
-}
-
-// HandNewSkill says "New Skill…"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) HandNewSkill() string {
-	return Catalog.Format(msgs.locale, "handNewSkill", nil)
-}
-
-// HandNewConnector says "New Connector…"
-// in the language the app shows.
-//
-// Button.
-func HandNewConnector() string {
-	return Catalog.Say("handNewConnector", nil)
-}
-
-// HandNewConnector says "New Connector…"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) HandNewConnector() string {
-	return Catalog.Format(msgs.locale, "handNewConnector", nil)
-}
-
 // HandDrafts says "Not Finished"
 // in the language the app shows.
 //
@@ -3303,22 +3373,6 @@ func HandDrafts() string {
 // Heading over skills that are still being written.
 func (msgs Messages) HandDrafts() string {
 	return Catalog.Format(msgs.locale, "handDrafts", nil)
-}
-
-// HandOnlyThisWhale says "These switches are only for {name}."
-// in the language the app shows.
-//
-// Under the switches on the page of one whale.
-func HandOnlyThisWhale(name string) string {
-	return Catalog.Say("handOnlyThisWhale", map[string]any{"name": name})
-}
-
-// HandOnlyThisWhale says "These switches are only for {name}."
-// in the language of msgs.
-//
-// Under the switches on the page of one whale.
-func (msgs Messages) HandOnlyThisWhale(name string) string {
-	return Catalog.Format(msgs.locale, "handOnlyThisWhale", map[string]any{"name": name})
 }
 
 // HandForeign says "From Elsewhere"
@@ -3337,22 +3391,6 @@ func HandForeign() string {
 // put there.
 func (msgs Messages) HandForeign() string {
 	return Catalog.Format(msgs.locale, "handForeign", nil)
-}
-
-// HandForeignDetail says "You didn’t add these here. They were already in its folder."
-// in the language the app shows.
-//
-// Below that heading.
-func HandForeignDetail() string {
-	return Catalog.Say("handForeignDetail", nil)
-}
-
-// HandForeignDetail says "You didn’t add these here. They were already in its folder."
-// in the language of msgs.
-//
-// Below that heading.
-func (msgs Messages) HandForeignDetail() string {
-	return Catalog.Format(msgs.locale, "handForeignDetail", nil)
 }
 
 // HandDraftRewrite says "Write It Again"
@@ -3451,22 +3489,6 @@ func (msgs Messages) HandDraftReady() string {
 	return Catalog.Format(msgs.locale, "handDraftReady", nil)
 }
 
-// HandDraftReadyLong says "Written and ready for you to review"
-// in the language the app shows.
-//
-// The same in full.
-func HandDraftReadyLong() string {
-	return Catalog.Say("handDraftReadyLong", nil)
-}
-
-// HandDraftReadyLong says "Written and ready for you to review"
-// in the language of msgs.
-//
-// The same in full.
-func (msgs Messages) HandDraftReadyLong() string {
-	return Catalog.Format(msgs.locale, "handDraftReadyLong", nil)
-}
-
 // HandDraftNew says "New skill"
 // in the language the app shows.
 //
@@ -3483,40 +3505,6 @@ func (msgs Messages) HandDraftNew() string {
 	return Catalog.Format(msgs.locale, "handDraftNew", nil)
 }
 
-// HandToolCount says "{count, plural, one {# tool} other {# tools}}"
-// in the language the app shows.
-//
-// Under a connector.
-func HandToolCount(count int) string {
-	return Catalog.Say("handToolCount", map[string]any{"count": count})
-}
-
-// HandToolCount says "{count, plural, one {# tool} other {# tools}}"
-// in the language of msgs.
-//
-// Under a connector.
-func (msgs Messages) HandToolCount(count int) string {
-	return Catalog.Format(msgs.locale, "handToolCount", map[string]any{"count": count})
-}
-
-// HandToolsDirect says "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}"
-// in the language the app shows.
-//
-// Under a connector that works. count is all of its tools, direct those
-// that never ask.
-func HandToolsDirect(count int, direct int) string {
-	return Catalog.Say("handToolsDirect", map[string]any{"count": count, "direct": direct})
-}
-
-// HandToolsDirect says "{count, plural, one {# tool, {direct} allowed without asking} other {# tools, {direct} allowed without asking}}"
-// in the language of msgs.
-//
-// Under a connector that works. count is all of its tools, direct those
-// that never ask.
-func (msgs Messages) HandToolsDirect(count int, direct int) string {
-	return Catalog.Format(msgs.locale, "handToolsDirect", map[string]any{"count": count, "direct": direct})
-}
-
 // HandTrying says "Testing"
 // in the language the app shows.
 //
@@ -3531,22 +3519,6 @@ func HandTrying() string {
 // State of a connector that is being tested.
 func (msgs Messages) HandTrying() string {
 	return Catalog.Format(msgs.locale, "handTrying", nil)
-}
-
-// HandNotTried says "Not working: the connection hasn’t been tested"
-// in the language the app shows.
-//
-// State of a connector.
-func HandNotTried() string {
-	return Catalog.Say("handNotTried", nil)
-}
-
-// HandNotTried says "Not working: the connection hasn’t been tested"
-// in the language of msgs.
-//
-// State of a connector.
-func (msgs Messages) HandNotTried() string {
-	return Catalog.Format(msgs.locale, "handNotTried", nil)
 }
 
 // HandToolsOff says "Not working: all its tools are off"
@@ -4003,72 +3975,6 @@ func AccessNone() string {
 // What the menu of accessTitle says now.
 func (msgs Messages) AccessNone() string {
 	return Catalog.Format(msgs.locale, "accessNone", nil)
-}
-
-// AccessChoose says "Choose…"
-// in the language the app shows.
-//
-// A menu that says who can use a new connector, before anything is picked.
-func AccessChoose() string {
-	return Catalog.Say("accessChoose", nil)
-}
-
-// AccessChoose says "Choose…"
-// in the language of msgs.
-//
-// A menu that says who can use a new connector, before anything is picked.
-func (msgs Messages) AccessChoose() string {
-	return Catalog.Format(msgs.locale, "accessChoose", nil)
-}
-
-// AccessHolders says "Whales that have it"
-// in the language the app shows.
-//
-// In the page of the browser and of computer use: a row that names the
-// whales it is on for.
-func AccessHolders() string {
-	return Catalog.Say("accessHolders", nil)
-}
-
-// AccessHolders says "Whales that have it"
-// in the language of msgs.
-//
-// In the page of the browser and of computer use: a row that names the
-// whales it is on for.
-func (msgs Messages) AccessHolders() string {
-	return Catalog.Format(msgs.locale, "accessHolders", nil)
-}
-
-// AccessHoldersNone says "None yet"
-// in the language the app shows.
-//
-// Next to accessHolders when it is on for no whale.
-func AccessHoldersNone() string {
-	return Catalog.Say("accessHoldersNone", nil)
-}
-
-// AccessHoldersNone says "None yet"
-// in the language of msgs.
-//
-// Next to accessHolders when it is on for no whale.
-func (msgs Messages) AccessHoldersNone() string {
-	return Catalog.Format(msgs.locale, "accessHoldersNone", nil)
-}
-
-// AccessHoldersDetail says "Turn it on or off for a whale in its inspector, under Connectors."
-// in the language the app shows.
-//
-// Under the row accessHolders.
-func AccessHoldersDetail() string {
-	return Catalog.Say("accessHoldersDetail", nil)
-}
-
-// AccessHoldersDetail says "Turn it on or off for a whale in its inspector, under Connectors."
-// in the language of msgs.
-//
-// Under the row accessHolders.
-func (msgs Messages) AccessHoldersDetail() string {
-	return Catalog.Format(msgs.locale, "accessHoldersDetail", nil)
 }
 
 // AccessNextTalk says "Starts with the next message to {names}"
@@ -4677,6 +4583,74 @@ func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
 }
 
+// NoticesOffTaskDone says "Mute Finished Threads"
+// in the language the app shows.
+//
+// Button on a system notification that says a thread is done. It turns off
+// that kind. Ones that failed still notify.
+func NoticesOffTaskDone() string {
+	return Catalog.Say("noticesOffTaskDone", nil)
+}
+
+// NoticesOffTaskDone says "Mute Finished Threads"
+// in the language of msgs.
+//
+// Button on a system notification that says a thread is done. It turns off
+// that kind. Ones that failed still notify.
+func (msgs Messages) NoticesOffTaskDone() string {
+	return Catalog.Format(msgs.locale, "noticesOffTaskDone", nil)
+}
+
+// NoticesOffRoutineDone says "Mute Finished Automations"
+// in the language the app shows.
+//
+// Button on a system notification that says an automation is done. It turns
+// off that kind. Ones that failed still notify.
+func NoticesOffRoutineDone() string {
+	return Catalog.Say("noticesOffRoutineDone", nil)
+}
+
+// NoticesOffRoutineDone says "Mute Finished Automations"
+// in the language of msgs.
+//
+// Button on a system notification that says an automation is done. It turns
+// off that kind. Ones that failed still notify.
+func (msgs Messages) NoticesOffRoutineDone() string {
+	return Catalog.Format(msgs.locale, "noticesOffRoutineDone", nil)
+}
+
+// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// in the language the app shows.
+//
+// Message in the window after that button, with an Undo button next to it.
+func NoticesIsOffTaskDone() string {
+	return Catalog.Say("noticesIsOffTaskDone", nil)
+}
+
+// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// in the language of msgs.
+//
+// Message in the window after that button, with an Undo button next to it.
+func (msgs Messages) NoticesIsOffTaskDone() string {
+	return Catalog.Format(msgs.locale, "noticesIsOffTaskDone", nil)
+}
+
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// in the language the app shows.
+//
+// Message in the window after that button, with an Undo button next to it.
+func NoticesIsOffRoutineDone() string {
+	return Catalog.Say("noticesIsOffRoutineDone", nil)
+}
+
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// in the language of msgs.
+//
+// Message in the window after that button, with an Undo button next to it.
+func (msgs Messages) NoticesIsOffRoutineDone() string {
+	return Catalog.Format(msgs.locale, "noticesIsOffRoutineDone", nil)
+}
+
 // SpendingUnreadable says "Usage can’t be read"
 // in the language the app shows.
 //
@@ -5151,6 +5125,92 @@ func (msgs Messages) SkillsNotFor(name string) string {
 	return Catalog.Format(msgs.locale, "skillsNotFor", map[string]any{"name": name})
 }
 
+// SkillsDraftWriting says "{name} is writing it"
+// in the language the app shows.
+//
+// A skill draft in the skills window that a whale is still writing.
+func SkillsDraftWriting(name string) string {
+	return Catalog.Say("skillsDraftWriting", map[string]any{"name": name})
+}
+
+// SkillsDraftWriting says "{name} is writing it"
+// in the language of msgs.
+//
+// A skill draft in the skills window that a whale is still writing.
+func (msgs Messages) SkillsDraftWriting(name string) string {
+	return Catalog.Format(msgs.locale, "skillsDraftWriting", map[string]any{"name": name})
+}
+
+// SkillsDraftReady says "{name} wrote it. It’s ready for you to review"
+// in the language the app shows.
+//
+// A skill draft in the skills window that is written and waits on its card
+// in the chat.
+func SkillsDraftReady(name string) string {
+	return Catalog.Say("skillsDraftReady", map[string]any{"name": name})
+}
+
+// SkillsDraftReady says "{name} wrote it. It’s ready for you to review"
+// in the language of msgs.
+//
+// A skill draft in the skills window that is written and waits on its card
+// in the chat.
+func (msgs Messages) SkillsDraftReady(name string) string {
+	return Catalog.Format(msgs.locale, "skillsDraftReady", map[string]any{"name": name})
+}
+
+// SkillsDraftFailed says "{name} couldn’t write it"
+// in the language the app shows.
+//
+// A skill draft in the skills window that came to nothing. The reason
+// follows below it.
+func SkillsDraftFailed(name string) string {
+	return Catalog.Say("skillsDraftFailed", map[string]any{"name": name})
+}
+
+// SkillsDraftFailed says "{name} couldn’t write it"
+// in the language of msgs.
+//
+// A skill draft in the skills window that came to nothing. The reason
+// follows below it.
+func (msgs Messages) SkillsDraftFailed(name string) string {
+	return Catalog.Format(msgs.locale, "skillsDraftFailed", map[string]any{"name": name})
+}
+
+// SkillsForeignIn says "In the skills folder of {name}"
+// in the language the app shows.
+//
+// A skill the app didn’t add, found in the skills folder of one or more
+// whales. name is one name or a list.
+func SkillsForeignIn(name string) string {
+	return Catalog.Say("skillsForeignIn", map[string]any{"name": name})
+}
+
+// SkillsForeignIn says "In the skills folder of {name}"
+// in the language of msgs.
+//
+// A skill the app didn’t add, found in the skills folder of one or more
+// whales. name is one name or a list.
+func (msgs Messages) SkillsForeignIn(name string) string {
+	return Catalog.Format(msgs.locale, "skillsForeignIn", map[string]any{"name": name})
+}
+
+// SkillsForeignDetail says "It wasn’t added here. Whales can read it, and the app leaves it alone."
+// in the language the app shows.
+//
+// Under skillsForeignIn.
+func SkillsForeignDetail() string {
+	return Catalog.Say("skillsForeignDetail", nil)
+}
+
+// SkillsForeignDetail says "It wasn’t added here. Whales can read it, and the app leaves it alone."
+// in the language of msgs.
+//
+// Under skillsForeignIn.
+func (msgs Messages) SkillsForeignDetail() string {
+	return Catalog.Format(msgs.locale, "skillsForeignDetail", nil)
+}
+
 // SkillsWhen says "When to Use It"
 // in the language the app shows.
 //
@@ -5197,24 +5257,6 @@ func SkillsHow() string {
 // Heading over the text of the skill.
 func (msgs Messages) SkillsHow() string {
 	return Catalog.Format(msgs.locale, "skillsHow", nil)
-}
-
-// SkillsHowDetail says "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} ot…"
-// in the language the app shows.
-//
-// Under the steps of a skill. when picks the case, day is a weekday or a
-// date. name is the short name whales use.
-func SkillsHowDetail(when string, day string, name string) string {
-	return Catalog.Say("skillsHowDetail", map[string]any{"when": when, "day": day, "name": name})
-}
-
-// SkillsHowDetail says "{when, select, today {Changed today. Whales call it {name}.} yesterday {Changed yesterday. Whales call it {name}.} ot…"
-// in the language of msgs.
-//
-// Under the steps of a skill. when picks the case, day is a weekday or a
-// date. name is the short name whales use.
-func (msgs Messages) SkillsHowDetail(when string, day string, name string) string {
-	return Catalog.Format(msgs.locale, "skillsHowDetail", map[string]any{"when": when, "day": day, "name": name})
 }
 
 // SkillsUnreadable says "The text can’t be read"
@@ -7557,38 +7599,6 @@ func (msgs Messages) ComputerNeverMore() string {
 	return Catalog.Format(msgs.locale, "computerNeverMore", nil)
 }
 
-// ComputerExceptDetail says "A whale you turn off here leaves your apps alone and works on as before."
-// in the language the app shows.
-//
-// Below a list of whales, each with a switch, under More.
-func ComputerExceptDetail() string {
-	return Catalog.Say("computerExceptDetail", nil)
-}
-
-// ComputerExceptDetail says "A whale you turn off here leaves your apps alone and works on as before."
-// in the language of msgs.
-//
-// Below a list of whales, each with a switch, under More.
-func (msgs Messages) ComputerExceptDetail() string {
-	return Catalog.Format(msgs.locale, "computerExceptDetail", nil)
-}
-
-// ComputerOffHere says "Off for all whales"
-// in the language the app shows.
-//
-// In a whale’s connectors, while computer use is off.
-func ComputerOffHere() string {
-	return Catalog.Say("computerOffHere", nil)
-}
-
-// ComputerOffHere says "Off for all whales"
-// in the language of msgs.
-//
-// In a whale’s connectors, while computer use is off.
-func (msgs Messages) ComputerOffHere() string {
-	return Catalog.Format(msgs.locale, "computerOffHere", nil)
-}
-
 // ComputerNotAllowed says "Not allowed in System Settings yet"
 // in the language the app shows.
 //
@@ -7843,24 +7853,6 @@ func ComputerRights() string {
 // Heading.
 func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
-}
-
-// ComputerWarning says "Sees your screen, clicks and types. If you allow an app, it does anything there without asking."
-// in the language the app shows.
-//
-// Under the switch for computer use in a whale’s connectors: the gravest
-// thing about turning it on.
-func ComputerWarning() string {
-	return Catalog.Say("computerWarning", nil)
-}
-
-// ComputerWarning says "Sees your screen, clicks and types. If you allow an app, it does anything there without asking."
-// in the language of msgs.
-//
-// Under the switch for computer use in a whale’s connectors: the gravest
-// thing about turning it on.
-func (msgs Messages) ComputerWarning() string {
-	return Catalog.Format(msgs.locale, "computerWarning", nil)
 }
 
 // FoldersAdd says "Add Folder…"
@@ -13347,22 +13339,6 @@ func (msgs Messages) TaskStopping() string {
 	return Catalog.Format(msgs.locale, "taskStopping", nil)
 }
 
-// TaskStop says "Stop Task"
-// in the language the app shows.
-//
-// Tooltip of the stop button.
-func TaskStop() string {
-	return Catalog.Say("taskStop", nil)
-}
-
-// TaskStop says "Stop Task"
-// in the language of msgs.
-//
-// Tooltip of the stop button.
-func (msgs Messages) TaskStop() string {
-	return Catalog.Format(msgs.locale, "taskStop", nil)
-}
-
 // TaskStopAgain says "Stop Again"
 // in the language the app shows.
 //
@@ -13457,42 +13433,6 @@ func TaskDidBefore() string {
 // Heading over the steps of a stopped task.
 func (msgs Messages) TaskDidBefore() string {
 	return Catalog.Format(msgs.locale, "taskDidBefore", nil)
-}
-
-// TaskSeeInside says "See How It Went"
-// in the language the app shows.
-//
-// Row that opens the page of a task.
-func TaskSeeInside() string {
-	return Catalog.Say("taskSeeInside", nil)
-}
-
-// TaskSeeInside says "See How It Went"
-// in the language of msgs.
-//
-// Row that opens the page of a task.
-func (msgs Messages) TaskSeeInside() string {
-	return Catalog.Format(msgs.locale, "taskSeeInside", nil)
-}
-
-// TaskSeeProgress says "See Progress"
-// in the language the app shows.
-//
-// Row in the card of a background task that isn’t over. Opens what the
-// whale has done so far. taskSeeInside is the same row once the task is
-// over.
-func TaskSeeProgress() string {
-	return Catalog.Say("taskSeeProgress", nil)
-}
-
-// TaskSeeProgress says "See Progress"
-// in the language of msgs.
-//
-// Row in the card of a background task that isn’t over. Opens what the
-// whale has done so far. taskSeeInside is the same row once the task is
-// over.
-func (msgs Messages) TaskSeeProgress() string {
-	return Catalog.Format(msgs.locale, "taskSeeProgress", nil)
 }
 
 // TaskNotResumed says "Couldn’t continue"
@@ -14131,6 +14071,858 @@ func TaskClaimedUnchecked(name string) string {
 // says it made did not check out.
 func (msgs Messages) TaskClaimedUnchecked(name string) string {
 	return Catalog.Format(msgs.locale, "taskClaimedUnchecked", map[string]any{"name": name})
+}
+
+// TaskBehind says "Waiting behind “{title}”"
+// in the language the app shows.
+//
+// Status of a task that waits for another task, named, to be done with the
+// same folder.
+func TaskBehind(title string) string {
+	return Catalog.Say("taskBehind", map[string]any{"title": title})
+}
+
+// TaskBehind says "Waiting behind “{title}”"
+// in the language of msgs.
+//
+// Status of a task that waits for another task, named, to be done with the
+// same folder.
+func (msgs Messages) TaskBehind(title string) string {
+	return Catalog.Format(msgs.locale, "taskBehind", map[string]any{"title": title})
+}
+
+// TaskChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
+// in the language the app shows.
+//
+// Added to the status of a task that is done: how many files its last round
+// changed in the folder.
+func TaskChanged(count int) string {
+	return Catalog.Say("taskChanged", map[string]any{"count": count})
+}
+
+// TaskChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
+// in the language of msgs.
+//
+// Added to the status of a task that is done: how many files its last round
+// changed in the folder.
+func (msgs Messages) TaskChanged(count int) string {
+	return Catalog.Format(msgs.locale, "taskChanged", map[string]any{"count": count})
+}
+
+// TaskInCopy says "Working in a copy, on branch {branch}"
+// in the language the app shows.
+//
+// Under the name of a task on its own page, when it works in a git copy of
+// the folder because another task was changing the folder.
+func TaskInCopy(branch string) string {
+	return Catalog.Say("taskInCopy", map[string]any{"branch": branch})
+}
+
+// TaskInCopy says "Working in a copy, on branch {branch}"
+// in the language of msgs.
+//
+// Under the name of a task on its own page, when it works in a git copy of
+// the folder because another task was changing the folder.
+func (msgs Messages) TaskInCopy(branch string) string {
+	return Catalog.Format(msgs.locale, "taskInCopy", map[string]any{"branch": branch})
+}
+
+// TaskHint says "Message this thread"
+// in the language the app shows.
+//
+// Placeholder of the input at the bottom of a task's own page.
+func TaskHint() string {
+	return Catalog.Say("taskHint", nil)
+}
+
+// TaskHint says "Message this thread"
+// in the language of msgs.
+//
+// Placeholder of the input at the bottom of a task's own page.
+func (msgs Messages) TaskHint() string {
+	return Catalog.Format(msgs.locale, "taskHint", nil)
+}
+
+// PutBackOpen says "Put Back…"
+// in the language the app shows.
+//
+// Button on the card of a thread that ended. Opens the list of files it
+// changed in the user's folder, to put them back as they were.
+func PutBackOpen() string {
+	return Catalog.Say("putBackOpen", nil)
+}
+
+// PutBackOpen says "Put Back…"
+// in the language of msgs.
+//
+// Button on the card of a thread that ended. Opens the list of files it
+// changed in the user's folder, to put them back as they were.
+func (msgs Messages) PutBackOpen() string {
+	return Catalog.Format(msgs.locale, "putBackOpen", nil)
+}
+
+// PutBackChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
+// in the language the app shows.
+//
+// Line on the card of a thread that ended, next to Put Back.
+func PutBackChanged(count int) string {
+	return Catalog.Say("putBackChanged", map[string]any{"count": count})
+}
+
+// PutBackChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
+// in the language of msgs.
+//
+// Line on the card of a thread that ended, next to Put Back.
+func (msgs Messages) PutBackChanged(count int) string {
+	return Catalog.Format(msgs.locale, "putBackChanged", map[string]any{"count": count})
+}
+
+// PutBackSome says "{back} of {count} files put back"
+// in the language the app shows.
+//
+// Same line once some of the files were put back.
+func PutBackSome(back int, count int) string {
+	return Catalog.Say("putBackSome", map[string]any{"back": back, "count": count})
+}
+
+// PutBackSome says "{back} of {count} files put back"
+// in the language of msgs.
+//
+// Same line once some of the files were put back.
+func (msgs Messages) PutBackSome(back int, count int) string {
+	return Catalog.Format(msgs.locale, "putBackSome", map[string]any{"back": back, "count": count})
+}
+
+// PutBackAll says "{count, plural, one {# file is back as it was} other {# files are back as they were}}"
+// in the language the app shows.
+//
+// Same line once all were put back. Also the message after putting files
+// back, with an Undo button.
+func PutBackAll(count int) string {
+	return Catalog.Say("putBackAll", map[string]any{"count": count})
+}
+
+// PutBackAll says "{count, plural, one {# file is back as it was} other {# files are back as they were}}"
+// in the language of msgs.
+//
+// Same line once all were put back. Also the message after putting files
+// back, with an Undo button.
+func (msgs Messages) PutBackAll(count int) string {
+	return Catalog.Format(msgs.locale, "putBackAll", map[string]any{"count": count})
+}
+
+// PutBackKept says "Originals kept until {day}"
+// in the language the app shows.
+//
+// Small text under that line.
+func PutBackKept(day string) string {
+	return Catalog.Say("putBackKept", map[string]any{"day": day})
+}
+
+// PutBackKept says "Originals kept until {day}"
+// in the language of msgs.
+//
+// Small text under that line.
+func (msgs Messages) PutBackKept(day string) string {
+	return Catalog.Format(msgs.locale, "putBackKept", map[string]any{"day": day})
+}
+
+// PutBackUndoUntil says "You can undo this until {day}"
+// in the language the app shows.
+//
+// Small text under that line once all were put back.
+func PutBackUndoUntil(day string) string {
+	return Catalog.Say("putBackUndoUntil", map[string]any{"day": day})
+}
+
+// PutBackUndoUntil says "You can undo this until {day}"
+// in the language of msgs.
+//
+// Small text under that line once all were put back.
+func (msgs Messages) PutBackUndoUntil(day string) string {
+	return Catalog.Format(msgs.locale, "putBackUndoUntil", map[string]any{"day": day})
+}
+
+// PutBackExpired says "The originals were kept until {day} and can’t be put back now"
+// in the language the app shows.
+//
+// Small text under that line once the originals were cleared away.
+func PutBackExpired(day string) string {
+	return Catalog.Say("putBackExpired", map[string]any{"day": day})
+}
+
+// PutBackExpired says "The originals were kept until {day} and can’t be put back now"
+// in the language of msgs.
+//
+// Small text under that line once the originals were cleared away.
+func (msgs Messages) PutBackExpired(day string) string {
+	return Catalog.Format(msgs.locale, "putBackExpired", map[string]any{"day": day})
+}
+
+// PutBackUnkept says "These changes can’t be put back"
+// in the language the app shows.
+//
+// Line on the card of a thread when the originals could not be kept. The
+// reason stands under it.
+func PutBackUnkept() string {
+	return Catalog.Say("putBackUnkept", nil)
+}
+
+// PutBackUnkept says "These changes can’t be put back"
+// in the language of msgs.
+//
+// Line on the card of a thread when the originals could not be kept. The
+// reason stands under it.
+func (msgs Messages) PutBackUnkept() string {
+	return Catalog.Format(msgs.locale, "putBackUnkept", nil)
+}
+
+// PutBackTitle says "Put Files Back"
+// in the language the app shows.
+//
+// Title of the window that lists the files.
+func PutBackTitle() string {
+	return Catalog.Say("putBackTitle", nil)
+}
+
+// PutBackTitle says "Put Files Back"
+// in the language of msgs.
+//
+// Title of the window that lists the files.
+func (msgs Messages) PutBackTitle() string {
+	return Catalog.Format(msgs.locale, "putBackTitle", nil)
+}
+
+// PutBackAbout says "Checked files go back to how they were before the thread began. You can undo it. What you changed while the thread wa…"
+// in the language the app shows.
+//
+// Text under that title.
+func PutBackAbout() string {
+	return Catalog.Say("putBackAbout", nil)
+}
+
+// PutBackAbout says "Checked files go back to how they were before the thread began. You can undo it. What you changed while the thread wa…"
+// in the language of msgs.
+//
+// Text under that title.
+func (msgs Messages) PutBackAbout() string {
+	return Catalog.Format(msgs.locale, "putBackAbout", nil)
+}
+
+// PutBackRound says "Changes from"
+// in the language the app shows.
+//
+// Name of the menu to choose a round of the thread, when it changed files
+// more than once.
+func PutBackRound() string {
+	return Catalog.Say("putBackRound", nil)
+}
+
+// PutBackRound says "Changes from"
+// in the language of msgs.
+//
+// Name of the menu to choose a round of the thread, when it changed files
+// more than once.
+func (msgs Messages) PutBackRound() string {
+	return Catalog.Format(msgs.locale, "putBackRound", nil)
+}
+
+// PutBackRoundOf says "{count, plural, one {{when}, # file} other {{when}, # files}}"
+// in the language the app shows.
+//
+// An item of that menu. when is a day and time.
+func PutBackRoundOf(when string, count int) string {
+	return Catalog.Say("putBackRoundOf", map[string]any{"when": when, "count": count})
+}
+
+// PutBackRoundOf says "{count, plural, one {{when}, # file} other {{when}, # files}}"
+// in the language of msgs.
+//
+// An item of that menu. when is a day and time.
+func (msgs Messages) PutBackRoundOf(when string, count int) string {
+	return Catalog.Format(msgs.locale, "putBackRoundOf", map[string]any{"when": when, "count": count})
+}
+
+// PutBackReading says "Looking at what changed…"
+// in the language the app shows.
+//
+// While the list is made.
+func PutBackReading() string {
+	return Catalog.Say("putBackReading", nil)
+}
+
+// PutBackReading says "Looking at what changed…"
+// in the language of msgs.
+//
+// While the list is made.
+func (msgs Messages) PutBackReading() string {
+	return Catalog.Format(msgs.locale, "putBackReading", nil)
+}
+
+// PutBackWorking says "Putting files back…"
+// in the language the app shows.
+//
+// While the files are put back.
+func PutBackWorking() string {
+	return Catalog.Say("putBackWorking", nil)
+}
+
+// PutBackWorking says "Putting files back…"
+// in the language of msgs.
+//
+// While the files are put back.
+func (msgs Messages) PutBackWorking() string {
+	return Catalog.Format(msgs.locale, "putBackWorking", nil)
+}
+
+// PutBackUndoing says "Undoing…"
+// in the language the app shows.
+//
+// While putting back is undone.
+func PutBackUndoing() string {
+	return Catalog.Say("putBackUndoing", nil)
+}
+
+// PutBackUndoing says "Undoing…"
+// in the language of msgs.
+//
+// While putting back is undone.
+func (msgs Messages) PutBackUndoing() string {
+	return Catalog.Format(msgs.locale, "putBackUndoing", nil)
+}
+
+// PutBackEvery says "{count, plural, one {All # file} other {All # files}}"
+// in the language the app shows.
+//
+// Checkbox above a list of files that checks them all.
+func PutBackEvery(count int) string {
+	return Catalog.Say("putBackEvery", map[string]any{"count": count})
+}
+
+// PutBackEvery says "{count, plural, one {All # file} other {All # files}}"
+// in the language of msgs.
+//
+// Checkbox above a list of files that checks them all.
+func (msgs Messages) PutBackEvery(count int) string {
+	return Catalog.Format(msgs.locale, "putBackEvery", map[string]any{"count": count})
+}
+
+// PutBackSince says "Changed Since"
+// in the language the app shows.
+//
+// Heading of the files that changed again after the thread ended.
+func PutBackSince() string {
+	return Catalog.Say("putBackSince", nil)
+}
+
+// PutBackSince says "Changed Since"
+// in the language of msgs.
+//
+// Heading of the files that changed again after the thread ended.
+func (msgs Messages) PutBackSince() string {
+	return Catalog.Format(msgs.locale, "putBackSince", nil)
+}
+
+// PutBackSinceAbout says "These changed again after the thread ended and stay as they are. Check one to replace the later changes."
+// in the language the app shows.
+//
+// Text under that heading.
+func PutBackSinceAbout() string {
+	return Catalog.Say("putBackSinceAbout", nil)
+}
+
+// PutBackSinceAbout says "These changed again after the thread ended and stay as they are. Check one to replace the later changes."
+// in the language of msgs.
+//
+// Text under that heading.
+func (msgs Messages) PutBackSinceAbout() string {
+	return Catalog.Format(msgs.locale, "putBackSinceAbout", nil)
+}
+
+// PutBackLater says "{count, plural, one {# file changed since. It isn’t checked and stays as it is.} other {# files changed since. They…"
+// in the language the app shows.
+//
+// Small text under the list, about the files that changed again after the
+// thread ended.
+func PutBackLater(count int) string {
+	return Catalog.Say("putBackLater", map[string]any{"count": count})
+}
+
+// PutBackLater says "{count, plural, one {# file changed since. It isn’t checked and stays as it is.} other {# files changed since. They…"
+// in the language of msgs.
+//
+// Small text under the list, about the files that changed again after the
+// thread ended.
+func (msgs Messages) PutBackLater(count int) string {
+	return Catalog.Format(msgs.locale, "putBackLater", map[string]any{"count": count})
+}
+
+// PutBackCannot says "Can’t Be Put Back"
+// in the language the app shows.
+//
+// Heading of the files whose originals were not kept. Each has its reason.
+func PutBackCannot() string {
+	return Catalog.Say("putBackCannot", nil)
+}
+
+// PutBackCannot says "Can’t Be Put Back"
+// in the language of msgs.
+//
+// Heading of the files whose originals were not kept. Each has its reason.
+func (msgs Messages) PutBackCannot() string {
+	return Catalog.Format(msgs.locale, "putBackCannot", nil)
+}
+
+// PutBackDoChanged says "Change back"
+// in the language the app shows.
+//
+// Right end of a file in the list: what happens to it. The thread had
+// changed it.
+func PutBackDoChanged() string {
+	return Catalog.Say("putBackDoChanged", nil)
+}
+
+// PutBackDoChanged says "Change back"
+// in the language of msgs.
+//
+// Right end of a file in the list: what happens to it. The thread had
+// changed it.
+func (msgs Messages) PutBackDoChanged() string {
+	return Catalog.Format(msgs.locale, "putBackDoChanged", nil)
+}
+
+// PutBackDoMade says "Remove"
+// in the language the app shows.
+//
+// Same. The thread had made the file, so it goes away.
+func PutBackDoMade() string {
+	return Catalog.Say("putBackDoMade", nil)
+}
+
+// PutBackDoMade says "Remove"
+// in the language of msgs.
+//
+// Same. The thread had made the file, so it goes away.
+func (msgs Messages) PutBackDoMade() string {
+	return Catalog.Format(msgs.locale, "putBackDoMade", nil)
+}
+
+// PutBackDoGone says "Bring back"
+// in the language the app shows.
+//
+// Same. The thread had deleted the file.
+func PutBackDoGone() string {
+	return Catalog.Say("putBackDoGone", nil)
+}
+
+// PutBackDoGone says "Bring back"
+// in the language of msgs.
+//
+// Same. The thread had deleted the file.
+func (msgs Messages) PutBackDoGone() string {
+	return Catalog.Format(msgs.locale, "putBackDoGone", nil)
+}
+
+// PutBackFolderOf says "{count, plural, one {Whole folder, # file} other {Whole folder, # files}}"
+// in the language the app shows.
+//
+// Small text of a whole folder in the list.
+func PutBackFolderOf(count int) string {
+	return Catalog.Say("putBackFolderOf", map[string]any{"count": count})
+}
+
+// PutBackFolderOf says "{count, plural, one {Whole folder, # file} other {Whole folder, # files}}"
+// in the language of msgs.
+//
+// Small text of a whole folder in the list.
+func (msgs Messages) PutBackFolderOf(count int) string {
+	return Catalog.Format(msgs.locale, "putBackFolderOf", map[string]any{"count": count})
+}
+
+// PutBackDo says "{count, plural, =0 {Put Back} one {Put Back # File} other {Put Back # Files}}"
+// in the language the app shows.
+//
+// Button of the window.
+func PutBackDo(count int) string {
+	return Catalog.Say("putBackDo", map[string]any{"count": count})
+}
+
+// PutBackDo says "{count, plural, =0 {Put Back} one {Put Back # File} other {Put Back # Files}}"
+// in the language of msgs.
+//
+// Button of the window.
+func (msgs Messages) PutBackDo(count int) string {
+	return Catalog.Format(msgs.locale, "putBackDo", map[string]any{"count": count})
+}
+
+// PutBackOutside says "Anything outside the folder, or already sent, can’t be put back."
+// in the language the app shows.
+//
+// Small text under the list.
+func PutBackOutside() string {
+	return Catalog.Say("putBackOutside", nil)
+}
+
+// PutBackOutside says "Anything outside the folder, or already sent, can’t be put back."
+// in the language of msgs.
+//
+// Small text under the list.
+func (msgs Messages) PutBackOutside() string {
+	return Catalog.Format(msgs.locale, "putBackOutside", nil)
+}
+
+// PutBackCommits says "Commits already in git stay."
+// in the language the app shows.
+//
+// Small text under the list, when commits were made.
+func PutBackCommits() string {
+	return Catalog.Say("putBackCommits", nil)
+}
+
+// PutBackCommits says "Commits already in git stay."
+// in the language of msgs.
+//
+// Small text under the list, when commits were made.
+func (msgs Messages) PutBackCommits() string {
+	return Catalog.Format(msgs.locale, "putBackCommits", nil)
+}
+
+// PutBackRoom says "Originals are kept until {day} and take up {size}."
+// in the language the app shows.
+//
+// Small text under the list.
+func PutBackRoom(day string, size string) string {
+	return Catalog.Say("putBackRoom", map[string]any{"day": day, "size": size})
+}
+
+// PutBackRoom says "Originals are kept until {day} and take up {size}."
+// in the language of msgs.
+//
+// Small text under the list.
+func (msgs Messages) PutBackRoom(day string, size string) string {
+	return Catalog.Format(msgs.locale, "putBackRoom", map[string]any{"day": day, "size": size})
+}
+
+// PutBackNothing says "These files are already as they were"
+// in the language the app shows.
+//
+// When there is nothing in the list.
+func PutBackNothing() string {
+	return Catalog.Say("putBackNothing", nil)
+}
+
+// PutBackNothing says "These files are already as they were"
+// in the language of msgs.
+//
+// When there is nothing in the list.
+func (msgs Messages) PutBackNothing() string {
+	return Catalog.Format(msgs.locale, "putBackNothing", nil)
+}
+
+// PutBackLeft says "{count, plural, one {# file wasn’t put back} other {# files weren’t put back}}"
+// in the language the app shows.
+//
+// Title of the window after putting back, when some were left alone. They
+// are listed with their reasons.
+func PutBackLeft(count int) string {
+	return Catalog.Say("putBackLeft", map[string]any{"count": count})
+}
+
+// PutBackLeft says "{count, plural, one {# file wasn’t put back} other {# files weren’t put back}}"
+// in the language of msgs.
+//
+// Title of the window after putting back, when some were left alone. They
+// are listed with their reasons.
+func (msgs Messages) PutBackLeft(count int) string {
+	return Catalog.Format(msgs.locale, "putBackLeft", map[string]any{"count": count})
+}
+
+// PutBackUndoLeft says "{count, plural, one {# file wasn’t undone} other {# files weren’t undone}}"
+// in the language the app shows.
+//
+// Title of the window after undoing, when some were left alone.
+func PutBackUndoLeft(count int) string {
+	return Catalog.Say("putBackUndoLeft", map[string]any{"count": count})
+}
+
+// PutBackUndoLeft says "{count, plural, one {# file wasn’t undone} other {# files weren’t undone}}"
+// in the language of msgs.
+//
+// Title of the window after undoing, when some were left alone.
+func (msgs Messages) PutBackUndoLeft(count int) string {
+	return Catalog.Format(msgs.locale, "putBackUndoLeft", map[string]any{"count": count})
+}
+
+// PutBackUndone says "{count, plural, one {Undone. # file is as the thread left it.} other {Undone. # files are as the thread left them.}}"
+// in the language the app shows.
+//
+// Message after undoing.
+func PutBackUndone(count int) string {
+	return Catalog.Say("putBackUndone", map[string]any{"count": count})
+}
+
+// PutBackUndone says "{count, plural, one {Undone. # file is as the thread left it.} other {Undone. # files are as the thread left them.}}"
+// in the language of msgs.
+//
+// Message after undoing.
+func (msgs Messages) PutBackUndone(count int) string {
+	return Catalog.Format(msgs.locale, "putBackUndone", map[string]any{"count": count})
+}
+
+// PutBackNotUndone says "Couldn’t undo it"
+// in the language the app shows.
+//
+// Title of an error.
+func PutBackNotUndone() string {
+	return Catalog.Say("putBackNotUndone", nil)
+}
+
+// PutBackNotUndone says "Couldn’t undo it"
+// in the language of msgs.
+//
+// Title of an error.
+func (msgs Messages) PutBackNotUndone() string {
+	return Catalog.Format(msgs.locale, "putBackNotUndone", nil)
+}
+
+// PutBackNotRead says "Couldn’t look at this folder"
+// in the language the app shows.
+//
+// Title of an error.
+func PutBackNotRead() string {
+	return Catalog.Say("putBackNotRead", nil)
+}
+
+// PutBackNotRead says "Couldn’t look at this folder"
+// in the language of msgs.
+//
+// Title of an error.
+func (msgs Messages) PutBackNotRead() string {
+	return Catalog.Format(msgs.locale, "putBackNotRead", nil)
+}
+
+// PutBackWhyOtherDisk says "On another disk, so no original was kept"
+// in the language the app shows.
+//
+// Why a file or a folder can't be put back.
+func PutBackWhyOtherDisk() string {
+	return Catalog.Say("putBackWhyOtherDisk", nil)
+}
+
+// PutBackWhyOtherDisk says "On another disk, so no original was kept"
+// in the language of msgs.
+//
+// Why a file or a folder can't be put back.
+func (msgs Messages) PutBackWhyOtherDisk() string {
+	return Catalog.Format(msgs.locale, "putBackWhyOtherDisk", nil)
+}
+
+// PutBackWhyTooMuch says "Too many files, so no originals were kept"
+// in the language the app shows.
+//
+// Why a folder can't be put back.
+func PutBackWhyTooMuch() string {
+	return Catalog.Say("putBackWhyTooMuch", nil)
+}
+
+// PutBackWhyTooMuch says "Too many files, so no originals were kept"
+// in the language of msgs.
+//
+// Why a folder can't be put back.
+func (msgs Messages) PutBackWhyTooMuch() string {
+	return Catalog.Format(msgs.locale, "putBackWhyTooMuch", nil)
+}
+
+// PutBackWhyNoRoom says "Not enough disk space, so no originals were kept"
+// in the language the app shows.
+//
+// Why a folder can't be put back.
+func PutBackWhyNoRoom() string {
+	return Catalog.Say("putBackWhyNoRoom", nil)
+}
+
+// PutBackWhyNoRoom says "Not enough disk space, so no originals were kept"
+// in the language of msgs.
+//
+// Why a folder can't be put back.
+func (msgs Messages) PutBackWhyNoRoom() string {
+	return Catalog.Format(msgs.locale, "putBackWhyNoRoom", nil)
+}
+
+// PutBackWhyUnread says "It couldn’t be read, so no original was kept"
+// in the language the app shows.
+//
+// Why a file or a folder can't be put back.
+func PutBackWhyUnread() string {
+	return Catalog.Say("putBackWhyUnread", nil)
+}
+
+// PutBackWhyUnread says "It couldn’t be read, so no original was kept"
+// in the language of msgs.
+//
+// Why a file or a folder can't be put back.
+func (msgs Messages) PutBackWhyUnread() string {
+	return Catalog.Format(msgs.locale, "putBackWhyUnread", nil)
+}
+
+// PutBackWhyCloud says "It was only in the cloud, so no original was kept"
+// in the language the app shows.
+//
+// Why a file or a folder can't be put back.
+func PutBackWhyCloud() string {
+	return Catalog.Say("putBackWhyCloud", nil)
+}
+
+// PutBackWhyCloud says "It was only in the cloud, so no original was kept"
+// in the language of msgs.
+//
+// Why a file or a folder can't be put back.
+func (msgs Messages) PutBackWhyCloud() string {
+	return Catalog.Format(msgs.locale, "putBackWhyCloud", nil)
+}
+
+// PutBackWhySince says "It changed since, so it was left alone"
+// in the language the app shows.
+//
+// Why a file was not put back or undone.
+func PutBackWhySince() string {
+	return Catalog.Say("putBackWhySince", nil)
+}
+
+// PutBackWhySince says "It changed since, so it was left alone"
+// in the language of msgs.
+//
+// Why a file was not put back or undone.
+func (msgs Messages) PutBackWhySince() string {
+	return Catalog.Format(msgs.locale, "putBackWhySince", nil)
+}
+
+// PutBackWhyTaken says "Something else is in its place, so it was left alone"
+// in the language the app shows.
+//
+// Why a file was not put back or undone.
+func PutBackWhyTaken() string {
+	return Catalog.Say("putBackWhyTaken", nil)
+}
+
+// PutBackWhyTaken says "Something else is in its place, so it was left alone"
+// in the language of msgs.
+//
+// Why a file was not put back or undone.
+func (msgs Messages) PutBackWhyTaken() string {
+	return Catalog.Format(msgs.locale, "putBackWhyTaken", nil)
+}
+
+// PutBackWhyFailed says "The system didn’t allow it: {detail}"
+// in the language the app shows.
+//
+// Why a file was not put back or undone. detail is what the system said.
+func PutBackWhyFailed(detail string) string {
+	return Catalog.Say("putBackWhyFailed", map[string]any{"detail": detail})
+}
+
+// PutBackWhyFailed says "The system didn’t allow it: {detail}"
+// in the language of msgs.
+//
+// Why a file was not put back or undone. detail is what the system said.
+func (msgs Messages) PutBackWhyFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "putBackWhyFailed", map[string]any{"detail": detail})
+}
+
+// PutBackWhyUnknown says "Left alone for an unknown reason ({why})"
+// in the language the app shows.
+//
+// Why a file was not put back, for a code without words.
+func PutBackWhyUnknown(why string) string {
+	return Catalog.Say("putBackWhyUnknown", map[string]any{"why": why})
+}
+
+// PutBackWhyUnknown says "Left alone for an unknown reason ({why})"
+// in the language of msgs.
+//
+// Why a file was not put back, for a code without words.
+func (msgs Messages) PutBackWhyUnknown(why string) string {
+	return Catalog.Format(msgs.locale, "putBackWhyUnknown", map[string]any{"why": why})
+}
+
+// ErrorPutBackAtWork says "This thread is still working. Try again when it stops."
+// in the language the app shows.
+//
+// Error when putting files back.
+func ErrorPutBackAtWork() string {
+	return Catalog.Say("errorPutBackAtWork", nil)
+}
+
+// ErrorPutBackAtWork says "This thread is still working. Try again when it stops."
+// in the language of msgs.
+//
+// Error when putting files back.
+func (msgs Messages) ErrorPutBackAtWork() string {
+	return Catalog.Format(msgs.locale, "errorPutBackAtWork", nil)
+}
+
+// ErrorPutBackGone says "The originals are gone, so nothing can be put back."
+// in the language the app shows.
+//
+// Error when putting files back.
+func ErrorPutBackGone() string {
+	return Catalog.Say("errorPutBackGone", nil)
+}
+
+// ErrorPutBackGone says "The originals are gone, so nothing can be put back."
+// in the language of msgs.
+//
+// Error when putting files back.
+func (msgs Messages) ErrorPutBackGone() string {
+	return Catalog.Format(msgs.locale, "errorPutBackGone", nil)
+}
+
+// ErrorPutBackFolder says "The folder isn’t where it was. Move it back and try again."
+// in the language the app shows.
+//
+// Error when putting files back.
+func ErrorPutBackFolder() string {
+	return Catalog.Say("errorPutBackFolder", nil)
+}
+
+// ErrorPutBackFolder says "The folder isn’t where it was. Move it back and try again."
+// in the language of msgs.
+//
+// Error when putting files back.
+func (msgs Messages) ErrorPutBackFolder() string {
+	return Catalog.Format(msgs.locale, "errorPutBackFolder", nil)
+}
+
+// ErrorPutBackOpen says "Still looking at what this round changed. Try again in a moment."
+// in the language the app shows.
+//
+// Error when putting files back.
+func ErrorPutBackOpen() string {
+	return Catalog.Say("errorPutBackOpen", nil)
+}
+
+// ErrorPutBackOpen says "Still looking at what this round changed. Try again in a moment."
+// in the language of msgs.
+//
+// Error when putting files back.
+func (msgs Messages) ErrorPutBackOpen() string {
+	return Catalog.Format(msgs.locale, "errorPutBackOpen", nil)
+}
+
+// ErrorPutBackBusy says "The thread “{title}” is changing this folder. Try again when it’s done."
+// in the language the app shows.
+//
+// Error when putting files back.
+func ErrorPutBackBusy(title string) string {
+	return Catalog.Say("errorPutBackBusy", map[string]any{"title": title})
+}
+
+// ErrorPutBackBusy says "The thread “{title}” is changing this folder. Try again when it’s done."
+// in the language of msgs.
+//
+// Error when putting files back.
+func (msgs Messages) ErrorPutBackBusy(title string) string {
+	return Catalog.Format(msgs.locale, "errorPutBackBusy", map[string]any{"title": title})
 }
 
 // OutcomeChecked says "“{title}” is done and checked: {summary}"
@@ -20771,6 +21563,76 @@ func (msgs Messages) ErrorTaskOver() string {
 	return Catalog.Format(msgs.locale, "errorTaskOver", nil)
 }
 
+// ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
+// in the language the app shows.
+//
+// Shown when the user writes to a done task whose folder was moved or
+// deleted.
+func ErrorTaskFolderGone() string {
+	return Catalog.Say("errorTaskFolderGone", nil)
+}
+
+// ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
+// in the language of msgs.
+//
+// Shown when the user writes to a done task whose folder was moved or
+// deleted.
+func (msgs Messages) ErrorTaskFolderGone() string {
+	return Catalog.Format(msgs.locale, "errorTaskFolderGone", nil)
+}
+
+// ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
+// in the language the app shows.
+//
+// Shown when the user writes to a done task whose git copy of the folder
+// was deleted.
+func ErrorTaskCopyGone() string {
+	return Catalog.Say("errorTaskCopyGone", nil)
+}
+
+// ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
+// in the language of msgs.
+//
+// Shown when the user writes to a done task whose git copy of the folder
+// was deleted.
+func (msgs Messages) ErrorTaskCopyGone() string {
+	return Catalog.Format(msgs.locale, "errorTaskCopyGone", nil)
+}
+
+// ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
+// in the language the app shows.
+//
+// Shown when the user writes to a done task while the whale already runs as
+// many tasks as it can.
+func ErrorTooManyTasks() string {
+	return Catalog.Say("errorTooManyTasks", nil)
+}
+
+// ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
+// in the language of msgs.
+//
+// Shown when the user writes to a done task while the whale already runs as
+// many tasks as it can.
+func (msgs Messages) ErrorTooManyTasks() string {
+	return Catalog.Format(msgs.locale, "errorTooManyTasks", nil)
+}
+
+// ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
+// in the language the app shows.
+//
+// Shown when the user writes to a task in the moment it closes.
+func ErrorTaskEnding() string {
+	return Catalog.Say("errorTaskEnding", nil)
+}
+
+// ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
+// in the language of msgs.
+//
+// Shown when the user writes to a task in the moment it closes.
+func (msgs Messages) ErrorTaskEnding() string {
+	return Catalog.Format(msgs.locale, "errorTaskEnding", nil)
+}
+
 // ErrorOverLimit says "It’s at the limit. Raise the limit, then continue."
 // in the language the app shows.
 //
@@ -21046,7 +21908,7 @@ func (msgs Messages) ErrorWhaleNameless() string {
 // ErrorMainWhale says "“{name}” can’t be deleted."
 // in the language the app shows.
 //
-// Deleting the whale that takes anything. name is that whale.
+// Deleting the whale that is there from the start. name is that whale.
 func ErrorMainWhale(name string) string {
 	return Catalog.Say("errorMainWhale", map[string]any{"name": name})
 }
@@ -21054,7 +21916,7 @@ func ErrorMainWhale(name string) string {
 // ErrorMainWhale says "“{name}” can’t be deleted."
 // in the language of msgs.
 //
-// Deleting the whale that takes anything. name is that whale.
+// Deleting the whale that is there from the start. name is that whale.
 func (msgs Messages) ErrorMainWhale(name string) string {
 	return Catalog.Format(msgs.locale, "errorMainWhale", map[string]any{"name": name})
 }
@@ -22055,7 +22917,7 @@ func (msgs Messages) OneThingWaitJoining() string {
 // in the language the app shows.
 //
 // The name of the whale that is there when the app is opened for the first
-// time. It takes on anything.
+// time. It looks after the user.
 func OneThingFirstName() string {
 	return Catalog.Say("oneThingFirstName", nil)
 }
@@ -22064,9 +22926,31 @@ func OneThingFirstName() string {
 // in the language of msgs.
 //
 // The name of the whale that is there when the app is opened for the first
-// time. It takes on anything.
+// time. It looks after the user.
 func (msgs Messages) OneThingFirstName() string {
 	return Catalog.Format(msgs.locale, "oneThingFirstName", nil)
+}
+
+// OneThingFirstGoal says "My everyday things don’t slip, and anything with no place yet finds one"
+// in the language the app shows.
+//
+// The goal of the whale that is there from the start, as the user would
+// write it: what is to stay true, and my is the user. They can change it.
+// Under its name in an empty chat, and in the group Goal in the right
+// column, two lines at most.
+func OneThingFirstGoal() string {
+	return Catalog.Say("oneThingFirstGoal", nil)
+}
+
+// OneThingFirstGoal says "My everyday things don’t slip, and anything with no place yet finds one"
+// in the language of msgs.
+//
+// The goal of the whale that is there from the start, as the user would
+// write it: what is to stay true, and my is the user. They can change it.
+// Under its name in an empty chat, and in the group Goal in the right
+// column, two lines at most.
+func (msgs Messages) OneThingFirstGoal() string {
+	return Catalog.Format(msgs.locale, "oneThingFirstGoal", nil)
 }
 
 // OneThingAsk says "What’s on your mind?"
@@ -22504,7 +23388,7 @@ func (msgs Messages) OneThingAtWork() string {
 // OneThingMainStays says "“{name}” can’t be archived."
 // in the language the app shows.
 //
-// Archiving the whale that takes anything. name is that whale.
+// Archiving the whale that is there from the start. name is that whale.
 func OneThingMainStays(name string) string {
 	return Catalog.Say("oneThingMainStays", map[string]any{"name": name})
 }
@@ -22512,7 +23396,7 @@ func OneThingMainStays(name string) string {
 // OneThingMainStays says "“{name}” can’t be archived."
 // in the language of msgs.
 //
-// Archiving the whale that takes anything. name is that whale.
+// Archiving the whale that is there from the start. name is that whale.
 func (msgs Messages) OneThingMainStays(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingMainStays", map[string]any{"name": name})
 }
@@ -22649,22 +23533,130 @@ func (msgs Messages) GalleryInfoLength() string {
 	return Catalog.Format(msgs.locale, "galleryInfoLength", nil)
 }
 
-// GalleryViewPage says "View Page"
+// FilesSource says "View Source"
 // in the language the app shows.
 //
-// Button on the viewer's card of a web page: opens it in the app's own page
-// viewer.
-func GalleryViewPage() string {
-	return Catalog.Say("galleryViewPage", nil)
+// Button and menu item while a web page is open: shows the HTML it is
+// written in, read only.
+func FilesSource() string {
+	return Catalog.Say("filesSource", nil)
 }
 
-// GalleryViewPage says "View Page"
+// FilesSource says "View Source"
 // in the language of msgs.
 //
-// Button on the viewer's card of a web page: opens it in the app's own page
-// viewer.
-func (msgs Messages) GalleryViewPage() string {
-	return Catalog.Format(msgs.locale, "galleryViewPage", nil)
+// Button and menu item while a web page is open: shows the HTML it is
+// written in, read only.
+func (msgs Messages) FilesSource() string {
+	return Catalog.Format(msgs.locale, "filesSource", nil)
+}
+
+// FilesShowPage says "View Page"
+// in the language the app shows.
+//
+// Button and menu item while the source of a web page shows: goes back to
+// the page itself.
+func FilesShowPage() string {
+	return Catalog.Say("filesShowPage", nil)
+}
+
+// FilesShowPage says "View Page"
+// in the language of msgs.
+//
+// Button and menu item while the source of a web page shows: goes back to
+// the page itself.
+func (msgs Messages) FilesShowPage() string {
+	return Catalog.Format(msgs.locale, "filesShowPage", nil)
+}
+
+// FilesFill says "Fill Window"
+// in the language the app shows.
+//
+// Button and menu item while a web page is open: the page takes all of the
+// app's window, not of the display.
+func FilesFill() string {
+	return Catalog.Say("filesFill", nil)
+}
+
+// FilesFill says "Fill Window"
+// in the language of msgs.
+//
+// Button and menu item while a web page is open: the page takes all of the
+// app's window, not of the display.
+func (msgs Messages) FilesFill() string {
+	return Catalog.Format(msgs.locale, "filesFill", nil)
+}
+
+// FilesUnfill says "Restore Size"
+// in the language the app shows.
+//
+// Button and menu item while a web page fills the window: the sidebar and
+// the rest come back. Escape does it too.
+func FilesUnfill() string {
+	return Catalog.Say("filesUnfill", nil)
+}
+
+// FilesUnfill says "Restore Size"
+// in the language of msgs.
+//
+// Button and menu item while a web page fills the window: the sidebar and
+// the rest come back. Escape does it too.
+func (msgs Messages) FilesUnfill() string {
+	return Catalog.Format(msgs.locale, "filesUnfill", nil)
+}
+
+// FilesTalk says "Ask {name} about this file"
+// in the language the app shows.
+//
+// Placeholder of the message field under a file that is open. name is the
+// whale.
+func FilesTalk(name string) string {
+	return Catalog.Say("filesTalk", map[string]any{"name": name})
+}
+
+// FilesTalk says "Ask {name} about this file"
+// in the language of msgs.
+//
+// Placeholder of the message field under a file that is open. name is the
+// whale.
+func (msgs Messages) FilesTalk(name string) string {
+	return Catalog.Format(msgs.locale, "filesTalk", map[string]any{"name": name})
+}
+
+// FilesAnswering says "{name} is answering"
+// in the language the app shows.
+//
+// Small button beside the name of an open file, after the user asked about
+// it there: the whale is at work on it. It leads to the chat.
+func FilesAnswering(name string) string {
+	return Catalog.Say("filesAnswering", map[string]any{"name": name})
+}
+
+// FilesAnswering says "{name} is answering"
+// in the language of msgs.
+//
+// Small button beside the name of an open file, after the user asked about
+// it there: the whale is at work on it. It leads to the chat.
+func (msgs Messages) FilesAnswering(name string) string {
+	return Catalog.Format(msgs.locale, "filesAnswering", map[string]any{"name": name})
+}
+
+// FilesAnswered says "{name} answered"
+// in the language the app shows.
+//
+// The same small button once the whale has answered. It leads to the chat,
+// where the answer is.
+func FilesAnswered(name string) string {
+	return Catalog.Say("filesAnswered", map[string]any{"name": name})
+}
+
+// FilesAnswered says "{name} answered"
+// in the language of msgs.
+//
+// The same small button once the whale has answered. It leads to the chat,
+// where the answer is.
+func (msgs Messages) FilesAnswered(name string) string {
+	return Catalog.Format(msgs.locale, "filesAnswered", map[string]any{"name": name})
 }
 
 // MenuOverview says "Contact Sheet"

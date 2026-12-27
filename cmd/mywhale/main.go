@@ -184,6 +184,11 @@ func show(d *desk, begin func()) int {
 			d.visit(at)
 		}
 	})
+	mygo.App.OnNotificationAction(func(id, action string) { // 应用没开着时按的也算，系统会把它叫起来
+		if k, ok := parseOff(id, action); ok {
+			d.hush(k)
+		}
+	})
 	mygo.App.OnOpenFile(d.brought.come)
 	mygo.App.OnOpenURL(d.brought.link)
 	mygo.App.OnSecondInstance(func([]string, string) { d.summon() })

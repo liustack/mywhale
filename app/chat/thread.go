@@ -99,6 +99,7 @@ type Thread struct {
 	// typing 是光标在不在输入框里。
 	typing *ui.Signal[bool]
 	whole  bool // 旧消息都取完了
+	beside bool // 在一个文件底下，见 About
 	// at 是离开时停在哪，nudge 是回来时还要补滚多少。
 	at    Spot
 	nudge float32
@@ -312,8 +313,14 @@ func (t *Thread) ToLatest() {
 	}
 }
 
+// fixed 是说过的话改不了的那种对话。
+type fixed interface{ Amends() bool }
+
 // Amend 把你的上一句放回输入框改，返回有没有这样一句。
 func (t *Thread) Amend() bool {
+	if f, ok := t.src.(fixed); ok && !f.Amends() {
+		return false
+	}
 	ls := t.lines.Peek()
 	for i := len(ls) - 1; i >= 0; i-- {
 		if l := ls[i]; l.kind == User {
@@ -334,6 +341,55 @@ func (t *Thread) Reveal(entry int64) bool {
 	}
 	t.list.ScrollTo(slices.Index(t.lines.Peek(), t.byID[entry]), center)
 	return true
+}
+
+// Land 停到等你定的头一件上，没取到就往前取。返回有没有这样一件。
+func (t *Thread) Land() bool {
+	for {
+		i := slices.IndexFunc(t.lines.Peek(), func(l *line) bool { return waits(l.entry.Peek()) })
+		if i >= 0 && t.list != nil {
+			t.list.ScrollTo(i, center)
+			return true
+		}
+		if t.whole || t.list == nil {
+			return false
+		}
+		t.older()
+	}
+}
+
+// waits 报告一条是不是在等你定。
+func waits(e Entry) bool {
+	switch e.Kind {
+	case Approval:
+		return e.Request.Verdict == approvals.Pending
+	case Question:
+		return !e.Question.Answered() && !e.Question.Lapsed
+	}
+	return false
+}
+
+// leading 是任务这会儿做到的那一步：最近报的一句进度。在等你、在停、没在做的时候没有。
+func (t *Thread) leading() *line {
+	if t.Pace.Get() != Busy {
+		return nil
+	}
+	var last *line
+	for _, l := range t.lines.Get() {
+		if waits(l.entry.Get()) {
+			return nil
+		}
+		if l.kind == Progress {
+			last = l
+		}
+	}
+	return last
+}
+
+// led 报告一条是不是紧跟在正转着的那句进度底下：转圈归那一句，这一条不再转一个。
+func (t *Thread) led(l *line) bool {
+	at := t.leading()
+	return at != nil && at == l.prev.Get()
 }
 
 // Seek 同 Reveal，再滚到那一条里写着 words 的地方并标出来。一条话可能比一屏还高。
