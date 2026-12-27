@@ -36,6 +36,7 @@ func broken(problem string) (why, detail string) {
 		why func() string
 	}{
 		{connector.NoChrome, locales.BrowserNoChrome},
+		{connector.NoNode, locales.BrowserNoNode},
 		{"no such program", locales.PlugNoProgram},
 		{"no answer in", locales.PlugNoAnswer},
 		{"the address moved", locales.PlugMoved},
@@ -218,7 +219,7 @@ func (k rack) SetBrowser(whaleID int64, on bool) error {
 }
 
 func (k rack) Browser(whaleID int64) connectors.Browser {
-	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Downloads: true}
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true}
 	for _, x := range connector.Builtins() {
 		if x.Key == "browser" {
 			b.Blocked = x.New.Blocked

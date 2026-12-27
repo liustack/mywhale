@@ -6447,7 +6447,7 @@ func (msgs Messages) BrowserOwn() string {
 	return Catalog.Format(msgs.locale, "browserOwn", nil)
 }
 
-// BrowserNoChrome says "Google Chrome isn’t on this Mac"
+// BrowserNoChrome says "Neither Google Chrome nor Microsoft Edge is on this Mac"
 // in the language the app shows.
 //
 // Shown at the top of the page.
@@ -6455,7 +6455,7 @@ func BrowserNoChrome() string {
 	return Catalog.Say("browserNoChrome", nil)
 }
 
-// BrowserNoChrome says "Google Chrome isn’t on this Mac"
+// BrowserNoChrome says "Neither Google Chrome nor Microsoft Edge is on this Mac"
 // in the language of msgs.
 //
 // Shown at the top of the page.
@@ -6463,7 +6463,7 @@ func (msgs Messages) BrowserNoChrome() string {
 	return Catalog.Format(msgs.locale, "browserNoChrome", nil)
 }
 
-// BrowserNoChromeMore says "Whales browse with it. Install it, then try again."
+// BrowserNoChromeMore says "Whales browse with one of them. Install one, then try again."
 // in the language the app shows.
 //
 // Below that line.
@@ -6471,12 +6471,28 @@ func BrowserNoChromeMore() string {
 	return Catalog.Say("browserNoChromeMore", nil)
 }
 
-// BrowserNoChromeMore says "Whales browse with it. Install it, then try again."
+// BrowserNoChromeMore says "Whales browse with one of them. Install one, then try again."
 // in the language of msgs.
 //
 // Below that line.
 func (msgs Messages) BrowserNoChromeMore() string {
 	return Catalog.Format(msgs.locale, "browserNoChromeMore", nil)
+}
+
+// BrowserNoNode says "There’s no Node.js 20 or later on this Mac"
+// in the language the app shows.
+//
+// Why the browser of whales did not work. Node.js is the name of a program.
+func BrowserNoNode() string {
+	return Catalog.Say("browserNoNode", nil)
+}
+
+// BrowserNoNode says "There’s no Node.js 20 or later on this Mac"
+// in the language of msgs.
+//
+// Why the browser of whales did not work. Node.js is the name of a program.
+func (msgs Messages) BrowserNoNode() string {
+	return Catalog.Format(msgs.locale, "browserNoNode", nil)
 }
 
 // BrowserDownload says "Download"
@@ -6493,22 +6509,6 @@ func BrowserDownload() string {
 // Button that opens the website of Chrome.
 func (msgs Messages) BrowserDownload() string {
 	return Catalog.Format(msgs.locale, "browserDownload", nil)
-}
-
-// BrowserNeeds says "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js."
-// in the language the app shows.
-//
-// Below the heading Connection.
-func BrowserNeeds() string {
-	return Catalog.Say("browserNeeds", nil)
-}
-
-// BrowserNeeds says "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js."
-// in the language of msgs.
-//
-// Below the heading Connection.
-func (msgs Messages) BrowserNeeds() string {
-	return Catalog.Format(msgs.locale, "browserNeeds", nil)
 }
 
 // OnceOnHeading says "Once It’s On"

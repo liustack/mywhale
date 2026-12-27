@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/connector/chrome"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
@@ -137,7 +138,7 @@ func (p *pod) open(h *harness.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Trash: p.trash, Look: p.looks.look, Clock: p.clock,
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true}), Trash: p.trash, Look: p.looks.look, Clock: p.clock,
 	})
 	if err != nil {
 		p.t.Fatal(err)
@@ -348,25 +349,26 @@ func TestRealBrowser(t *testing.T) {
 		fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>页面</title><p>今天的暗号是 <b>LYCHEE-44</b></p>`)
 	}))
 	defer page.Close()
-	d := connector.Builtins()[0].New.Definition
-	d.Args = append(d.Args, "--headless")
-	plug, err := p.Connector(p.ctx, p.add(d))
+	id := p.whale("小蓝")
+	c, err := p.OpenBrowser(p.ctx, id, true)
 	p.must(err)
+	var plug engine.Connector
+	p.until("the browser answered", func() bool {
+		plug, err = p.Connector(p.ctx, c.ID)
+		p.must(err)
+		return plug.Ready()
+	})
 	for _, tool := range plug.Tools {
 		if tool.Tier == engine.ToolAsk {
 			p.must(p.SetConnectorTool(p.ctx, plug.ID, tool.Name, engine.ToolDirect))
 		}
 	}
-	id := p.whale("小蓝")
 	_, got := p.answer(p.say(id, "用浏览器打开 "+page.URL+"/code ，页面上的暗号是什么？只回暗号。"))
 	if !strings.Contains(got, "LYCHEE-44") || len(opened) == 0 {
 		t.Errorf("it read %q, %d pages were opened", got, len(opened))
 	}
-	if x := p.plug(id, d.Name); x.State != engine.ConnectorReady || len(x.Tools) == 0 {
+	if x := p.plug(id, plug.Name); x.State != engine.ConnectorReady || len(x.Tools) == 0 {
 		t.Errorf("connector: %s with %d tools, %s", x.State, len(x.Tools), x.Reason)
-	}
-	if _, err := os.Stat(filepath.Join(p.root, "connectors", fmt.Sprint(id), d.Name, "profile")); err != nil {
-		t.Errorf("a profile of its own: %v", err)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/connector/chrome"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -129,6 +130,7 @@ func (h *house) build(up db.Upgrade) error {
 		tell = newHerald(h.show, h.log)
 		conf.Notifier = tell
 	}
+	conf.Browser = chrome.New(chrome.Config{Dir: filepath.Join(string(work), "connectors", "browser")})
 	if h.engine, err = engine.New(conf); err != nil {
 		return err
 	}

@@ -103,14 +103,13 @@ type Browser struct {
 	On    bool
 	State State
 	Why   string // 用不了的原因
-	// NoChrome 是没装 Google Chrome，装好以后再试一次。
+	// NoChrome 是 Google Chrome 和 Microsoft Edge 都没装，装好一个以后再试一次。
 	NoChrome bool
 	Trying   bool
 
 	// 下面是事实，打开之前要说清。
 	OwnProfile  bool // 它有自己的一份资料，看不到你平时浏览器里的登录和历史
 	StaysSigned bool // 你在它的窗口里登录过的网站，它一直登着，也就能用你的身份做事
-	Downloads   bool // 头一次要从网上下载一个小程序，还要电脑上有 Node.js
 	// Blocked 是关着的几个工具，在连接器里能打开。
 	Blocked []string
 	// Unasked 是你定成直接用的、能改东西的那几个，用之前不问你。空着就是点什么、填什么都先问你。

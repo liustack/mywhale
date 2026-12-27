@@ -46,16 +46,9 @@ func (k *Sockets) browsing() {
 			All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
 			Set: func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },
 		}.Row)
-		// 连上过就是要的都有了，不再说第一次要下载。
-		needs := func() string {
-			if c, ok := k.find(k.browser()); !of().Downloads || ok && c.Trial == Works {
-				return ""
-			}
-			return locales.BrowserNeeds()
-		}
-		ui.DynamicOn(func() [2]string { return [2]string{quoted(of().Unasked), needs()} }, func(now [2]string) {
+		ui.DynamicOn(func() string { return quoted(of().Unasked) }, func(string) {
 			b := ui.Untrack(of)
-			kit.Group(locales.OnceOnHeading(), now[1], func() { facts(b) })
+			kit.Group(locales.OnceOnHeading(), "", func() { facts(b) })
 		})
 		ui.DynamicOn(k.browser, func(id int64) {
 			if id != 0 { // 它的工具，试连过才有

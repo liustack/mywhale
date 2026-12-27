@@ -188,6 +188,9 @@ func (s *Store) dial(ctx context.Context, c Connector, secrets map[string]string
 
 func (s *Store) line(ctx context.Context, c Connector, secrets map[string]string, whaleID int64, dir string) (Line, error) {
 	if c.Builtin == browserKey {
+		if s.cfg.Browser == nil {
+			return Line{}, errors.New("connector: this Store was given no Browser")
+		}
 		return s.cfg.Browser.Connect(ctx, whaleID, dir)
 	}
 	d := c.Definition

@@ -36,8 +36,8 @@ test-page:
 # Whether we read the controls of real pages right. Needs Google Chrome, opens no
 # window.
 test-browser:
-	go vet -tags browser ./connector
-	scripts/logged.sh test-browser go test -tags browser -count=1 -timeout 5m -v -run '^TestReal' ./connector
+	go vet -tags browser ./connector/chrome
+	scripts/logged.sh test-browser go test -tags browser -count=1 -timeout 5m -v -run '^TestReal' ./connector/chrome
 
 # Whether a whale still knows 20 agreements after three compactions and a new
 # session. Before a release. As test-dsh, and takes a few minutes.

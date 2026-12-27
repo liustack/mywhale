@@ -28,7 +28,8 @@ type surfing struct {
 
 func surf(t *testing.T) *surfing {
 	t.Helper()
-	x := &surfing{b: &browsertest.Browser{}}
+	f := newFixture(t)
+	x := &surfing{b: f.web}
 	x.b.Put(shop, browsertest.Site{Title: "Shop", Controls: []browsertest.Control{
 		{Ref: "e2", Is: "link", Tag: "a", Attrs: map[string]string{"href": "/cart"}, Words: "Cart"},
 		{Ref: "e3", Is: "textbox", Tag: "input", Attrs: map[string]string{"type": "email", "name": "mail"}, Words: "Mail"},
@@ -38,8 +39,6 @@ func surf(t *testing.T) *surfing {
 		{Ref: "e7", Is: "button", Tag: "button", Words: "Pay now"},
 		{Ref: "e8", Is: "generic", Words: "Something"},
 	}})
-	f := newFixture(t)
-	f.s = connector.NewStore(f.db, connector.Config{Now: time.Now, Secrets: f.keys, CheckLimit: 5 * time.Second, Browser: x.b})
 	c, err := f.s.AddBuiltin(ctx, "browser", true)
 	must(t, err)
 	x.c = f.check(c.ID)

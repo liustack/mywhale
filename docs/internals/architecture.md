@@ -530,7 +530,7 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 - **没答就不做。** 拒绝、叫停、回合结束、dsh 没了、应用退出都不发出。批准后再查一遍档位。没人看着时卡片在「待处理」一直等。整理回合里要问的一律退回。
 - 外部工具的返回算外面来的内容。
 
-**浏览器**是内置连接器，要有 Google Chrome 和 Node.js，`@playwright/mcp` 版本固定。每头鲸鱼的资料在 `connectors/<号>/browser/`。三个工具默认关：运行任意代码、在页面里执行脚本、传文件。
+**浏览器**是内置连接器，跑在 `connector/chrome` 上。Playwright 的两个包嵌在程序里，版本固定，头一次用到时解到 `connectors/browser/playwright/`，每次开应用重解一遍，不联网。跑它的 Node.js 要 20 以上，先在 PATH 里找，再用 DeepSeek Harness 桌面版自带的。浏览器先找 Google Chrome，没有就用 Microsoft Edge。这几个程序只拿到 `HOME`、`PATH` 这几样环境变量。每头鲸鱼的资料在 `connectors/<号>/browser/`。三个工具默认关：运行任意代码、在页面里执行脚本、传文件。
 
 浏览器的每次调用都经 `Relay.browse`（`connector/browse.go`），它自己读一遍页面再决定，不听鲸鱼怎么说：
 
@@ -701,6 +701,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
+| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |

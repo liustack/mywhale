@@ -101,6 +101,9 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 	`DROP TABLE connector_blocked`,
 }}, {ID: "connector/0003-aside", Stmts: []string{
 	`ALTER TABLE connector_tools ADD COLUMN aside INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "connector/0004-browser", Stmts: []string{
+	// What it was started with is no longer kept here.
+	`UPDATE connectors SET command = 'browser', args = '[]' WHERE builtin = 'browser'`,
 }}}
 
 // Tier is the user's word on what whales may do with a tool. Until there is one
@@ -181,11 +184,8 @@ type Config struct {
 	// HTTP is how a server is reached by URL, http.DefaultTransport when
 	// nil.
 	HTTP http.RoundTripper
-	// Chrome is the program the browser of a whale is, by default where Google
-	// Chrome puts it.
-	Chrome string
-	// Browser is what the builtin of that name runs on, by default the Chrome of
-	// this computer.
+	// Browser is what the builtin of that name runs on. Without one it does not
+	// connect.
 	Browser Browser
 }
 
@@ -209,14 +209,7 @@ func NewStore(d *sql.DB, cfg Config) *Store {
 	if cfg.HTTP == nil {
 		cfg.HTTP = http.DefaultTransport
 	}
-	if cfg.Chrome == "" {
-		cfg.Chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-	}
-	s := &Store{db: d, cfg: cfg}
-	if s.cfg.Browser == nil {
-		s.cfg.Browser = chrome{s: s}
-	}
-	return s
+	return &Store{db: d, cfg: cfg}
 }
 
 type querier interface {

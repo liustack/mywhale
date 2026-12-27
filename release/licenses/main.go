@@ -1,7 +1,7 @@
 // Command licenses writes the licenses of everything in the app that others made
 // into one text. release/release.sh runs it.
 //
-//	licenses -out file -libraries folder program=package ...
+//	licenses -out file -libraries folder[,folder] program=package ...
 //
 // A program is one that was just built, a package the folder of its source. What
 // is in it is read from the program, not from a list somebody keeps. It stops and
@@ -43,7 +43,7 @@ func main() {
 func run(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("licenses", flag.ContinueOnError)
 	file := fs.String("out", "", "file to write")
-	libraries := fs.String("libraries", "", "folder with a folder for each library that is no Go module")
+	libraries := fs.String("libraries", "", "folders with a folder for each library that is no Go module, with commas between")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -62,8 +62,10 @@ func run(args []string, out io.Writer) error {
 	}
 	modules := len(parts) - 1 // the other one is Go
 	if *libraries != "" {
-		if err := inFolder(parts, *libraries); err != nil {
-			return err
+		for folder := range strings.SplitSeq(*libraries, ",") {
+			if err := inFolder(parts, folder); err != nil {
+				return err
+			}
 		}
 	}
 	text, err := acknowledge(parts, excused)

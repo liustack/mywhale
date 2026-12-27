@@ -1,8 +1,9 @@
 //go:build browser
 
-package connector_test
+package chrome_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/connector/chrome"
 )
 
 const shopPage = `<!doctype html><title>Shop</title><h1>Hi</h1>
@@ -54,8 +55,7 @@ func startShop(t *testing.T) string {
 // What the whale is asked about hangs on what is read here.
 func TestRealPagesAreRead(t *testing.T) {
 	url := startShop(t)
-	f := newFixture(t)
-	b := realBrowser(t, f)
+	b := chrome.New(chrome.Config{Dir: t.TempDir(), Hidden: true})
 	line, err := b.Connect(ctx, blue, t.TempDir())
 	must(t, err)
 	s, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "1"}, nil).Connect(ctx, line.Transport, nil)
@@ -130,7 +130,50 @@ func TestRealPagesAreRead(t *testing.T) {
 	}
 }
 
-// realBrowser is the one of this computer, without a window.
-func realBrowser(t *testing.T, f *fixture) connector.Browser {
-	return connector.ChromeOf(f.s, "--headless")
+// Those who have only the desktop application of DeepSeek Harness get the Node.js
+// in it.
+func TestRealPlaywrightRunsInTheDesktopApplication(t *testing.T) {
+	if _, err := os.Stat(chrome.Desktop); err != nil {
+		t.Skip("it is not installed")
+	}
+	b := chrome.New(chrome.Config{Dir: t.TempDir(), Hidden: true, Getenv: func(name string) string {
+		if name == "PATH" {
+			return "/usr/bin:/bin"
+		}
+		return os.Getenv(name)
+	}})
+	line, err := b.Connect(ctx, blue, t.TempDir())
+	must(t, err)
+	s, err := mcp.NewClient(&mcp.Implementation{Name: "t", Version: "1"}, nil).Connect(ctx, line.Transport, nil)
+	must(t, err)
+	t.Cleanup(func() { s.Close(); line.End() })
+	if text, failed := call(t, s, "browser_navigate", map[string]any{"url": startShop(t)}); failed {
+		t.Error(text)
+	}
+}
+
+const blue = 1
+
+var ctx = context.Background()
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func call(t *testing.T, s *mcp.ClientSession, tool string, args any) (answer string, failed bool) {
+	t.Helper()
+	if args == nil {
+		args = map[string]any{}
+	}
+	res, err := s.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+	must(t, err)
+	for _, part := range res.Content {
+		if part, ok := part.(*mcp.TextContent); ok {
+			answer += part.Text
+		}
+	}
+	return answer, res.IsError
 }

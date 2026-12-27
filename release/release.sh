@@ -188,7 +188,7 @@ build_app() {
 	fi
 	build_menu
 	# What is in the two programs is read from them, so nothing can be left out.
-	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib \
+	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib,connector/chrome/lib \
 		"$app/Contents/MacOS/mywhale=$MAIN" "$helper=$root/cmd/whalekit") ||
 		die "the licenses of what is in the app are not all there, see above."
 	plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"

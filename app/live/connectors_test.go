@@ -236,7 +236,7 @@ func TestABrowserForOneWhale(t *testing.T) {
 		r.Browser.Miss(errors.New(connector.NoChrome))
 		r.must(r.sv.Connectors.SetBrowser(id, true))
 		r.Sleep(3 * time.Second)
-		if b = r.sv.Connectors.Browser(id); !b.On || b.State != connectors.Held || !b.NoChrome || b.Why != "这台电脑没装 Google Chrome" {
+		if b = r.sv.Connectors.Browser(id); !b.On || b.State != connectors.Held || !b.NoChrome || b.Why != "这台电脑没装 Google Chrome 或 Microsoft Edge" {
 			t.Errorf("没装 Chrome %+v", b)
 		}
 		if b = r.sv.Connectors.Browser(other); b.On {

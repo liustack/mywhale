@@ -2052,21 +2052,21 @@
   "@browserOwn": {
     "description": "Something to know."
   },
-  "browserNoChrome": "Google Chrome isn’t on this Mac",
+  "browserNoChrome": "Neither Google Chrome nor Microsoft Edge is on this Mac",
   "@browserNoChrome": {
     "description": "Shown at the top of the page."
   },
-  "browserNoChromeMore": "Whales browse with it. Install it, then try again.",
+  "browserNoChromeMore": "Whales browse with one of them. Install one, then try again.",
   "@browserNoChromeMore": {
     "description": "Below that line."
+  },
+  "browserNoNode": "There’s no Node.js 20 or later on this Mac",
+  "@browserNoNode": {
+    "description": "Why the browser of whales did not work. Node.js is the name of a program."
   },
   "browserDownload": "Download",
   "@browserDownload": {
     "description": "Button that opens the website of Chrome."
-  },
-  "browserNeeds": "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js.",
-  "@browserNeeds": {
-    "description": "Below the heading Connection."
   },
   "onceOnHeading": "Once It’s On",
   "@onceOnHeading": {

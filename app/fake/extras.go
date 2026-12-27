@@ -471,7 +471,7 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 }
 
 func (k rack) Browser(whale int64) connectors.Browser {
-	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Downloads: true}
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true}
 	for _, c := range k.Connectors() {
 		if !c.Browser {
 			continue
@@ -512,7 +512,7 @@ func (k rack) SetBrowser(whale int64, on bool) error {
 	return k.Try(browserID)
 }
 
-const noChrome = "这台电脑没装 Google Chrome"
+const noChrome = "这台电脑没装 Google Chrome 或 Microsoft Edge"
 
 // LoseChrome 演示没装 Google Chrome。
 func (w *World) LoseChrome() {
@@ -568,7 +568,7 @@ const browserID = 1101
 // browserPlug 是自带的浏览器，还没试过。
 func browserPlug() connectors.Connector {
 	return connectors.Connector{ID: browserID, Browser: true, Trial: connectors.Untried,
-		Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
+		Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "browser"},
 		Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
 			alone("browser_evaluate", "Evaluate JavaScript expression on page or element"), alone("browser_file_upload", "Upload one or multiple files")}}
 }
