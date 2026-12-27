@@ -25,7 +25,7 @@ func (d *desk) hands(whale int64, title string, scenes ...enginetest.Scene) {
 	d.Dsh.PlayTask(whale, scenes...)
 	d.Dsh.Play(whale, func(t *enginetest.Turn) {
 		if answer, refused := t.Ours("task_start", map[string]any{"title": title, "brief": "把" + title + "这件事做完"}); refused {
-			d.T.Errorf("后台任务没起来：%s", answer)
+			d.T.Errorf("任务没起来：%s", answer)
 		}
 		t.Say("放后台了")
 	})
@@ -72,10 +72,10 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 			}
 		})
 		d.shows("放后台了")
-		d.grouped("后台任务：整理发票，在做")
+		d.grouped("任务：整理发票，在做")
 		d.shows("在看第 3 张")
 		d.pass(time.Minute)
-		d.grouped("后台任务：整理发票，等你批准")
+		d.grouped("任务：整理发票，等你批准")
 		d.shows("等你批准")
 
 		d.inbox()
@@ -86,7 +86,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 
 		d.back()
 		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
-		d.grouped("后台任务：整理发票，做完了，已核对")                              // 文件核对过了，链接没去核对，下面分开写着
+		d.grouped("任务：整理发票，做完了，已核对")                                // 文件核对过了，链接没去核对，下面分开写着
 		row, ok := d.ui.AccessByRole(ui.RoleButton, "整理发票，做完了，已核对") // 核对过的收成一行，点开看证据
 		if !ok {
 			t.Fatal("卡片点不开")
@@ -112,11 +112,11 @@ func TestWindowStopsATask(t *testing.T) {
 			t.Hang()
 		})
 		d.Dsh.Do(func(f *enginetest.Faults) { f.StopLags = time.Second })
-		d.press("停下这个后台任务")
+		d.press("停下这个任务")
 		d.shows("正在停")
 		d.hides("已停")
 		d.pass(5 * time.Second)
-		d.grouped("后台任务：整理照片，已停")
+		d.grouped("任务：整理照片，已停")
 		d.shows("运行 mv a b")
 	})
 }
@@ -131,7 +131,7 @@ func TestWindowTaskAtItsLimit(t *testing.T) {
 			t.Hang()
 		})
 		d.pass(5 * time.Second)
-		d.grouped("后台任务：翻译，中断了")
+		d.grouped("任务：翻译，中断了")
 		d.shows("到上限了")
 	})
 }
@@ -148,7 +148,7 @@ func TestWindowRoutines(t *testing.T) {
 		made, err := d.sv.Routines.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 		d.must(err)
 		d.pass(time.Second)
-		d.grouped("例行任务")
+		d.grouped("自动化")
 		d.shows("看天气")
 		d.shows("每天 09:00")
 		runs := func(want int) routines.Run {
@@ -166,7 +166,7 @@ func TestWindowRoutines(t *testing.T) {
 		d.Sleep(10 * time.Hour) // 从半夜睡到九点以后
 		d.pass(time.Second)
 		runs(1)
-		d.grouped("后台任务：看天气，它说做完了")
+		d.grouped("任务：看天气，它说做完了")
 		d.shows("今天晴")
 
 		turn := func(item string) {
@@ -217,16 +217,16 @@ func TestWindowArchive(t *testing.T) {
 		d.pass(time.Second)
 		d.shows("已归档")
 		if r := d.sv.Routines.Routines(id)[0]; !r.Paused {
-			t.Errorf("归档了，例行任务还开着：%+v", r)
+			t.Errorf("归档了，自动化还开着：%+v", r)
 		}
 		d.win.Go(id)
 		d.pass(time.Second)
 		d.say("酒店订好了")
 		d.pass(time.Second)
-		d.shows("归档时停用了 1 个例行任务")
+		d.shows("归档时停用了 1 条自动化")
 		d.press("启用")
 		d.pass(time.Second)
-		if r := d.sv.Routines.Routines(id)[0]; r.Paused || d.ui.HasText("归档时停用了 1 个例行任务") || d.ui.HasText("已归档") {
+		if r := d.sv.Routines.Routines(id)[0]; r.Paused || d.ui.HasText("归档时停用了 1 条自动化") || d.ui.HasText("已归档") {
 			t.Errorf("回来以后：%+v，画面上是 %q", r, d.ui.Texts())
 		}
 	})
@@ -329,7 +329,7 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.inbox()
 		d.win.Visit(id, 0, got[0].TaskID) // 没说哪一条，就去卡片
 		d.pass(time.Second)
-		d.grouped("后台任务：整理发票，它说做完了")
+		d.grouped("任务：整理发票，它说做完了")
 		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
 		d.pass(time.Second)
 		d.shows("没有等你处理的事")
@@ -396,7 +396,7 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 	}
 	for name, start := range map[string]func(d *desk, id int64){
 		"交代的": func(d *desk, id int64) { d.hands(id, "整理发票", work) },
-		"例行任务": func(d *desk, id int64) {
+		"自动化": func(d *desk, id int64) {
 			d.Dsh.PlayTask(id, work)
 			r, err := d.CreateRoutine(context.Background(), id, engine.RoutineSpec{Title: "整理发票", Prompt: "整理", Trigger: engine.RoutineTrigger{Cron: "0 9 * * *"}})
 			d.must(err)
@@ -414,7 +414,7 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.say(fmt.Sprintf("闲聊 %d", i))
 				}
 				d.hides(word)
-				if d.group("后台任务：整理发票，它说做完了") {
+				if d.group("任务：整理发票，它说做完了") {
 					t.Fatal("卡片还在眼前，试不出来")
 				}
 				d.inbox()
@@ -423,9 +423,9 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.ui.Type("向日葵")
 					d.enter()
 					d.pass(time.Second)
-					d.grouped("后台任务里的对话：整理发票")
+					d.grouped("任务里的对话：整理发票")
 					d.shows(word)
-					d.grouped("后台任务：整理发票，它说做完了")
+					d.grouped("任务：整理发票，它说做完了")
 				}
 			})
 		})

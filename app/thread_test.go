@@ -111,12 +111,12 @@ func TestPagesSayWhatTheyAreAndHowToLeave(t *testing.T) {
 		title string
 		back  bool
 	}{
-		{"后台任务的经过", func(d *desk) {
+		{"任务的经过", func(d *desk) {
 			d.Scroll(ui.Point{X: 620, Y: 420}, 0, -700)
 			d.Advance(time.Second)
 			d.tap(t, "看它做到哪了")
 		}, work, false},
-		{"例行任务", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
+		{"自动化", func(d *desk) { d.tap(t, "写日报") }, "写日报", true},
 		{"全部产物", func(d *desk) { d.tap(t, "全部 7 个") }, "产物", true},
 		{"命令打开的产物", func(d *desk) { d.command(t, "files"); d.Advance(time.Second) }, "产物", false},
 	} {

@@ -191,7 +191,7 @@ func line(e chat.Entry) string {
 		}
 		return s
 	case chat.Task:
-		return strings.TrimSpace(fmt.Sprintf("后台任务 %d %s", e.Task, e.Text))
+		return strings.TrimSpace(fmt.Sprintf("任务 %d %s", e.Task, e.Text))
 	case chat.Handoff:
 		h := e.Handover
 		if h.Back {

@@ -483,7 +483,7 @@
   "@menuUnarchive": {
     "description": "Menu item and button: puts it back in the sidebar."
   },
-  "menuNewRoutine": "New Routine…",
+  "menuNewRoutine": "New Automation…",
   "@menuNewRoutine": {
     "description": "Menu item and command."
   },
@@ -686,7 +686,7 @@
   "@windowDeletingDetail": {
     "description": "Below that title."
   },
-  "windowDeleteWhaleDetail": "Its chat, memories and routines are deleted with it, and you can’t get them back. The files it made stay.",
+  "windowDeleteWhaleDetail": "Its chat, memories and automations are deleted with it, and you can’t get them back. The files it made stay.",
   "@windowDeleteWhaleDetail": {
     "description": "Body of the dialog that asks before deleting a whale."
   },
@@ -735,7 +735,7 @@
   "@jumpGroupWhales": {
     "description": "Heading over results."
   },
-  "jumpGroupWork": "Artifacts and Background Tasks",
+  "jumpGroupWork": "Artifacts and Tasks",
   "@jumpGroupWork": {
     "description": "Heading over results."
   },
@@ -763,7 +763,7 @@
       }
     }
   },
-  "leafTaskChat": "Inside the background task: {title}",
+  "leafTaskChat": "Inside the task: {title}",
   "@leafTaskChat": {
     "description": "VoiceOver name of the page that shows how a task went.",
     "placeholders": {
@@ -776,11 +776,11 @@
   "@leafTaskEmpty": {
     "description": "On the page of a task that has done nothing so far."
   },
-  "leafCloseTask": "Close Background Task",
+  "leafCloseTask": "Close Task",
   "@leafCloseTask": {
     "description": "Tooltip of the close button."
   },
-  "leafCloseRoutine": "Close Routine",
+  "leafCloseRoutine": "Close Automation",
   "@leafCloseRoutine": {
     "description": "Tooltip of the close button."
   },
@@ -1184,7 +1184,7 @@
       }
     }
   },
-  "whaleStopped": "{count, plural, one {# routine was} other {# routines were}} turned off when you archived it",
+  "whaleStopped": "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it",
   "@whaleStopped": {
     "description": "Above the message field when an archived whale is back, once. The button beside it is routineTurnOn.",
     "placeholders": {
@@ -1422,11 +1422,11 @@
   "@noticesNeedsYouDetail": {
     "description": "Below that switch. It covers all of these."
   },
-  "noticesTaskDone": "A background task is done",
+  "noticesTaskDone": "A task is done",
   "@noticesTaskDone": {
     "description": "Switch."
   },
-  "noticesRoutineDone": "A routine is done",
+  "noticesRoutineDone": "An automation is done",
   "@noticesRoutineDone": {
     "description": "Switch."
   },
@@ -1546,11 +1546,11 @@
   "@spendingLimitDay": {
     "description": "A row with a menu: the most all whales together spend in a day while nobody watches."
   },
-  "spendingNotEnough": "Based on the past week, not enough for one background task",
+  "spendingNotEnough": "Based on the past week, not enough for one task",
   "@spendingNotEnough": {
     "description": "Under the daily limit."
   },
-  "spendingEnough": "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enough for about # background tasks}}",
+  "spendingEnough": "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about # tasks}}",
   "@spendingEnough": {
     "description": "Under the daily limit.",
     "placeholders": {
@@ -2946,11 +2946,11 @@
       }
     }
   },
-  "stepTask": "Start a background task",
+  "stepTask": "Start a task",
   "@stepTask": {
     "description": "A task of its own."
   },
-  "stepTaskNow": "Starting a background task {what}",
+  "stepTaskNow": "Starting a task {what}",
   "@stepTaskNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -2959,7 +2959,7 @@
       }
     }
   },
-  "stepTaskDid": "{count, plural, one {Started # background task} other {Started # background tasks}}",
+  "stepTaskDid": "{count, plural, one {Started # task} other {Started # tasks}}",
   "@stepTaskDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -2968,11 +2968,11 @@
       }
     }
   },
-  "stepTasks": "Check its background tasks",
+  "stepTasks": "Check its tasks",
   "@stepTasks": {
     "description": "Its tasks."
   },
-  "stepTasksNow": "Checking its background tasks {what}",
+  "stepTasksNow": "Checking its tasks {what}",
   "@stepTasksNow": {
     "description": "what is mostly empty.",
     "placeholders": {
@@ -2981,7 +2981,7 @@
       }
     }
   },
-  "stepTasksDid": "{count, plural, one {Checked its background tasks once} other {Checked its background tasks # times}}",
+  "stepTasksDid": "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}",
   "@stepTasksDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3034,11 +3034,11 @@
       }
     }
   },
-  "stepRoutineNew": "Set up a routine",
+  "stepRoutineNew": "Set up an automation",
   "@stepRoutineNew": {
     "description": "A routine."
   },
-  "stepRoutineNewNow": "Setting up a routine {what}",
+  "stepRoutineNewNow": "Setting up an automation {what}",
   "@stepRoutineNewNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3047,7 +3047,7 @@
       }
     }
   },
-  "stepRoutineNewDid": "{count, plural, one {Set up # routine} other {Set up # routines}}",
+  "stepRoutineNewDid": "{count, plural, one {Set up # automation} other {Set up # automations}}",
   "@stepRoutineNewDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3056,11 +3056,11 @@
       }
     }
   },
-  "stepRoutines": "Check its routines",
+  "stepRoutines": "Check its automations",
   "@stepRoutines": {
     "description": "Its routines."
   },
-  "stepRoutinesNow": "Checking its routines {what}",
+  "stepRoutinesNow": "Checking its automations {what}",
   "@stepRoutinesNow": {
     "description": "what is mostly empty.",
     "placeholders": {
@@ -3069,7 +3069,7 @@
       }
     }
   },
-  "stepRoutinesDid": "{count, plural, one {Checked its routines once} other {Checked its routines # times}}",
+  "stepRoutinesDid": "{count, plural, one {Checked its automations once} other {Checked its automations # times}}",
   "@stepRoutinesDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3078,11 +3078,11 @@
       }
     }
   },
-  "stepRoutineChange": "Change a routine",
+  "stepRoutineChange": "Change an automation",
   "@stepRoutineChange": {
     "description": "A routine."
   },
-  "stepRoutineChangeNow": "Changing a routine {what}",
+  "stepRoutineChangeNow": "Changing an automation {what}",
   "@stepRoutineChangeNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3091,7 +3091,7 @@
       }
     }
   },
-  "stepRoutineChangeDid": "{count, plural, one {Changed a routine once} other {Changed routines # times}}",
+  "stepRoutineChangeDid": "{count, plural, one {Changed an automation once} other {Changed automations # times}}",
   "@stepRoutineChangeDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3100,11 +3100,11 @@
       }
     }
   },
-  "stepRoutineRun": "Run a routine now",
+  "stepRoutineRun": "Run an automation now",
   "@stepRoutineRun": {
     "description": "A routine."
   },
-  "stepRoutineRunNow": "Running a routine {what}",
+  "stepRoutineRunNow": "Running an automation {what}",
   "@stepRoutineRunNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3113,7 +3113,7 @@
       }
     }
   },
-  "stepRoutineRunDid": "{count, plural, one {Ran a routine once} other {Ran routines # times}}",
+  "stepRoutineRunDid": "{count, plural, one {Ran an automation once} other {Ran automations # times}}",
   "@stepRoutineRunDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3122,11 +3122,11 @@
       }
     }
   },
-  "stepRoutineDelete": "Delete a routine",
+  "stepRoutineDelete": "Delete an automation",
   "@stepRoutineDelete": {
     "description": "A routine."
   },
-  "stepRoutineDeleteNow": "Deleting a routine {what}",
+  "stepRoutineDeleteNow": "Deleting an automation {what}",
   "@stepRoutineDeleteNow": {
     "description": "what is the title.",
     "placeholders": {
@@ -3135,7 +3135,7 @@
       }
     }
   },
-  "stepRoutineDeleteDid": "{count, plural, one {Deleted # routine} other {Deleted # routines}}",
+  "stepRoutineDeleteDid": "{count, plural, one {Deleted # automation} other {Deleted # automations}}",
   "@stepRoutineDeleteDid": {
     "description": "Sums up.",
     "placeholders": {
@@ -3801,7 +3801,7 @@
   "@reachedNothingToCheck": {
     "description": "On the card where a whale says its goal is done, when it gave no proof."
   },
-  "reachedTask": "Background task #{id}",
+  "reachedTask": "Task #{id}",
   "@reachedTask": {
     "description": "Proof on the card where a whale says its goal is done: one of its background tasks, whose title is not known.",
     "placeholders": {
@@ -3882,7 +3882,7 @@
   "@reachedWhyAnswering": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyTask": "a background task is running",
+  "reachedWhyTask": "a task is running",
   "@reachedWhyTask": {
     "description": "Why a whale was not archived."
   },
@@ -4190,7 +4190,7 @@
   "@approvalOwnFolder": {
     "description": "Where a command runs."
   },
-  "approvalTaskFolder": "The folder of this background task",
+  "approvalTaskFolder": "The folder of this task",
   "@approvalTaskFolder": {
     "description": "Where a command runs."
   },
@@ -4379,7 +4379,7 @@
   "@draftWhyNothing": {
     "description": "Why a draft was not written."
   },
-  "taskHeading": "Background Tasks",
+  "taskHeading": "Tasks",
   "@taskHeading": {
     "description": "Heading in the panel on the right."
   },
@@ -4404,7 +4404,7 @@
       }
     }
   },
-  "taskLabel": "Background task: {title}, {state}",
+  "taskLabel": "Task: {title}, {state}",
   "@taskLabel": {
     "description": "VoiceOver name of a card. state is one of the following.",
     "placeholders": {
@@ -4460,7 +4460,7 @@
   "@taskStopping": {
     "description": "State of a task."
   },
-  "taskStop": "Stop Background Task",
+  "taskStop": "Stop Task",
   "@taskStop": {
     "description": "Tooltip of the stop button."
   },
@@ -4644,7 +4644,7 @@
   "@taskKeep": {
     "description": "Button on a task that is done."
   },
-  "taskRepeat": "Make It a Routine…",
+  "taskRepeat": "Make It an Automation…",
   "@taskRepeat": {
     "description": "Button on a task that is done."
   },
@@ -4700,7 +4700,7 @@
   "@taskWhyPageNotSeen": {
     "description": "Why a piece of proof did not check out: nobody knows whether this web page works. It may."
   },
-  "taskWhyTaskUnverified": "That background task wasn’t checked",
+  "taskWhyTaskUnverified": "That task wasn’t checked",
   "@taskWhyTaskUnverified": {
     "description": "Why a background task given as proof that a goal is done does not count."
   },
@@ -4800,7 +4800,7 @@
       }
     }
   },
-  "inboxToTask": "Go to the background task: {title}",
+  "inboxToTask": "Go to the task: {title}",
   "@inboxToTask": {
     "description": "VoiceOver name of the row over a card.",
     "placeholders": {
@@ -4813,7 +4813,7 @@
   "@inboxGoChat": {
     "description": "At the right of a line on the Waiting for You page: where clicking goes."
   },
-  "inboxGoTask": "Open Background Task",
+  "inboxGoTask": "Open Task",
   "@inboxGoTask": {
     "description": "The same, when it is about a task."
   },
@@ -4826,15 +4826,15 @@
       }
     }
   },
-  "routineHeading": "Routines",
+  "routineHeading": "Automations",
   "@routineHeading": {
     "description": "Heading in the panel on the right, and VoiceOver name of the page of one."
   },
-  "routineAdd": "New Routine",
+  "routineAdd": "New Automation",
   "@routineAdd": {
     "description": "Tooltip of the plus button."
   },
-  "routineEmpty": "New Routine…",
+  "routineEmpty": "New Automation…",
   "@routineEmpty": {
     "description": "In place of the list when there are none. Opens the dialog."
   },
@@ -4866,7 +4866,7 @@
   "@routineRaise": {
     "description": "Button on a routine that reached its limit."
   },
-  "routineDelete": "Delete Routine…",
+  "routineDelete": "Delete Automation…",
   "@routineDelete": {
     "description": "Button and menu item. Asks first."
   },
@@ -4907,7 +4907,7 @@
       }
     }
   },
-  "routineVisit": "Show Routine",
+  "routineVisit": "Show Automation",
   "@routineVisit": {
     "description": "Button on that card. Opens the page of the routine."
   },
@@ -5003,7 +5003,7 @@
       }
     }
   },
-  "routineTooLittle": "Based on the past week, a background task takes about {tokens}, so this may not be enough",
+  "routineTooLittle": "Based on the past week, a task takes about {tokens}, so this may not be enough",
   "@routineTooLittle": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -5012,7 +5012,7 @@
       }
     }
   },
-  "routineEnough": "{count, plural, one {Based on the past week, enough for about # background task} other {Based on the past week, enough for about # background tasks}}",
+  "routineEnough": "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about # tasks}}",
   "@routineEnough": {
     "description": "Below the limit in the dialog.",
     "placeholders": {
@@ -5021,7 +5021,7 @@
       }
     }
   },
-  "routineFormNew": "New Routine",
+  "routineFormNew": "New Automation",
   "@routineFormNew": {
     "description": "Title of the dialog."
   },
@@ -5519,27 +5519,27 @@
       }
     }
   },
-  "runCardOnTime": "Routine, on time",
+  "runCardOnTime": "Automation, on time",
   "@runCardOnTime": {
     "description": "Over the card of a run in the chat: why it runs now."
   },
-  "runCardMissed": "Routine, making up for a missed run",
+  "runCardMissed": "Automation, making up for a missed run",
   "@runCardMissed": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardYou": "Routine, started by you",
+  "runCardYou": "Automation, started by you",
   "@runCardYou": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardChange": "Routine, something changed in the folder",
+  "runCardChange": "Automation, something changed in the folder",
   "@runCardChange": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardResumed": "Routine, run again after it was turned on",
+  "runCardResumed": "Automation, run again after it was turned on",
   "@runCardResumed": {
     "description": "Over the card of a run in the chat."
   },
-  "runCardCaughtUp": "{count, plural, one {Routine, missed once and run now · {when}} other {Routine, missed # times and run once · {when}}}",
+  "runCardCaughtUp": "{count, plural, one {Automation, missed once and run now · {when}} other {Automation, missed # times and run once · {when}}}",
   "@runCardCaughtUp": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -5551,7 +5551,7 @@
       }
     }
   },
-  "runCardLate": "Routine, running late · {when}",
+  "runCardLate": "Automation, running late · {when}",
   "@runCardLate": {
     "description": "Over the card of a run in the chat. when is a day and a time.",
     "placeholders": {
@@ -6595,7 +6595,7 @@
   "@noticeUnapproved": {
     "description": "In the chat. What it was stands below."
   },
-  "noticeWatchLost": "A routine can’t read the folder it watches. It starts again once it can. {title}: {folder}",
+  "noticeWatchLost": "An automation can’t read the folder it watches. It starts again once it can. {title}: {folder}",
   "@noticeWatchLost": {
     "description": "In the chat. title is the routine.",
     "placeholders": {
@@ -6607,7 +6607,7 @@
       }
     }
   },
-  "noticeWatchLoop": "This routine seems to be setting itself off, so it’s on hold: {title}",
+  "noticeWatchLoop": "This automation seems to be setting itself off, so it’s on hold: {title}",
   "@noticeWatchLoop": {
     "description": "In the chat.",
     "placeholders": {
@@ -6644,7 +6644,7 @@
       }
     }
   },
-  "noticeOverTask": "This background task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
+  "noticeOverTask": "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverTask": {
     "description": "As above.",
     "placeholders": {
@@ -6659,7 +6659,7 @@
       }
     }
   },
-  "noticeOverRun": "This run of the routine reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
+  "noticeOverRun": "This run of the automation reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverRun": {
     "description": "As above.",
     "placeholders": {
@@ -6957,7 +6957,7 @@
       }
     }
   },
-  "busyRoutine": "The routine “{title}” is about to run",
+  "busyRoutine": "The automation “{title}” is about to run",
   "@busyRoutine": {
     "description": "title is the routine.",
     "placeholders": {
@@ -7003,7 +7003,7 @@
       }
     }
   },
-  "notifyTaskDone": "{count, plural, one {# background task is done} other {# background tasks are done}}",
+  "notifyTaskDone": "{count, plural, one {# task is done} other {# tasks are done}}",
   "@notifyTaskDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7012,7 +7012,7 @@
       }
     }
   },
-  "notifyTaskFailed": "{count, plural, one {# background task didn’t work out} other {# background tasks didn’t work out}}",
+  "notifyTaskFailed": "{count, plural, one {# task didn’t work out} other {# tasks didn’t work out}}",
   "@notifyTaskFailed": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7021,7 +7021,7 @@
       }
     }
   },
-  "notifyRoutineDone": "{count, plural, one {# routine is done} other {# routines are done}}",
+  "notifyRoutineDone": "{count, plural, one {# automation is done} other {# automations are done}}",
   "@notifyRoutineDone": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -7140,7 +7140,7 @@
   "@errorConnectorGone": {
     "description": "Any action on a connector."
   },
-  "errorTaskOver": "This background task has already ended.",
+  "errorTaskOver": "This task has already ended.",
   "@errorTaskOver": {
     "description": "Any action on a task."
   },
@@ -7152,11 +7152,11 @@
   "@errorLimits": {
     "description": "Setting a limit."
   },
-  "errorTaskGone": "This background task is gone.",
+  "errorTaskGone": "This task is gone.",
   "@errorTaskGone": {
     "description": "Any action on a task."
   },
-  "errorRoutineGone": "This routine is gone.",
+  "errorRoutineGone": "This automation is gone.",
   "@errorRoutineGone": {
     "description": "Any action on a routine."
   },
@@ -7196,7 +7196,7 @@
   "@errorStale": {
     "description": "Saving a routine."
   },
-  "errorTooMany": "It already has 50 routines. Delete a few first.",
+  "errorTooMany": "It already has 50 automations. Delete a few first.",
   "@errorTooMany": {
     "description": "Saving a routine."
   },
@@ -7407,7 +7407,7 @@
   "@readChat": {
     "description": "Goes into readFailed."
   },
-  "readTaskChat": "what happened in the background task",
+  "readTaskChat": "what happened in the task",
   "@readTaskChat": {
     "description": "Goes into readFailed."
   },
@@ -7419,11 +7419,11 @@
   "@readSearch": {
     "description": "Goes into readFailed."
   },
-  "readTasks": "the background tasks",
+  "readTasks": "the tasks",
   "@readTasks": {
     "description": "Goes into readFailed."
   },
-  "readRoutines": "the routines",
+  "readRoutines": "the automations",
   "@readRoutines": {
     "description": "Goes into readFailed."
   },

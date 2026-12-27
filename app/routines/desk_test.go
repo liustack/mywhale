@@ -143,7 +143,7 @@ func TestNewRoutineOfEveryRhythm(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			b := &book{}
 			tt, _ := stand(t, b, fake.Main, report, nil)
-			tap(t, tt, "新建例行任务")
+			tap(t, tt, "新建自动化")
 			if a, ok := tt.AccessNamed("创建"); !ok || !a.Disabled {
 				t.Error("什么都没填，不该创建得了")
 			}
@@ -230,7 +230,7 @@ func TestAReminderIsNotWork(t *testing.T) {
 func TestNewReminder(t *testing.T) {
 	b := &book{}
 	tt, _ := stand(t, b, fake.Tokyo, 992, nil) // 旁边那一页也是提醒
-	tap(t, tt, "新建例行任务")
+	tap(t, tt, "新建自动化")
 	tt.Type("房东")
 	choose(t, tt, "一次最多", "50 万 token")
 	choose(t, tt, "错过了", "1 小时以内补一次")
@@ -264,7 +264,7 @@ func TestNewWatchForOneTime(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := &book{}
 			tt, _ := stand(t, b, fake.Main, report, nil)
-			tap(t, tt, "新建例行任务")
+			tap(t, tt, "新建自动化")
 			tt.Type("合同")
 			tap(t, tt, "要它做的")
 			tt.Type("看金额")
@@ -318,7 +318,7 @@ func TestEditingKeepsHowLongToWait(t *testing.T) {
 func TestRefusedRoutineStaysOpen(t *testing.T) {
 	b := &book{refuse: errors.New("这个时间已经过了")}
 	tt, _ := stand(t, b, fake.Main, report, nil)
-	tap(t, tt, "新建例行任务")
+	tap(t, tt, "新建自动化")
 	tt.Type("收发票")
 	tap(t, tt, "要它做的")
 	tt.Type("记一笔")
@@ -342,12 +342,12 @@ func TestRoutineDetail(t *testing.T) {
 	if a, _ := tt.AccessNamed("现在做一次"); len(b.run) != 1 || !tt.HasText("正在做") || !a.Disabled {
 		t.Errorf("点了现在做一次，叫了 %v，屏幕上是 %q", b.run, tt.Texts())
 	}
-	tap(t, tt, "删掉例行任务…")
+	tap(t, tt, "删掉自动化…")
 	tap(t, tt, "取消")
 	if len(b.deleted) != 0 {
 		t.Fatal("取消了还是删了")
 	}
-	tap(t, tt, "删掉例行任务…")
+	tap(t, tt, "删掉自动化…")
 	tap(t, tt, "删掉")
 	if !slices.Equal(b.deleted, []int64{report}) {
 		t.Errorf("删了 %v", b.deleted)
@@ -386,11 +386,11 @@ func TestUsualLimitIsSpelledOut(t *testing.T) {
 	d.Usual, d.Typical = func() int64 { return 2_000_000 }, func() int64 { return 400_000 }
 	d.EditOf(fake.Main, 952)
 	tt.Advance(time.Second)
-	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 个后台任务") {
+	if !tt.HasText("平常的上限，200 万 token") || !tt.HasText("照最近一周，大约够做 5 个任务") {
 		t.Errorf("没写出数，也没换算：%q", tt.Texts())
 	}
 	choose(t, tt, "一次最多", "20 万 token")
-	if !tt.HasText("照最近一周，一个后台任务大约要 40 万 token，这些多半不够") {
+	if !tt.HasText("照最近一周，一个任务大约要 40 万 token，这些多半不够") {
 		t.Errorf("不够没说：%q", tt.Texts())
 	}
 }

@@ -259,7 +259,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("对话里没有后台任务 %d 的卡片", id)
+		t.Fatalf("对话里没有任务 %d 的卡片", id)
 	}
 	for name, c := range map[string]struct {
 		whale int64
