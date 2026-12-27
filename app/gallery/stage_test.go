@@ -136,6 +136,17 @@ func (r *room) kind(path string) Kind {
 	switch filepath.Ext(path) {
 	case ".png":
 		return Kind{Name: "picture", Measure: measure, Still: picture}
+	case ".night": // a picture as dark as the page's ground in dark mode
+		return Kind{Name: "night", Measure: measure, Still: func(string, int) (image.Image, error) {
+			img := image.NewRGBA(image.Rect(0, 0, 600, 400))
+			for i := range img.Pix {
+				img.Pix[i] = 0x1e
+				if i%4 == 3 {
+					img.Pix[i] = 0xff
+				}
+			}
+			return img, nil
+		}}
 	case ".jpg", ".gif":
 		// A photo of 3200 by 2400 pixels at 144 dots an inch, which says
 		// what it was asked for; the gif has pixels one sees through.

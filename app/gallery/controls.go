@@ -132,8 +132,8 @@ func (sit *sitting) cell(i int) {
 // thumbTile is the square of a file in the strip, every one the same size. As
 // Photos has it, the picture
 // fills the square and is cut to it, a document from the top of its first
-// page. In light mode a faint edge keeps white paper and white pictures apart
-// from the white column.
+// page. A faint edge keeps white paper apart from the white page in light mode,
+// and a dark picture from the dark one.
 func (sit *sitting) thumbTile(i int) {
 	box := s.Of(s.Size(theme.GalleryThumb), s.Shrink(0), s.Radius(theme.RadiusRow), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center))
 	top := sit.kinds[i].Paper || sit.kinds[i].Sheet

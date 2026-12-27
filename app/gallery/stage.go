@@ -342,8 +342,8 @@ func (sit *sitting) clicked(i int) {
 }
 
 // sheet lays what shows a file on its sheet, lifted a little off the stage,
-// when the kind has one. In light mode a faint edge keeps white paper apart
-// from the white stage. A picture on the stage itself gets the same edge.
+// when the kind has one. A faint edge keeps white paper apart from the
+// white stage. A picture on the stage itself gets the same edge.
 func (sit *sitting) sheet(l *leaf, fn func()) {
 	paper, ok := sit.papers(l)
 	if !ok {
