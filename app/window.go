@@ -100,7 +100,7 @@ type Window struct {
 	put     put
 	side    beside
 	early   []string             // 头一次打开，小鲸还没建好就送来的文件
-	hushes  *ui.Signal[[]hushed] // 在系统通知上关掉的，还没说
+	unsaid  *ui.Signal[[]func()] // 在系统通知上做了的，还没说
 
 	c     *ui.Context
 	saved Saved
@@ -190,7 +190,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.made = ui.NewSignalFunc(sv.Artifacts.Files(w.whale.Peek()), nil)
 	w.find = newFinder()
 	w.jump = newJump()
-	w.hushes = ui.NewSignalFunc[[]hushed](nil, nil)
+	w.unsaid = ui.NewSignalFunc[[]func()](nil, nil)
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
@@ -417,7 +417,7 @@ func (w *Window) View() {
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
 	w.facing()
-	w.hushing()
+	w.saying()
 	w.minding()
 	w.begins()
 	w.recount()

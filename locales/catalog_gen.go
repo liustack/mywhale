@@ -4651,6 +4651,76 @@ func (msgs Messages) NoticesIsOffRoutineDone() string {
 	return Catalog.Format(msgs.locale, "noticesIsOffRoutineDone", nil)
 }
 
+// NoticesApproveWrite says "Approve New File {name}"
+// in the language the app shows.
+//
+// Button on a system notification: approves writing one new document. Next
+// to it is Deny. name is the file name.
+func NoticesApproveWrite(name string) string {
+	return Catalog.Say("noticesApproveWrite", map[string]any{"name": name})
+}
+
+// NoticesApproveWrite says "Approve New File {name}"
+// in the language of msgs.
+//
+// Button on a system notification: approves writing one new document. Next
+// to it is Deny. name is the file name.
+func (msgs Messages) NoticesApproveWrite(name string) string {
+	return Catalog.Format(msgs.locale, "noticesApproveWrite", map[string]any{"name": name})
+}
+
+// NoticesApproveWhale says "Approve New Whale “{name}”"
+// in the language the app shows.
+//
+// Button on a system notification: approves a whale that was proposed. Next
+// to it is Deny.
+func NoticesApproveWhale(name string) string {
+	return Catalog.Say("noticesApproveWhale", map[string]any{"name": name})
+}
+
+// NoticesApproveWhale says "Approve New Whale “{name}”"
+// in the language of msgs.
+//
+// Button on a system notification: approves a whale that was proposed. Next
+// to it is Deny.
+func (msgs Messages) NoticesApproveWhale(name string) string {
+	return Catalog.Format(msgs.locale, "noticesApproveWhale", map[string]any{"name": name})
+}
+
+// NoticesNotTaken says "Your click on the notification didn’t count"
+// in the language the app shows.
+//
+// Message in the window after a button of a system notification did
+// nothing. The reason follows, and a button that shows the card.
+func NoticesNotTaken() string {
+	return Catalog.Say("noticesNotTaken", nil)
+}
+
+// NoticesNotTaken says "Your click on the notification didn’t count"
+// in the language of msgs.
+//
+// Message in the window after a button of a system notification did
+// nothing. The reason follows, and a button that shows the card.
+func (msgs Messages) NoticesNotTaken() string {
+	return Catalog.Format(msgs.locale, "noticesNotTaken", nil)
+}
+
+// NoticesLook says "Take a Look"
+// in the language the app shows.
+//
+// Button next to that message. It goes to the card.
+func NoticesLook() string {
+	return Catalog.Say("noticesLook", nil)
+}
+
+// NoticesLook says "Take a Look"
+// in the language of msgs.
+//
+// Button next to that message. It goes to the card.
+func (msgs Messages) NoticesLook() string {
+	return Catalog.Format(msgs.locale, "noticesLook", nil)
+}
+
 // SpendingUnreadable says "Usage can’t be read"
 // in the language the app shows.
 //
@@ -21999,6 +22069,58 @@ func ErrorAskGone() string {
 // Approving or denying.
 func (msgs Messages) ErrorAskGone() string {
 	return Catalog.Format(msgs.locale, "errorAskGone", nil)
+}
+
+// ErrorAskOver says "It isn’t waiting for this anymore."
+// in the language the app shows.
+//
+// Why a button of an old notification did nothing: the request lapsed.
+func ErrorAskOver() string {
+	return Catalog.Say("errorAskOver", nil)
+}
+
+// ErrorAskOver says "It isn’t waiting for this anymore."
+// in the language of msgs.
+//
+// Why a button of an old notification did nothing: the request lapsed.
+func (msgs Messages) ErrorAskOver() string {
+	return Catalog.Format(msgs.locale, "errorAskOver", nil)
+}
+
+// ErrorLookFirst says "Decide this one on its card."
+// in the language the app shows.
+//
+// Why a button of a notification did nothing: things changed, and the user
+// has to see the card first.
+func ErrorLookFirst() string {
+	return Catalog.Say("errorLookFirst", nil)
+}
+
+// ErrorLookFirst says "Decide this one on its card."
+// in the language of msgs.
+//
+// Why a button of a notification did nothing: things changed, and the user
+// has to see the card first.
+func (msgs Messages) ErrorLookFirst() string {
+	return Catalog.Format(msgs.locale, "errorLookFirst", nil)
+}
+
+// ErrorScreenLocked says "The screen was locked."
+// in the language the app shows.
+//
+// Why a button of a notification did nothing: anybody could have clicked
+// it.
+func ErrorScreenLocked() string {
+	return Catalog.Say("errorScreenLocked", nil)
+}
+
+// ErrorScreenLocked says "The screen was locked."
+// in the language of msgs.
+//
+// Why a button of a notification did nothing: anybody could have clicked
+// it.
+func (msgs Messages) ErrorScreenLocked() string {
+	return Catalog.Format(msgs.locale, "errorScreenLocked", nil)
 }
 
 // ErrorNoAnswer says "Write an answer first."
