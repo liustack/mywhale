@@ -391,6 +391,7 @@ func (w *Window) View() {
 	w.updates.Follow()
 
 	left, right := w.panels()
+	w.unfold()
 	w.binds(right)
 	w.tell()
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip)).Children(func() {
@@ -490,6 +491,20 @@ func (w *Window) panels() (left, right *panel) {
 type squeeze struct {
 	side  int
 	width float32
+}
+
+// unfold 在有了第二个目标时替还在等它的左栏打开一次，和你点开它一样。以后收不收由你。
+func (w *Window) unfold() {
+	ui.Watch(func() bool { return len(w.Roster.Everyone()) > 1 }, func(second, _ bool) {
+		if !second || !w.saved.AwaitSecond {
+			return
+		}
+		w.saved.AwaitSecond = false
+		if !ui.Untrack(w.sides[0].open.Get) {
+			w.reveal(0)
+			w.left.Set(true)
+		}
+	})
 }
 
 // wantsRight 报告用户此刻要不要看右栏：眼前有可看的，开着整栏或者推进来了一页。
