@@ -19,6 +19,8 @@
 #   DOWNLOAD_BASE    where the archive of this version will be
 #   COMPUTER         program that builds the one that controls the computer, called
 #                    as cmd/computer/build.sh, which takes DSH_PACKAGE from outside
+#   CALENDAR         program that builds the one that reads the calendar, called as
+#                    cmd/calendar/build.sh
 #   UPLOADER         program that uploads, called with the version and the folder
 #   UPDATE_KEYCHAIN  keychain file with the update key (the login keychain)
 #   UPDATE_KEYS      file with the public update keys
@@ -50,6 +52,7 @@ ARCH=${ARCH:-arm64}
 MAIN=${MAIN:-$root/cmd/mywhale}
 UPLOADER=${UPLOADER:-$here/upload-github.sh}
 COMPUTER=${COMPUTER:-$root/cmd/computer/build.sh}
+CALENDAR=${CALENDAR:-$root/cmd/calendar/build.sh}
 # The most the downloads may weigh, in MB (a million bytes). Raise it on
 # purpose, with the reason in the commit.
 BUDGET_MB=${BUDGET_MB:-26}
@@ -75,6 +78,7 @@ out=${OUT:-$root/dist}/$version
 app=$out/MyWhale.app
 helper=$app/Contents/Helpers/mywhale
 computer="$app/Contents/Helpers/MyWhale Computer Use.app"
+calendar="$app/Contents/Helpers/MyWhale Calendar and Reminders.app"
 menu=$app/Contents/PlugIns/FinderMenu.appex
 zip=$out/$name.zip
 dmg=$out/$name.dmg
@@ -94,7 +98,7 @@ with_update_key() {
 
 missing=()
 [ -d "$MAIN" ] || missing+=("The main package: $MAIN is not a directory. Name another with MAIN=.")
-[ "$mode" = upload ] || command -v swiftc >/dev/null || missing+=("The Swift compiler, for the item in Finder's menu. It comes with Xcode and with xcode-select --install.")
+[ "$mode" = upload ] || command -v swiftc >/dev/null || missing+=("The Swift compiler, for the item in Finder's menu and the program that reads the calendar. It comes with Xcode and with xcode-select --install.")
 if [ "$mode" != upload ] && ! why=$(ARCH=$ARCH "$COMPUTER" --check 2>&1); then
 	missing+=("What the program that controls the computer is built from. $why")
 fi
@@ -196,6 +200,7 @@ build_app() {
 	build_menu
 	if [ -f "$ICON" ]; then export ICON; fi
 	ARCH=$ARCH "$COMPUTER" "$app/Contents/Helpers" "$version"
+	ARCH=$ARCH CALLER=$(plist CFBundleIdentifier) "$CALENDAR" "$app/Contents/Helpers" "$version"
 	# What is in the two Go programs is read from them, so nothing can be left out.
 	(cd "$root" && go run ./release/licenses -out "$app/Contents/Resources/Acknowledgements.txt" -libraries page/build/lib -libraries connector/chrome/lib -libraries cmd/computer/licenses \
 		"$app/Contents/MacOS/mywhale=$MAIN" "$helper=$root/cmd/whalekit") ||
@@ -249,15 +254,37 @@ check_computer() {
 		die "the program that controls the computer is made for dsh $(plist MyWhaleHarnessVersion "$computer"), this MyWhale works with $want."
 }
 
+# The same for this one. Besides, macOS says no without a word when the entitlement is
+# missing, and without a caller any program on the Mac could change the calendar
+# through it, around the questions the app asks.
+check_calendar() {
+	local key want signed
+	want=$(plist CFBundleIdentifier).calendar
+	[ "$(plist CFBundleIdentifier "$calendar")" = "$want" ] ||
+		die "the identifier of the program that reads the calendar is $(plist CFBundleIdentifier "$calendar"), it has to be $want."
+	signed=$(codesign -d --verbose=2 "$calendar" 2>&1 || true)
+	grep -qxF "Identifier=$want" <<<"$signed" || die "the program that reads the calendar is not signed as $want."
+	for key in CFBundleShortVersionString CFBundleVersion; do
+		[ "$(plist $key "$calendar")" = "$version" ] || die "the program that reads the calendar is version $(plist $key "$calendar"), this release is $version."
+	done
+	[ "$(plist MyWhaleCaller "$calendar")" = "$(plist CFBundleIdentifier)" ] ||
+		die "the program that reads the calendar works for '$(plist MyWhaleCaller "$calendar")', it has to be this app alone."
+	signed=$(codesign -d --entitlements - --xml "$calendar" 2>/dev/null || true)
+	signed=$(plutil -extract 'com\.apple\.security\.personal-information\.calendars' raw -o - - <<<"$signed" 2>/dev/null || true)
+	[ "$signed" = true ] || die "the program that reads the calendar is not signed with the entitlement for it, macOS would never ask the user."
+}
+
 if [ "$mode" = app ]; then
 	build_app
 	codesign --force --sign - "$helper"
 	codesign --force --sign - --options runtime "$computer"
+	codesign --force --sign - --options runtime --entitlements "$root/cmd/calendar/entitlements.plist" "$calendar"
 	codesign --force --sign - --entitlements "$root/cmd/finder/entitlements.plist" "$menu"
 	codesign --force --sign - --entitlements "$here/entitlements.plist" "$app"
 	codesign --verify --deep --strict "$app"
 	check_menu
 	check_computer
+	check_calendar
 	echo "$app"
 	exit 0
 fi
@@ -272,12 +299,13 @@ check_signature() {
 	# its own signature, made before the app's.
 	local found f d
 	found=$(find "$app" -type f -print0 | xargs -0 file --no-pad | sed -n 's/^\(.*\): Mach-O.*/\1/p' | LC_ALL=C sort -u)
-	[ "$found" = "$computer/Contents/MacOS/mywhale-computer
+	[ "$found" = "$calendar/Contents/MacOS/mywhale-calendar
+$computer/Contents/MacOS/mywhale-computer
 $helper
 $app/Contents/MacOS/mywhale
 $menu/Contents/MacOS/FinderMenu" ] || die "the app holds other code than this script signs:
 $found"
-	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper" "$computer" "$menu"; do
+	for f in "$app" "$app/Contents/MacOS/mywhale" "$helper" "$computer" "$calendar" "$menu"; do
 		d=$(codesign -d --verbose=4 "$f" 2>&1)
 		grep -q 'Authority=Developer ID Application' <<<"$d" || die "${f#"$out"/} is not signed with Developer ID."
 		grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$d" || die "${f#"$out"/} does not use the hardened runtime."
@@ -287,8 +315,11 @@ $found"
 	if grep -q 'get-task-allow' <<<"$d"; then die "the item in Finder's menu can be debugged by others (get-task-allow)."; fi
 	d=$(codesign -d --entitlements - --xml "$computer" 2>/dev/null || true)
 	if grep -q 'get-task-allow' <<<"$d"; then die "the program that controls the computer can be debugged by others (get-task-allow)."; fi
+	d=$(codesign -d --entitlements - --xml "$calendar" 2>/dev/null || true)
+	if grep -q 'get-task-allow' <<<"$d"; then die "the program that reads the calendar can be debugged by others (get-task-allow)."; fi
 	check_menu
 	check_computer
+	check_calendar
 	d=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
 	if grep -q 'get-task-allow' <<<"$d"; then die "the app can be debugged by others (get-task-allow)."; fi
 	if grep -Eq 'com\.apple\.developer\.|com\.apple\.application-identifier' <<<"$d" && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
@@ -401,8 +432,10 @@ step "Sign"
 # What is inside first, the signature of the app covers it. It needs none of the
 # entitlements of the app.
 sign --options runtime --identifier "$(plist CFBundleIdentifier).whalekit" "$helper"
-# It is a bundle with an identifier of its own, which macOS keeps the permissions by.
+# These two are bundles with identifiers of their own, which macOS keeps the
+# permissions by.
 sign --options runtime "$computer"
+sign --options runtime --entitlements "$root/cmd/calendar/entitlements.plist" "$calendar"
 # Finder loads this one only when it is signed for the sandbox.
 sign --options runtime --entitlements "$root/cmd/finder/entitlements.plist" "$menu"
 sign --options runtime --entitlements "$here/entitlements.plist" "$app"

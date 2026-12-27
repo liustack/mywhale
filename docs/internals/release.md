@@ -23,7 +23,7 @@ read_when:
 | 公证凭据 | `xcrun notarytool store-credentials <名字>` 存进钥匙串。默认找 `swanslides-notary`，别的名字用 `NOTARY_PROFILE=` 指定 |
 | 更新密钥 | `make update-key`，只做一次。公钥写进 `release/update-keys.pub`，要提交。私钥进钥匙串 |
 | 应用图标 | `brand/mywhale.icns`，`brand/build.sh` 出图 |
-| Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单和操作电脑的小程序用，`make app` 也要。后者还要 macOS 27.3 以上的 SDK |
+| Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单、操作电脑的和读写日历的小程序用，`make app` 也要。操作电脑的那个还要 macOS 27.3 以上的 SDK |
 | 对应版本的 DeepSeek Harness | 操作电脑的小程序从它带的源码编，版本在 `cmd/computer/harness-version`。装在别处的用 `DSH_PACKAGE=<目录>` 指定。`make app` 也要 |
 | GitHub 登录 | `gh auth login` |
 
@@ -58,10 +58,11 @@ read_when:
 
 - 包从一个提交打出来，没有没提交的改动，提交已经在 GitHub 上。脚本关掉 `go.work`，只按入库的 `go.mod` 编。`go.mod` 要是从隔壁目录取模块，那个目录也不能有没提交的改动，用的哪个提交记在 `dist/<版本>/modules.txt`。mygo 现在取的是 GitHub 上 `liustack/mygo` 的一个提交，不走这条。
 - 版本号在 GitHub 上还没有（草稿也算），并且高于已发布的最新版。
-- 应用里只有四个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/Helpers/MyWhale Computer Use.app`（操作电脑），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳。除了给鲸鱼的命令，都查过不能被别的程序调试。
-- 后三个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
+- 应用里只有五个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/Helpers/MyWhale Computer Use.app`（操作电脑），`Contents/Helpers/MyWhale Calendar and Reminders.app`（日历和提醒事项），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳。除了给鲸鱼的命令，都查过不能被别的程序调试。
+- 后四个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
 - 访达右键菜单带着沙盒权限，标识是应用的标识加 `.finder`，版本号和应用一样。差一样访达就不加载，而且什么都不说。
 - 操作电脑的小程序标识是应用的标识加 `.computer`，签名里写的也是它，版本号和应用一样，对应的 dsh 版本和 `cmd/computer/harness-version` 一样。系统的授权跟着标识和签名走，这两样发出去以后不能改，改了用户要重新允许。
+- 读写日历的小程序标识是应用的标识加 `.calendar`，规矩同上。它还要带着日历的权限声明（`cmd/calendar/entitlements.plist`），少了系统不问用户就直接不让。里面写着只有这个应用叫得动它，空着的不发。
 - Gatekeeper（macOS 打开应用前的检查）认可应用和 DMG 都公证过。公证票据附在上面，断网也能打开。
 - 版本号真的进了程序。
 - 应用里每一样别人的东西，许可证都在致谢里（见「别人的东西和许可证」）。

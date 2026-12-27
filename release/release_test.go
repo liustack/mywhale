@@ -88,6 +88,15 @@ for k in CFBundleShortVersionString CFBundleVersion; do plutil -replace $k -stri
 plutil -replace MyWhaleHarnessVersion -string "$(tr -d '[:space:]' <'`+filepath.Join(root, "cmd", "computer", "harness-version")+`')" "$b/Info.plist"
 echo 'int main(void) { return 0; }' | cc -x c -target arm64-apple-macos14 -o "$b/MacOS/mywhale-computer" -
 `, 0o755),
+		// The real one wants a real icon, and takes half a minute.
+		"CALENDAR": write(t, filepath.Join(bin, "calendar"), `#!/bin/bash
+b="$1/MyWhale Calendar and Reminders.app/Contents"
+mkdir -p "$b/MacOS"
+cp '`+filepath.Join(root, "cmd", "calendar", "Info.plist")+`' "$b/Info.plist"
+for k in CFBundleShortVersionString CFBundleVersion; do plutil -replace $k -string "$2" "$b/Info.plist"; done
+plutil -replace MyWhaleCaller -string "$CALLER" "$b/Info.plist"
+echo 'int main(void) { return 0; }' | cc -x c -target arm64-apple-macos14 -o "$b/MacOS/mywhale-calendar" -
+`, 0o755),
 		"ICON":     write(t, filepath.Join(r.dir, "icon.icns"), "icns", 0o644),
 		"UPLOADER": write(t, filepath.Join(bin, "upload"), "#!/bin/bash\n[ \"$1\" = --check ] || touch '"+filepath.Join(r.dir, "uploaded")+"'\n", 0o755),
 	}
@@ -227,16 +236,18 @@ func TestDevelopmentAppDoesNotUpdateItself(t *testing.T) {
 		t.Errorf("signature: %s", out)
 	}
 
-	// The program that controls the computer. macOS knows it by these.
-	computer := filepath.Join(bundle, "Contents", "Helpers", "MyWhale Computer Use.app")
-	for key, want := range map[string]string{"CFBundleIdentifier": "com.liustack.mywhale.computer", "CFBundleName": "MyWhale Computer Use", "CFBundleShortVersionString": "1.2.3"} {
-		said, err := exec.Command("/usr/bin/plutil", "-extract", key, "raw", "-o", "-", filepath.Join(computer, "Contents", "Info.plist")).Output()
-		if err != nil || strings.TrimSpace(string(said)) != want {
-			t.Errorf("%s of the program that controls the computer is %s, %v, want %s", key, said, err, want)
+	// The programs macOS gives permissions to. It knows them by these.
+	for name, id := range map[string]string{"MyWhale Computer Use": "com.liustack.mywhale.computer", "MyWhale Calendar and Reminders": "com.liustack.mywhale.calendar"} {
+		in := filepath.Join(bundle, "Contents", "Helpers", name+".app")
+		for key, want := range map[string]string{"CFBundleIdentifier": id, "CFBundleName": name, "CFBundleShortVersionString": "1.2.3"} {
+			said, err := exec.Command("/usr/bin/plutil", "-extract", key, "raw", "-o", "-", filepath.Join(in, "Contents", "Info.plist")).Output()
+			if err != nil || strings.TrimSpace(string(said)) != want {
+				t.Errorf("%s of %s is %s, %v, want %s", key, name, said, err, want)
+			}
 		}
-	}
-	if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", computer).CombinedOutput(); err != nil {
-		t.Errorf("its signature: %s", out)
+		if out, err := exec.Command("/usr/bin/codesign", "--verify", "--strict", in).CombinedOutput(); err != nil {
+			t.Errorf("the signature of %s: %s", name, out)
+		}
 	}
 
 	// The item in Finder's menu. Everything the system finds it by, and its words in
@@ -322,6 +333,7 @@ func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
 	helper := filepath.Join(bundle, "Contents", "Helpers", "mywhale")
 	menu := filepath.Join(bundle, "Contents", "PlugIns", "FinderMenu.appex")
 	computer := filepath.Join(bundle, "Contents", "Helpers", "MyWhale Computer Use.app")
+	calendar := filepath.Join(bundle, "Contents", "Helpers", "MyWhale Calendar and Reminders.app")
 	at := func(end string, with ...string) int {
 	next:
 		for i, l := range strings.Split(string(lines), "\n") {
@@ -339,13 +351,14 @@ func TestWhatIsInTheAppIsSignedBeforeIt(t *testing.T) {
 		return 0
 	}
 	over := at(bundle, "--sign", "--timestamp", "--options runtime")
-	for _, in := range []string{helper, menu, computer} {
+	for _, in := range []string{helper, menu, computer, calendar} {
 		if at(in, "--sign", "--timestamp", "--options runtime") > over {
 			t.Errorf("the app is signed before what is in it:\n%s", lines)
 		}
 		at(in, "-d --verbose")
 	}
 	at(menu, "--sign", "--entitlements "+filepath.Join(r.root, "cmd", "finder", "entitlements.plist"))
+	at(calendar, "--sign", "--entitlements "+filepath.Join(r.root, "cmd", "calendar", "entitlements.plist"))
 	if said, err := exec.Command(helper, "--version").Output(); err != nil || string(said) != "mywhale 1.2.3\n" {
 		t.Errorf("the commands for whales say %q, %v", said, err)
 	}
@@ -400,6 +413,35 @@ func TestAnUnfitProgramForTheComputerStopsTheRelease(t *testing.T) {
 					t.Fatal(err)
 				}
 				write(t, r.env["COMPUTER"], string(made)+"plutil -replace "+c.plist+` "$b/Info.plist"`+"\n", 0o755)
+			}
+			out, err := r.run()
+			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+				t.Errorf("err %v, want %q:\n%s", err, c.want, out)
+			}
+		})
+	}
+}
+
+// The same for the one that reads the calendar. Without its entitlement macOS says no
+// and asks nobody, and one that works for any caller is a way around our questions.
+func TestAnUnfitProgramForTheCalendarStopsTheRelease(t *testing.T) {
+	const it = `[[ "$last" == *"Calendar and Reminders.app" && "$*" == *--sign* ]] && `
+	for name, c := range map[string]struct{ sign, plist, want string }{
+		"not signed":             {sign: it + "exit 0", want: "the signature of the app does not hold"},
+		"without the permission": {sign: it + `exec $real --force --sign - --options runtime "$last"`, want: "not signed with the entitlement for it"},
+		"another name":           {plist: "CFBundleIdentifier -string com.example.calendar", want: "it has to be com.liustack.mywhale.calendar"},
+		"another version":        {plist: "CFBundleVersion -string 9.9.9", want: "reads the calendar is version 9.9.9, this release is 1.2.3"},
+		"for anybody":            {plist: "MyWhaleCaller -string ''", want: "works for '', it has to be this app alone"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := prepared(t, app)
+			r.signs(c.sign)
+			if c.plist != "" {
+				made, err := os.ReadFile(r.env["CALENDAR"])
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(t, r.env["CALENDAR"], string(made)+"plutil -replace "+c.plist+` "$b/Info.plist"`+"\n", 0o755)
 			}
 			out, err := r.run()
 			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
