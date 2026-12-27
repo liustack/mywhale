@@ -466,7 +466,11 @@ func TestComputerIsTurnedOnOnceForAll(t *testing.T) {
 	}
 	for _, name := range []string{"动手", "看屏幕"} {
 		d.do(t, "去允许："+name)
-		d.after()
+		d.until(t, name+"给了", func() bool { // 点了以后的事在别的协程里做，钟拨早了就赶不上
+			d.after()
+			_, asks := d.AccessByRole(ui.RoleButton, "去允许："+name)
+			return !asks
+		})
 	}
 	if d.HasText(allow) || !d.HasText("好了") || d.HasText("系统会用红字") {
 		t.Errorf("两样都给了，写着 %q", d.Texts())
