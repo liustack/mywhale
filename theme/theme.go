@@ -190,6 +190,9 @@ const (
 	SidebarLead  float32 = 16 // 头像从哪起
 	WhaleRow     float32 = 52
 	TrayRow      float32 = 32
+	// 左栏上面几行（新目标、搜索、待处理）的图标格子，图标在里面居中，离字 SM。
+	// 照 Mail、访达左栏的样子：图标格子十几到二十，离字八上下。没在本机量，是估的。
+	SideGlyph float32 = 20
 
 	// 卡片和组里的行。图标占 LeadBox 居中，字从 Lead 起。
 	RowHead     float32 = 44

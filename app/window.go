@@ -653,18 +653,16 @@ func (w *Window) sidebar() {
 func (w *Window) sideRow(icon string, name func() string, chosen func() bool, do func(), tail func()) ui.Element {
 	plain := func() bool { return false } // 选中了也只是灰底，字和图标照旧
 	b := ui.ButtonBase().Label(name).AccessSelected(chosen).OnClick(do).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Radius(theme.RadiusRow), s.Shrink(0), s.Dynamic(func() s.Attr {
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Radius(theme.RadiusRow), s.Shrink(0), s.Dynamic(func() s.Attr {
 			if chosen() {
 				return s.Background(theme.Parked)
 			}
 			return s.Of() // 和鲸鱼那几行一样，鼠标停在上面不变色
 		}))
 	b.Children(func() {
-		// 图标占头像那一格，靠左：放进一个 LeadBox 宽的格子，格子贴着头像的左边，
-		// 几个图标宽窄不一，在格子里居中，看着一样大。字和名字一条线。
-		ui.Box().Style(s.Width(theme.FaceRow), s.Shrink(0), s.Align(s.Center), s.Justify(s.Start)).Children(func() {
-			ui.Box().Style(s.Width(theme.LeadBox), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.SideIcon(icon, plain) })
-		})
+		// 图标放进 SideGlyph 宽的格子，格子贴着头像的左边，几个图标宽窄不一，在格子里居中，看着一样大。
+		// 字紧跟着图标，不去和鲸鱼的名字对齐，和 Mail、访达的左栏一样。
+		sideGlyph(func() { kit.SideIcon(icon, plain) })
 		ui.Text(name).Style(theme.Body, s.Grow(1), s.TextColor(theme.Label))
 		if tail != nil {
 			tail()
@@ -673,15 +671,20 @@ func (w *Window) sideRow(icon string, name func() string, chosen func() bool, do
 	return b
 }
 
-// searchBox 看着是搜索框，点开是 Cmd+K 那张面板。两边和选中那一行的灰底齐，放大镜从头像那条左边起。
+// searchBox 看着是搜索框，点开是 Cmd+K 那张面板。两边和选中那一行的灰底齐，放大镜的格子从头像那条左边起。
 func (w *Window) searchBox() {
 	b := ui.ButtonBase().Label(locales.SidebarSearch).OnClick(func() { w.jump.open.Set(true) }).
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM, 0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM, 0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
 			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
 	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
-		kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary)
+		sideGlyph(func() { kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary) })
 		ui.Text(locales.SidebarSearch).Style(theme.Body, s.TextColor(theme.Secondary))
 	})
+}
+
+// sideGlyph 是左栏上面那几处图标的格子，放大镜和底下几行的图标在同一条竖线上。
+func sideGlyph(fn func()) {
+	ui.Box().Style(s.Width(theme.SideGlyph), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(fn)
 }
 
 // tray 是「待处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
