@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
@@ -929,6 +930,21 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 	for _, h := range asked {
 		out = append(out, OpenItem{Kind: "a reply from whale " + h.To.Name, Text: h.Text})
 	}
+	// A card that lapsed with dsh stays on the screen and can be approved. That
+	// of a task only once the task was left, see Approve.
+	lapsed, err := e.approvals.Lapsed(ctx, whaleID)
+	if err != nil {
+		return nil, err
+	}
+	left, err := e.tasks.ByWhale(ctx, whaleID, task.Interrupted)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range lapsed {
+		if r.TaskID == 0 || slices.ContainsFunc(left, func(k task.Task) bool { return k.ID == r.TaskID }) {
+			all = append(all, r)
+		}
+	}
 	for _, r := range all {
 		if r.WhaleID != whaleID {
 			continue
@@ -943,6 +959,9 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 		}
 		if a.TaskID != 0 {
 			o.Kind += fmt.Sprintf(" for your long task #%d", a.TaskID)
+		}
+		if a.Status == approval.Expired {
+			o.Kind += ", on a card that lapsed and that they can still approve"
 		}
 		out = append(out, o)
 	}
