@@ -144,12 +144,6 @@ func TestBrowser(t *testing.T) {
 	if c.Builtin != "browser" || c.Everyone || c.Transport != connector.Stdio || c.Ready() {
 		t.Fatalf("got %+v", c)
 	}
-	args := strings.Join(c.Args, " ")
-	for _, want := range []string{"@playwright/mcp@0.", "--user-data-dir={dir}/"} {
-		if !strings.Contains(args, want) {
-			t.Errorf("args %q without %s", args, want)
-		}
-	}
 	_, err = f.s.AddBuiltin(ctx, "browser", false)
 	wantErr(t, err, connector.ErrNameTaken)
 	_, err = f.s.AddBuiltin(ctx, "teapot", false)

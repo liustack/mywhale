@@ -261,8 +261,8 @@ func TestBannersInBothLanguages(t *testing.T) {
 // 内置的浏览器叫什么跟着界面，你自己起的名字不动。
 func TestTheBrowserIsNamedInTheLanguage(t *testing.T) {
 	run(t, func(r *rig) {
-		id := r.NewWhale("Blue", "")
-		r.must(r.sv.Connectors.SetBrowser(id, true))
+		r.NewWhale("Blue", "")
+		r.must(r.sv.Connectors.SetBrowser(true))
 		apptest.In(t, "en")
 		r.live.Reworded()
 		for _, c := range r.sv.Connectors.Connectors() {

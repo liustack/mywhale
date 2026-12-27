@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"image"
 	"path"
 	"strconv"
 	"time"
@@ -30,6 +31,10 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		ReachedCard(r, desk)
 		return
 	}
+	if r.Yours != nil {
+		YoursCard(r, desk)
+		return
+	}
 	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(r.Label())
 }
 
@@ -57,6 +62,10 @@ func RequestPart(r Request, desk Desk, peek *files.Peek, still func()) {
 
 // request 是一张还没定的审批里的那些行。
 func request(r Request, desk Desk, peek *files.Peek, still func()) {
+	if r.Yours != nil {
+		yours(r, desk)
+		return
+	}
 	// 收不回来的，颜色只给底下那颗红字的「批准」，标题前就不再是橙的。
 	if r.Loses {
 		kit.Head(sign(r), r.Title, func() { where(r.Dir) })
@@ -71,6 +80,9 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 			kit.Two(func() { ui.Text(locales.ApprovalOpaque).Style(theme.Body) },
 				func() { ui.Text(locales.ApprovalOpaqueDetail).Style(theme.Note) })
 		})
+	}
+	if r.Picture != nil {
+		picture(r.Picture)
 	}
 	for i := range r.Changes {
 		change(r.Changes[i], peek, func() []files.File { return r.files() }, i == 0 && small(r.Changes[i]), still)
@@ -112,10 +124,21 @@ func sign(r Request) string {
 		return kit.SymCompose
 	case r.Opaque:
 		return kit.SymHidden
+	case r.Site != "":
+		return kit.Web
 	case len(r.Changes) > 0:
 		return kit.SymChange
 	}
 	return kit.SymCommand
+}
+
+// picture 是网页现在的样子，整张都看得到。
+func picture(img image.Image) {
+	pic := ui.NewBitmap(img)
+	w, h := ui.ImageSize(pic)
+	kit.Inset(func() {
+		ui.Image(pic).Fit(ui.Contain).Style(s.Width(s.Fill), s.AspectRatio(w/h), s.MaxHeight(theme.CardPicture)).Role(ui.RoleImage).Label(locales.ApprovalPicture())
+	})
 }
 
 func where(dir string) {
@@ -149,6 +172,15 @@ func settled(r Request, desk Desk, fresh bool) {
 	}
 	if r.Stuck != nil {
 		what, icon, word = r.Stuck.What, kit.SymMovedOn, locales.StuckOver()
+	}
+	if r.Yours != nil && r.Verdict != Lapsed {
+		word = locales.BrowserYouDid()
+		switch {
+		case r.Verdict == Denied:
+			word = locales.BrowserYouDidNot()
+		case r.Yours.Taken:
+			word = locales.BrowserGaveBack()
+		}
 	}
 	if r.Stopped != nil {
 		what = r.Stopped.Name

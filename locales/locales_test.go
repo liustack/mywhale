@@ -185,7 +185,7 @@ func TestOneWordForAThread(t *testing.T) {
 // 用户没装过、也没听说过的零件不上界面。底下的程序写全名 DeepSeek Harness。
 func TestNoPartsAreNamed(t *testing.T) {
 	words := regexp.MustCompile(`(?i)\b(dsh|node|nodejs)\b`)
-	known := []string{"browserNeeds"} // 浏览器还真的要用户自己装
+	known := []string{"browserNoNode"} // 这台电脑上哪里都找不到时，真的要用户自己装
 	for _, tag := range append(others(t), source) {
 		says, _ := catalog(t, tag)
 		for _, key := range slices.Sorted(maps.Keys(says)) {

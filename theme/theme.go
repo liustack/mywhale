@@ -190,6 +190,7 @@ const (
 	SheetShare  float32 = 94  // 小窗口里的长列表最高占窗口的百分之几
 	RowInset    float32 = 6   // 一行上下留多少：组里的行、气泡、多行的框。常规的控件 24 高，加两边正好是一行 36
 	ChipWidth   float32 = 300 // 随话带的文件最宽
+	CardPicture float32 = 280 // 卡片里的一张图最高
 
 	// 左栏：选中框离边 SidebarInset，里头再让 SidebarInset - Hair*2。
 	SidebarInset float32 = 10

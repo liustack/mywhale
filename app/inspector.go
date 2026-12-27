@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/browse"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/routines"
@@ -33,6 +34,7 @@ func (w *Window) inspector() {
 			return s.Padding(head(), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.goal(id)
+			browse.Panel(w.sv.Browsers, id)
 			tasks.Panel(ts, w.sv.Now, w.openWork)
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			w.shelf(id).Panel(fs, func() { w.into(filesLeaf, 0) })
