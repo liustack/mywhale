@@ -42,8 +42,8 @@ func (r *room) cells() (names, marked []string, at []ui.Rect) {
 }
 
 // The page lies on the app's own ground. A file of paper, a Word file or a
-// page, lies on it on its white sheet, lifted by a light shadow and with no
-// edge drawn round it. A picture and a video lie on the ground bare: no
+// page, lies on it on its white sheet, lifted by a light shadow, with a faint
+// edge round it in light only. A picture and a video lie on the ground bare: no
 // sheet, no shadow.
 func TestEachKindLiesOnTheGroundItsWay(t *testing.T) {
 	for _, dark := range []bool{false, true} {
@@ -73,8 +73,9 @@ func TestEachKindLiesOnTheGroundItsWay(t *testing.T) {
 				if below == ground {
 					t.Errorf("dark %v, %s: no shadow under the sheet", dark, name)
 				}
-				if got := r.pixel(ui.Point{X: o.X + 0.25, Y: o.Y + b.H/2}); got != paper {
-					t.Errorf("dark %v, %s: the sheet's edge is %v, want the paper %v and no line", dark, name, got, paper)
+				// In light the white sheet on the light ground gets a faint edge, in dark the sheet stands out by itself.
+				if got := r.pixel(ui.Point{X: o.X + 0.25, Y: o.Y + b.H/2}); (got == paper) == !dark {
+					t.Errorf("dark %v, %s: the sheet's edge is %v, the paper %v", dark, name, got, paper)
 				}
 				continue
 			}
