@@ -755,6 +755,76 @@
   "@jumpGroupCommands": {
     "description": "Heading over results: menu commands."
   },
+  "jumpByKind": "Kind",
+  "@jumpByKind": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to one kind."
+  },
+  "jumpByWhale": "Which whale",
+  "@jumpByWhale": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to one whale."
+  },
+  "jumpByTime": "Date",
+  "@jumpByTime": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to a time."
+  },
+  "jumpKindAny": "Any Kind",
+  "@jumpKindAny": {
+    "description": "In that pop-up: everything."
+  },
+  "jumpKindFiles": "Artifacts",
+  "@jumpKindFiles": {
+    "description": "In that pop-up, and heading over the results: files whales made."
+  },
+  "jumpKindThreads": "Threads",
+  "@jumpKindThreads": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindRoutines": "Automations",
+  "@jumpKindRoutines": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindSkills": "Skills",
+  "@jumpKindSkills": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindMemories": "Memories",
+  "@jumpKindMemories": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpWhaleAny": "Any Whale",
+  "@jumpWhaleAny": {
+    "description": "In the pop-up for whales: all of them."
+  },
+  "jumpTimeAny": "Any Time",
+  "@jumpTimeAny": {
+    "description": "In the pop-up for dates: no limit."
+  },
+  "jumpTimeToday": "Today",
+  "@jumpTimeToday": {
+    "description": "In the pop-up for dates."
+  },
+  "jumpTimeDays": "Past {count, plural, one {# Day} other {# Days}}",
+  "@jumpTimeDays": {
+    "description": "In the pop-up for dates: today and the days before it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpTimeBefore": "Over {count, plural, one {# Day} other {# Days}} Ago",
+  "@jumpTimeBefore": {
+    "description": "In the pop-up for dates: older than that.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpClear": "Clear",
+  "@jumpClear": {
+    "description": "Button next to those pop-ups that sets all three back to any."
+  },
   "jumpMorePlaces": "{detail} · {count, plural, one {# more} other {# more}}",
   "@jumpMorePlaces": {
     "description": "Under a result that has more places than the one shown.",

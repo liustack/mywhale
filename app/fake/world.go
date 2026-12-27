@@ -616,7 +616,7 @@ func (t talks) SaveDraft(whale int64, text string) {
 	t.w.drafts[whale] = text
 }
 
-func (t talks) Search(query string, n int) []chat.Hit {
+func (t talks) Search(q chat.Quest, n int) []chat.Hit {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
 	var out []chat.Hit
@@ -633,9 +633,15 @@ func (t talks) Search(query string, n int) []chat.Hit {
 				h.Card = t.w.talks[k.Whale][i].ID
 			}
 		}
+		if q.Whale != 0 && h.Whale != q.Whale {
+			continue
+		}
 		for _, e := range es {
+			if e.At.Before(q.Since) || !q.Until.IsZero() && !e.At.Before(q.Until) {
+				continue
+			}
 			text := strings.Join(strings.Fields(plain(e.Text)), " ")
-			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
+			if i := strings.Index(strings.ToLower(text), strings.ToLower(q.Text)); i >= 0 {
 				h.Entry, h.Text, h.At = e.ID, text, e.At
 				out = append(out, h)
 			}

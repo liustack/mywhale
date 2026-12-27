@@ -180,16 +180,18 @@ func (t talks) Stop(whaleID int64) error {
 	return t.l.using(func() error { return t.l.eng.Stop(t.l.ctx, whaleID) })
 }
 
-func (t talks) Search(query string, n int) []chat.Hit {
+func (t talks) Search(q chat.Quest, n int) []chat.Hit {
 	l := t.l
-	if strings.TrimSpace(query) == "" || n <= 0 {
+	if strings.TrimSpace(q.Text) == "" || n <= 0 {
 		return nil
 	}
 	fail := func(err error) []chat.Hit {
 		l.faults.tell(plain(reading(locales.ReadSearch, err)))
 		return nil
 	}
-	found, err := l.eng.Search(l.ctx, engine.SearchQuery{Text: query, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n})
+	found, err := l.eng.Search(l.ctx, engine.SearchQuery{
+		Text: q.Text, WhaleID: q.Whale, Since: q.Since, Until: q.Until, Kinds: []engine.Kind{whale.KindUser, whale.KindWhale}, Limit: n,
+	})
 	if err != nil {
 		return fail(err)
 	}

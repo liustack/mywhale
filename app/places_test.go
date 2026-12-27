@@ -22,19 +22,7 @@ func (d *desk) found(t *testing.T, q string) []string {
 	d.press(ui.Cmd, ui.KeyK)
 	d.Type(q)
 	d.Advance(time.Second)
-	var out []string
-	in := ui.Rect{}
-	for _, a := range d.AccessAll() {
-		if a.Name == "结果" {
-			in = a.Bounds
-		}
-	}
-	for _, a := range d.AccessAll() {
-		if (a.Role == ui.RoleListItem || a.Role == ui.RoleHeading) && a.Bounds.X >= in.X && a.Bounds.X+a.Bounds.W <= in.X+in.W && a.Bounds.Y >= in.Y-1 && a.Bounds.Y < in.Y+in.H {
-			out = append(out, a.Name)
-		}
-	}
-	return out
+	return d.hits()
 }
 
 // 搜索找得到文件、后台任务、例行任务、技能和记忆，每一样点了都到得了地方。
