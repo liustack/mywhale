@@ -105,8 +105,10 @@ func TestTheColumnOfThumbnails(t *testing.T) {
 	if len(marked) != 1 || marked[0] != "甲.png" {
 		t.Errorf("it opened on the first, and the column marks %q", marked)
 	}
-	if !r.HasText("丁.pdf") {
-		t.Error("the names are not under the thumbnails")
+	// The name is under the thumbnail, not beside it: the cell is as tall
+	// as both.
+	if h := at[0].H; h < theme.GalleryThumb+2*theme.SM+theme.SizeNote {
+		t.Errorf("a cell is %v high, too low for its name under a thumbnail of %v", h, theme.GalleryThumb)
 	}
 	r.ClickAt(ui.Point{X: at[3].X + at[3].W/2, Y: at[3].Y + at[3].H/2})
 	r.settle()

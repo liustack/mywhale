@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ebitengine/purego/objc"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/theme"
 )
@@ -152,5 +154,35 @@ func TestAPDFOnTheStage(t *testing.T) {
 	}
 	if ui.Untrack(r.v.CanSearch) || ui.Untrack(r.v.Zoomable) {
 		t.Error("Quick Look's view finds or zooms")
+	}
+}
+
+// The pages of a PDF of several pages lie on the ground each with the
+// light shadow of paper. One page lies on the sheet the stage gives it,
+// lifted already, and has none of its own.
+func TestThePagesOfAPDFLieAsPaper(t *testing.T) {
+	load()
+	dir := t.TempDir()
+	one := "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+		"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\ntrailer\n<< /Size 4 /Root 1 0 R >>\n%%EOF\n"
+	for name, want := range map[string]bool{"two.pdf": true, "one.pdf": false} {
+		data := leaflet
+		if name == "one.pdf" {
+			data = one
+		}
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		onMain(func() {
+			p := newPDF(s.RGB(255, 255, 255)).(*paperView)
+			defer p.Close()
+			if err := p.Show(path); err != nil {
+				t.Fatal(err)
+			}
+			if got := objc.Send[bool](p.view, sel("pageShadowsEnabled")); got != want {
+				t.Errorf("%s: the pages' shadows are on %v, want %v", name, got, want)
+			}
+		})
 	}
 }

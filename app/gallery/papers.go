@@ -155,7 +155,6 @@ func newPDF(ground s.Color) Live {
 	v := framed("PDFView", rect{size: size{400, 300}})
 	v.Send(sel("setDisplayMode:"), 1) // kPDFDisplaySinglePageContinuous
 	v.Send(sel("setAutoScales:"), true)
-	v.Send(sel("enablePageShadows:"), false) // the stage lifts one page, and pages lie flat on it
 	v.Send(sel("setBackgroundColor:"), nscolor(ground))
 	light(v)
 	return &paperView{view: v}
@@ -172,6 +171,9 @@ func (p *paperView) Show(path string) error {
 	// below each, as column laid them.
 	pages := objc.Send[int](doc, sel("pageCount")) > 1
 	p.view.Send(sel("setDisplaysPageBreaks:"), pages)
+	// The stage lifts one page on its sheet. Pages each have the light
+	// shadow of paper from PDFKit, on the ground between them.
+	p.view.Send(sel("enablePageShadows:"), pages)
 	if pages {
 		p.view.Send(sel("setPageBreakMargins:"), edges{B: float64(theme.PageGap)})
 	}

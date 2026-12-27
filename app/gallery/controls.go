@@ -132,7 +132,7 @@ func (sit *sitting) cell(look looks, i int) {
 	now := func() bool { return sit.at.Get() == i }
 	name := filepath.Base(sit.paths[i])
 	b := ui.ButtonBase().Role(ui.RoleListItem).AccessSelected(now).Label(name).OnClick(func() { sit.go_(i) }).Style(
-		s.Width(s.Fill), s.Padding(theme.SM, theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRow), s.Shrink(0),
+		s.Width(s.Fill), s.Direction(s.Vertical), s.Padding(theme.SM, theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusRow), s.Shrink(0),
 		s.Dynamic(func() s.Attr {
 			if now() {
 				return s.Background(theme.Parked)
