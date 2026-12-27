@@ -322,6 +322,32 @@ func (t *Thread) Reveal(entry int64) bool {
 	return true
 }
 
+// Land 停到等你定的头一件上，没取到就往前取。返回有没有这样一件。
+func (t *Thread) Land() bool {
+	for {
+		i := slices.IndexFunc(t.lines.Peek(), func(l *line) bool { return waits(l.entry.Peek()) })
+		if i >= 0 && t.list != nil {
+			t.list.ScrollTo(i, center)
+			return true
+		}
+		if t.whole || t.list == nil {
+			return false
+		}
+		t.older()
+	}
+}
+
+// waits 报告一条是不是在等你定。
+func waits(e Entry) bool {
+	switch e.Kind {
+	case Approval:
+		return e.Request.Verdict == approvals.Pending
+	case Question:
+		return !e.Question.Answered() && !e.Question.Lapsed
+	}
+	return false
+}
+
 // fetch 往前取，直到有这一条。
 func (t *Thread) fetch(entry int64) bool {
 	for t.byID[entry] == nil && !t.whole {

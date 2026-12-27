@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/theme"
@@ -109,5 +110,27 @@ func TestTheInspectorListsTasksLikeTheChat(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(d.Texts(), "\n"), "find .cache/build -mtime +30 -delete") {
 		t.Error("要批准的那条命令应当在它的经过里")
+	}
+}
+
+// 任务在等你，它那一页一开就停在等你定的那张卡片上，后面又说了多少话都一样。
+func TestAWaitingTaskOpensAtWhatWaits(t *testing.T) {
+	world := fake.New(func() time.Time { return noon }, 0)
+	for range 30 {
+		if err := world.Services().Conversations.TellInside(fake.TaskAsking, chat.Draft{Text: "日志都在 logs 里"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := open(t, setup{world: world, saved: app.Saved{Whale: fake.Builds}})
+	k, _ := world.Services().Tasks.Task(fake.TaskAsking)
+	d.opens(t, k)
+	seen := false
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == "批准" && a.Bounds.Y > theme.BarHeight && a.Bounds.Y+a.Bounds.H < theme.WindowHeight-theme.Composer {
+			seen = true
+		}
+	}
+	if !seen {
+		t.Errorf("一开没停在要批准的那张上：%q", d.Texts())
 	}
 }

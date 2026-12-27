@@ -331,6 +331,37 @@ func (f frozen) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, fu
 
 func (f frozen) Entries(int64, int64, int) []chat.Entry { return nil }
 
+// 停到等你定的那一件上：它后面又来了很多话，也停在它那里。批准和提问都算，定过的不算。
+func TestLandingOnWhatWaits(t *testing.T) {
+	old := chat.Entry{ID: 1, Kind: chat.Approval, At: noon, Request: &approvals.Request{ID: 8, Title: "批过的", Commands: []string{"ls"}, Verdict: approvals.Approved}}
+	for want, e := range map[string]chat.Entry{
+		"删掉旧的": {Kind: chat.Approval, Request: &approvals.Request{ID: 9, Title: "删掉旧的", Commands: []string{"rm a"}, Verdict: approvals.Pending}},
+		"留多久？": {Kind: chat.Question, Question: &approvals.Question{ID: 7, Ask: "留多久？", Options: []approvals.Option{{Title: "一个月"}, {Title: "半年"}}}},
+	} {
+		e.ID, e.At = 30, noon
+		all := []chat.Entry{old}
+		for i := range int64(60) {
+			if i == 28 {
+				all = append(all, e)
+				continue
+			}
+			all = append(all, chat.Entry{ID: i + 2, Kind: chat.Whale, At: noon, Text: "又看了一家"})
+		}
+		world := fake.New(func() time.Time { return noon }, 0)
+		k := startOn(t, world, frozen{world.Services().Conversations, all}, fake.Newborn)
+		if k.HasText(want) {
+			t.Fatalf("还没停过去就看得到「%s」", want)
+		}
+		if !k.thread.Land() {
+			t.Fatalf("没找到「%s」", want)
+		}
+		k.Advance(time.Second)
+		if !k.HasText(want) {
+			t.Errorf("没停在「%s」上：%q", want, k.Texts())
+		}
+	}
+}
+
 // 一串动作说成一句话：没成的不能说成做了，同一个文件不算两个。
 func TestActivitySaysWhatWasReallyDone(t *testing.T) {
 	did := func(do chat.Deed, object string) chat.Step { return chat.Step{Do: do, Object: object} }
