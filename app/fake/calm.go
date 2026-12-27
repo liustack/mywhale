@@ -127,6 +127,7 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 			t.Phase, t.Evidence = tasks.Verified, []tasks.Evidence{{Kind: "file", Title: "错句本.md", Path: w.at(papers + "/错句本.md"), Verified: true}}
 		}
 	}
+	w.trace()
 	w.routines[Builds] = slices.DeleteFunc(w.routines[Builds], func(r routines.Routine) bool { return !r.LastOK })
 }
 

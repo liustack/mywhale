@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -66,7 +67,19 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 		task_id INTEGER PRIMARY KEY,
 		data BLOB NOT NULL
 	)`,
+}}, {ID: "task/0004-found", Stmts: []string{
+	// What a kind that the application finds has more, see foundData.
+	`ALTER TABLE task_evidence ADD COLUMN data TEXT NOT NULL DEFAULT ''`,
 }}}
+
+// foundData is what the column data of task_evidence keeps, empty for the kinds
+// that are handed in.
+type foundData struct {
+	Tests   *Tests   `json:"tests,omitempty"`
+	Commits []Commit `json:"commits,omitempty"`
+	Pull    *Pull    `json:"pull,omitempty"`
+	Found   bool     `json:"found,omitempty"`
+}
 
 // Store reads and writes long tasks.
 type Store struct {
@@ -212,23 +225,39 @@ func (s *Store) Fail(ctx context.Context, id int64, summary string) (Task, error
 
 // Finish checks the evidence and ends the task as Verified when at least one
 // piece passes and none is wrong, else as Claimed. A link proves nothing and is
-// not wrong either.
-func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence []Evidence) (Task, error) {
+// not wrong either. found is what Find gave. It comes after what was handed in,
+// or in place of it where that is the same thing.
+func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence []Evidence, found ...Evidence) (Task, error) {
 	return s.change(ctx, id, func(tx *sql.Tx, k *Task, _ time.Time) error {
 		// Verified and Claimed are reachable from the same phases.
 		if !CanMove(k.Phase, Claimed) {
 			return fmt.Errorf("%w: %s cannot be finished", ErrTransition, k.Phase)
 		}
-		checked := slices.Clone(evidence)
+		checked, rest := slices.Clone(evidence), slices.Clone(found)
 		for i, e := range evidence {
+			if at := slices.IndexFunc(rest, e.same); at >= 0 {
+				checked[i] = rest[at]
+				rest = slices.Delete(rest, at, at+1)
+				continue
+			}
 			reason, err := s.check(e, *k)
 			if err != nil {
 				return err
 			}
 			checked[i].Verified, checked[i].Reason = reason == "", reason
+		}
+		for _, e := range rest {
+			e.Found = true
+			checked = append(checked, e)
+		}
+		for _, e := range checked {
+			data, err := e.data()
+			if err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO task_evidence
-				(task_id, round, kind, path, result_id, excerpt, url, verified, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				k.ID, k.Round, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, reason == "", reason); err != nil {
+				(task_id, round, kind, path, result_id, excerpt, url, verified, reason, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				k.ID, k.Round, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, e.Verified, e.Reason, data); err != nil {
 				return err
 			}
 		}
@@ -237,9 +266,30 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 	})
 }
 
+// same says whether evidence that was handed in is what the application found.
+func (e Evidence) same(found Evidence) bool {
+	switch e.Kind {
+	case EvidenceCommand:
+		return e.ResultID != 0 && e.ResultID == found.ResultID
+	case EvidenceLink:
+		return e.URL != "" && e.URL == found.URL
+	}
+	return false
+}
+
+// data is what is kept in the column of that name.
+func (e Evidence) data() (string, error) {
+	d := foundData{Tests: e.Tests, Commits: e.Commits, Pull: e.Pull, Found: e.Found}
+	if d.Tests == nil && len(d.Commits) == 0 && d.Pull == nil {
+		return "", nil
+	}
+	out, err := json.Marshal(d)
+	return string(out), err
+}
+
 // check returns why the evidence does not pass, or "" when it does.
 func (s *Store) check(e Evidence, k Task) (Reason, error) {
-	return Check(e, k.since(), k.RunDir(), s.Stat)
+	return Check(e, k.Since(), k.RunDir(), s.Stat)
 }
 
 // Check returns why a piece of evidence does not pass, or "" when it does. A file
@@ -348,14 +398,15 @@ func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) 
 }
 
 // Outcome is what checked evidence makes of a task that is said to be done:
-// Verified when at least one piece passed and none that counts failed.
+// Verified when at least one piece passed and none that counts failed. What was
+// not handed in cannot make it so, only keep it from being so.
 func Outcome(evidence []Evidence) Phase {
 	var passed bool
 	for _, e := range evidence {
 		if !e.Verified && e.Reason.Counts() {
 			return Claimed
 		}
-		passed = passed || e.Verified
+		passed = passed || e.Verified && !e.Found
 	}
 	if passed {
 		return Verified
@@ -518,7 +569,7 @@ func addEvidence(ctx context.Context, tx *sql.Tx, tasks []Task) error {
 	for i, k := range tasks {
 		ids[i] = k.ID
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT e.task_id, e.kind, e.path, e.result_id, e.excerpt, e.url, e.verified, e.reason
+	rows, err := tx.QueryContext(ctx, `SELECT e.task_id, e.kind, e.path, e.result_id, e.excerpt, e.url, e.verified, e.reason, e.data
 		FROM task_evidence e JOIN task t ON t.id = e.task_id AND t.round = e.round
 		WHERE e.task_id IN (`+marks(len(ids))+`) ORDER BY e.id`, ids...)
 	if err != nil {
@@ -528,8 +579,16 @@ func addEvidence(ctx context.Context, tx *sql.Tx, tasks []Task) error {
 	for rows.Next() {
 		var id int64
 		var e Evidence
-		if err := rows.Scan(&id, &e.Kind, &e.Path, &e.ResultID, &e.Excerpt, &e.URL, &e.Verified, &e.Reason); err != nil {
+		var data string
+		if err := rows.Scan(&id, &e.Kind, &e.Path, &e.ResultID, &e.Excerpt, &e.URL, &e.Verified, &e.Reason, &data); err != nil {
 			return fmt.Errorf("task: read evidence: %w", err)
+		}
+		if data != "" {
+			var d foundData
+			if err := json.Unmarshal([]byte(data), &d); err != nil {
+				return fmt.Errorf("task: read evidence: %w", err)
+			}
+			e.Tests, e.Commits, e.Pull, e.Found = d.Tests, d.Commits, d.Pull, d.Found
 		}
 		i := slices.IndexFunc(tasks, func(k Task) bool { return k.ID == id })
 		tasks[i].Evidence = append(tasks[i].Evidence, e)
