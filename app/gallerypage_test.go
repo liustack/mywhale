@@ -42,7 +42,7 @@ func (d *desk) galleryPage(t *testing.T) page {
 }
 
 // 画廊是推进来的一页：从左栏右边起，盖住中栏和右栏一直到窗口右边，左栏照旧在。
-// 底下一排缩略图，从左栏右边铺到窗口右边，标着正在看的那个，方向键和点一下都换文件。头占整条工具栏，
+// 底下一排缩略图，从左栏右边铺到窗口右边，再底下是输入框，标着正在看的那个，方向键和点一下都换文件。头占整条工具栏，
 // 胶囊和开关右栏的按钮让开。Esc 先退这一页。
 func TestTheGalleryIsAPagePushedIn(t *testing.T) {
 	world, _ := owned(t)
@@ -53,8 +53,11 @@ func TestTheGalleryIsAPagePushedIn(t *testing.T) {
 		t.Fatal("Cmd+Y 没有打开画廊")
 	}
 	p := d.galleryPage(t)
-	if b := p.column.Bounds; b.X < theme.SidebarWidth-1 || b.X > theme.SidebarWidth+1 || b.X+b.W < theme.WindowWidth-1 || b.Y+b.H < theme.WindowHeight-1 {
-		t.Errorf("缩略图那一排在 %v，应当贴着底，从左栏右边 %v 铺到窗口右边", b, theme.SidebarWidth)
+	if b := p.column.Bounds; b.X < theme.SidebarWidth-1 || b.X > theme.SidebarWidth+1 || b.X+b.W < theme.WindowWidth-1 {
+		t.Errorf("缩略图那一排在 %v，应当从左栏右边 %v 铺到窗口右边", b, theme.SidebarWidth)
+	}
+	if field, ok := d.AccessNamed("跟 1.4 发版说说这个文件"); !ok || field.Bounds.Y < p.column.Bounds.Y+p.column.Bounds.H {
+		t.Errorf("输入框在 %v，应当在缩略图 %v 底下", field.Bounds, p.column.Bounds)
 	}
 	if p.back.Bounds.X < theme.SidebarWidth {
 		t.Errorf("返回在 %v，压在左栏上", p.back.Bounds)

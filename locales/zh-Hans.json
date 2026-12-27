@@ -1370,7 +1370,13 @@
   "galleryInfoPixels": "尺寸",
   "galleryInfoPages": "页数",
   "galleryInfoLength": "时长",
-  "galleryViewPage": "查看网页",
+  "filesSource": "看源码",
+  "filesShowPage": "看网页",
+  "filesFill": "铺满窗口",
+  "filesUnfill": "还原",
+  "filesTalk": "跟{name}说说这个文件",
+  "filesAnswering": "{name}正在回你",
+  "filesAnswered": "{name}回你了",
   "menuOverview": "缩略图总览",
   "menuGalleryInfo": "显示简介"
 }

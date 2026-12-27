@@ -7842,9 +7842,48 @@
   "@galleryInfoLength": {
     "description": "In the viewer's info about a video: how long it plays."
   },
-  "galleryViewPage": "View Page",
-  "@galleryViewPage": {
-    "description": "Button on the viewer's card of a web page: opens it in the app's own page viewer."
+  "filesSource": "View Source",
+  "@filesSource": {
+    "description": "Button and menu item while a web page is open: shows the HTML it is written in, read only."
+  },
+  "filesShowPage": "View Page",
+  "@filesShowPage": {
+    "description": "Button and menu item while the source of a web page shows: goes back to the page itself."
+  },
+  "filesFill": "Fill Window",
+  "@filesFill": {
+    "description": "Button and menu item while a web page is open: the page takes all of the app's window, not of the display."
+  },
+  "filesUnfill": "Restore Size",
+  "@filesUnfill": {
+    "description": "Button and menu item while a web page fills the window: the sidebar and the rest come back. Escape does it too."
+  },
+  "filesTalk": "Ask {name} about this file",
+  "@filesTalk": {
+    "description": "Placeholder of the message field under a file that is open. name is the whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAnswering": "{name} is answering",
+  "@filesAnswering": {
+    "description": "Small button beside the name of an open file, after the user asked about it there: the whale is at work on it. It leads to the chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAnswered": "{name} answered",
+  "@filesAnswered": {
+    "description": "The same small button once the whale has answered. It leads to the chat, where the answer is.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "menuOverview": "Contact Sheet",
   "@menuOverview": {

@@ -44,6 +44,8 @@ type Attachment struct {
 	Size   int64       // 文件夹不算多大，是 0
 	Shape  files.Shape // how large what is in it is, for the room its picture takes
 	Folder bool
+	// InPlace 是说话时正看着的那个文件。它也不抄，鲸鱼要改就改 Path 那一份。只在发出去的路上用。
+	InPlace bool
 }
 
 // look 是看它要用的。

@@ -102,6 +102,7 @@ flowchart TB
 - 这两处和包着它们的文件夹不能交给鲸鱼，里面的东西也当不了附件（`Engine.Private`）。鲸鱼工作目录和任务副本里的东西除外。
 - 副本不放在 `whales/` 下面：从那里开的会话会读到所有鲸鱼的 briefing。
 - 随话带的文件抄一份进 `inbox/` 再上传给 dsh。超过 20 MB（`engine.UploadLimit`）的不上传，只在话前面写明抄好的那份在哪。文件夹不抄也不传，说的就是原来那个。带上不等于交出去，鲸鱼要改里面的东西还是得开一件任务，没给它加过的先用 `folder_request` 问你。
+- 对着一个文件说的话（`chat.Attachment.InPlace`），那个文件也不抄：话前面写明用户正看着它、它在哪、要改就改这一份。是图片的另外上传，鲸鱼看得到画面。引擎认它靠路径：不在 `inbox/` 里的就是没抄的。
 - 登录用 DeepSeek Harness 那份凭据（`~/.dsh/.credentials.yaml`）：配置直接指到它的真实文件，不软链接，不复制，不读内容。
 
 ## 入口
@@ -574,7 +575,7 @@ dsh 自带的能力，默认关，按鲸鱼开，要 macOS 14 以上（`engine/c
 
 **同时只开一页**（`page/view/turns.go`），内存里最多一个网页进程。用户点开时正在看的那次让位重排。因此没轮到的记下来，用户关掉后 `Engine.LookAtMissed` 补看。
 
-**给用户开的那页**（`Viewer.Run`，在主窗口里）：每秒问一次还在不在，2 秒不答算卡死，`Close` 直接杀进程。网页视图只从 `enter` 建（`TestOneWayIn` 守着）。界面一半在 `app/pages`，在 `cmd/mywhale/desk.go` 接上。之前没看成而用户看到画出来的，关掉后自动再看一次（`Engine.LookAgain`），结论仍按上表判。
+**给用户开的那页**（`Viewer.Run`，在主窗口里）：每秒问一次还在不在，2 秒不答算卡死，`Close` 直接杀进程。网页视图只从 `enter` 建（`TestOneWayIn` 守着）。界面一半在 `app/pages`，在 `cmd/mywhale/desk.go` 接上。画廊里的网页也由它跑（`Viewer.Kind`），同时还是只有一页。之前没看成而用户看到画出来的，关掉后自动再看一次（`Engine.LookAgain`），结论仍按上表判。
 
 **线程。** 开窗和截图占主线程，所以每次看在自己的协程里做，调用方带期限等。应用退出时 `Engine.Close` 先放手，谁也不等网页。
 

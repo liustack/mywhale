@@ -30,8 +30,6 @@ func System(path string) Kind {
 		return pdfs
 	case slices.Contains([]string{".md", ".markdown", ".mdown", ".mkd"}, ext):
 		return markdowns
-	case isWeb(path):
-		return unknown // a card, which opens it in the app: the gallery runs no web page
 	case ext == ".csv" || ext == ".tsv":
 		return tables
 	case ext == ".zip":
@@ -55,7 +53,7 @@ var (
 	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm, Icon: iconOf}
 	sounds    = Kind{Name: "sound", Read: readSound, Icon: iconOf}
 	markdowns = Kind{Name: "markdown", Read: readMarkdown, Sheet: true, Icon: iconOf}
-	texts     = Kind{Name: "text", Read: readText, Sheet: true, Icon: iconOf}
+	texts     = Kind{Name: "text", Read: ReadText, Sheet: true, Icon: iconOf}
 	tables    = Kind{Name: "table", Read: readTable, Sheet: true, Icon: iconOf}
 	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true, Icon: iconOf}
 	unknown   = Kind{Name: "unknown", Read: readUnknown, Icon: iconOf}

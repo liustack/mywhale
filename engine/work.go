@@ -301,8 +301,9 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 		if err != nil {
 			return p, nil, err
 		}
-		var pointed []Attachment
-		p.Attachments, pointed = byPath(m.Attachments)
+		var pointed, looking []Attachment
+		p.Attachments, pointed, looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
+		pointed = append(pointed, looking...) // a task is told the path of a file the user is looking at like any other
 		if !o.wake {
 			p.Text = TaskUserText(m.Body, pointed)
 		}

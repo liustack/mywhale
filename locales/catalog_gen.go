@@ -22359,22 +22359,130 @@ func (msgs Messages) GalleryInfoLength() string {
 	return Catalog.Format(msgs.locale, "galleryInfoLength", nil)
 }
 
-// GalleryViewPage says "View Page"
+// FilesSource says "View Source"
 // in the language the app shows.
 //
-// Button on the viewer's card of a web page: opens it in the app's own page
-// viewer.
-func GalleryViewPage() string {
-	return Catalog.Say("galleryViewPage", nil)
+// Button and menu item while a web page is open: shows the HTML it is
+// written in, read only.
+func FilesSource() string {
+	return Catalog.Say("filesSource", nil)
 }
 
-// GalleryViewPage says "View Page"
+// FilesSource says "View Source"
 // in the language of msgs.
 //
-// Button on the viewer's card of a web page: opens it in the app's own page
-// viewer.
-func (msgs Messages) GalleryViewPage() string {
-	return Catalog.Format(msgs.locale, "galleryViewPage", nil)
+// Button and menu item while a web page is open: shows the HTML it is
+// written in, read only.
+func (msgs Messages) FilesSource() string {
+	return Catalog.Format(msgs.locale, "filesSource", nil)
+}
+
+// FilesShowPage says "View Page"
+// in the language the app shows.
+//
+// Button and menu item while the source of a web page shows: goes back to
+// the page itself.
+func FilesShowPage() string {
+	return Catalog.Say("filesShowPage", nil)
+}
+
+// FilesShowPage says "View Page"
+// in the language of msgs.
+//
+// Button and menu item while the source of a web page shows: goes back to
+// the page itself.
+func (msgs Messages) FilesShowPage() string {
+	return Catalog.Format(msgs.locale, "filesShowPage", nil)
+}
+
+// FilesFill says "Fill Window"
+// in the language the app shows.
+//
+// Button and menu item while a web page is open: the page takes all of the
+// app's window, not of the display.
+func FilesFill() string {
+	return Catalog.Say("filesFill", nil)
+}
+
+// FilesFill says "Fill Window"
+// in the language of msgs.
+//
+// Button and menu item while a web page is open: the page takes all of the
+// app's window, not of the display.
+func (msgs Messages) FilesFill() string {
+	return Catalog.Format(msgs.locale, "filesFill", nil)
+}
+
+// FilesUnfill says "Restore Size"
+// in the language the app shows.
+//
+// Button and menu item while a web page fills the window: the sidebar and
+// the rest come back. Escape does it too.
+func FilesUnfill() string {
+	return Catalog.Say("filesUnfill", nil)
+}
+
+// FilesUnfill says "Restore Size"
+// in the language of msgs.
+//
+// Button and menu item while a web page fills the window: the sidebar and
+// the rest come back. Escape does it too.
+func (msgs Messages) FilesUnfill() string {
+	return Catalog.Format(msgs.locale, "filesUnfill", nil)
+}
+
+// FilesTalk says "Ask {name} about this file"
+// in the language the app shows.
+//
+// Placeholder of the message field under a file that is open. name is the
+// whale.
+func FilesTalk(name string) string {
+	return Catalog.Say("filesTalk", map[string]any{"name": name})
+}
+
+// FilesTalk says "Ask {name} about this file"
+// in the language of msgs.
+//
+// Placeholder of the message field under a file that is open. name is the
+// whale.
+func (msgs Messages) FilesTalk(name string) string {
+	return Catalog.Format(msgs.locale, "filesTalk", map[string]any{"name": name})
+}
+
+// FilesAnswering says "{name} is answering"
+// in the language the app shows.
+//
+// Small button beside the name of an open file, after the user asked about
+// it there: the whale is at work on it. It leads to the chat.
+func FilesAnswering(name string) string {
+	return Catalog.Say("filesAnswering", map[string]any{"name": name})
+}
+
+// FilesAnswering says "{name} is answering"
+// in the language of msgs.
+//
+// Small button beside the name of an open file, after the user asked about
+// it there: the whale is at work on it. It leads to the chat.
+func (msgs Messages) FilesAnswering(name string) string {
+	return Catalog.Format(msgs.locale, "filesAnswering", map[string]any{"name": name})
+}
+
+// FilesAnswered says "{name} answered"
+// in the language the app shows.
+//
+// The same small button once the whale has answered. It leads to the chat,
+// where the answer is.
+func FilesAnswered(name string) string {
+	return Catalog.Say("filesAnswered", map[string]any{"name": name})
+}
+
+// FilesAnswered says "{name} answered"
+// in the language of msgs.
+//
+// The same small button once the whale has answered. It leads to the chat,
+// where the answer is.
+func (msgs Messages) FilesAnswered(name string) string {
+	return Catalog.Format(msgs.locale, "filesAnswered", map[string]any{"name": name})
 }
 
 // MenuOverview says "Contact Sheet"

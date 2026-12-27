@@ -128,6 +128,29 @@ func ToolButton(symbol, label string, do func()) ui.Element {
 	return iconButton(symbol, label, theme.Tool, theme.IconBar, do)
 }
 
+// Face 是按钮的一张脸：图标和名字。
+type Face struct {
+	Symbol string
+	Label  func() string
+}
+
+// FlipTool 是按一下就翻过来的 ToolButton，off 是没按下时的脸，on 是按下以后的。按钮一直是那一颗，焦点和鼠标都不丢。
+func FlipTool(down func() bool, off, on Face, do func()) ui.Element {
+	now := func() Face {
+		if down() {
+			return on
+		}
+		return off
+	}
+	label := func() string { return now().Label() }
+	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
+	b.Children(func() {
+		Swap(func() string { return now().Symbol }, []string{off.Symbol, on.Symbol}, theme.Tool, func(symbol string) { Icon(symbol, theme.IconBar, theme.Label) })
+	})
+	return b
+}
+
 // IconMenu 是点开一张菜单的 IconButton。
 func IconMenu(symbol, label string, build func(m *ui.Menu)) ui.Element {
 	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, nil).Menu(build)

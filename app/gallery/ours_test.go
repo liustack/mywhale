@@ -17,7 +17,7 @@ func TestTheKindOfAFile(t *testing.T) {
 	for name, want := range map[string]string{
 		"a.png": "picture", "a.HEIC": "picture", "a.pdf": "pdf", "a.md": "markdown", "a.csv": "table", "a.tsv": "table",
 		"a.zip": "archive", "a.go": "text", "a.txt": "text", "a.json": "text", "Makefile": "text", "a.mov": "film", "a.mp4": "film",
-		"a.mp3": "sound", "a.m4a": "sound", "a.docx": "document", "a.numbers": "document", "a.xyz": "unknown", "a": "unknown", "a.html": "unknown",
+		"a.mp3": "sound", "a.m4a": "sound", "a.docx": "document", "a.numbers": "document", "a.xyz": "unknown", "a": "unknown", "a.html": "text",
 	} {
 		if got := System(name).Name; got != want {
 			t.Errorf("%s is shown as a %s, want a %s", name, got, want)
@@ -45,7 +45,7 @@ func TestReadingFilesOfOurs(t *testing.T) {
 	if m := page.(*markdownPage); !m.cut || len(m.text) > theme.MarkdownMost || !strings.HasSuffix(m.text, "") {
 		t.Errorf("a Markdown file past the most read %d bytes, cut %v", len(m.text), m.cut)
 	}
-	if _, err := readText(file(t, "二进制.txt", "a\x00b")); err != errNotText {
+	if _, err := ReadText(file(t, "二进制.txt", "a\x00b")); err != errNotText {
 		t.Errorf("a file with a NUL in it read as text: %v", err)
 	}
 	if got := reading("这是一段中文，很长很长。"); got != theme.ReadCJK {

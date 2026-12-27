@@ -138,7 +138,7 @@ func (v *Viewer) ToggleOverview() {
 
 func (sit *sitting) overview(look looks) {
 	ui.Show(sit.grid.Get, func() {
-		ui.ScrollView().OnClick(func() {}).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(0), s.Left(0), s.Right(0), s.Background(look.ground)).Children(func() {
+		ui.ScrollView().OnClick(func() {}).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(sit.under), s.Left(0), s.Right(0), s.Background(look.ground)).Children(func() {
 			ui.Row().Style(s.Wrap(true), s.Gap(theme.MD), s.Padding(theme.StageMargin), s.Justify(s.Center)).Children(func() {
 				ui.For(func() []int {
 					out := make([]int, len(sit.paths))

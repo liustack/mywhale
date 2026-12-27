@@ -559,7 +559,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 	var s Setup
 	for _, w := range all {
 		dir := e.whaleDir(w.ID)
-		if err := os.MkdirAll(filepath.Join(dir, "inbox"), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, InboxDir), 0o755); err != nil {
 			return Setup{}, err
 		}
 		core, err := e.memories.Core(ctx, w.ID)
