@@ -116,7 +116,6 @@ func (k *Sockets) tools(id int64) {
 		}
 		kit.Group(locales.ToolsTitle(), detail, func() {
 			ui.Show(some(changes), func() { k.gang(id, locales.ToolsChange(), false, false, changes) })
-			ui.Show(func() bool { return len(changes()) > 0 && len(reads()) > 0 }, func() { kit.Rule(theme.MD) })
 			// 自带的是我们自己核对过的，别家的只看不改是对方说的。
 			ui.Show(some(reads), func() { k.gang(id, locales.ToolsRead(), called == nil, true, reads) })
 		})
@@ -215,7 +214,7 @@ func (k *Sockets) each(id int64, called named, title string, of func() []Tool) {
 	}
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
 		kit.Group(title, "", func() {
-			kit.Rows(names, theme.MD, func(name string) {
+			ui.For(ui.NewMemoFunc(names, nil), func(name string) string { return name }, func(name string) {
 				t := func() Tool {
 					all := of()
 					if i := slices.IndexFunc(all, func(t Tool) bool { return t.Name == name }); i >= 0 {

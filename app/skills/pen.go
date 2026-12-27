@@ -147,21 +147,18 @@ func (p *pen) enclosed() {
 	kit.Slot(locales.SkillFormFiles(), "", func() {
 		kit.Panel(func() {
 			ui.Show(func() bool { return len(p.files.Get()) > 0 }, func() {
-				kit.Rows(func() []string {
+				ui.For(ui.NewMemoFunc(func() []string {
 					var out []string
 					for _, f := range p.files.Get() {
 						out = append(out, f.Path)
 					}
 					return out
-				}, theme.Lead, func(path string) {
+				}, nil), func(path string) string { return path }, func(path string) {
 					at := func() int {
 						return slices.IndexFunc(p.files.Peek(), func(f File) bool { return f.Path == path })
 					}
 					attached(p.files.Peek()[at()], func() { i := at(); p.files.Set(slices.Delete(slices.Clone(p.files.Peek()), i, i+1)) })
 				})
-				if p.pick != nil {
-					kit.Rule(theme.Lead)
-				}
 			})
 			if p.pick == nil {
 				return
