@@ -4142,6 +4142,112 @@
       }
     }
   },
+  "browserStepSignIn": "{site} wants you to sign in",
+  "@browserStepSignIn": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves. site is such as example.com.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepCaptcha": "{site} wants to check that you’re human",
+  "@browserStepCaptcha": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves. A captcha.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepPasskey": "{site} needs your passkey",
+  "@browserStepPasskey": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepPayment": "{site} needs you to pay",
+  "@browserStepPayment": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepOther": "There’s a step for you on {site}",
+  "@browserStepOther": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves. What it is stands below, in the words of the whale.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepTaken": "You’ve taken over {site}",
+  "@browserStepTaken": {
+    "description": "Title of a card: the user took the whale’s browser unasked, and the whale waits to go on.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepHow": "Do it in its browser window. Until you’re done, it can’t see or touch the page, and nothing you type gets into the chat.",
+  "@browserStepHow": {
+    "description": "Line on the card where the user has to do a step in the whale’s browser."
+  },
+  "browserGoSignIn": "Sign In…",
+  "@browserGoSignIn": {
+    "description": "Button on a card: brings the whale’s browser window to the front, at a page to sign in to."
+  },
+  "browserGo": "Open Window",
+  "@browserGo": {
+    "description": "Button on a card: brings the whale’s browser window to the front."
+  },
+  "browserDone": "Done",
+  "@browserDone": {
+    "description": "Button on a card: the user has done the step in the browser, and the whale can go on."
+  },
+  "browserNotNow": "Not Now",
+  "@browserNotNow": {
+    "description": "Button on a card: the user will not do the step in the browser."
+  },
+  "browserTake": "Take Over",
+  "@browserTake": {
+    "description": "Button beside the site a whale has open in its browser: the user takes the browser from here."
+  },
+  "browserGiveBack": "Give Back",
+  "@browserGiveBack": {
+    "description": "Button: the user is done with the whale’s browser, and it can go on."
+  },
+  "browserYouDid": "You did it",
+  "@browserYouDid": {
+    "description": "What the card about a step in the browser reads once the user has done it. The title of the card follows."
+  },
+  "browserYouDidNot": "You skipped it",
+  "@browserYouDidNot": {
+    "description": "What the card about a step in the browser reads once the user has said no. The title of the card follows."
+  },
+  "browserGaveBack": "Given back",
+  "@browserGaveBack": {
+    "description": "What the card reads once the user has given the browser back. The title of the card follows."
+  },
+  "browserYours": "You have it. The whale is waiting.",
+  "@browserYours": {
+    "description": "Below the site in the panel at the right, while the user has taken over the whale’s browser."
+  },
+  "browserNoWindow": "This whale has no page open in its browser.",
+  "@browserNoWindow": {
+    "description": "Said when the user wanted to take over a browser that is gone."
+  },
+  "browserBrief": "Needs you in the browser",
+  "@browserBrief": {
+    "description": "Short line in the list of what is waiting for the user: the whale stopped in its browser at a step the user does. The title of the card stands beside it."
+  },
   "approvalConnector": "Use {tool} in “{connector}”",
   "@approvalConnector": {
     "description": "Title of a card.",

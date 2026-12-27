@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
+	"github.com/liustack/mywhale/app/browse"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
@@ -66,6 +67,7 @@ type World struct {
 	// refuse 让下一次 Send 或 Begin 发不出去，演示「没发出去」。
 	refuse bool
 
+	browsing map[int64]browse.State
 	extras   extras
 	watchers map[int]func()
 	listen   map[int]listener
@@ -129,7 +131,7 @@ func (w *World) Services() app.Services {
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
-		Skills: library{w}, Connectors: rack{w}, Computer: control{w}, Pages: looks{w},
+		Skills: library{w}, Connectors: rack{w}, Computer: control{w}, Browsers: browsers{w}, Pages: looks{w},
 	}
 }
 

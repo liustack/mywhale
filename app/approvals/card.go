@@ -30,6 +30,10 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		ReachedCard(r, desk)
 		return
 	}
+	if r.Yours != nil {
+		YoursCard(r, desk)
+		return
+	}
 	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(r.Label())
 }
 
@@ -57,6 +61,10 @@ func RequestPart(r Request, desk Desk, peek *files.Peek, still func()) {
 
 // request 是一张还没定的审批里的那些行。
 func request(r Request, desk Desk, peek *files.Peek, still func()) {
+	if r.Yours != nil {
+		yours(r, desk)
+		return
+	}
 	// 收不回来的，颜色只给底下那颗红字的「批准」，标题前就不再是橙的。
 	if r.Loses {
 		kit.Head(sign(r), r.Title, func() { where(r.Dir) })
@@ -149,6 +157,15 @@ func settled(r Request, desk Desk, fresh bool) {
 	}
 	if r.Stuck != nil {
 		what, icon, word = r.Stuck.What, "arrow.forward.circle.fill", locales.StuckOver()
+	}
+	if r.Yours != nil && r.Verdict != Lapsed {
+		word = locales.BrowserYouDid()
+		switch {
+		case r.Verdict == Denied:
+			word = locales.BrowserYouDidNot()
+		case r.Yours.Taken:
+			word = locales.BrowserGaveBack()
+		}
 	}
 	if r.Stopped != nil {
 		what = r.Stopped.Name

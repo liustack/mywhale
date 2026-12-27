@@ -10,6 +10,7 @@ import (
 	_ "github.com/egoist/mygo/locales/zh-Hans"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/theme"
@@ -445,6 +446,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 func TestTheBrowserOpensFromItsPage(t *testing.T) {
 	window(t, func(d *desk) {
 		id, other := d.main(), d.NewWhale("阿白", "")
+		d.Browser.Miss(errors.New(connector.NoChrome))
 		if n := len(d.sv.Connectors.Connectors()); n != 0 {
 			d.T.Fatalf("库里已经有 %d 个连接器", n)
 		}

@@ -3,8 +3,6 @@ package live_test
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -235,6 +233,7 @@ func TestABrowserForOneWhale(t *testing.T) {
 		if b.On || b.State != connectors.Off || len(b.Unasked) != 0 || !b.OwnProfile || !b.StaysSigned || len(b.Blocked) == 0 {
 			t.Errorf("打开之前 %+v", b)
 		}
+		r.Browser.Miss(errors.New(connector.NoChrome))
 		r.must(r.sv.Connectors.SetBrowser(id, true))
 		r.Sleep(3 * time.Second)
 		if b = r.sv.Connectors.Browser(id); !b.On || b.State != connectors.Held || !b.NoChrome || b.Why != "这台电脑没装 Google Chrome" {
@@ -243,12 +242,11 @@ func TestABrowserForOneWhale(t *testing.T) {
 		if b = r.sv.Connectors.Browser(other); b.On {
 			t.Errorf("另一头也开了 %+v", b)
 		}
-		// 装上了。试连起的是个假程序，它不说话就算没连上，但不再怪没装 Chrome。
-		r.must(os.MkdirAll(filepath.Join(r.Dir, "bin"), 0o700))
-		r.must(os.WriteFile(filepath.Join(r.Dir, "bin", "chrome"), nil, 0o700))
+		r.Browser.Miss(nil) // 装上了
 		r.must(r.sv.Connectors.Try(r.sv.Connectors.Connectors()[0].ID))
-		if b = r.sv.Connectors.Browser(id); b.NoChrome || b.Why != "这台电脑上没有这个程序" {
-			t.Errorf("装了 Chrome 没装 npx %+v", b)
+		r.Sleep(3 * time.Second)
+		if b = r.sv.Connectors.Browser(id); b.NoChrome || b.State == connectors.Held {
+			t.Errorf("装了 Chrome 还说不行 %+v", b)
 		}
 		r.must(r.sv.Connectors.SetBrowser(id, false))
 		if r.sv.Connectors.Browser(id).On {

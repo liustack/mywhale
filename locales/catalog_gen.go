@@ -11749,6 +11749,344 @@ func (msgs Messages) ApprovalBrowser(action string) string {
 	return Catalog.Format(msgs.locale, "approvalBrowser", map[string]any{"action": action})
 }
 
+// BrowserStepSignIn says "{site} wants you to sign in"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. site is such as example.com.
+func BrowserStepSignIn(site string) string {
+	return Catalog.Say("browserStepSignIn", map[string]any{"site": site})
+}
+
+// BrowserStepSignIn says "{site} wants you to sign in"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. site is such as example.com.
+func (msgs Messages) BrowserStepSignIn(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepSignIn", map[string]any{"site": site})
+}
+
+// BrowserStepCaptcha says "{site} wants to check that you’re human"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. A captcha.
+func BrowserStepCaptcha(site string) string {
+	return Catalog.Say("browserStepCaptcha", map[string]any{"site": site})
+}
+
+// BrowserStepCaptcha says "{site} wants to check that you’re human"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. A captcha.
+func (msgs Messages) BrowserStepCaptcha(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepCaptcha", map[string]any{"site": site})
+}
+
+// BrowserStepPasskey says "{site} needs your passkey"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func BrowserStepPasskey(site string) string {
+	return Catalog.Say("browserStepPasskey", map[string]any{"site": site})
+}
+
+// BrowserStepPasskey says "{site} needs your passkey"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func (msgs Messages) BrowserStepPasskey(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepPasskey", map[string]any{"site": site})
+}
+
+// BrowserStepPayment says "{site} needs you to pay"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func BrowserStepPayment(site string) string {
+	return Catalog.Say("browserStepPayment", map[string]any{"site": site})
+}
+
+// BrowserStepPayment says "{site} needs you to pay"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func (msgs Messages) BrowserStepPayment(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepPayment", map[string]any{"site": site})
+}
+
+// BrowserStepOther says "There’s a step for you on {site}"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. What it is stands below, in the words of the
+// whale.
+func BrowserStepOther(site string) string {
+	return Catalog.Say("browserStepOther", map[string]any{"site": site})
+}
+
+// BrowserStepOther says "There’s a step for you on {site}"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. What it is stands below, in the words of the
+// whale.
+func (msgs Messages) BrowserStepOther(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepOther", map[string]any{"site": site})
+}
+
+// BrowserStepTaken says "You’ve taken over {site}"
+// in the language the app shows.
+//
+// Title of a card: the user took the whale’s browser unasked, and the
+// whale waits to go on.
+func BrowserStepTaken(site string) string {
+	return Catalog.Say("browserStepTaken", map[string]any{"site": site})
+}
+
+// BrowserStepTaken says "You’ve taken over {site}"
+// in the language of msgs.
+//
+// Title of a card: the user took the whale’s browser unasked, and the
+// whale waits to go on.
+func (msgs Messages) BrowserStepTaken(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepTaken", map[string]any{"site": site})
+}
+
+// BrowserStepHow says "Do it in its browser window. Until you’re done, it can’t see or touch the page, and nothing you type gets into th…"
+// in the language the app shows.
+//
+// Line on the card where the user has to do a step in the whale’s
+// browser.
+func BrowserStepHow() string {
+	return Catalog.Say("browserStepHow", nil)
+}
+
+// BrowserStepHow says "Do it in its browser window. Until you’re done, it can’t see or touch the page, and nothing you type gets into th…"
+// in the language of msgs.
+//
+// Line on the card where the user has to do a step in the whale’s
+// browser.
+func (msgs Messages) BrowserStepHow() string {
+	return Catalog.Format(msgs.locale, "browserStepHow", nil)
+}
+
+// BrowserGoSignIn says "Sign In…"
+// in the language the app shows.
+//
+// Button on a card: brings the whale’s browser window to the front, at a
+// page to sign in to.
+func BrowserGoSignIn() string {
+	return Catalog.Say("browserGoSignIn", nil)
+}
+
+// BrowserGoSignIn says "Sign In…"
+// in the language of msgs.
+//
+// Button on a card: brings the whale’s browser window to the front, at a
+// page to sign in to.
+func (msgs Messages) BrowserGoSignIn() string {
+	return Catalog.Format(msgs.locale, "browserGoSignIn", nil)
+}
+
+// BrowserGo says "Open Window"
+// in the language the app shows.
+//
+// Button on a card: brings the whale’s browser window to the front.
+func BrowserGo() string {
+	return Catalog.Say("browserGo", nil)
+}
+
+// BrowserGo says "Open Window"
+// in the language of msgs.
+//
+// Button on a card: brings the whale’s browser window to the front.
+func (msgs Messages) BrowserGo() string {
+	return Catalog.Format(msgs.locale, "browserGo", nil)
+}
+
+// BrowserDone says "Done"
+// in the language the app shows.
+//
+// Button on a card: the user has done the step in the browser, and the
+// whale can go on.
+func BrowserDone() string {
+	return Catalog.Say("browserDone", nil)
+}
+
+// BrowserDone says "Done"
+// in the language of msgs.
+//
+// Button on a card: the user has done the step in the browser, and the
+// whale can go on.
+func (msgs Messages) BrowserDone() string {
+	return Catalog.Format(msgs.locale, "browserDone", nil)
+}
+
+// BrowserNotNow says "Not Now"
+// in the language the app shows.
+//
+// Button on a card: the user will not do the step in the browser.
+func BrowserNotNow() string {
+	return Catalog.Say("browserNotNow", nil)
+}
+
+// BrowserNotNow says "Not Now"
+// in the language of msgs.
+//
+// Button on a card: the user will not do the step in the browser.
+func (msgs Messages) BrowserNotNow() string {
+	return Catalog.Format(msgs.locale, "browserNotNow", nil)
+}
+
+// BrowserTake says "Take Over"
+// in the language the app shows.
+//
+// Button beside the site a whale has open in its browser: the user takes
+// the browser from here.
+func BrowserTake() string {
+	return Catalog.Say("browserTake", nil)
+}
+
+// BrowserTake says "Take Over"
+// in the language of msgs.
+//
+// Button beside the site a whale has open in its browser: the user takes
+// the browser from here.
+func (msgs Messages) BrowserTake() string {
+	return Catalog.Format(msgs.locale, "browserTake", nil)
+}
+
+// BrowserGiveBack says "Give Back"
+// in the language the app shows.
+//
+// Button: the user is done with the whale’s browser, and it can go on.
+func BrowserGiveBack() string {
+	return Catalog.Say("browserGiveBack", nil)
+}
+
+// BrowserGiveBack says "Give Back"
+// in the language of msgs.
+//
+// Button: the user is done with the whale’s browser, and it can go on.
+func (msgs Messages) BrowserGiveBack() string {
+	return Catalog.Format(msgs.locale, "browserGiveBack", nil)
+}
+
+// BrowserYouDid says "You did it"
+// in the language the app shows.
+//
+// What the card about a step in the browser reads once the user has done
+// it. The title of the card follows.
+func BrowserYouDid() string {
+	return Catalog.Say("browserYouDid", nil)
+}
+
+// BrowserYouDid says "You did it"
+// in the language of msgs.
+//
+// What the card about a step in the browser reads once the user has done
+// it. The title of the card follows.
+func (msgs Messages) BrowserYouDid() string {
+	return Catalog.Format(msgs.locale, "browserYouDid", nil)
+}
+
+// BrowserYouDidNot says "You skipped it"
+// in the language the app shows.
+//
+// What the card about a step in the browser reads once the user has said
+// no. The title of the card follows.
+func BrowserYouDidNot() string {
+	return Catalog.Say("browserYouDidNot", nil)
+}
+
+// BrowserYouDidNot says "You skipped it"
+// in the language of msgs.
+//
+// What the card about a step in the browser reads once the user has said
+// no. The title of the card follows.
+func (msgs Messages) BrowserYouDidNot() string {
+	return Catalog.Format(msgs.locale, "browserYouDidNot", nil)
+}
+
+// BrowserGaveBack says "Given back"
+// in the language the app shows.
+//
+// What the card reads once the user has given the browser back. The title
+// of the card follows.
+func BrowserGaveBack() string {
+	return Catalog.Say("browserGaveBack", nil)
+}
+
+// BrowserGaveBack says "Given back"
+// in the language of msgs.
+//
+// What the card reads once the user has given the browser back. The title
+// of the card follows.
+func (msgs Messages) BrowserGaveBack() string {
+	return Catalog.Format(msgs.locale, "browserGaveBack", nil)
+}
+
+// BrowserYours says "You have it. The whale is waiting."
+// in the language the app shows.
+//
+// Below the site in the panel at the right, while the user has taken over
+// the whale’s browser.
+func BrowserYours() string {
+	return Catalog.Say("browserYours", nil)
+}
+
+// BrowserYours says "You have it. The whale is waiting."
+// in the language of msgs.
+//
+// Below the site in the panel at the right, while the user has taken over
+// the whale’s browser.
+func (msgs Messages) BrowserYours() string {
+	return Catalog.Format(msgs.locale, "browserYours", nil)
+}
+
+// BrowserNoWindow says "This whale has no page open in its browser."
+// in the language the app shows.
+//
+// Said when the user wanted to take over a browser that is gone.
+func BrowserNoWindow() string {
+	return Catalog.Say("browserNoWindow", nil)
+}
+
+// BrowserNoWindow says "This whale has no page open in its browser."
+// in the language of msgs.
+//
+// Said when the user wanted to take over a browser that is gone.
+func (msgs Messages) BrowserNoWindow() string {
+	return Catalog.Format(msgs.locale, "browserNoWindow", nil)
+}
+
+// BrowserBrief says "Needs you in the browser"
+// in the language the app shows.
+//
+// Short line in the list of what is waiting for the user: the whale stopped
+// in its browser at a step the user does. The title of the card stands
+// beside it.
+func BrowserBrief() string {
+	return Catalog.Say("browserBrief", nil)
+}
+
+// BrowserBrief says "Needs you in the browser"
+// in the language of msgs.
+//
+// Short line in the list of what is waiting for the user: the whale stopped
+// in its browser at a step the user does. The title of the card stands
+// beside it.
+func (msgs Messages) BrowserBrief() string {
+	return Catalog.Format(msgs.locale, "browserBrief", nil)
+}
+
 // ApprovalConnector says "Use {tool} in “{connector}”"
 // in the language the app shows.
 //

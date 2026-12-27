@@ -76,6 +76,9 @@ const (
 // Stuck 是被卡住、要你给它一样东西。
 const Stuck = "hourglass"
 
+// Yours 是浏览器里要你亲手做的一步。
+const Yours = "hand.raised"
+
 // Goal 是目标那一类事：说做成了、卡住了、没守住。
 const Goal = "flag.checkered"
 
@@ -87,6 +90,7 @@ var solid = map[string]string{
 	"terminal":            "apple.terminal.circle.fill",
 	"eye.slash":           "eye.slash.circle.fill",
 	"plus":                "plus.circle.fill",
+	Yours:                 "hand.raised.circle.fill",
 	Skill:                 "book.closed.circle.fill",
 	Stuck:                 "hourglass.circle.fill",
 	Routine:               "repeat.circle.fill",
