@@ -23,7 +23,8 @@ read_when:
 | 公证凭据 | `xcrun notarytool store-credentials <名字>` 存进钥匙串。默认找 `swanslides-notary`，别的名字用 `NOTARY_PROFILE=` 指定 |
 | 更新密钥 | `make update-key`，只做一次。公钥写进 `release/update-keys.pub`，要提交。私钥进钥匙串 |
 | 应用图标 | `brand/mywhale.icns`，`brand/build.sh` 出图 |
-| Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单用，`make app` 也要 |
+| Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单和操作电脑的小程序用，`make app` 也要。后者还要 macOS 27.3 以上的 SDK |
+| 对应版本的 DeepSeek Harness | 操作电脑的小程序从它带的源码编，版本在 `cmd/computer/harness-version`。装在别处的用 `DSH_PACKAGE=<目录>` 指定。`make app` 也要 |
 | GitHub 登录 | `gh auth login` |
 
 下面三样，发出第一个版本以后就不好改了，先想清楚：
@@ -57,13 +58,14 @@ read_when:
 
 - 包从一个提交打出来，没有没提交的改动，提交已经在 GitHub 上。脚本关掉 `go.work`，只按入库的 `go.mod` 编。`go.mod` 要是从隔壁目录取模块，那个目录也不能有没提交的改动，用的哪个提交记在 `dist/<版本>/modules.txt`。mygo 现在取的是 GitHub 上 `liustack/mygo` 的一个提交，不走这条。
 - 版本号在 GitHub 上还没有（草稿也算），并且高于已发布的最新版。
-- 应用里只有三个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳。应用和访达右键菜单不能被别的程序调试。
-- 后两个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
+- 应用里只有四个程序：主程序，`Contents/Helpers/mywhale`（给鲸鱼的命令），`Contents/Helpers/MyWhale Computer Use.app`（操作电脑），`Contents/PlugIns/FinderMenu.appex`（访达右键菜单）。都用 Developer ID 签名，开了强化运行时，带苹果的时间戳。除了给鲸鱼的命令，都查过不能被别的程序调试。
+- 后三个先签，应用最后签。应用的签名盖着它们，签完应用再动里面的，签名就对不上。
 - 访达右键菜单带着沙盒权限，标识是应用的标识加 `.finder`，版本号和应用一样。差一样访达就不加载，而且什么都不说。
+- 操作电脑的小程序标识是应用的标识加 `.computer`，签名里写的也是它，版本号和应用一样，对应的 dsh 版本和 `cmd/computer/harness-version` 一样。系统的授权跟着标识和签名走，这两样发出去以后不能改，改了用户要重新允许。
 - Gatekeeper（macOS 打开应用前的检查）认可应用和 DMG 都公证过。公证票据附在上面，断网也能打开。
 - 版本号真的进了程序。
 - 应用里每一样别人的东西，许可证都在致谢里（见「别人的东西和许可证」）。
-- zip 和 DMG 都没超过大小上限，现在是 25 MB（`release/release.sh` 里的 `BUDGET_MB`）。要调高就在提交里写明理由。
+- zip 和 DMG 都没超过大小上限，现在是 26 MB（`release/release.sh` 里的 `BUDGET_MB`）。要调高就在提交里写明理由。
 - zip 里的应用和查过的那个一模一样，更新信息照装好的应用那套查法验过。
 
 上传时先在 GitHub 上建草稿，文件传齐了再一步公开，所以装好的应用不会读到指向空文件的更新信息。
@@ -92,7 +94,7 @@ read_when:
 打包时 `release/licenses` 把许可证拼成一份文本，用户在「帮助」菜单的「致谢」里打开。`make app` 打的包也有，直接 `go run` 的没有，那一项是灰的。
 
 - Go 模块从编好的两个程序里读，没有手写的清单。每个用到的包，从它所在的文件夹往上找到模块的根，一路的许可证和声明都收，声明里指到的别处的许可证也收。Go 自己的也在里面。
-- 不是 Go 的库从 `page/build/lib` 收，一个库一个文件夹，里面要有许可证。放在别处的看不到，所以新的库也放这里。
+- 不是 Go 的库从 `page/build/lib` 收，操作电脑的小程序用到的从 `cmd/computer/licenses` 收，一个库一个文件夹，里面要有许可证。放在别处的看不到，所以新的库也放这里。
 - 找不到许可证的，GPL、AGPL、LGPL、SSPL 这类要求更多的，还有它不认得的，都停下来说是哪个。认许可证只看标题和几句固定的话。
 - 停下来以后先想能不能不用它。看过原文确实能带的，写进 `release/licenses/main.go` 的 `excused`，带上理由，理由会印在致谢里。现在一个都没有。
 
