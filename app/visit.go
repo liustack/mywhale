@@ -2,6 +2,7 @@ package app
 
 import (
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -36,41 +37,49 @@ func (w *Window) Visit(whale, entry, task int64) {
 	w.show(whale, entry)
 }
 
-// hushed 是在系统通知上关掉的一类，还没在窗口里说。err 是没关成。
-type hushed struct {
-	kind notices.Kind
-	err  error
-}
-
 // Hushed 是在系统通知上按了关掉这一类，已经关了，或者没关成（err）。话等窗口到了最前面再说。
 func (w *Window) Hushed(k notices.Kind, err error) {
-	w.hushes.Update(func(all []hushed) []hushed { return append(slices.Clone(all), hushed{k, err}) })
+	w.later(func() { w.sayHushed(k, err) })
 }
 
-// hushing 在窗口到了最前面时说关掉了哪几类，带「撤销」。提示条过几秒就没了，窗口在后面时说了等于没说。
-func (w *Window) hushing() {
+// NotTaken 是在系统通知上点了一颗按钮，没算数，why 是为什么。look 去看那件事。话等窗口到了最前面再说。
+func (w *Window) NotTaken(why error, look func()) {
+	w.later(func() {
+		w.c.AddToast(ui.Toast{Title: locales.NoticesNotTaken(), Description: why.Error(), Action: locales.NoticesLook(), OnAction: look, Timeout: notTaken})
+	})
+}
+
+// notTaken 是那句话留多久，要来得及点「去看看」。
+const notTaken = 10 * time.Second
+
+func (w *Window) later(say func()) {
+	w.unsaid.Update(func(all []func()) []func() { return append(slices.Clone(all), say) })
+}
+
+// saying 在窗口到了最前面时，说在系统通知上做了、还没说的那几件。提示条过几秒就没了，窗口在后面时说了等于没说。
+func (w *Window) saying() {
 	active := w.c.WindowActive()
-	ui.Watch(func() bool { return active.Get() && len(w.hushes.Get()) > 0 }, func(tell, _ bool) {
+	ui.Watch(func() bool { return active.Get() && len(w.unsaid.Get()) > 0 }, func(tell, _ bool) {
 		if !tell {
 			return
 		}
-		all := w.hushes.Peek()
-		w.hushes.Set(nil)
-		for _, h := range all {
-			w.sayHushed(h)
+		all := w.unsaid.Peek()
+		w.unsaid.Set(nil)
+		for _, say := range all {
+			say()
 		}
 	})
 }
 
-func (w *Window) sayHushed(h hushed) {
-	if h.err != nil {
-		w.Tell(locales.CommonNotChanged(), h.err.Error())
+func (w *Window) sayHushed(k notices.Kind, err error) {
+	if err != nil {
+		w.Tell(locales.CommonNotChanged(), err.Error())
 		return
 	}
-	if !w.sv.Notices.Muted(h.kind) {
+	if !w.sv.Notices.Muted(k) {
 		return // 这会儿已经在设置里又打开了
 	}
-	w.c.ToastAction(notices.IsOff[h.kind](), locales.CommonUndo(), func() {
-		kit.Tell(locales.CommonNotChanged(), w.sv.Notices.Mute(h.kind, false))
+	w.c.ToastAction(notices.IsOff[k](), locales.CommonUndo(), func() {
+		kit.Tell(locales.CommonNotChanged(), w.sv.Notices.Mute(k, false))
 	})
 }

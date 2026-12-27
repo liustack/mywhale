@@ -91,6 +91,12 @@ func onStage(mode string) int {
 		onQuick(d)
 		return run(d, p, time.Minute)
 	}
+	if mode == "press" {
+		dsh := demo.New().Harness // 演什么由测试说
+		p.harness = func(folder, *computer.Helper) engine.Harness { return dsh }
+		onPress(d, dsh)
+		return run(d, p, time.Minute)
+	}
 	if mode == "link" {
 		onLink(d)
 		return run(d, p, time.Minute)
