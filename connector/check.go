@@ -94,7 +94,7 @@ func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	w, err := s.dial(limited, d, secrets, dir)
+	w, err := s.dial(limited, d, 0, secrets, dir)
 	if err != nil {
 		if limited.Err() != nil && ctx.Err() == nil {
 			err = fmt.Errorf("no answer in %v: %w", s.cfg.CheckLimit, err)
@@ -146,7 +146,7 @@ func (w *wire) explain(err error) error {
 
 // dial connects to a server. ctx only limits how long that may take. dir is the
 // folder a program runs in and may use.
-func (s *Store) dial(ctx context.Context, d Definition, secrets map[string]string, dir string) (*wire, error) {
+func (s *Store) dial(ctx context.Context, d Definition, whaleID int64, secrets map[string]string, dir string) (*wire, error) {
 	d.Values = slices.Clone(d.Values)
 	for i, v := range d.Values {
 		if v.Secret {
@@ -155,7 +155,22 @@ func (s *Store) dial(ctx context.Context, d Definition, secrets map[string]strin
 	}
 	w := &wire{said: &tail{}}
 	var transport mcp.Transport
-	if d.Transport == Stdio {
+	switch d.Transport {
+	case Own:
+		if s.cfg.Own == nil {
+			return nil, fmt.Errorf("there is no %s in this application", d.Name)
+		}
+		server, err := s.cfg.Own(d.Name, whaleID)
+		if err != nil {
+			return nil, err
+		}
+		var there mcp.Transport
+		transport, there = mcp.NewInMemoryTransports()
+		// It ends with the other end of the line.
+		if _, err := server.Connect(context.WithoutCancel(ctx), there, nil); err != nil {
+			return nil, err
+		}
+	case Stdio:
 		cmd, err := s.command(d, dir)
 		if err != nil {
 			return nil, err
@@ -163,7 +178,7 @@ func (s *Store) dial(ctx context.Context, d Definition, secrets map[string]strin
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		cmd.Stderr, w.cmd = w.said, cmd
 		transport = &mcp.CommandTransport{Command: cmd, TerminateDuration: 5 * time.Second}
-	} else {
+	default:
 		transport = &mcp.StreamableClientTransport{Endpoint: d.URL, MaxRetries: -1, DisableStandaloneSSE: true, HTTPClient: &http.Client{
 			Transport: withHeaders{d.Values, s.cfg.HTTP},
 			// The headers would go along to wherever it points.

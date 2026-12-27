@@ -26,6 +26,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/liustack/mywhale/db"
 )
 
@@ -38,6 +40,8 @@ var (
 	ErrChanged     = errors.New("connector: the connector was changed during the check")
 	ErrSecretLeft  = errors.New("connector: done, but a secret no longer used is still in the keychain")
 )
+
+var errOwn = fmt.Errorf("%w: only the application makes its own", ErrDefinition)
 
 // Migrations make the tables of this package.
 var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
@@ -184,6 +188,10 @@ type Config struct {
 	// Chrome is the program the browser of a whale is, by default where Google
 	// Chrome puts it.
 	Chrome string
+	// Own makes the server of a Builtin that is Own, for a whale, or for a check
+	// with 0. The error is what the user gets as its Problem. Nil when there are
+	// none.
+	Own func(key string, whaleID int64) (*mcp.Server, error)
 }
 
 // Store reads and writes the tables of this package.
@@ -463,6 +471,9 @@ func checkFree(ctx context.Context, q querier, name string, self int64) error {
 // ErrSecretLeft it is there all the same, and for Update likewise: Sweep will
 // try the keychain again.
 func (s *Store) Create(ctx context.Context, n New) (Connector, error) {
+	if n.Definition.Transport == Own {
+		return Connector{}, errOwn
+	}
 	return s.create(ctx, n, "")
 }
 
@@ -496,6 +507,9 @@ func (s *Store) create(ctx context.Context, n New, builtin string) (Connector, e
 // lose the connector until the next check.
 func (s *Store) Update(ctx context.Context, id int64, d Definition) (Connector, error) {
 	d = d.clean()
+	if d.Transport == Own {
+		return Connector{}, errOwn
+	}
 	return s.save(ctx, d, func(tx *sql.Tx, args string, now int64) (int64, error) {
 		if err := checkFree(ctx, tx, d.Name, id); err != nil {
 			return 0, err

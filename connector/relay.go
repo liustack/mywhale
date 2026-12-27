@@ -363,5 +363,5 @@ func (r *Relay) connect(ctx context.Context, whaleID int64, l *line, d Definitio
 	}
 	limited, cancel := context.WithTimeout(ctx, r.cfg.Store.cfg.CheckLimit)
 	defer cancel()
-	return r.cfg.Store.dial(limited, d, l.secrets, dir)
+	return r.cfg.Store.dial(limited, d, whaleID, l.secrets, dir)
 }
