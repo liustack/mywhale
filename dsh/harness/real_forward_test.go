@@ -13,7 +13,8 @@ import (
 )
 
 // Where something the user said belongs is up to the model, so this asks the
-// real one: right away when it is plain, with a question first when it is not.
+// real one: right away when it is plain, with a question first when it is not,
+// and what it says when it cannot be forwarded.
 func TestRealWhaleForwards(t *testing.T) {
 	t.Run("sure", func(t *testing.T) {
 		p := realPod(t, 5*time.Minute)
@@ -25,6 +26,9 @@ func TestRealWhaleForwards(t *testing.T) {
 		h := p.forwarded(books, m.ID)
 		if h == nil || h.To.ID != tokyo || !strings.Contains(m.Text, h.Text) || !strings.Contains(h.Text, "洗衣服") {
 			t.Fatalf("forwarded %+v", h)
+		}
+		if !strings.Contains(last.Text, "东京") || !strings.Contains(last.Text, "转") {
+			t.Errorf("the reply does not say it went to 东京: %q", last.Text)
 		}
 		p.until("it is answered over there", func() bool {
 			ms, err := p.MessagesAfter(p.ctx, tokyo, 0, 100)
@@ -40,6 +44,22 @@ func TestRealWhaleForwards(t *testing.T) {
 		p.must(err)
 		if slices.ContainsFunc(ms, func(x engine.Message) bool { return x.ID != last.ID && x.Text == answer.Text }) {
 			t.Error("the answer came back to where it was said")
+		}
+	})
+	// An archived whale is not in whale_list, so a stopped one is what a
+	// forward meets that cannot get there.
+	t.Run("stopped", func(t *testing.T) {
+		p := realPod(t, 5*time.Minute)
+		books, tokyo := p.goal("每月对账", "每个月 5 号前把信用卡账单和记账本对上"), p.goal("东京", "三月底和朋友去东京五天，机票酒店都定下来")
+		p.must(p.Stop(p.ctx, tokyo))
+		m := p.say(books, "对了，东京那边的酒店要能洗衣服，离地铁站走路 8 分钟以内。")
+		last := p.rested(books, m.ID)
+		t.Logf("it says %q", last.Text)
+		if h := p.forwarded(books, m.ID); h != nil {
+			t.Fatalf("a line says it was forwarded: %+v", h)
+		}
+		if !strings.Contains(last.Text, "东京") || !strings.ContainsAny(last.Text, "?？") || !strings.Contains(last.Text, "这里") {
+			t.Errorf("it does not say it could not forward to 东京 and ask whether to go on here: %q", last.Text)
 		}
 	})
 	t.Run("unsure", func(t *testing.T) {

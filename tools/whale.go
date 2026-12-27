@@ -36,7 +36,7 @@ func (s *Server) addWhaleTools() {
 			"message": str("What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want. "+
 				"With forward, only the user's words.", MaxAsk),
 			"forward": boolean("true to pass on what the user said here that belongs to that whale's goal. message is then their words, copied exactly. " +
-				"That whale answers the user in its own chat, and nothing comes back to you."),
+				"That whale answers the user in its own chat, and nothing comes back to you. If it cannot be forwarded, you are told why: tell the user, and ask whether to go on with it here."),
 			"memory_id": memoryArg(),
 			"task_id":   taskArg(),
 		}, "whale_id", "message"),
@@ -61,7 +61,8 @@ func (s *Server) addWhaleTools() {
 				return "", err
 			}
 			if a.Forward {
-				return fmt.Sprintf("Forwarded to whale #%d. It answers the user in its own chat, and nothing comes back to you. Do not take it up yourself.", a.WhaleID), nil
+				return fmt.Sprintf("Forwarded to whale #%d. It answers the user in its own chat, and nothing comes back to you. "+
+					"Now tell the user in one plain sentence that this belongs to that whale's goal, naming the goal, and that you forwarded it there. Say nothing more about it.", a.WhaleID), nil
 			}
 			return fmt.Sprintf("Sent to whale #%d. Its reply will come to you later, do not wait or send it again.", a.WhaleID), nil
 		})

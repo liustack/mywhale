@@ -117,7 +117,8 @@ func TestHandoffsArePinned(t *testing.T) {
 	h.Status, h.Answer, h.Reason = engine.HandoffFailed, "", engine.HandoffHalted
 	got += "\n" + engine.AnswerText(h)
 	h.Forward, h.Text = true, "上个月房租交了 3200"
-	pinned(t, "handoff.txt", got+"\n"+engine.ForwardText("小蓝", h.Text)+"\n"+engine.AnswerText(h)+"\n")
+	got += "\n" + engine.ForwardText("小蓝", h.Text) + "\n" + engine.AnswerText(h)
+	pinned(t, "handoff.txt", got+"\n"+engine.NotForwardedText("阿白", "the user had stopped that whale")+"\n")
 }
 
 func TestDecisionsArePinned(t *testing.T) {
