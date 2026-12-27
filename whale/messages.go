@@ -84,6 +84,7 @@ const (
 	KindQuestion Kind = "question" // card: which one
 	KindTask     Kind = "task"     // card: a long task
 	KindRoutine  Kind = "routine"  // card: a run of a routine
+	KindTrial    Kind = "trial"    // card: a routine was tried out, see SearchQuery
 	KindHandoff  Kind = "handoff"  // work passed between whales
 	KindFile     Kind = "file"     // files the whale hands over
 	KindSystem   Kind = "system"   // notice of the application
@@ -114,7 +115,7 @@ func statesOf(k Kind) []State {
 		return []State{StateSending, StateSent, StateFailed}
 	case KindWhale, KindTool:
 		return []State{StateStreaming, StateDone, StateStopped}
-	case KindApproval, KindQuestion, KindTask, KindRoutine, KindHandoff, KindFile, KindSystem:
+	case KindApproval, KindQuestion, KindTask, KindRoutine, KindTrial, KindHandoff, KindFile, KindSystem:
 		return []State{StateNone}
 	}
 	return nil
@@ -208,7 +209,7 @@ func (s *Store) append(ctx context.Context, tx *sql.Tx, n NewMessage) (Message, 
 	if n.CardID != 0 {
 		card, err := getMessage(ctx, tx, n.CardID)
 		if errors.Is(err, ErrMessageNotFound) ||
-			err == nil && (card.WhaleID != n.WhaleID || card.CardID != 0 || card.Kind != KindTask && card.Kind != KindRoutine) {
+			err == nil && (card.WhaleID != n.WhaleID || card.CardID != 0 || !slices.Contains([]Kind{KindTask, KindRoutine, KindTrial}, card.Kind)) {
 			return Message{}, ErrBadCard
 		}
 		if err != nil {
