@@ -41,7 +41,7 @@ read_when:
 1. 改 `release/version`。写成 `1.2.3`，只能往上加。
 2. 写 `release/notes/<版本>.md`。用户在更新提示里看到的就是它，写他会感觉到的变化，不写改了哪些代码。
 3. 有迁移数据库的改动，拿一份真实的旧数据试一遍升级。迁移发出去以后不能再改，只能往后加。
-4. 跑 `make check`、`make test-update`（用真证书签的小应用走一遍换包和退回）、`make test-memory`、`make test-page`。
+4. 跑 `make check`、`make test-update`（用真证书签的小应用走一遍换包和退回）、`make test-memory`、`make test-page`、`make test-browser`。
 5. 提交，推到 GitHub。版本标签会指向这个提交。
 6. 跑 `make release NO_UPLOAD=1`。打包、签名、公证，不上传。公证要等苹果几分钟。
 7. 打开 `dist/<版本>/` 里的 DMG，拖进「应用程序」，打开用一下。照 [testing.md](testing.md) 的「要用签过名的包在真机上验」走一遍。

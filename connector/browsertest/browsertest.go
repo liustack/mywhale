@@ -1,0 +1,243 @@
+// Package browsertest stands in for the browser whales use: a few pages with
+// controls on them, and the tools of Playwright by their real names. What the
+// tools answer is written the way Playwright 0.0.88 writes it.
+package browsertest
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/liustack/mywhale/connector"
+)
+
+// Control is something on a page. Its number is that of a snapshot, such as e3.
+type Control struct {
+	Ref   string
+	Is    string // as a snapshot calls it, such as textbox or button
+	Tag   string // empty for one nothing is known of
+	Attrs map[string]string
+	Words string
+	Value string
+	Frame string // address of the document it is in, when that is another one
+}
+
+// Site is a page.
+type Site struct {
+	Title    string
+	Controls []Control
+	Dialog   string // a box it has put up, such as `confirm" dialog with message "Sure?`
+	Focus    string // the Ref of what takes the keys
+}
+
+// Browser is a connector.Browser. The zero value has no pages.
+type Browser struct {
+	mu      sync.Mutex
+	pages   map[string]*Site
+	at      map[int64]string // the address each whale has open
+	calls   []string
+	shown   []int64
+	missing error
+	unread  bool
+}
+
+// Put sets up a page, or changes one.
+func (b *Browser) Put(address string, s Site) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.pages == nil {
+		b.pages = map[string]*Site{}
+	}
+	b.pages[address] = &s
+}
+
+// Go has the user turn to another page in the window of a whale.
+func (b *Browser) Go(whaleID int64, address string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.open(whaleID, address)
+}
+
+func (b *Browser) open(whaleID int64, address string) {
+	if b.at == nil {
+		b.at = map[int64]string{}
+	}
+	b.at[whaleID] = address
+}
+
+// Fill has the user type into a field.
+func (b *Browser) Fill(address, ref, value string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i, c := range b.pages[address].Controls {
+		if c.Ref == ref {
+			b.pages[address].Controls[i].Value = value
+		}
+	}
+}
+
+// Miss has nothing connect, for this reason. Nil ends it.
+func (b *Browser) Miss(why error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.missing = why
+}
+
+// Unread has no page be read, as one that hangs.
+func (b *Browser) Unread(on bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.unread = on
+}
+
+// Calls gives what reached the browser since the last time, such as
+// `1 browser_click {"target":"e1"}`.
+func (b *Browser) Calls() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := b.calls
+	b.calls = nil
+	return out
+}
+
+// Shown gives the whales whose window was brought to the front, in order.
+func (b *Browser) Shown() []int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.shown)
+}
+
+func (b *Browser) page(whaleID int64) (string, *Site) {
+	at := b.at[whaleID]
+	return at, b.pages[at]
+}
+
+// tools are those of Playwright, and whether they only look.
+var tools = map[string]bool{
+	"browser_navigate": false, "browser_navigate_back": false, "browser_tabs": false, "browser_close": false, "browser_resize": false, "browser_hover": false,
+	"browser_click": false, "browser_type": false, "browser_fill_form": false, "browser_select_option": false, "browser_press_key": false, "browser_drag": false,
+	"browser_handle_dialog": false, "browser_drop": false, "browser_file_upload": false, "browser_evaluate": false, "browser_run_code_unsafe": false, "browser_emulate_media": false,
+	"browser_snapshot": true, "browser_take_screenshot": true, "browser_find": true, "browser_console_messages": true, "browser_network_requests": true,
+	"browser_network_request": true, "browser_wait_for": true,
+}
+
+// Connect implements connector.Browser.
+func (b *Browser) Connect(_ context.Context, whaleID int64, _ string) (connector.Line, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.missing != nil {
+		return connector.Line{}, b.missing
+	}
+	srv := mcp.NewServer(&mcp.Implementation{Name: "Playwright", Version: "test"}, nil)
+	for name, looks := range tools {
+		srv.AddTool(&mcp.Tool{Name: name, Description: "Does " + name, InputSchema: map[string]any{"type": "object"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: looks}},
+			func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				return b.call(whaleID, name, req.Params.Arguments), nil
+			})
+	}
+	here, there := mcp.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	s, err := srv.Connect(ctx, there, nil)
+	if err != nil {
+		cancel()
+		return connector.Line{}, err
+	}
+	return connector.Line{Transport: here, End: func() { s.Close(); cancel() }}, nil
+}
+
+func (b *Browser) call(whaleID int64, tool string, args json.RawMessage) *mcp.CallToolResult {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.calls = append(b.calls, fmt.Sprintf("%d %s %s", whaleID, tool, args))
+	var a struct{ URL, Target, Text string }
+	json.Unmarshal(args, &a)
+	if tool == "browser_navigate" {
+		b.open(whaleID, a.URL)
+	}
+	at, s := b.page(whaleID)
+	if s == nil {
+		return failed("### Error\nError: No open tabs. Navigate to a URL to create one.")
+	}
+	if s.Dialog != "" && tool != "browser_handle_dialog" {
+		return failed("### Error\nError: Tool \"" + tool + "\" does not handle the modal state.\n### Modal state\n- [\"" + s.Dialog + "\"]: can be handled by browser_handle_dialog")
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, "### Page\n- Page URL: %s\n- Page Title: %s\n", at, s.Title)
+	switch tool {
+	case "browser_handle_dialog":
+		s.Dialog = ""
+	case "browser_type":
+		for i := range s.Controls {
+			if s.Controls[i].Ref == a.Target {
+				s.Controls[i].Value = a.Text
+			}
+		}
+	case "browser_take_screenshot":
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text.String()}, &mcp.ImageContent{MIMEType: "image/jpeg", Data: []byte("picture of " + at)}}}
+	case "browser_snapshot":
+		text.WriteString("### Snapshot r1\n```yaml\n- generic [active] [ref=e1]:\n")
+		for _, c := range s.Controls {
+			fmt.Fprintf(&text, "  - %s %q [ref=%s]", c.Is, c.Words, c.Ref)
+			if c.Value != "" {
+				fmt.Fprintf(&text, ": %s", c.Value)
+			}
+			text.WriteString("\n")
+		}
+		text.WriteString("```")
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text.String()}}}
+}
+
+func failed(text string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: text}}}
+}
+
+// Read implements connector.Browser.
+func (b *Browser) Read(_ context.Context, _ *mcp.ClientSession, whaleID int64, refs []string) (connector.Reading, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	at, s := b.page(whaleID)
+	if s == nil || b.unread {
+		return connector.Reading{}, errors.New("no answer from the page")
+	}
+	if s.Dialog != "" {
+		return connector.Reading{Dialog: s.Dialog}, nil
+	}
+	r := connector.Reading{URL: at}
+	about := func(ref string) connector.Control {
+		i := slices.IndexFunc(s.Controls, func(c Control) bool { return c.Ref == ref })
+		if i < 0 {
+			return connector.Control{}
+		}
+		c := s.Controls[i]
+		return connector.Control{Tag: c.Tag, Attrs: c.Attrs, Words: c.Words, Frame: cmp.Or(c.Frame, at)}
+	}
+	for _, ref := range refs {
+		r.Controls = append(r.Controls, about(ref))
+	}
+	if s.Focus != "" {
+		c := about(s.Focus)
+		r.Focus = &c
+	}
+	for _, c := range s.Controls {
+		if c.Tag == "input" {
+			r.Fields = append(r.Fields, connector.Field{Attrs: c.Attrs, Value: c.Value, Shown: true})
+		}
+	}
+	return r, nil
+}
+
+// Show implements connector.Browser.
+func (b *Browser) Show(_ context.Context, _ *mcp.ClientSession, whaleID int64) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.shown = append(b.shown, whaleID)
+	return nil
+}

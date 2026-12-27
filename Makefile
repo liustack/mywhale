@@ -1,4 +1,4 @@
-.PHONY: docs check-docs check-drafts helpers test test-dsh test-page test-memory generate lint fmt check app release update-key test-update
+.PHONY: docs check-docs check-drafts helpers test test-dsh test-page test-browser test-memory generate lint fmt check app release update-key test-update
 
 # Lists the docs with what each is for and when to read it.
 docs:
@@ -32,6 +32,12 @@ test-dsh:
 test-page:
 	go vet -tags page ./page/view
 	scripts/logged.sh test-page go test -tags page -count=1 -timeout 10m -v ./page/view
+
+# Whether we read the controls of real pages right. Needs Google Chrome, opens no
+# window.
+test-browser:
+	go vet -tags browser ./connector
+	scripts/logged.sh test-browser go test -tags browser -count=1 -timeout 5m -v -run '^TestReal' ./connector
 
 # Whether a whale still knows 20 agreements after three compactions and a new
 # session. Before a release. As test-dsh, and takes a few minutes.

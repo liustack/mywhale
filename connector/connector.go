@@ -184,6 +184,9 @@ type Config struct {
 	// Chrome is the program the browser of a whale is, by default where Google
 	// Chrome puts it.
 	Chrome string
+	// Browser is what the builtin of that name runs on, by default the Chrome of
+	// this computer.
+	Browser Browser
 }
 
 // Store reads and writes the tables of this package.
@@ -209,7 +212,11 @@ func NewStore(d *sql.DB, cfg Config) *Store {
 	if cfg.Chrome == "" {
 		cfg.Chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 	}
-	return &Store{db: d, cfg: cfg}
+	s := &Store{db: d, cfg: cfg}
+	if s.cfg.Browser == nil {
+		s.cfg.Browser = chrome{s: s}
+	}
+	return s
 }
 
 type querier interface {
