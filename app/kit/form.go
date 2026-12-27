@@ -206,7 +206,7 @@ func (m Mark) more(from float32) {
 				Turning(verb, func() { open.Set(!open.Peek()) }).Expanded(open)
 			}
 			if m.Fix != "" {
-				Button(m.Fix, Quiet, m.Do)
+				Button(m.Fix, Plain, m.Do)
 			}
 		})
 		ui.Show(open, func() { ui.Text(m.Raw).Style(theme.Code, s.TextColor(theme.Secondary)).Selectable() })

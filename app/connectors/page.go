@@ -352,7 +352,7 @@ func (k *Sockets) link(id int64, at func() string) {
 				})
 				ui.Show(well, func() {
 					ui.Text(func() string { c, _ := k.find(id); return k.tried(c, locales.ConnectorsTriedOK) }).Style(theme.Note, theme.OneLine, s.Shrink(0))
-					kit.Button(locales.CommonTryAgain(), kit.Quiet, func() { k.retry(id) })
+					kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(id) })
 				})
 			})
 		})
