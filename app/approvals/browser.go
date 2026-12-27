@@ -29,6 +29,9 @@ func yours(r Request, desk Desk) {
 	}
 	kit.Entry(theme.Row, func() {}, func() { kit.Plainly(locales.BrowserStepHow) })
 	kit.Foot(func() {
+		if !y.Taken { // 你自己接过来的，交还就行，没有以后
+			Later(r.ID, desk)
+		}
 		open, done := locales.BrowserGo(), locales.BrowserDone()
 		if y.SignIn {
 			open = locales.BrowserGoSignIn()

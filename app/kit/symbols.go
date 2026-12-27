@@ -87,6 +87,7 @@ const (
 	SymTrouble  = "exclamationmark.circle"        // 没成，要看一眼
 	SymDenied   = "xmark.circle"                  // 拒绝了
 	SymLapsed   = "clock.badge.xmark"             // 作废了
+	SymLater    = "clock"                         // 以后再说的
 	SymMovedOn  = "arrow.forward.circle"          // 接着做了
 	SymAsks     = "hand.raised"                   // 会先问你
 	SymUnasked  = "hand.raised.slash"             // 不会先问你

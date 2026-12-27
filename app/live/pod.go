@@ -39,7 +39,7 @@ func (l *Live) readPod() error {
 		out = append(out, whales.Whale{
 			ID: w.ID, Name: w.Name, Unnamed: !w.Primary && w.Duty == "" && !w.NameByUser && !w.DutyByUser, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			Kind: whales.Kind(w.DutyKind), DoneWhen: w.DoneWhen, Reached: w.ReachedAt,
-			State: whales.State(w.Status.State), Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
+			State: standing(w), PutOff: w.PutOff, Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
 		})
@@ -53,6 +53,14 @@ func (l *Live) readPod() error {
 		l.podW.tell()
 	}
 	return nil
+}
+
+// standing 是一头鲸鱼在界面上的状态。它等的全是你推迟了的，这会儿就不是在等你，不亮橙的。
+func standing(w engine.Whale) whales.State {
+	if w.Status.State == engine.Waiting && w.Waiting == 0 && w.PutOff > 0 {
+		return whales.Idle
+	}
+	return whales.State(w.Status.State)
 }
 
 // doing 是一头鲸鱼在一条对话里此刻在做什么。
@@ -168,21 +176,28 @@ func (p pod) Reorder(ids []int64) error {
 // Facing 直接告诉引擎，它的事就不弹通知。
 func (p pod) Facing(id int64) { p.l.eng.SetFocus(id) }
 
-func (p pod) Seen(id int64) { p.seen(id, false) }
+func (p pod) Seen(id int64, missed func(whales.Missed)) { p.seen(id, missed, false) }
 
 // seen 记下看过了。窗口比引擎先起来，那时的先攒着，late 是起来以后补的那一次。
-func (p pod) seen(id int64, late bool) {
+func (p pod) seen(id int64, missed func(whales.Missed), late bool) {
 	l := p.l
-	ms, err := l.eng.Messages(l.ctx, id, 0, 1)
-	if err == nil && len(ms) > 0 {
-		err = l.using(func() error { return l.eng.MarkRead(l.ctx, id, ms[0].ID) })
+	l.mu.Lock()
+	if missed == nil { // 攒着的那次还没问到，这一次替它问
+		missed = l.unseen[id]
 	}
+	delete(l.unseen, id)
+	l.mu.Unlock()
+	var a engine.Away
+	err := l.using(func() (err error) { a, err = l.eng.Seen(l.ctx, id); return err })
 	switch {
 	case err == nil:
 		l.now(dirt{pod: true})
+		if missed != nil && !a.None() {
+			missed(whales.Missed{After: a.After, Threads: whales.Came(a.Threads), Runs: whales.Came(a.Runs), Failed: whales.Came(a.Failed), Waiting: a.Waiting})
+		}
 	case errors.Is(err, engine.ErrClosed) && !late:
 		l.mu.Lock()
-		l.unseen[id] = true
+		l.unseen[id] = missed
 		l.mu.Unlock()
 		if l.work.started() { // 就在这一会儿起来了
 			l.seenEarly()

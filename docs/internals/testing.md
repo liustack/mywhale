@@ -140,6 +140,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 ### 审批、权限、叫停
 
 - 没批准的动作没有执行。
+- 说了以后再说的卡片什么都没有定：等多久都不执行，dsh 那边没收到话，到点回来还是没定的。
 - 右栏写着哪一档，dsh 的每个会话就按哪一档跑，支线的也是，别的鲸鱼忙着也一样。换不成的，话不按旧档发出去。
 - 换档时对话还是原来那段，在等你的卡片还在，没有替你批准或拒绝。
 - 名单上会删掉或盖掉东西的命令，每种写法都认得出来，批准是红字。认不出的不说它安全。
@@ -162,7 +163,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 本来会做的事没记下来，不当成没有，试运行断掉。`TestATrialEndsWhenItCannotSayWhatItWouldDo`。
 - 试运行不算一次运行，不动「上一次」和「下一次」，不出现在支线里，花费单独记。`TestATrialIsNoRunAndNoTask`、`TestATrialIsNoRun`。
 - 有一步没挡住的试运行，界面上不说什么都没改。`TestATrialIsToldAsItWent`。
-- 从表单里先试一次的新自动化，存下来是停着的，你启用之前不会到点就跑。`TestTryingBeforeTurningItOn`、`TestADraftIsOff`。
+- 从表单里先试一次的新自动化，存下来是停着的，你启用之前不会到点就跑。`TestTryingBeforeTurningItOn`、`TestADraftIsOff`。照鲸鱼的建议先试一次也一样，`TestTryingASuggestedRoutineFirst`。
 
 ### 支线、自动化、提醒、花费
 
@@ -176,6 +177,8 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 同一个文件夹的第二条支线默认排队，是不是 git 仓库都一样。鲸鱼没说要同时改，不开副本。
 - 自动化没做成、到上限停了，不会被「跑完了」那个开关静音。
 - 要你拿主意、没做成、到上限、提醒的通知上，没有关掉它们的按钮。
+- 鲸鱼建议设成自动化的，你没收下就什么都没设：过多久都不会到点，不进「待处理」，也不通知。不用了的不再提。
+- 「你不在时」的数是应用数的，和对话里的那几条对得上。只说一次，看着的时候出的事不说。等你定的还停着，不因为说过就算定了。
 - 同一条自动化的同一时刻只跑一次。
 - 连着 3 次没做成的自动化停用，卡片在，没有第 4 次。中间做成过、或者只是断网这类会自己好的，不停用。启用以后正好补一次。
 - 应用关着时放进文件夹的文件，打开后处理，只处理一次。运行记录没写成，这批文件下次还看得到。建自动化之前就有的不处理。

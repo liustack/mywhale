@@ -172,8 +172,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
-	w.replies = approvals.NewReplies(sv.Desk, func(fn func()) { w.c.Post(fn) })
 	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
+	w.replies = approvals.NewReplies(deciding{w.drafts, w}, func(fn func()) { w.c.Post(fn) })
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
 		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
 	}
@@ -202,7 +202,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore,
+		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Due: w.due, Settle: w.settle,
 		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
@@ -402,6 +402,19 @@ func (d deciding) Deny(id int64) error {
 		d.w.home()
 	}
 	return err
+}
+
+// Later 推迟一张。对话里它收成一行，写着什么时候回来。「待处理」里它整张不见了，所以说一声，还能反悔。
+func (d deciding) Later(id int64) (time.Time, error) {
+	until, err := d.Desk.Later(id)
+	if err != nil {
+		return until, err
+	}
+	if d.w.at.Peek() == inbox {
+		d.w.c.AddToast(ui.Toast{Title: approvals.Back(until, d.w.sv.Now()), Action: locales.CommonUndo(), OnAction: func() { kit.Tell(locales.CommonFailed(), d.TakeUp(id)) }})
+	}
+	d.w.home()
+	return until, nil
 }
 
 // talking 是眼前的那条对话，跟着它换。thread 只是这会儿的那一条。
@@ -633,14 +646,15 @@ func (w *Window) follow() {
 	made := func() { w.made.Set(w.sv.Artifacts.Files(w.whale.Peek())) }
 	ui.OnCleanup(w.sv.Artifacts.Watch(func() { c.Post(func() { made(); w.Peek.Again() }) }))
 	ui.OnCleanup(w.sv.Faults(func(err error) { c.Post(func() { kit.Tell(locales.CommonErrorTitle(), err) }) }))
-	ui.Watch(w.at.Get, func(id, _ int64) {
+	ui.Watch(w.at.Get, func(id, was int64) {
+		w.depart(was)
 		if id > 0 {
 			w.whale.Set(id)
 			made()
 		}
 		w.find.open.Set(false)
 		w.leavePage()
-		w.look()
+		w.arrive()
 	})
 	ui.Watch(w.pushed, func(on, _ bool) {
 		if on { // 它盖在对话上，对话里的查找也跟着收起来
@@ -650,8 +664,11 @@ func (w *Window) follow() {
 		}
 	})
 	ui.Watch(c.WindowActive().Get, func(on, _ bool) {
+		if !on {
+			w.see(w.at.Peek(), nil) // 到这一刻都在这里看着
+		}
 		if on {
-			w.look()
+			w.arrive()
 			w.Peek.Again()
 			if p := w.away; p != health.None && w.sick.Peek() == p { // 办完回来了，替你试一次
 				w.fix(p)
@@ -659,6 +676,7 @@ func (w *Window) follow() {
 			w.away = health.None
 		}
 	})
+	w.arrive()
 }
 
 // fix 做一个问题的下一步。
@@ -677,8 +695,38 @@ func (w *Window) fix(p health.Problem) {
 
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。
 func (w *Window) look() {
-	if id := w.at.Peek(); id > 0 && !w.gone.Peek()[id] && w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
-		w.sv.Whales.Seen(id)
+	if id := w.at.Peek(); w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
+		w.see(id, nil)
+	}
+}
+
+// see 说到这一刻为止，你在这头鲸鱼的对话里。
+func (w *Window) see(id int64, missed func(whales.Missed)) {
+	if w.Roster.Peek(id).ID != 0 && !w.gone.Peek()[id] {
+		w.sv.Whales.Seen(id, missed)
+	}
+}
+
+// arrive 说你来到眼前这条对话，不在时出了事就在你离开的那一处写一行。窗口在后面时不算来了。
+func (w *Window) arrive() {
+	if id := w.at.Peek(); w.c.WindowActive().Peek() {
+		w.see(id, func(m whales.Missed) {
+			w.c.Post(func() {
+				if w.at.Peek() == id {
+					w.threadOf(id).Miss(m)
+				}
+			})
+		})
+	}
+}
+
+// depart 说你离开了一条对话。
+func (w *Window) depart(id int64) {
+	if t := w.threads[id]; t != nil {
+		t.Leave()
+	}
+	if w.c.WindowActive().Peek() {
+		w.see(id, nil)
 	}
 }
 
@@ -1085,14 +1133,33 @@ func (w *Window) capsule(most func() float32) {
 	})
 }
 
-// toWaiting 去胶囊那句话说的那件事。任务里的事在任务那一页的经过里定，推进来那一页。
+// toWaiting 去胶囊那句话说的那件事。
 func (w *Window) toWaiting() {
 	if it, ok := w.oldest(w.whale.Peek()); ok {
-		w.show(it.Whale, it.Entry)
-		if it.In != 0 {
-			w.openWork(it.In)
-		}
+		w.settleAt(it)
 	}
+}
+
+// settleAt 去定一件事的地方。支线里的事在支线那一页的经过里定，推进来那一页。
+func (w *Window) settleAt(it pending.Item) {
+	w.show(it.Whale, it.Entry)
+	if it.In != 0 {
+		w.openWork(it.In)
+	}
+}
+
+// due 报告一件要你定的事是不是还在等，settle 去定它。
+func (w *Window) due(ask int64) bool { return itemOf(w.items.Get(), ask) >= 0 }
+
+func (w *Window) settle(ask int64) {
+	if all := w.items.Peek(); itemOf(all, ask) >= 0 {
+		w.settleAt(all[itemOf(all, ask)])
+	}
+}
+
+// itemOf 是一件要你定的事在 all 里的第几个，没有就是 -1。
+func itemOf(all []pending.Item, ask int64) int {
+	return slices.IndexFunc(all, func(it pending.Item) bool { return it.ID == ask })
 }
 
 // doing 是胶囊里名字后面那句，和左栏写的是同一句。闲着又没事找你的，就只有名字。
@@ -1100,7 +1167,7 @@ func (w *Window) doing(k whales.Whale) string {
 	if k.Archived {
 		return locales.SidebarArchived()
 	}
-	if k.State == whales.Idle && w.need(k.ID) == "" && w.doubt(k) == "" {
+	if k.State == whales.Idle && k.PutOff == 0 && w.need(k.ID) == "" && w.doubt(k) == "" {
 		return ""
 	}
 	return w.Roster.Under(k)

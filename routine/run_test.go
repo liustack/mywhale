@@ -593,6 +593,7 @@ func TestListAndDeleteWhale(t *testing.T) {
 		t.Fatalf("event routine %+v", list[1])
 	}
 
+	offered := e.offer(cronSpec("0 9 * * 5"))
 	tx, err := e.db.BeginTx(e.ctx, nil)
 	if err != nil {
 		t.Fatalf("BeginTx: %v", err)
@@ -605,6 +606,9 @@ func TestListAndDeleteWhale(t *testing.T) {
 	}
 	if list, _ := e.s.List(e.ctx, 1, e.now); len(list) != 0 || len(e.runs(a.ID)) != 0 {
 		t.Fatalf("left %+v %+v", list, e.runs(a.ID))
+	}
+	if _, err := e.s.GetOffer(e.ctx, offered.ID); !errors.Is(err, routine.ErrOfferNotFound) {
+		t.Errorf("its offer: %v", err)
 	}
 	if len(e.runs(other.ID)) != 1 {
 		t.Fatal("deleted another whale's runs")

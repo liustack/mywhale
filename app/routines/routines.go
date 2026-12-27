@@ -119,6 +119,9 @@ type Book interface {
 	Routines(whale int64) []Routine
 	Watch(fn func()) (stop func())
 	Create(whale int64, s Spec) (Routine, error)
+	// Take 照你改好的样子收下鲸鱼的一条建议，paused 是先停着，等你启用。Decline 是不用了，它不会再提。
+	Take(offer int64, s Spec, paused bool) (Routine, error)
+	Decline(offer int64) error
 	// Update 整个换掉，新的时间从这会儿算起。
 	Update(id int64, s Spec) error
 	// SetPaused 停着的时候错过的，恢复以后不补。连着没做成被停用的除外，补一次。

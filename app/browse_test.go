@@ -19,7 +19,7 @@ func TestTheCardToSignIn(t *testing.T) {
 	d.world.Browse(fake.Tokyo, "booking.example")
 	d.world.Yours(fake.Tokyo, "booking.example 要你登录", approvals.Yours{SignIn: true})
 	d.Advance(time.Second)
-	for _, want := range []string{"booking.example 要你登录", "去登录", "好了", "先不做"} {
+	for _, want := range []string{"booking.example 要你登录", "去登录", "好了", "先不做", "以后再说"} {
 		if !d.HasText(want) {
 			t.Fatalf("没有「%s」：%q", want, d.Texts())
 		}

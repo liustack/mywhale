@@ -210,7 +210,8 @@ type Whale struct {
 	Last     *Message
 	LastAt   time.Time
 	Unread   int
-	Waiting  int // things that wait for the user
+	Waiting  int // things that wait for the user, without those they put off
+	PutOff   int // things the user put off, which hold up the work all the same
 	// StoppedRoutines are those that stopped when it was wrapped up. Ask whether
 	// they go on once it is no longer Hidden, see Engine.SettleRoutines.
 	StoppedRoutines int
@@ -226,7 +227,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	if err != nil {
 		return nil, err
 	}
-	waiting, err := e.approvals.PendingCounts(ctx)
+	waiting, later, err := e.approvals.PendingCounts(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +246,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 		out[i].Computer = operates(w.ID)
 		sum := sums[w.ID]
 		out[i].LastText, out[i].LastAt, out[i].Unread, out[i].Waiting = sum.Text, sum.At, sum.Unread, waiting[w.ID]
+		out[i].PutOff = later[w.ID]
 		if out[i].Last, err = e.unsaid(ctx, sum.MessageID, sum.Kind); err != nil {
 			return nil, err
 		}
@@ -259,7 +261,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 // nil when it is.
 func (e *Engine) unsaid(ctx context.Context, id int64, kind Kind) (*Message, error) {
 	switch kind {
-	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindTrial, whale.KindHandoff, whale.KindApproval:
+	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindOffer, whale.KindTrial, whale.KindHandoff, whale.KindApproval:
 	default:
 		return nil, nil
 	}
@@ -591,30 +593,6 @@ func (c *conversation) dismiss() {
 	c.noToolsTimer()
 	c.abandon()
 	e.keeper.leave(c.who())
-}
-
-// MarkRead says that the user has seen a conversation up to a message.
-func (e *Engine) MarkRead(ctx context.Context, whaleID, messageID int64) error {
-	c, err := e.conversation(whaleID)
-	if err != nil {
-		return err
-	}
-	return c.call(ctx, func() error {
-		if err := e.whales.MarkRead(e.ctx, whaleID, messageID); err != nil {
-			return err
-		}
-		// Something may have come after what was seen.
-		after, err := e.whales.After(e.ctx, whaleID, 0, messageID, 50)
-		if err != nil {
-			return err
-		}
-		c.unseen = slices.ContainsFunc(after, func(m whale.Message) bool {
-			return m.Kind != whale.KindSystem && m.Kind != whale.KindTool && m.Kind != whale.KindUser
-		})
-		c.publish()
-		e.events.emit(Event{Kind: WhalesChanged})
-		return nil
-	})
 }
 
 // SaveDraft keeps what the user typed and has not sent. Empty forgets it.

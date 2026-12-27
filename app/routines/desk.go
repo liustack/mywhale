@@ -29,6 +29,7 @@ type Desk struct {
 	whale        int64
 	now          Routine // 正在编辑或者要删的，零值是新建
 	raise        bool    // 打开编辑时先把上限往上调一档
+	offer        int64   // 新建的这一件是照哪条建议来的，0 是你自己要建的
 }
 
 // NewDesk 做一个。
@@ -53,7 +54,7 @@ func (d *Desk) EditOf(whale, id int64) {
 }
 
 func (d *Desk) start(r Routine, raise bool) {
-	d.whale, d.now, d.raise = r.Whale, r, raise
+	d.whale, d.now, d.raise, d.offer = r.Whale, r, raise, 0
 	d.open.Set(true)
 }
 
@@ -156,13 +157,18 @@ func (d *Desk) form(panel ui.Element) {
 		d.open.Set(false)
 		return made, true
 	}
+	create, draft := d.Book.Create, d.Book.Draft
+	if offer := d.offer; offer != 0 {
+		create = func(_ int64, s Spec) (Routine, error) { return d.Book.Take(offer, s, false) }
+		draft = func(_ int64, s Spec) (Routine, error) { return d.Book.Take(offer, s, true) }
+	}
 	save := func() {
-		if made, ok := keep(d.Book.Create); ok && fresh {
+		if made, ok := keep(create); ok && fresh {
 			d.Made(made)
 		}
 	}
 	try := func() { // 新的先停着，看过它会做什么再启用
-		if made, ok := keep(d.Book.Draft); ok {
+		if made, ok := keep(draft); ok {
 			d.Made(made)
 			d.try(made.ID)
 		}

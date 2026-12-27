@@ -342,6 +342,20 @@ func Rule(from float32) {
 	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(Start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
 
+// Outcome 是办完一件事剩下的一行。icon 空着就是一个勾。
+func Outcome(icon string, fresh bool, word, what string, more func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.HeightLarge))).Children(func() {
+		if icon == "" {
+			Tick(theme.IconRow, theme.Secondary, fresh)
+		} else {
+			Icon(icon, theme.IconRow, theme.Secondary)
+		}
+		ui.Text(word).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Shrink(0), s.MaxWidth(s.Percent(theme.WordShare)))
+		ui.Text(what).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
+		more()
+	})
+}
+
 // Foot 是卡片的按钮行，靠右，离右边和底边都是 MD，角上看着才匀。
 func Foot(fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD, theme.MD, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)

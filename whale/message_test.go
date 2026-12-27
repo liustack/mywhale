@@ -497,3 +497,41 @@ func TestARewrittenMessagePointsAtTheNewOne(t *testing.T) {
 		wantErr(t, err, whale.ErrBadReplaced)
 	}
 }
+
+func TestUnseen(t *testing.T) {
+	s, _ := openStore(t)
+	a, b := newWhale(t, s, "a"), newWhale(t, s, "b")
+	want := func(when string, after, newest int64, ids ...int64) {
+		t.Helper()
+		u, err := s.Unseen(ctx, a.ID, whale.KindTask, whale.KindApproval)
+		must(t, err)
+		got := make([]int64, len(u.Messages))
+		for i, m := range u.Messages {
+			got[i] = m.ID
+		}
+		if u.After != after || u.Newest != newest || !slices.Equal(got, ids) {
+			t.Errorf("%s: after %d up to %d %v, want after %d up to %d %v", when, u.After, u.Newest, got, after, newest, ids)
+		}
+	}
+	want("nothing said", 0, 0)
+	first := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTask, Ref: 1})
+	want("never read", 0, first.ID, first.ID)
+	say(t, s, a.ID, "from the small panel, without a look at the chat")
+	want("they said something, and have not seen it", 0, first.ID+1, first.ID)
+	must(t, s.MarkRead(ctx, a.ID, first.ID+1))
+	said := say(t, s, a.ID, "go on")
+	card := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTask, Ref: 2})
+	add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindWhale, State: whale.StateDone, Body: "well"})
+	add(t, s, whale.NewMessage{WhaleID: b.ID, Kind: whale.KindTask, Ref: 3})
+	inLog := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindApproval, Body: "may I?", CardID: card.ID})
+	want("what they said last is not news to them", said.ID, inLog.ID, card.ID, inLog.ID)
+	must(t, s.MarkRead(ctx, a.ID, card.ID))
+	want("read since", card.ID, inLog.ID, inLog.ID)
+	live := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindWhale, State: whale.StateStreaming})
+	last := add(t, s, whale.NewMessage{WhaleID: a.ID, Kind: whale.KindTask, Ref: 4})
+	want("a reply is being written", card.ID, inLog.ID, inLog.ID, last.ID)
+	must(t, s.FinishReply(ctx, live.ID, "well", whale.StateDone))
+	want("it is written", card.ID, last.ID, inLog.ID, last.ID)
+	_, err := s.Unseen(ctx, 99, whale.KindTask)
+	wantErr(t, err, whale.ErrWhaleNotFound)
+}

@@ -37,7 +37,8 @@ type Whale struct {
 	Last    string // 最新一句
 	LastAt  time.Time
 	Unread  int
-	Waiting int // 待处理的有几件
+	Waiting int // 待处理的有几件，推迟了的不算
+	PutOff  int // 你说了以后再说的有几件。它为这几件停着，但这会儿不用你
 	Pinned  bool
 	// Archived 是收起来了：对话、记忆、文件都在，例行任务停着，对它说一句话就回来。
 	// Stopped 是那时停下的例行任务里，还有几个没问过你要不要接着。
@@ -46,6 +47,21 @@ type Whale struct {
 	// Dir 是它的文件夹，话里相对的路径从那里算起。
 	Dir        string
 	Permission Permission // 能改哪里的文件
+}
+
+// Missed 是你不在一头鲸鱼的对话里时出了哪些事，应用自己数的。After 是你离开时的最后一条，那些都在它底下。
+type Missed struct {
+	After   int64
+	Threads Came    // 有了结果的支线，核对过的和它说做完了的都算
+	Runs    Came    // 跑完的自动化，到点的提醒也算
+	Failed  Came    // 这两样里没做成的
+	Waiting []int64 // 来要你定、那时还没定的，和待处理里的是同一个号
+}
+
+// Came 是一种事出了几件，First 是头一件在哪一条。
+type Came struct {
+	Count int
+	First int64
 }
 
 // Here 是左栏里的那些，Away 是归档了的。
@@ -71,8 +87,9 @@ type Pod interface {
 	SetPermission(id int64, p Permission) error
 	// Reorder 换列表里的顺序，ids 是列表里全部的鲸鱼。
 	Reorder(ids []int64) error
-	// Seen 说用户看过这头鲸鱼的对话了，未读清零，做完了的不再打勾。
-	Seen(id int64)
+	// Seen 说用户在这头鲸鱼的对话里，或者刚刚还在，到这一刻为止的都看过了：未读清零，做完了的不再打勾。
+	// missed 不是 nil 就把他不在时出了哪些事交给它，没有就不叫，可能来自任何协程，引擎没起来就等它起来。
+	Seen(id int64, missed func(Missed))
 	// Facing 说用户正看着哪头鲸鱼的对话，窗口要在最前面。0 是没在看。它的事就不弹通知。
 	Facing(id int64)
 	// Archive 收起一头，手上还有事的不收。done 是它的目标做成了，记下做成了，不然是放下。

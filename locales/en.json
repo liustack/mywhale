@@ -1157,6 +1157,15 @@
       }
     }
   },
+  "whalePutOff": "{count, plural, one {# thing put off} other {# things put off}}",
+  "@whalePutOff": {
+    "description": "Under the name of a whale: all it waits for was put off by the user with Later.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "whaleUnread": "{count, plural, one {# unread} other {# unread}}",
   "@whaleUnread": {
     "description": "VoiceOver reads this of a whale.",
@@ -3248,6 +3257,28 @@
       }
     }
   },
+  "stepRoutineOffer": "Suggest an automation",
+  "@stepRoutineOffer": {
+    "description": "A routine the user can take or leave."
+  },
+  "stepRoutineOfferNow": "Suggesting an automation {what}",
+  "@stepRoutineOfferNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutineOfferDid": "{count, plural, one {Suggested # automation} other {Suggested # automations}}",
+  "@stepRoutineOfferDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepRoutines": "Check its automations",
   "@stepRoutines": {
     "description": "Its routines."
@@ -4134,6 +4165,50 @@
   "@approvalApprove": {
     "description": "Button."
   },
+  "approvalLater": "Later",
+  "@approvalLater": {
+    "description": "Quiet button at the left of every card that waits for the user: puts the card off until some morning. Nothing is decided by it."
+  },
+  "approvalBack": "{when, select, today {Back today at {time}} tomorrow {Back tomorrow at {time}} other {Back {day} at {time}}}",
+  "@approvalBack": {
+    "description": "What is left of a card in the chat once it is put off, in front of what the card asks. Also the message that shows for a moment. when picks the case; day is a weekday or a date, time a time of day.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalTakeUp": "Bring Back",
+  "@approvalTakeUp": {
+    "description": "Quiet button on the line that is left of a card that was put off: the card is there again."
+  },
+  "approvalPutOffLabel": "{what}, {back}",
+  "@approvalPutOffLabel": {
+    "description": "VoiceOver name of the line that is left of a card that was put off. what is what the card asks, back is “Back tomorrow at 9:00 AM”.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "back": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalSuggests": "It suggests approving: {why}",
+  "@approvalSuggests": {
+    "description": "Line on an approval card, with the reason the whale gave itself.",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
   "approvalApproved": "Approved",
   "@approvalApproved": {
     "description": "On a card that is settled."
@@ -4674,6 +4749,15 @@
   "questionAnswer": "Answer",
   "@questionAnswer": {
     "description": "Button."
+  },
+  "questionSuggests": "It suggests: {what}",
+  "@questionSuggests": {
+    "description": "Line under a question: the choices the whale said it would take itself.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
   },
   "questionGone": "No longer needed",
   "@questionGone": {
@@ -6006,6 +6090,80 @@
   "routineReminder": "Reminder",
   "@routineReminder": {
     "description": "What a routine is called that only tells the user something: heading over its words, and label of the field."
+  },
+  "offerTitle": "Make this an automation? {title}",
+  "@offerTitle": {
+    "description": "Title of a small card in the chat: the whale suggests that something the user keeps doing or asking for becomes an automation. Nothing is set up until the user takes it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "offerDecline": "No Thanks",
+  "@offerDecline": {
+    "description": "Button on that card: it is not suggested again."
+  },
+  "offerTake": "Set Up…",
+  "@offerTake": {
+    "description": "Button on that card: opens the form for a new automation, filled in."
+  },
+  "offerTaken": "Set up",
+  "@offerTaken": {
+    "description": "What is left of that card once the user took it, in front of its title."
+  },
+  "offerDeclined": "Turned down",
+  "@offerDeclined": {
+    "description": "What is left of that card once the user said no, in front of its title."
+  },
+  "offerLine": "Suggests an automation: {title}",
+  "@offerLine": {
+    "description": "Newest line of a whale in the sidebar.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "awayTitle": "While you were away",
+  "@awayTitle": {
+    "description": "Starts the one line in the chat that says what happened while the user was elsewhere. The counts that follow are phrases of their own, each can be clicked."
+  },
+  "awayThreads": "{count, plural, one {# thread reported back} other {# threads reported back}}",
+  "@awayThreads": {
+    "description": "In the line that says what happened while the user was away. Some of them may only say that they are done, so do not call them done.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "awayRuns": "{count, plural, one {An automation ran} other {Automations ran # times}}",
+  "@awayRuns": {
+    "description": "In the line that says what happened while the user was away.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "awayFailed": "{count, plural, one {# didn’t get done} other {# didn’t get done}}",
+  "@awayFailed": {
+    "description": "In the line that says what happened while the user was away: threads and automations that did not succeed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "awayWaiting": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "@awayWaiting": {
+    "description": "In the line that says what happened while the user was away: requests and questions still open.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "routineMost": "Limit per run",
   "@routineMost": {

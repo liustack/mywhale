@@ -334,3 +334,136 @@ func TestNothingCanBeApprovedWhileItIsBeingStopped(t *testing.T) {
 		}
 	})
 }
+
+// Later puts a card off and decides nothing: the work stands still, dsh is told
+// nothing, and in the morning the card is back and told of once more.
+func TestLaterDecidesNothing(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		ran := 0
+		w.Dsh.Play(id, asker(&ran))
+		w.Say(id, "清理一下")
+		w.Sleep(10 * time.Second)
+		w.Notifications()
+		a := w.Waits()
+
+		until, err := w.Later(ctx, a.ID)
+		w.Must(err)
+		if in := until.Sub(w.Clock()); until.Hour() != 9 || until.Minute() != 0 || in < 4*time.Hour || in > 28*time.Hour {
+			t.Errorf("it comes back %s, in %s: want nine in the morning, four hours off or more", until, in)
+		}
+		if a := w.Waits(); a.Status != approval.Pending || !a.Later.Equal(until) || a.MessageID == 0 {
+			t.Errorf("put off: %+v", a)
+		}
+		if k := w.Whale(id); k.Waiting != 0 || k.PutOff != 1 || k.Status.State != engine.Waiting {
+			t.Errorf("the whale: %d waiting, %d put off, %s", k.Waiting, k.PutOff, k.Status.State)
+		}
+		w.Sleep(until.Sub(w.Clock()) - time.Minute)
+		if a := w.Waits(); a.Later.IsZero() || ran != 0 || len(w.Notifications()) != 0 {
+			t.Errorf("before its time: %+v, ran %d", a, ran)
+		}
+		w.Sleep(time.Minute)
+		wantTold(t, w, "needs_you: 小蓝: 清掉旧的产物")
+		if a := w.Waits(); !a.Later.IsZero() || a.Status != approval.Pending || ran != 0 {
+			t.Errorf("back: %+v, ran %d", a, ran)
+		}
+		if k := w.Whale(id); k.Waiting != 1 || k.PutOff != 0 {
+			t.Errorf("the whale: %d waiting, %d put off", k.Waiting, k.PutOff)
+		}
+		w.Sleep(72 * time.Hour)
+		if a := w.Waits(); a.Status != approval.Pending || ran != 0 {
+			t.Errorf("long after: %s, ran %d", a.Status, ran)
+		}
+		w.Must(w.Approve(ctx, a.ID))
+		if ran != 1 {
+			t.Errorf("ran %d times after approval, want 1", ran)
+		}
+		if _, err := w.Later(ctx, a.ID); !errors.Is(err, approval.ErrDecided) {
+			t.Errorf("putting off what is decided: %v", err)
+		}
+	})
+}
+
+// A card that is put off can be taken up, and decided as it is.
+func TestWhatIsPutOffCanBeDecided(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		ran := 0
+		w.Dsh.Play(id, asker(&ran))
+		w.Say(id, "清理一下")
+		a := w.Waits()
+		// The notification that is on its way is not sent any more.
+		_, err := w.Later(ctx, a.ID)
+		w.Must(err)
+		wantTold(t, w)
+		w.Must(w.TakeUp(ctx, a.ID))
+		if a := w.Waits(); !a.Later.IsZero() {
+			t.Errorf("taken up: %+v", a)
+		}
+		_, err = w.Later(ctx, a.ID)
+		w.Must(err)
+		w.Must(w.Deny(ctx, a.ID))
+		if ran != 0 {
+			t.Error("it ran although the user said no")
+		}
+		wantTold(t, w)
+	})
+}
+
+// The application's own requests outlast it, and so does putting them off. A
+// time that passed while it was closed counts when it opens.
+func TestPutOffOutlastsTheApplication(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "管账"})
+		})
+		w.Say(id, "账太乱了")
+		until, err := w.Later(ctx, w.Waits().ID)
+		w.Must(err)
+		w.Restart()
+		if a := w.Waits(); !a.Later.Equal(until) {
+			t.Errorf("after a restart: %+v", a)
+		}
+		w.Pretend(until.Sub(w.Clock()) + time.Hour)
+		w.Restart()
+		if a := w.Waits(); !a.Later.IsZero() || a.Status != approval.Pending {
+			t.Errorf("opened after its time: %+v", a)
+		}
+	})
+}
+
+// A whale says which answer it would take behind the label, as dsh tells it to.
+// The user is shown both apart, and dsh gets the label it gave.
+func TestAQuestionSaysWhatTheWhaleSuggests(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var got []engine.Answer
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Question(engine.Question{ID: "q", Text: "哪天去", Choices: []engine.Choice{{Label: "周六 (Recommended)", Detail: "人少"}, {Label: "周日"}}})
+			got = append(got, t.Question(engine.Question{ID: "r", Text: "怎么去", Choices: []engine.Choice{{Label: "坐船（推荐）"}, {Label: "坐船"}, {Label: "走路"}}})...)
+		})
+		w.Say(id, "定一下")
+		a := w.Waits()
+		if want := []engine.Choice{{Label: "周六", Detail: "人少", Suggested: true}, {Label: "周日"}}; !reflect.DeepEqual(a.Choices, want) {
+			t.Errorf("choices %+v, want %+v", a.Choices, want)
+		}
+		w.Must(w.Answer(ctx, a.ID, "周六"))
+		b := w.Waits()
+		// Without its mark this one could not be told from the next.
+		if want := []engine.Choice{{Label: "坐船（推荐）", Suggested: true}, {Label: "坐船"}, {Label: "走路"}}; !reflect.DeepEqual(b.Choices, want) {
+			t.Errorf("choices %+v, want %+v", b.Choices, want)
+		}
+		w.Must(w.Answer(ctx, b.ID, "坐船"))
+		if len(got) != 2 || !slices.Equal(got[0].Choices, []string{"周六 (Recommended)"}) || got[0].Text != "" || !slices.Equal(got[1].Choices, []string{"坐船"}) {
+			t.Errorf("dsh got %+v", got)
+		}
+		ms, err := w.Messages(ctx, id, 0, 9)
+		w.Must(err)
+		for _, m := range ms {
+			if m.Ask != nil && m.Ask.ID == a.ID && !slices.Equal(m.Ask.Answers, []string{"周六"}) {
+				t.Errorf("the card says %+v", m.Ask.Answers)
+			}
+		}
+	})
+}

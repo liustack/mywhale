@@ -651,9 +651,8 @@ func TestTheListOfWhales(t *testing.T) {
 		}
 		state(t, w, id, engine.Waiting)
 		state(t, w, other, engine.Done)
-		ms, err := w.Messages(ctx, other, 0, 1)
+		_, err = w.Seen(ctx, other)
 		w.Must(err)
-		w.Must(w.MarkRead(ctx, other, ms[0].ID))
 		state(t, w, other, engine.Idle)
 		w.Restart()
 		state(t, w, other, engine.Idle)

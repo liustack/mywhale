@@ -28,10 +28,12 @@ type Change struct {
 
 // Request 是一张审批。
 type Request struct {
-	ID       int64
-	Whale    int64
-	Title    string // 要做什么
-	Why      string // 为什么要做
+	ID    int64
+	Whale int64
+	Title string // 要做什么
+	Why   string // 为什么要做，或者应用要你知道的
+	// Suggests 是鲸鱼自己说的理由，为什么该批准。它没说就空着，应用不替它编。
+	Suggests string
 	Dir      string // 在哪个目录
 	Commands []string
 	Changes  []Change
@@ -55,6 +57,8 @@ type Request struct {
 	Reached *Reached
 	// Stuck 是鲸鱼说它卡住了，或者守着的没守住，别的审批是 nil。没有按钮，你回一句它就收掉。
 	Stuck *Stuck
+	// Later 是你说了以后再说，到什么时候再提醒你。没推迟就是零值。推迟不等于定了，它还等着。
+	Later time.Time
 	// Yours 是浏览器里要你自己做的一步，别的审批是 nil。批准是做好了，拒绝是先不做。
 	Yours *Yours
 	// Site 是要在哪个网站上动手，别的审批是空的。Picture 是那个网页现在的样子，拿不到就是 nil。
@@ -72,6 +76,12 @@ type Stopped struct {
 	Why     string    // 最后一次怎么没做成
 }
 
+// Open 报告这张卡片这会儿要不要你定：还没定，也没推迟。
+func (r Request) Open() bool { return r.Verdict == Pending && r.Later.IsZero() }
+
+// PutOff 报告它还没定，你说了以后再说。
+func (r Request) PutOff() bool { return r.Verdict == Pending && !r.Later.IsZero() }
+
 // Final 报告批准了就收不回来：会删会盖的，和说做成了的（批准就归档）。快捷键批不动这些。
 func (r Request) Final() bool { return r.Loses || r.Reached != nil }
 
@@ -88,7 +98,10 @@ func (r Request) Label() string {
 }
 
 // Option 是提问里的一个选项。
-type Option struct{ Title, Detail string }
+type Option struct {
+	Title, Detail string
+	Suggested     bool // 鲸鱼说它建议这个
+}
 
 // Question 是鲸鱼问你的一个选择题。
 type Question struct {
@@ -103,11 +116,16 @@ type Question struct {
 	Reply  string
 	// Lapsed 是没答就作废了，不用答了。
 	Lapsed bool
+	Later  time.Time // 同 Request.Later
 	At     time.Time
 }
 
 // Answered 报告答过没有。
 func (q Question) Answered() bool { return len(q.Picked) > 0 || q.Reply != "" }
+
+// Open 和 PutOff 同 Request 的。
+func (q Question) Open() bool   { return !q.Answered() && !q.Lapsed && q.Later.IsZero() }
+func (q Question) PutOff() bool { return !q.Answered() && !q.Lapsed && !q.Later.IsZero() }
 
 // Desk 收你的决定。
 type Desk interface {
@@ -121,4 +139,7 @@ type Desk interface {
 	Proposed(id int64) (whale int64)
 	// Answer 回答一个提问：选了第几个，自己写了什么。只能选一个的给了几个就不收。
 	Answer(id int64, picked []int, reply string) error
+	// Later 把一张还没定的先放着，返回什么时候再提醒你。什么都没有定，等着它的还等着。TakeUp 让它现在就回来。
+	Later(id int64) (until time.Time, err error)
+	TakeUp(id int64) error
 }

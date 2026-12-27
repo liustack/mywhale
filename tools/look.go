@@ -40,7 +40,7 @@ var manners = map[string]manner{
 	"task_progress": ofTask, "task_finish": ofTask, "page_check": ofTask,
 
 	"task_start": chatOnly, "task_continue": chatOnly, "whale_take_on": chatOnly, "skill_draft": chatOnly,
-	"routine_create": chatOnly, "routine_update": chatOnly, "routine_delete": chatOnly, "routine_run_now": chatOnly,
+	"routine_create": chatOnly, "routine_propose": chatOnly, "routine_update": chatOnly, "routine_delete": chatOnly, "routine_run_now": chatOnly,
 	"goal_reached": chatOnly, "goal_stuck": chatOnly, "goal_missed": chatOnly,
 }
 

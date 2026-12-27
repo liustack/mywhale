@@ -104,6 +104,7 @@ func TestALookIsToldWhatWasNotDone(t *testing.T) {
 		// What no long task can do is no part of what would have happened.
 		{tools.Standing, "task_start", args{"title": "x", "brief": "x"}, false, false, "long task"},
 		{tools.OnDemand, "routine_create", args{"title": "x", "prompt": "x", "cron": "0 9 * * *"}, false, false, "long task"},
+		{tools.OnDemand, "routine_propose", args{"title": "x", "prompt": "x", "cron": "0 9 * * *"}, false, false, "long task"},
 	} {
 		e.fake.calls = nil
 		answer, _ := invoke(t, s[c.set], c.tool, c.in)
