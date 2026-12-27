@@ -68,6 +68,7 @@ func TestZoomingAPicture(t *testing.T) {
 	r.show(written(t, "照片.jpg", "文稿.docx"), 0, nil)
 	sit := r.v.now.Peek()
 	l := sit.pages[0]
+	r.until("the photo's still", func() bool { return l.still.Peek() != nil })
 	k := func() float32 { r.Advance(time.Second); return l.z.k.Peek() }
 	if !ui.Untrack(r.v.Zoomable) {
 		t.Fatal("a photo does not zoom")
@@ -95,11 +96,10 @@ func TestZoomingAPicture(t *testing.T) {
 	if got := k(); !near(got, own) {
 		t.Errorf("Z zoomed %v, want its own size %v", got, own)
 	}
-	r.mu.Lock()
-	asked := append([]int(nil), r.asked...)
-	r.mu.Unlock()
-	if last := asked[len(asked)-1]; last != 3200 {
-		t.Errorf("zoomed in to its own size, the still was asked for %v pixels, want all 3200", asked)
+	// The page asks beside the window, so it may be a while after the key.
+	r.until("a sharper still", func() bool { return len(r.pageAsks()) > 1 })
+	if asked := r.pageAsks(); len(asked) != 2 || asked[1] != 3200 {
+		t.Errorf("zoomed in to its own size, the still was asked for %v pixels, want all 3200 once, after the fit", asked)
 	}
 	r.Key(0, ui.KeyZ)
 	if got := k(); got != 1 {
