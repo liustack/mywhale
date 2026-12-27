@@ -15,8 +15,10 @@ import (
 
 // Saved 是关掉窗口时的样子，再打开还是它。
 type Saved struct {
-	Whale         int64
-	HideSidebar   bool                `json:",omitempty"`
+	Whale       int64
+	HideSidebar bool `json:",omitempty"`
+	// AwaitSecond 是还只有一个目标、左栏在等第二个：有了它就自己打开一次。
+	AwaitSecond   bool                `json:",omitempty"`
 	HideInspector bool                `json:",omitempty"`
 	Sidebar       float32             `json:",omitempty"` // 两边的栏拖成多宽，没拖过是 0
 	Inspector     float32             `json:",omitempty"`
@@ -35,7 +37,7 @@ type Saved struct {
 
 // Load 读上次存下的样子。第一次打开没有这个文件，给一份全新的。
 func Load(path string) (Saved, error) {
-	fresh := Saved{Summon: ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}.Accelerator()}
+	fresh := Saved{HideSidebar: true, AwaitSecond: true, Summon: ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeySpace}.Accelerator()}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return fresh, nil
@@ -67,7 +69,7 @@ func (v Saved) Save(path string) error {
 
 // Now 是窗口此刻的样子。只在界面的协程里调用。
 func (w *Window) Now() Saved {
-	v := Saved{Whale: w.whale.Peek(), Fresh: w.written(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), Summon: w.saved.Summon, TextSize: w.Text.Peek(), Pane: w.Pane.Peek(), NoSearch: w.unsearched.Peek(),
+	v := Saved{Whale: w.whale.Peek(), Fresh: w.written(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), AwaitSecond: w.saved.AwaitSecond, Summon: w.saved.Summon, TextSize: w.Text.Peek(), Pane: w.Pane.Peek(), NoSearch: w.unsearched.Peek(),
 		Sidebar: w.drags[0].Peek(), Inspector: w.drags[1].Peek(), Places: map[int64]chat.Spot{}}
 	// 没打开过的对话，位置照旧留着。
 	for id, p := range w.saved.Places {
