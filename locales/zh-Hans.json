@@ -744,6 +744,7 @@
   "browserDone": "好了",
   "browserNotNow": "先不做",
   "browserTake": "我来",
+  "browserShow": "看它的窗口，现在在 {site}",
   "browserGiveBack": "交还",
   "browserYouDid": "你做好了",
   "browserYouDidNot": "你没有做",

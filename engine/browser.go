@@ -119,6 +119,15 @@ var ErrNoBrowser = errors.New("engine: this whale has no page open in the browse
 // read it again.
 func (e *Engine) Browser(whaleID int64) BrowserState { return e.relay.Browser(whaleID) }
 
+// ShowBrowser brings the window to the front, on the page of this whale, which
+// goes on meanwhile.
+func (e *Engine) ShowBrowser(ctx context.Context, whaleID int64) error {
+	if e.relay.Browser(whaleID).Site == "" {
+		return ErrNoBrowser
+	}
+	return e.relay.Show(ctx, whaleID)
+}
+
 // TakeBrowser gives the browser to the user and brings its window to the front.
 // Until GiveBrowserBack nothing the whale does gets there, not even a look.
 func (e *Engine) TakeBrowser(ctx context.Context, whaleID int64) error {

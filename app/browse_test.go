@@ -100,6 +100,10 @@ func TestTakingTheBrowserFromThePanel(t *testing.T) {
 		t.Fatalf("右栏里没说在哪个网站：%q", d.Texts())
 	}
 	d.shoot(t, "panel")
+	d.tap(t, "看它的窗口，现在在 booking.example")
+	if d.world.Services().Browsers.Of(fake.Tokyo).Held {
+		t.Error("只是看一眼，不算接过来")
+	}
 	d.tap(t, "我来")
 	if !d.HasText("你在用，它在等") {
 		t.Errorf("接过来以后写着 %q", d.Texts())

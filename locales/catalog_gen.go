@@ -12217,6 +12217,24 @@ func (msgs Messages) BrowserTake() string {
 	return Catalog.Format(msgs.locale, "browserTake", nil)
 }
 
+// BrowserShow says "Show its window, now on {site}"
+// in the language the app shows.
+//
+// Accessibility label and tooltip of a row in the side panel. Clicking it
+// brings the browser window to the front, the whale goes on.
+func BrowserShow(site string) string {
+	return Catalog.Say("browserShow", map[string]any{"site": site})
+}
+
+// BrowserShow says "Show its window, now on {site}"
+// in the language of msgs.
+//
+// Accessibility label and tooltip of a row in the side panel. Clicking it
+// brings the browser window to the front, the whale goes on.
+func (msgs Messages) BrowserShow(site string) string {
+	return Catalog.Format(msgs.locale, "browserShow", map[string]any{"site": site})
+}
+
 // BrowserGiveBack says "Give Back"
 // in the language the app shows.
 //

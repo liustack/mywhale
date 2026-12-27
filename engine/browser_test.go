@@ -131,10 +131,17 @@ func TestTheUserTakesTheBrowser(t *testing.T) {
 		if err := w.TakeBrowser(ctx, id); !errors.Is(err, engine.ErrNoBrowser) {
 			t.Errorf("with nothing open: %v", err)
 		}
+		if err := w.ShowBrowser(ctx, id); !errors.Is(err, engine.ErrNoBrowser) {
+			t.Errorf("with nothing to show: %v", err)
+		}
 		var got []string
 		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop))
 		w.Say(id, "打开")
 		browsed(t, w, "the page", "browser_navigate "+toShop)
+		w.Must(w.ShowBrowser(ctx, id)) // only to look at
+		if got := w.Browser.Shown(); !slices.Equal(got, []int64{id}) || w.Engine.Browser(id).Held {
+			t.Errorf("shown %v, %+v", got, w.Engine.Browser(id))
+		}
 
 		w.Must(w.TakeBrowser(ctx, id))
 		w.Dsh.Play(id, surfs(&got, "browser_take_screenshot", `{}`, "browser_click", `{"target":"e7"}`))

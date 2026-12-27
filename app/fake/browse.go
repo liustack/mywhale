@@ -30,6 +30,14 @@ func (b browsers) hold(whale int64, held bool) error {
 	return nil
 }
 
+// Show 在假数据里没有窗口可看。
+func (b browsers) Show(whale int64) error {
+	if b.Of(whale).Site == "" {
+		return errNotFound
+	}
+	return nil
+}
+
 func (b browsers) Take(whale int64) error     { return b.hold(whale, true) }
 func (b browsers) GiveBack(whale int64) error { return b.hold(whale, false) }
 

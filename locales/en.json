@@ -4348,6 +4348,15 @@
   "@browserTake": {
     "description": "Button beside the site a whale has open in its browser: the user takes the browser from here."
   },
+  "browserShow": "Show its window, now on {site}",
+  "@browserShow": {
+    "description": "Accessibility label and tooltip of a row in the side panel. Clicking it brings the browser window to the front, the whale goes on.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
   "browserGiveBack": "Give Back",
   "@browserGiveBack": {
     "description": "Button: the user is done with the whale’s browser, and it can go on."

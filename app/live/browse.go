@@ -70,6 +70,10 @@ func (l *Live) layBrowser(r *approvals.Request, b *engine.BrowserAsk, tool strin
 
 func (b browsers) Of(whaleID int64) browse.State { return browse.State(b.l.eng.Browser(whaleID)) }
 
+func (b browsers) Show(whaleID int64) error {
+	return b.l.using(func() error { return b.l.eng.ShowBrowser(b.l.ctx, whaleID) })
+}
+
 func (b browsers) Take(whaleID int64) error {
 	return b.l.using(func() error { return b.l.eng.TakeBrowser(b.l.ctx, whaleID) })
 }
