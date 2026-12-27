@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -75,13 +76,30 @@ func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
 	if err != nil {
 		return err
 	}
+	return e.gate(ctx, asked{k, what}, false)
+}
+
+// agreedTo says whether the user has let the whale do things on the site already,
+// see conversation.agreedTo.
+func (e *Engine) agreedTo(ctx context.Context, k connector.Call) bool {
+	return e.gate(ctx, asked{Call: k}, true) == nil
+}
+
+// asked is a call with what it does to the calendar, nil for any other.
+type asked struct {
+	connector.Call
+	change *CalendarChange
+}
+
+// gate is askFirst. Quietly, it only goes by what the user has said before.
+func (e *Engine) gate(ctx context.Context, k asked, quietly bool) error {
 	askID, answer := e.gates.add()
 	defer e.gates.answer(askID, false)
 	w := ApprovalAsked{
 		AskID: askID, Tool: connector.ToolName(k.Connector.Name, k.Tool),
 		Reason: k.Connector.Title, // see Ask.Connector
 	}
-	c, err := e.toGate(ctx, k, w, what)
+	c, err := e.toGate(ctx, k, w, quietly)
 	if err != nil {
 		return err
 	}
@@ -103,12 +121,12 @@ func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
 	}
 }
 
-// toGate finds the conversation a call comes from and has it open the card.
-func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked, what *CalendarChange) (*conversation, error) {
+// toGate finds the conversation a call comes from and has it answer.
+func (e *Engine) toGate(ctx context.Context, k asked, w ApprovalAsked, quietly bool) (*conversation, error) {
 	late, cancel := e.timeout(signalLag)
 	defer cancel()
 	for loose := false; ; {
-		c, again := e.knock(k, w, what, loose)
+		c, again := e.knock(k, w, loose, quietly)
 		switch {
 		case c != nil:
 			return c, nil
@@ -125,22 +143,30 @@ func (e *Engine) toGate(ctx context.Context, k connector.Call, w ApprovalAsked, 
 	}
 }
 
-func (e *Engine) knock(k connector.Call, w ApprovalAsked, what *CalendarChange, loose bool) (c *conversation, again <-chan struct{}) {
+func (e *Engine) knock(k asked, w ApprovalAsked, loose, quietly bool) (c *conversation, again <-chan struct{}) {
 	e.sessions.passing.Lock()
 	defer e.sessions.passing.Unlock()
-	at, ok, again := e.sessions.take(k.WhaleID, w.Tool, plain(k.Args), loose)
+	at, ok := placed{}, false
+	if k.Seat != nil {
+		at, ok = k.Seat.Value.(placed)
+	}
 	if !ok {
-		return nil, again
+		if at, ok, again = e.sessions.take(k.WhaleID, w.Tool, plain(k.Args), loose); !ok {
+			return nil, again
+		}
+		if k.Seat != nil {
+			k.Seat.Value = at
+		}
 	}
 	w.CallID = at.call
-	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k, what) }) {
+	if c = e.of(at.who); c == nil || !c.post(func() { c.gateAsked(at.session, w, k, quietly) }) {
 		return nil, nil // it has just been deleted, or the engine closes
 	}
 	return c, nil
 }
 
-// gateAsked opens the card for a call to a connector.
-func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Call, what *CalendarChange) {
+// gateAsked opens the card for a call to a connector, unless quietly.
+func (c *conversation) gateAsked(session string, w ApprovalAsked, k asked, quietly bool) {
 	defer c.publish()
 	t := c.turn
 	if c.session == nil || c.session.SessionID != session || t == nil || c.stopping != nil {
@@ -151,8 +177,29 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k connector.Ca
 		c.decide(w.AskID, false)
 		return
 	}
+	if quietly {
+		c.decide(w.AskID, k.Page != nil && k.Page.Act == ActSite && c.agreedTo(k.Page.Site))
+		return
+	}
+	args, detail := k.Args, k.Args
+	if p := k.Page; p != nil {
+		d := browserDetail{Browser: &BrowserAsk{Site: p.Site, Step: p.Step, What: p.What, Act: p.Act, Words: p.Words}, Args: args}
+		if p.Step != "" {
+			d.Args = nil
+		}
+		var err error
+		if detail, err = json.Marshal(d); err != nil {
+			c.check(err)
+			c.decide(w.AskID, false)
+			return
+		}
+		// A late yes is to this button on this site, not to a number on some page.
+		if args = detail; p.Step != "" {
+			args = nil
+		}
+	}
 	t.gates = append(t.gates, w.AskID)
-	c.approvalAsked(t, w, k.Args, what)
+	c.approvalAsked(t, w, args, shown{detail, k.Shot, k.change})
 }
 
 // closeGates gives a no to every call the user has not answered. A stop does not

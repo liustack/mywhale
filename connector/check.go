@@ -40,11 +40,8 @@ func (s *Store) Check(ctx context.Context, id int64) (Connector, error) {
 
 	secrets, err := s.secretsOf(vs)
 	var tools []Tool
-	if err == nil && c.Builtin == browserKey {
-		err = s.hasChrome()
-	}
 	if err == nil {
-		tools, err = s.try(ctx, c.Definition, secrets)
+		tools, err = s.try(ctx, c, secrets)
 	}
 	problem := ""
 	if err != nil {
@@ -86,7 +83,7 @@ func (s *Store) Check(ctx context.Context, id int64) (Connector, error) {
 }
 
 // try connects and lists the tools.
-func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string) (tools []Tool, err error) {
+func (s *Store) try(ctx context.Context, c Connector, secrets map[string]string) (tools []Tool, err error) {
 	limited, cancel := context.WithTimeout(ctx, s.cfg.CheckLimit)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "mywhale-check-")
@@ -94,7 +91,7 @@ func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	w, err := s.dial(limited, d, 0, secrets, dir)
+	w, err := s.dial(limited, c, secrets, 0, dir)
 	if err != nil {
 		if limited.Err() != nil && ctx.Err() == nil {
 			err = fmt.Errorf("no answer in %v: %w", s.cfg.CheckLimit, err)
@@ -112,17 +109,42 @@ func (s *Store) try(ctx context.Context, d Definition, secrets map[string]string
 		if slices.ContainsFunc(tools, func(have Tool) bool { return have.Name == t.Name }) {
 			return nil, fmt.Errorf("it offers two tools named %s, which dsh refuses", t.Name)
 		}
-		tools = append(tools, Tool{Name: t.Name, Description: t.Description, ReadOnly: t.Annotations != nil && t.Annotations.ReadOnlyHint})
+		tools = append(tools, Tool{Name: t.Name, Description: t.Description, ReadOnly: t.Annotations != nil && t.Annotations.ReadOnlyHint || c.Builtin == browserKey && slices.Contains(looks, t.Name)})
 	}
 	slices.SortFunc(tools, func(a, b Tool) int { return strings.Compare(a.Name, b.Name) })
 	return tools, nil
 }
 
+// Line is a way to a server that is there already.
+type Line struct {
+	Transport mcp.Transport
+	// End ends what is behind it, Said gives what that wrote last. Both may be nil.
+	End  func()
+	Said func() string
+}
+
+// Program is the Line to a program that speaks over its standard input and
+// output. It is ended together with everything it started.
+func Program(cmd *exec.Cmd) Line {
+	said := &tail{}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Stderr = said
+	return Line{
+		Transport: &mcp.CommandTransport{Command: cmd, TerminateDuration: 5 * time.Second},
+		End: func() {
+			if cmd.Process != nil {
+				// Servers started through npx and the like are children of children.
+				syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			}
+		},
+		Said: said.String,
+	}
+}
+
 // wire is a connection to a server and what is behind it.
 type wire struct {
 	*mcp.ClientSession
-	cmd  *exec.Cmd // nil for a server by URL
-	said *tail
+	Line
 }
 
 // hangUp ends the connection, and the program with everything it started.
@@ -130,71 +152,81 @@ func (w *wire) hangUp() {
 	if w.ClientSession != nil {
 		w.Close() // it ends the program if it can
 	}
-	if w.cmd != nil && w.cmd.Process != nil {
-		// Servers started through npx and the like are children of children.
-		syscall.Kill(-w.cmd.Process.Pid, syscall.SIGKILL)
+	if w.End != nil {
+		w.End()
 	}
 }
 
 // explain adds to an error what the program said last.
 func (w *wire) explain(err error) error {
-	if text := strings.TrimSpace(w.said.String()); text != "" {
+	if w.Said == nil {
+		return err
+	}
+	if text := strings.TrimSpace(w.Said()); text != "" {
 		return fmt.Errorf("%w\n%s", err, text)
 	}
 	return err
 }
 
-// dial connects to a server. ctx only limits how long that may take. dir is the
-// folder a program runs in and may use.
-func (s *Store) dial(ctx context.Context, d Definition, whaleID int64, secrets map[string]string, dir string) (*wire, error) {
+// dial connects to a server for a whale, or for a check when that is 0. ctx only
+// limits how long that may take. dir is the folder a program runs in and may
+// use.
+func (s *Store) dial(ctx context.Context, c Connector, secrets map[string]string, whaleID int64, dir string) (*wire, error) {
+	l, err := s.line(ctx, c, secrets, whaleID, dir)
+	if err != nil {
+		return nil, err
+	}
+	w := &wire{Line: l}
+	// Nobody here could answer a server that asks something back.
+	client := mcp.NewClient(&mcp.Implementation{Name: "mywhale", Version: "1"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
+	if w.ClientSession, err = client.Connect(ctx, l.Transport, nil); err != nil {
+		w.hangUp()
+		return nil, w.explain(err)
+	}
+	return w, nil
+}
+
+func (s *Store) line(ctx context.Context, c Connector, secrets map[string]string, whaleID int64, dir string) (Line, error) {
+	if c.Builtin == browserKey {
+		if s.cfg.Browser == nil {
+			return Line{}, errors.New("connector: this Store was given no Browser")
+		}
+		return s.cfg.Browser.Connect(ctx, whaleID, dir)
+	}
+	d := c.Definition
 	d.Values = slices.Clone(d.Values)
 	for i, v := range d.Values {
 		if v.Secret {
 			d.Values[i].Value = secrets[v.Name]
 		}
 	}
-	w := &wire{said: &tail{}}
-	var transport mcp.Transport
 	switch d.Transport {
 	case Own:
 		if s.cfg.Own == nil {
-			return nil, fmt.Errorf("there is no %s in this application", d.Name)
+			return Line{}, fmt.Errorf("there is no %s in this application", d.Name)
 		}
 		server, err := s.cfg.Own(d.Name, whaleID)
 		if err != nil {
-			return nil, err
+			return Line{}, err
 		}
-		var there mcp.Transport
-		transport, there = mcp.NewInMemoryTransports()
+		here, there := mcp.NewInMemoryTransports()
 		// It ends with the other end of the line.
-		if _, err := server.Connect(context.WithoutCancel(ctx), there, nil); err != nil {
-			return nil, err
-		}
+		_, err = server.Connect(context.WithoutCancel(ctx), there, nil)
+		return Line{Transport: here}, err
 	case Stdio:
 		cmd, err := s.command(d, dir)
 		if err != nil {
-			return nil, err
+			return Line{}, err
 		}
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		cmd.Stderr, w.cmd = w.said, cmd
-		transport = &mcp.CommandTransport{Command: cmd, TerminateDuration: 5 * time.Second}
-	default:
-		transport = &mcp.StreamableClientTransport{Endpoint: d.URL, MaxRetries: -1, DisableStandaloneSSE: true, HTTPClient: &http.Client{
-			Transport: withHeaders{d.Values, s.cfg.HTTP},
-			// The headers would go along to wherever it points.
-			CheckRedirect: func(r *http.Request, _ []*http.Request) error {
-				return fmt.Errorf("the address moved to %s: use that one", r.URL)
-			},
-		}}
+		return Program(cmd), nil
 	}
-	// Nobody here could answer a server that asks something back.
-	client := mcp.NewClient(&mcp.Implementation{Name: "mywhale", Version: "1"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
-	var err error
-	if w.ClientSession, err = client.Connect(ctx, transport, nil); err != nil {
-		w.hangUp()
-		return nil, w.explain(err)
-	}
-	return w, nil
+	return Line{Transport: &mcp.StreamableClientTransport{Endpoint: d.URL, MaxRetries: -1, DisableStandaloneSSE: true, HTTPClient: &http.Client{
+		Transport: withHeaders{d.Values, s.cfg.HTTP},
+		// The headers would go along to wherever it points.
+		CheckRedirect: func(r *http.Request, _ []*http.Request) error {
+			return fmt.Errorf("the address moved to %s: use that one", r.URL)
+		},
+	}}}, nil
 }
 
 // hide takes secrets out of a text.

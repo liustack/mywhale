@@ -37,13 +37,13 @@ func TestAConnectorDoesNotSayBothThings(t *testing.T) {
 	}
 }
 
-// 浏览器那一页，谁能用在说明前面，一件事只有一句，它的工具收在「更多」里。装过了就不再说第一次要下载。
+// 浏览器那一页，开关在说明前面，一件事只有一句，谁能用和它的工具收在「更多」里。装过了就不再说第一次要下载。
 func TestTheBrowserPageGetsToThePoint(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1600})
-	who, _ := d.starts("谁能用，")
+	who := d.switched(t, "让鲸鱼用浏览器")
 	facts, _ := d.AccessByRole(ui.RoleHeading, "开了以后")
-	if who.Bounds.H == 0 || facts.Bounds.Y < who.Bounds.Y {
-		t.Errorf("谁能用在 %v，说明在 %v", who.Bounds.Y, facts.Bounds.Y)
+	if facts.Bounds.Y < who.Bounds.Y {
+		t.Errorf("开关在 %v，说明在 %v", who.Bounds.Y, facts.Bounds.Y)
 	}
 	if _, ok := d.AccessByRole(ui.RoleHeading, "它的工具"); ok {
 		t.Errorf("工具没收进「更多」：%q", d.Texts())
@@ -62,8 +62,8 @@ func TestTheBrowserPageGetsToThePoint(t *testing.T) {
 	}
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
-	if d = connectorsIn(t, prefsSetup{still: true, h: 1600, world: w}); d.says("第一次用") != 1 || d.says("Node.js") != 1 {
-		t.Errorf("还没用过，应当说要先有什么：%q", d.Texts())
+	if d = connectorsIn(t, prefsSetup{still: true, h: 1600, world: w}); d.says("第一次用") != 0 || d.says("Node.js") != 0 {
+		t.Errorf("还没用过，什么都不用先装，也不用等下载：%q", d.Texts())
 	}
 }
 

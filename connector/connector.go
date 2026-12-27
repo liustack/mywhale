@@ -105,7 +105,22 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 	`DROP TABLE connector_blocked`,
 }}, {ID: "connector/0003-aside", Stmts: []string{
 	`ALTER TABLE connector_tools ADD COLUMN aside INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "connector/0004-browser", Stmts: []string{
+	// What it was started with is no longer kept here.
+	`UPDATE connectors SET command = 'browser', args = '[]' WHERE builtin = 'browser'`,
+}}, {ID: "connector/0005-sites", Stmts: []string{
+	// Opening and leaving pages is not asked about any more. Nobody chose that it
+	// was: every tool that is not read-only began so.
+	`UPDATE connectors SET tools = (SELECT json_group_array(json(CASE WHEN t.value ->> 'Name' IN (` + quoted(looks) + `)
+			THEN json_set(t.value, '$.ReadOnly', json('true')) ELSE t.value END)) FROM json_each(connectors.tools) t)
+		WHERE builtin = 'browser' AND tools <> '[]'`,
+	`DELETE FROM connector_tools WHERE tier = 'ask' AND tool IN (` + quoted(looks) + `) AND connector_id IN (SELECT id FROM connectors WHERE builtin = 'browser')`,
+	`INSERT INTO connector_tools (connector_id, tool, tier) SELECT id, 'browser_drop', 'off' FROM connectors WHERE builtin = 'browser'
+		ON CONFLICT DO UPDATE SET tier = 'off', aside = 0`,
 }}}
+
+// quoted gives names as SQL takes them in a list.
+func quoted(names []string) string { return "'" + strings.Join(names, "', '") + "'" }
 
 // Tier is the user's word on what whales may do with a tool. Until there is one
 // a tool that the server calls read-only is Direct, and any other Ask.
@@ -185,9 +200,9 @@ type Config struct {
 	// HTTP is how a server is reached by URL, http.DefaultTransport when
 	// nil.
 	HTTP http.RoundTripper
-	// Chrome is the program the browser of a whale is, by default where Google
-	// Chrome puts it.
-	Chrome string
+	// Browser is what the builtin of that name runs on. Without one it does not
+	// connect.
+	Browser Browser
 	// Own makes the server of a Builtin that is Own, for a whale, or for a check
 	// with 0. The error is what the user gets as its Problem. Nil when there are
 	// none.
@@ -213,9 +228,6 @@ func NewStore(d *sql.DB, cfg Config) *Store {
 	}
 	if cfg.HTTP == nil {
 		cfg.HTTP = http.DefaultTransport
-	}
-	if cfg.Chrome == "" {
-		cfg.Chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 	}
 	return &Store{db: d, cfg: cfg}
 }
