@@ -135,6 +135,10 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 右栏写着哪一档，dsh 的每个会话就按哪一档跑，任务的也是，别的鲸鱼忙着也一样。换不成的，话不按旧档发出去。
 - 换档时对话还是原来那段，在等你的卡片还在，没有替你批准或拒绝。
 - 名单上会删掉或盖掉东西的命令，每种写法都认得出来，批准是红字。认不出的不说它安全。
+- 通知上的「批准」只给肯定撤得回的（`TestNothingThatCannotBeTakenBackIsApprovedOnANotification`）。会删、会盖、会发出去的、命令、连接器、操作应用、加文件夹、收技能、说做成了，通知上一颗按钮都没有，硬按也不执行。
+- 停用的自动化不能在通知上打开（`TestARoutineIsNotTurnedOnOnItsNotification`）。
+- 发通知以后那个位置有了文件，按「批准」不会盖掉它（`TestAPressDoesNotOverwriteWhatCameMeanwhile`）。
+- 作废的、定过的、号被别的事重用了的，按通知上的旧按钮什么都不做，也不会变成「再批准」（`TestAPressForWhatIsOverDoesNothing`）。
 - 按停止之后没有新的工具调用，正在跑的命令已退出。
 - 定成先问的外部工具，没问、没等到回答、被拒绝、被叫停的，都没有调出去。
 - 整组改工具：关着的不会一步变成直接用，单独关过的不会跟着打开，浏览器里跑代码、传文件的三个不动。
