@@ -2,6 +2,7 @@
 package approvals
 
 import (
+	"image"
 	"time"
 
 	"github.com/liustack/mywhale/locales"
@@ -56,7 +57,10 @@ type Request struct {
 	Stuck *Stuck
 	// Yours 是浏览器里要你自己做的一步，别的审批是 nil。批准是做好了，拒绝是先不做。
 	Yours *Yours
-	At    time.Time
+	// Site 是要在哪个网站上动手，别的审批是空的。Picture 是那个网页现在的样子，拿不到就是 nil。
+	Site    string
+	Picture image.Image
+	At      time.Time
 }
 
 // Stopped 是一件被停用了的例行任务。

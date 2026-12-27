@@ -190,6 +190,7 @@ const (
 	SheetShare  float32 = 94  // 小窗口里的长列表最高占窗口的百分之几
 	BubbleInset float32 = 6   // 气泡里上下留多少，一行时正好 32 高
 	ChipWidth   float32 = 300 // 随话带的文件最宽
+	CardPicture float32 = 280 // 卡片里的一张图最高
 
 	// 左栏：选中框离边 SidebarInset，里头再让 SidebarInset - Hair*2。
 	SidebarInset float32 = 10

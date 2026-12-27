@@ -50,9 +50,14 @@ func (w *World) Browse(whale int64, site string) {
 
 // Yours 演示鲸鱼在浏览器里碰到要你自己做的一步。
 func (w *World) Yours(whale int64, title string, y approvals.Yours) int64 {
+	return w.Asks(whale, approvals.Request{Title: title, Yours: &y})
+}
+
+// Asks 演示鲸鱼在对话里拿一件事来问你。
+func (w *World) Asks(whale int64, r approvals.Request) int64 {
 	w.mu.Lock()
 	k := w.whale(whale)
-	r := approvals.Request{ID: w.id(), Whale: whale, Title: title, Yours: &y, Verdict: approvals.Pending, At: w.now()}
+	r.ID, r.Whale, r.Verdict, r.At = w.id(), whale, approvals.Pending, w.now()
 	card := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &r})
 	k.State, k.Waiting = whales.Waiting, k.Waiting+1
 	w.mu.Unlock()

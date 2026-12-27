@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"image"
 	"path"
 	"strconv"
 	"time"
@@ -80,6 +81,9 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 				func() { ui.Text(locales.ApprovalOpaqueDetail).Style(theme.Note) })
 		})
 	}
+	if r.Picture != nil {
+		picture(r.Picture)
+	}
 	for i := range r.Changes {
 		change(r.Changes[i], peek, func() []files.File { return r.files() }, i == 0 && small(r.Changes[i]), still)
 	}
@@ -120,10 +124,21 @@ func sign(r Request) string {
 		return "plus"
 	case r.Opaque:
 		return "eye.slash"
+	case r.Site != "":
+		return kit.Web
 	case len(r.Changes) > 0:
 		return "pencil.line"
 	}
 	return "terminal"
+}
+
+// picture 是网页现在的样子，整张都看得到。
+func picture(img image.Image) {
+	pic := ui.NewBitmap(img)
+	w, h := ui.ImageSize(pic)
+	kit.Inset(func() {
+		ui.Image(pic).Fit(ui.Contain).Style(s.Width(s.Fill), s.AspectRatio(w/h), s.MaxHeight(theme.CardPicture)).Role(ui.RoleImage).Label(locales.ApprovalPicture())
+	})
 }
 
 func where(dir string) {

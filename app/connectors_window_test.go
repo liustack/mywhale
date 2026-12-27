@@ -123,7 +123,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
 	d := connectorsIn(t, prefsSetup{still: true, world: w})
-	if !d.row(t, "浏览器").Selected || !d.HasText("点什么、填什么，每次先问你") {
+	if !d.row(t, "浏览器").Selected || !d.HasText("看网页不问你，要在上面动手先问你") {
 		t.Errorf("一打开没停在浏览器：%q", d.Texts())
 	}
 	for _, want := range []string{"自带的", "还没给谁", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
@@ -362,11 +362,11 @@ func TestToolsReadLikeWords(t *testing.T) {
 			t.Errorf("界面上写着「%s」", text)
 		}
 	}
-	if !d.HasText("点什么、填什么，每次先问你") {
+	if !d.HasText("看网页不问你，要在上面动手先问你") {
 		t.Error("没说每次先问")
 	}
 	d.tier(t, "点一下", "直接用")
-	if !d.HasText("「点一下」不会先问你") || d.HasText("点什么、填什么，每次先问你") {
+	if !d.HasText("「点一下」不会先问你") || d.HasText("看网页不问你，要在上面动手先问你") {
 		t.Error("改成直接用，上面没说它不会先问")
 	}
 	d.tier(t, "打字", "直接用")

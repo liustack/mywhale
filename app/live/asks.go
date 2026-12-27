@@ -307,11 +307,11 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		if strings.HasPrefix(a.Tool, "mcp__") {
 			r.Title, r.Why, outside = locales.ApprovalTool(plug(a.Tool)), "", true
 			server, name, _ := strings.Cut(strings.TrimPrefix(a.Tool, "mcp__"), "__")
-			switch title := connectors.BrowserTool(name); {
-			case server == "browser" && title != name:
-				r.Title = locales.ApprovalBrowser(title)
-			case server == "browser":
-				r.Title = locales.ApprovalConnector(name, locales.SettingsBrowser())
+			switch {
+			case a.Browser != nil:
+				l.layBrowser(&r, a.Browser, name, take, whole)
+			case server == "browser": // 从前的，那时没记是哪个网站
+				r.Title = locales.ApprovalBrowser(connectors.BrowserTool(name))
 			case a.Connector != "":
 				r.Title = locales.ApprovalConnector(name, a.Connector)
 			}

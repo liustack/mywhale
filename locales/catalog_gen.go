@@ -6269,7 +6269,7 @@ func (msgs Messages) ToolsEach() string {
 	return Catalog.Format(msgs.locale, "toolsEach", nil)
 }
 
-// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The three tools that run code or upload files don’t change wit…"
+// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The four tools that run code or upload files don’t change with…"
 // in the language the app shows.
 //
 // Below the first heading, on the Browser page.
@@ -6277,7 +6277,7 @@ func ToolsBrowserDetail() string {
 	return Catalog.Say("toolsBrowserDetail", nil)
 }
 
-// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The three tools that run code or upload files don’t change wit…"
+// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The four tools that run code or upload files don’t change with…"
 // in the language of msgs.
 //
 // Below the first heading, on the Browser page.
@@ -6349,7 +6349,7 @@ func (msgs Messages) ToolAllow() string {
 	return Catalog.Format(msgs.locale, "toolAllow", nil)
 }
 
-// BrowserDetailAsk says "It asks before it clicks or types anything"
+// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one"
 // in the language the app shows.
 //
 // Something to know before turning the browser on.
@@ -6357,7 +6357,7 @@ func BrowserDetailAsk() string {
 	return Catalog.Say("browserDetailAsk", nil)
 }
 
-// BrowserDetailAsk says "It asks before it clicks or types anything"
+// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one"
 // in the language of msgs.
 //
 // Something to know before turning the browser on.
@@ -11799,6 +11799,208 @@ func ApprovalBrowser(action string) string {
 // Title of a card. action is the name of a tool, such as “Open a page”.
 func (msgs Messages) ApprovalBrowser(action string) string {
 	return Catalog.Format(msgs.locale, "approvalBrowser", map[string]any{"action": action})
+}
+
+// ApprovalSite says "Do things on {site}"
+// in the language the app shows.
+//
+// Title of a card. The whale is about to do the first thing on a website,
+// such as fill in a field.
+func ApprovalSite(site string) string {
+	return Catalog.Say("approvalSite", map[string]any{"site": site})
+}
+
+// ApprovalSite says "Do things on {site}"
+// in the language of msgs.
+//
+// Title of a card. The whale is about to do the first thing on a website,
+// such as fill in a field.
+func (msgs Messages) ApprovalSite(site string) string {
+	return Catalog.Format(msgs.locale, "approvalSite", map[string]any{"site": site})
+}
+
+// ApprovalSiteNote says "Until this job is done it can fill things in and follow links on {site} without asking again. It still asks before ea…"
+// in the language the app shows.
+//
+// Under approvalSite: what approving means.
+func ApprovalSiteNote(site string) string {
+	return Catalog.Say("approvalSiteNote", map[string]any{"site": site})
+}
+
+// ApprovalSiteNote says "Until this job is done it can fill things in and follow links on {site} without asking again. It still asks before ea…"
+// in the language of msgs.
+//
+// Under approvalSite: what approving means.
+func (msgs Messages) ApprovalSiteNote(site string) string {
+	return Catalog.Format(msgs.locale, "approvalSiteNote", map[string]any{"site": site})
+}
+
+// ApprovalClick says "Click “{words}” on {site}"
+// in the language the app shows.
+//
+// Title of a card. words are what the button on the page says.
+func ApprovalClick(site string, words string) string {
+	return Catalog.Say("approvalClick", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalClick says "Click “{words}” on {site}"
+// in the language of msgs.
+//
+// Title of a card. words are what the button on the page says.
+func (msgs Messages) ApprovalClick(site string, words string) string {
+	return Catalog.Format(msgs.locale, "approvalClick", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalClickBare says "Click a button without a name on {site}"
+// in the language the app shows.
+//
+// Title of a card, when the button on the page has no text.
+func ApprovalClickBare(site string) string {
+	return Catalog.Say("approvalClickBare", map[string]any{"site": site})
+}
+
+// ApprovalClickBare says "Click a button without a name on {site}"
+// in the language of msgs.
+//
+// Title of a card, when the button on the page has no text.
+func (msgs Messages) ApprovalClickBare(site string) string {
+	return Catalog.Format(msgs.locale, "approvalClickBare", map[string]any{"site": site})
+}
+
+// ApprovalSend says "Type “{words}” on {site} and press Enter"
+// in the language the app shows.
+//
+// Title of a card.
+func ApprovalSend(site string, words string) string {
+	return Catalog.Say("approvalSend", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalSend says "Type “{words}” on {site} and press Enter"
+// in the language of msgs.
+//
+// Title of a card.
+func (msgs Messages) ApprovalSend(site string, words string) string {
+	return Catalog.Format(msgs.locale, "approvalSend", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalKey says "Press {key} on {site}"
+// in the language the app shows.
+//
+// Title of a card. key is the name of a key, such as Enter.
+func ApprovalKey(site string, key string) string {
+	return Catalog.Say("approvalKey", map[string]any{"site": site, "key": key})
+}
+
+// ApprovalKey says "Press {key} on {site}"
+// in the language of msgs.
+//
+// Title of a card. key is the name of a key, such as Enter.
+func (msgs Messages) ApprovalKey(site string, key string) string {
+	return Catalog.Format(msgs.locale, "approvalKey", map[string]any{"site": site, "key": key})
+}
+
+// ApprovalBoxYes says "Answer OK to a message from {site}"
+// in the language the app shows.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func ApprovalBoxYes(site string) string {
+	return Catalog.Say("approvalBoxYes", map[string]any{"site": site})
+}
+
+// ApprovalBoxYes says "Answer OK to a message from {site}"
+// in the language of msgs.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func (msgs Messages) ApprovalBoxYes(site string) string {
+	return Catalog.Format(msgs.locale, "approvalBoxYes", map[string]any{"site": site})
+}
+
+// ApprovalBoxNo says "Answer Cancel to a message from {site}"
+// in the language the app shows.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func ApprovalBoxNo(site string) string {
+	return Catalog.Say("approvalBoxNo", map[string]any{"site": site})
+}
+
+// ApprovalBoxNo says "Answer Cancel to a message from {site}"
+// in the language of msgs.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func (msgs Messages) ApprovalBoxNo(site string) string {
+	return Catalog.Format(msgs.locale, "approvalBoxNo", map[string]any{"site": site})
+}
+
+// ApprovalOnSite says "On {site}: {action}"
+// in the language the app shows.
+//
+// Title of a card. action is the name of a tool, such as “Drag something
+// on the page”.
+func ApprovalOnSite(site string, action string) string {
+	return Catalog.Say("approvalOnSite", map[string]any{"site": site, "action": action})
+}
+
+// ApprovalOnSite says "On {site}: {action}"
+// in the language of msgs.
+//
+// Title of a card. action is the name of a tool, such as “Drag something
+// on the page”.
+func (msgs Messages) ApprovalOnSite(site string, action string) string {
+	return Catalog.Format(msgs.locale, "approvalOnSite", map[string]any{"site": site, "action": action})
+}
+
+// ApprovalOnSiteWords says "On {site}: {action}, “{words}”"
+// in the language the app shows.
+//
+// Title of a card. action is the name of a tool, such as “Click”, and
+// words are what the thing on the page says.
+func ApprovalOnSiteWords(site string, action string, words string) string {
+	return Catalog.Say("approvalOnSiteWords", map[string]any{"site": site, "action": action, "words": words})
+}
+
+// ApprovalOnSiteWords says "On {site}: {action}, “{words}”"
+// in the language of msgs.
+//
+// Title of a card. action is the name of a tool, such as “Click”, and
+// words are what the thing on the page says.
+func (msgs Messages) ApprovalOnSiteWords(site string, action string, words string) string {
+	return Catalog.Format(msgs.locale, "approvalOnSiteWords", map[string]any{"site": site, "action": action, "words": words})
+}
+
+// ApprovalOnSiteNote says "MyWhale can’t tell what this does on the page. Look at the picture before you approve."
+// in the language the app shows.
+//
+// Under approvalOnSite and approvalOnSiteWords.
+func ApprovalOnSiteNote() string {
+	return Catalog.Say("approvalOnSiteNote", nil)
+}
+
+// ApprovalOnSiteNote says "MyWhale can’t tell what this does on the page. Look at the picture before you approve."
+// in the language of msgs.
+//
+// Under approvalOnSite and approvalOnSiteWords.
+func (msgs Messages) ApprovalOnSiteNote() string {
+	return Catalog.Format(msgs.locale, "approvalOnSiteNote", nil)
+}
+
+// ApprovalPicture says "The page as it is now"
+// in the language the app shows.
+//
+// Accessibility label of a picture of the website on a card.
+func ApprovalPicture() string {
+	return Catalog.Say("approvalPicture", nil)
+}
+
+// ApprovalPicture says "The page as it is now"
+// in the language of msgs.
+//
+// Accessibility label of a picture of the website on a card.
+func (msgs Messages) ApprovalPicture() string {
+	return Catalog.Format(msgs.locale, "approvalPicture", nil)
 }
 
 // BrowserStepSignIn says "{site} wants you to sign in"

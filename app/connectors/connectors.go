@@ -112,7 +112,7 @@ type Browser struct {
 	StaysSigned bool // 你在它的窗口里登录过的网站，它一直登着，也就能用你的身份做事
 	// Blocked 是关着的几个工具，在连接器里能打开。
 	Blocked []string
-	// Unasked 是你定成直接用的、能改东西的那几个，用之前不问你。空着就是点什么、填什么都先问你。
+	// Unasked 是你定成直接用的、能改东西的那几个，用之前不问你。空着就是要动手都先问你。
 	Unasked []string
 }
 

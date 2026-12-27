@@ -76,7 +76,7 @@ func TestLeadOfWhatWaitsIsSolid(t *testing.T) {
 		t.Skip("不是 macOS")
 	}
 	orange := [3]uint8{255, 146, 48}
-	for _, name := range []string{"questionmark.bubble", "pencil.line", "terminal", "eye.slash", "plus", kit.Skill, kit.Stuck, kit.Routine} {
+	for _, name := range []string{"questionmark.bubble", "pencil.line", "terminal", "eye.slash", "plus", kit.Web, kit.Skill, kit.Stuck, kit.Routine} {
 		img := shown(t, true, func() { kit.Ask(name, "一件事", "", nil) })
 		if o, w := count(img, orange), count(img, white); o < 100 || w < 5 {
 			t.Errorf("%s 画出来 %d 个橙点 %d 个白点", name, o, w)

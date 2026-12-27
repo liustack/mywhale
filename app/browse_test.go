@@ -1,10 +1,14 @@
 package app_test
 
 import (
+	"image"
+	"image/color"
+	"image/draw"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/fake"
 )
@@ -34,6 +38,42 @@ func TestTheCardToSignIn(t *testing.T) {
 		t.Errorf("收住以后写着 %q", d.Texts())
 	}
 	d.shoot(t, "sign-in-done")
+}
+
+// shopPage 是一张假的网页：顶上一条，几行字，一颗按钮。
+func shopPage() image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 860))
+	fill := func(x, y, w, h int, c color.Color) {
+		draw.Draw(img, image.Rect(x, y, x+w, y+h), image.NewUniform(c), image.Point{}, draw.Src)
+	}
+	grey := color.RGBA{0xd8, 0xdb, 0xe0, 0xff}
+	fill(0, 0, 1280, 860, color.White)
+	fill(0, 0, 1280, 72, color.RGBA{0x1d, 0x4e, 0x89, 0xff})
+	fill(80, 130, 480, 480, grey)
+	for i, w := range []int{520, 420, 460, 300} {
+		fill(620, 140+i*56, w, 24, grey)
+	}
+	fill(620, 420, 260, 72, color.RGBA{0xe0, 0x7a, 0x1f, 0xff})
+	return img
+}
+
+// 要在网页上动手的卡片：说清是哪个网站、哪颗按钮，看得到那个网页。
+func TestTheCardOfAButtonShowsThePage(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		for name, r := range map[string]approvals.Request{
+			"button": {Title: "在 booking.example 上点「确认预订」", Site: "booking.example", Picture: shopPage()},
+			"site":   {Title: "在 booking.example 上动手", Why: "这件事做完之前，它在 booking.example 上填东西、点链接不再问你。点按钮、按回车还是每次都问。", Site: "booking.example", Raw: "{\n  \"text\": \"东京 3 月 28 日\"\n}", Picture: shopPage()},
+			"box":    {Title: "booking.example 弹出一个框，点「好」", Why: "预订以后不能退，确定吗？", Site: "booking.example"},
+		} {
+			d := calm(t, setup{still: true, dark: dark}, fake.Tokyo)
+			d.world.Asks(fake.Tokyo, r)
+			d.Advance(time.Second)
+			if _, pictured := d.AccessByRole(ui.RoleImage, "网页现在的样子"); !d.HasText(r.Title) || pictured != (r.Picture != nil) {
+				t.Errorf("%s：没有标题或者图", name)
+			}
+			d.shoot(t, "browser-"+name+map[bool]string{false: "-light", true: "-dark"}[dark])
+		}
+	}
 }
 
 // 待处理里说得清这件事要去浏览器里做，不写成等你批准。
@@ -69,4 +109,18 @@ func TestTakingTheBrowserFromThePanel(t *testing.T) {
 	if d.world.Services().Browsers.Of(fake.Tokyo).Held {
 		t.Error("交还了还在你手上")
 	}
+}
+
+// 两张要看暗色的：登录的卡片，和右栏里交在你手上的时候。
+func TestTheBrowserInTheDark(t *testing.T) {
+	d := calm(t, setup{still: true, dark: true}, fake.Tokyo)
+	d.world.Browse(fake.Tokyo, "booking.example")
+	d.world.Yours(fake.Tokyo, "booking.example 要你登录", approvals.Yours{SignIn: true})
+	d.Advance(time.Second)
+	d.shoot(t, "sign-in-dark")
+	d.tap(t, "我来")
+	if !d.HasText("你在用，它在等") {
+		t.Errorf("写着 %q", d.Texts())
+	}
+	d.shoot(t, "panel-held-dark")
 }
