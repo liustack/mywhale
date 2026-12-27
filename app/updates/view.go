@@ -277,7 +277,7 @@ func (d *Desk) notes(panel ui.Element) {
 		})
 	}
 	kit.Choices(func(big kit.Large) {
-		big.Button(locales.UpdateSkip(), kit.Quiet, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
+		big.Button(locales.UpdateSkip(), kit.Plain, func() { d.do(locales.UpdateNotSkipped(), d.u.Skip) })
 		ui.Spacer()
 		big.Button(locales.UpdateLater(), kit.Plain, func() {
 			until := d.now().Add(24 * time.Hour)
@@ -317,7 +317,7 @@ func (d *Desk) tell(panel ui.Element) {
 		ui.Show(more, func() { ui.Text(reason).Style(theme.Code).Selectable() })
 	})
 	kit.Choices(func(big kit.Large) {
-		big.Button(locales.UpdateDetails(), kit.Quiet, func() { more.Set(!more.Peek()) })
+		big.Button(locales.UpdateDetails(), kit.Plain, func() { more.Set(!more.Peek()) })
 		ui.Spacer()
 		big.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})

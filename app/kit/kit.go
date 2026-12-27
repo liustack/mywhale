@@ -64,6 +64,9 @@ func SmallButton[V ui.StringValue](label V, do func()) ui.Element {
 type Large struct{}
 
 func (Large) Button[V ui.StringValue](label V, k Kind, do func()) ui.Element {
+	if k == Quiet {
+		panic("kit: 小窗口底下那一排没有 Quiet，不往下走的那颗用 Plain")
+	}
 	return large.button(label, k, do)
 }
 
@@ -218,9 +221,9 @@ func EdgeOn(solid func() float32, bottom bool, paper func() s.Color, lane float3
 
 // Card 是对话里一件能动手的东西：要你定的，后台任务。鲸鱼的话不装框，所以有框就说明这里能点。
 // 里面不画线：行靠行高和字分开，标题半粗，原因是次要色。另一种内容（差异、命令、原文）放进 Inset。
-// 底下留一截，没有按钮行的卡片最后一行也不贴着边。
+// 按钮行用 Foot，离右边和底边一样远。
 func Card(fn func()) ui.Element {
-	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip), s.PaddingBottom(theme.XS))
+	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip))
 	c.Children(fn)
 	return c
 }
@@ -323,9 +326,9 @@ func Rule(from float32) {
 	ui.Box().Style(s.Height(theme.Line), s.Margin(0, theme.MD, 0, 0), s.MarginLeft(Start(from)), s.Background(theme.Separator), s.Shrink(0))
 }
 
-// Foot 是卡片的按钮行，靠右。
+// Foot 是卡片的按钮行，靠右，离右边和底边都是 MD，角上看着才匀。
 func Foot(fn func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowTall)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
+	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD, theme.MD, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
 }
 
 // Meter 是一条细进度，满了也还是这个颜色，超没超由旁边的字说。
@@ -399,6 +402,7 @@ func Aside(picture func(), title string, fn func()) {
 }
 
 // Choices 是小窗口底下的一排按钮，靠右，按字取宽，都用给你的 big 画。卡片底下的那排是 Foot。
+// 往下走的在最右，不往下走、又不是取消的那颗（「归档」「跳过这一版」）放最左。只有一颗时它是 Prominent，写「完成」。
 func Choices(fn func(big Large)) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(func() { fn(Large{}) })
 }
