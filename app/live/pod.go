@@ -96,6 +96,8 @@ func waiting(whale int64, w engine.Wait, names map[int64]string) string {
 		return locales.WaitCleanup()
 	case engine.WaitUpdate:
 		return locales.WaitReopen()
+	case engine.WaitFolder:
+		return locales.WaitFolder()
 	}
 	return ""
 }

@@ -2340,7 +2340,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Whales can create, change and delete files in them without asking each time. Those set to read only still ask.",
+  "foldersDetail": "Tasks of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to read only still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },
@@ -2387,7 +2387,7 @@
   "@foldersNoneDetail": {
     "description": "Below that title."
   },
-  "foldersDrop": "Drop to let every whale change it",
+  "foldersDrop": "Drop to add it",
   "@foldersDrop": {
     "description": "Shown while a folder is dragged over the page."
   },
@@ -6616,9 +6616,9 @@
       }
     }
   },
-  "noticeFolderLater": "Approved. The folder opens to all whales once they’ve finished what they’re doing: {folder}",
-  "@noticeFolderLater": {
-    "description": "In the chat.",
+  "noticeFolderGone": "This task’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}",
+  "@noticeFolderGone": {
+    "description": "In the chat, about a task.",
     "placeholders": {
       "folder": {
         "type": "String"
@@ -6884,6 +6884,10 @@
         "type": "String"
       }
     }
+  },
+  "waitFolder": "Waiting for another task to finish with this folder",
+  "@waitFolder": {
+    "description": "On a task that waits its turn to change a folder."
   },
   "waitHarness": "Waiting for DeepSeek Harness",
   "@waitHarness": {

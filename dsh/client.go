@@ -66,9 +66,6 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := cfg.checkDirs(); err != nil {
-		return nil, err
-	}
 	launcher := cfg.Launcher
 	if launcher == nil {
 		launcher = Exec{}
@@ -128,17 +125,6 @@ func (c Config) slowestConnector() time.Duration {
 		}
 	}
 	return most
-}
-
-// checkDirs repeats what dsh demands of the extra directories. dsh itself
-// would only drop the sandbox part and warn.
-func (c Config) checkDirs() error {
-	for _, d := range c.WritableDirs {
-		if fi, err := os.Lstat(d); err != nil || !fi.IsDir() {
-			return bad("WritableDirs", "must hold existing directories and no symlinks, got %q", d)
-		}
-	}
-	return nil
 }
 
 func (c *Client) comeUp(ctx context.Context) error {

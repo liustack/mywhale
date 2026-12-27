@@ -621,8 +621,8 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 	at := ui.Point{X: d.wide / 2, Y: d.high / 2}
 	d.DragFiles(at)
 	d.Advance(settle)
-	if !d.HasText("放开就添加，每头鲸鱼都能改") {
-		t.Error("拖到上面，没说每头鲸鱼都能改")
+	if !d.HasText("放开就添加") {
+		t.Error("拖到上面，没说放开就添加")
 	}
 	d.DropFiles(at, "/Users/you/乙")
 	d.Advance(settle)

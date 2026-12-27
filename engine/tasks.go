@@ -69,9 +69,23 @@ type Task struct {
 	// Why says how one that is TaskInterrupted or TaskStopped was left, and what
 	// it had done by then. It is nil otherwise.
 	Why *Notice
-	// Evidence is what it was closed with, checked.
-	Evidence   []TaskEvidence
-	WorkDir    string
+	// Evidence is what its latest round was closed with, checked.
+	Evidence []TaskEvidence
+	// WorkDir is the folder it is about: Folder, or one of its own for what it
+	// makes.
+	WorkDir string
+	// Folder is the one of the user it changes, empty for none. Copy is a git
+	// worktree of it on Branch, which it works in instead, as another task was
+	// changing Folder when it began.
+	Folder, Copy, Branch string
+	// Asleep says that it is done and can be woken for more of the same job.
+	Asleep bool
+	// Round counts how often it was woken.
+	Round int
+	// Changed is how many files its latest round changed in Folder or Copy, -1
+	// when that is not known or it has no folder. It is counted when it stops
+	// working.
+	Changed    int
 	Tokens     int64
 	Guessed    int64 // of the Tokens, see Spending
 	TokenLimit int64
@@ -150,7 +164,11 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		ID: k.ID, WhaleID: k.WhaleID, CardID: k.CardID, Title: k.Title, Brief: k.Brief, Phase: k.Phase,
 		Origin: Origin{MessageID: k.Origin.MessageID, MemoryID: k.Origin.MemoryID, RunID: k.Origin.RoutineRunID, HandoffID: k.Origin.HandoffID},
 		Note:   k.Note, Summary: k.Summary, Evidence: k.Evidence, WorkDir: k.WorkDir, TokenLimit: k.TokenLimit,
+		Copy: k.Copy, Branch: k.Branch, Asleep: task.Asleep(k.Phase), Round: k.Round, Changed: k.Changed,
 		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt,
+	}
+	if k.WorkDir != e.taskDir(k) {
+		out.Folder = k.WorkDir
 	}
 	used, err := e.spending.Task(ctx, k.ID)
 	if err != nil {
@@ -343,7 +361,7 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 		return tools.Task{}, noneLeft
 	}
 	if n.Folder != "" {
-		if err := b.e.mayWorkIn(ctx, c.WhaleID, n.Folder); err != nil {
+		if n.Folder, err = b.e.mayWorkIn(ctx, c.WhaleID, n.Folder); err != nil {
 			return tools.Task{}, err
 		}
 	}
@@ -372,27 +390,35 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 	return toolTask(k, 0), err
 }
 
-// mayWorkIn refuses a folder the whale may not write to.
-func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) error {
+// mayWorkIn gives the folder a task of the whale is to change, without links, or
+// refuses it. A whale that may only read can have a task in a folder added for
+// it: that asks before each change.
+func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (string, error) {
 	real, err := realFolder(folder)
 	if err != nil {
-		return refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
+		return "", refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
 	}
-	ok, err := e.canWrite(ctx, whaleID, real)
-	if err != nil || ok {
-		return err
+	if _, err := e.usable(real); errors.Is(err, ErrOwnFolder) {
+		return "", refuse("%s holds the records of this app, which no task may change.", folder)
+	} else if err != nil {
+		return "", err
 	}
 	w, err := e.whales.Whale(ctx, whaleID)
 	if err != nil {
-		return err
+		return "", err
+	}
+	if w.Permission == whale.PermissionFull || e.ownFolder(w, real) {
+		return real, nil
 	}
 	if w.Permission == whale.PermissionReadOnly {
-		return refuse("The user has set you to read only, so you may not write to %s. Leave folder out, and tell them what you would need to change.", folder)
+		return "", refuse("The user has set you to read only, so you may not change %s. Leave folder out, and tell them what you would need to change.", folder)
 	}
-	return refuse("You may not write to %s. Ask for it with folder_request first, or leave folder out.", folder)
+	return "", refuse("You may not change %s. Ask for it with folder_request first, or leave folder out.", folder)
 }
 
-// canWrite says whether a whale may write to a folder, given without links.
+// canWrite says whether a whale may change what is at a path, given without
+// links: in its own folder, in the folders added for it, or anywhere when it may
+// do everything.
 func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool, error) {
 	w, err := e.whales.Whale(ctx, whaleID)
 	if err != nil {
@@ -404,13 +430,30 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 	case whale.PermissionReadOnly:
 		return false, nil
 	}
-	return e.letIn(ctx, whaleID, real)
+	if own, err := realFolder(e.whaleDir(whaleID)); err == nil && within(real, own) {
+		return true, nil
+	}
+	return e.ownFolder(w, real), nil
+}
+
+// ownFolder says whether a path is in one of the folders added for a whale.
+func (e *Engine) ownFolder(w whale.Whale, real string) bool {
+	for _, f := range w.Folders {
+		if f, err := realFolder(f); err == nil && within(real, f) {
+			return true
+		}
+	}
+	return false
 }
 
 // mayRead says whether a whale may have a file opened that is given without links:
-// what is its own, and what lies in the folders whales were let into. One that may
-// do everything may open everything but what is the application's.
+// what is its own, what lies in the folders added for whales, and what is in the
+// copies tasks work in. One that may do everything may open everything but what is
+// the application's.
 func (e *Engine) mayRead(ctx context.Context, whaleID int64, real string) (bool, error) {
+	if e.inCopies(real) {
+		return true, nil
+	}
 	if !inside(real, e.whaleDir(whaleID)) && (inside(real, e.cfg.Dir) || e.cfg.Records != "" && inside(real, e.cfg.Records)) {
 		return false, nil
 	}

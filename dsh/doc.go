@@ -71,7 +71,8 @@
 //   - Stopped and failed model calls report no usage. Neither do failed
 //     compactions.
 //   - A command that leaves its process group, say with setsid, escapes Stop.
-//   - Config.WritableDirs count for every whale. dsh has one list per process.
+//   - dsh has one list of extra writable folders per process, which would count
+//     for every whale. It is left empty: a session writes where it works.
 //   - A session keeps the persona it began with until dsh restarts.
 //   - A tool server that was away at the start stays away until dsh restarts.
 //   - One connector that takes the call and stays silent holds up the start of

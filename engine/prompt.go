@@ -358,15 +358,19 @@ func changeText(c memory.Change, self int64) string {
 }
 
 // TaskBrief is what the session of a long task is told in front of its first
-// message, and again whenever it lost its context.
+// message, and again whenever it lost its context. It is all the task knows:
+// the memories of its whale are not for it.
 type TaskBrief struct {
 	ID    int64
 	Title string
-	Brief string
+	Brief string // the plan of the whale
+	Words string // of the user, that it came of, empty when it came of none
+	Goal  string // of the whale, empty for none
 	Dir   string // its own, for what it makes
-	Home  string // of the whale, where it runs
-	// Folder is what the job is about, empty for nothing in particular.
-	Folder string
+	Home  string // of the whale, where one without a folder runs
+	// Folder is the one of the user it changes, where it runs, empty for none.
+	// Copy is a git worktree of it on Branch, where it runs instead.
+	Folder, Copy, Branch string
 	// Run says why a routine set it off, empty when none did.
 	Run    string
 	Note   string // what it said about its progress
@@ -381,11 +385,20 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	if b.Run != "" {
 		p("%s\n", b.Run)
 	}
-	p("\nThe job:\n%s\n", quoted(b.Brief))
-	if b.Folder == "" {
+	if b.Goal != "" {
+		p("\nIt is for this goal of the user: %s\n", b.Goal)
+	}
+	if b.Words != "" {
+		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
+	}
+	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
+	switch {
+	case b.Copy != "":
+		p("\nYou work in %s, a copy of %s that the app made with git worktree, on the new branch %s, from the last commit there. Another task is changing %s itself, so leave it alone. What was not committed there is not in your copy. Commands start in your copy, and you may change files in it and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there. Commit your work on your branch before you close the task, and say so in the result.\n", b.Copy, b.Folder, b.Branch, b.Folder)
+	case b.Folder != "":
+		p("\nYou work in %s. Commands start there, and you may change files there and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there.\n", b.Folder)
+	default:
 		p("\nYour folder is %s. Put what you make there unless the job says otherwise. Commands do not start there but in %s, so use absolute paths. You may write to both.\n", b.Dir, b.Home)
-	} else {
-		p("\nThe job is about the folder %s, which you may write to. Commands start in %s, so use absolute paths. Keep what is only for yourself in %s.\n", b.Folder, b.Home, b.Dir)
 	}
 	p(`
 How it goes:
@@ -509,6 +522,8 @@ func whyText(n Notice) string {
 		return "It was not finished: " + problemText(n.Problem) + "."
 	case NoticeUnapproved:
 		return "It did something the user had not agreed to, and was stopped: " + n.Detail
+	case NoticeFolderGone:
+		return "The folder it works in is not there any more: " + pathText(n.Detail) + ". Ask the user where it is now, and do not guess."
 	case NoticeOverLimit:
 		what := "The limit on what may be spent today with nobody watching is used up"
 		switch n.Over.Limit {
@@ -595,12 +610,44 @@ func noAnswerText(h Handoff) string {
 	return "the app gives no more than this as the reason: " + oneLine(string(h.Reason))
 }
 
-// FolderText says what the user decided about a folder.
-func FolderText(path string, granted bool) string {
-	if granted {
-		return "The user agreed: you may write to " + path + " now, and so may every other whale."
+// FolderText says what the user decided about a folder. A long task that asked
+// still changes only its own.
+func FolderText(path string, granted, inTask bool) string {
+	switch {
+	case granted && inTask:
+		return "The user agreed: " + path + " is open to your whale now. This task still changes only the folder it works in, so change nothing there. Say in the result what is to be done there: the whale starts a task in that folder."
+	case granted:
+		return "The user agreed: " + path + " is open to you now. To change anything in it, start a task there with task_start and folder."
 	}
-	return "The user did not agree to let you write to " + path + ". Do not ask for it again unless they bring it up."
+	return "The user did not agree to let you change " + path + ". Do not ask for it again unless they bring it up."
+}
+
+// maxChanged is how many changed files a task is told of one by one.
+const maxChanged = 30
+
+// ChangedText tells a task that goes on what changed in its folder since it last
+// worked there, nothing when nothing did. atRest says that the app noted the
+// folder as the task stopped, and not only as it began.
+func ChangedText(paths []string, complete, atRest bool) string {
+	since := "since you last worked here"
+	if !atRest {
+		since = "since you began this, your own changes from before you were cut off included"
+	}
+	switch {
+	case !complete:
+		return noteOpen + "\nThe folder holds too much for the app to tell what changed " + since + ". Look before you rely on what you knew of it.\n" + noteClose + "\n\n"
+	case len(paths) == 0:
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\nThese files changed %s, so look at them again before you rely on what you knew:", noteOpen, since)
+	for _, path := range paths[:min(len(paths), maxChanged)] {
+		b.WriteString("\n- " + pathText(path))
+	}
+	if more := len(paths) - maxChanged; more > 0 {
+		fmt.Fprintf(&b, "\n- and %d more", more)
+	}
+	return b.String() + "\n" + noteClose + "\n\n"
 }
 
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.

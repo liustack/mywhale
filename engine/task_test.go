@@ -383,7 +383,7 @@ func TestATaskCannotStartTasksOrPassForTheChat(t *testing.T) {
 func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
-		mine, not := t.TempDir(), t.TempDir()
+		mine, not := real(t), t.TempDir()
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{mine}}))
 		w.Sleep(5 * time.Second)
 		w.Dsh.PlayTask(id, long)
@@ -402,13 +402,11 @@ func TestATaskWorksOnlyWhereTheWhaleMay(t *testing.T) {
 		if len(all) != 1 || all[0].Title != "二" || all[0].WorkDir != mine {
 			t.Errorf("tasks: %+v", all)
 		}
-		// dsh lets a session write where it runs and in the folders the user
-		// gave, and the whale's own is not among those: running further down,
-		// a task would have to ask for each file there.
-		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != filepath.Join(w.Dir, "whales", "1") {
+		// dsh lets a session write where it runs, and nowhere else.
+		if dir := w.Dsh.Dir(w.Dsh.TaskChat(id)[0].Session); dir != mine {
 			t.Errorf("it runs in %s", dir)
 		}
-		contains(t, "the brief", w.Dsh.TaskChat(id)[0].Text, mine, "absolute paths")
+		contains(t, "the brief", w.Dsh.TaskChat(id)[0].Text, mine, "nowhere else")
 	})
 }
 

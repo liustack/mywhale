@@ -190,6 +190,7 @@ type Engine struct {
 	workStates sync.Map
 	chatsAt    sync.Map // who to BusyWith
 	busy       busyNote
+	writers    writers
 
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded

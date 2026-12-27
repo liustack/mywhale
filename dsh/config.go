@@ -41,11 +41,8 @@ type Config struct {
 	// symlink into a private copy.
 	CredentialsFile string
 	// Model is a model id of the deepseek-account channel.
-	Model string
-	// WritableDirs are writable in addition to each session's work directory.
-	// dsh keeps one list per process, so every whale gets all of them.
-	WritableDirs []string
-	Whales       []Whale
+	Model  string
+	Whales []Whale
 
 	// Command runs dsh. Empty means "dsh" from PATH.
 	Command []string
@@ -234,18 +231,19 @@ func (c Config) Patch() ([]byte, error) {
 	if err := c.validate(); err != nil {
 		return nil, err
 	}
-	writable := c.WritableDirs
-	if writable == nil {
-		writable = []string{}
-	}
 	rows := []patchRow{
 		{ID: "credentials", Config: obj{"path": c.CredentialsFile}},
 		{ID: "agent-default-model", Config: obj{"provider": Provider, "model": c.Model}},
 		{ID: "session-log-deepseek", Config: obj{"enabled": false}},
 		{ID: "session-telemetry-otel", Config: obj{"mode": "DISABLED"}},
 		// Each session is given its whale's level right after it opens. Until
-		// then, and if that ever fails, it can only read.
-		{ID: "sandbox-policy", Config: obj{"mode": ReadOnly, "additionalWritableRoots": writable}},
+		// then, and if that ever fails, it can only read. It writes where it works
+		// and nowhere else: dsh's one list for the whole process would be open to
+		// every whale.
+		{ID: "sandbox-policy", Config: obj{"mode": ReadOnly, "additionalWritableRoots": []string{}}},
+		// A session that works in a git worktree may write to the .git of its
+		// repository, which lies outside. That is where a commit goes.
+		{Insert: []patchRow{{ID: "sandbox-policy-git", Name: "@deepseek-ai/dsh-sandbox-policy-git"}}},
 		{ID: "agent-preset-registry", Config: obj{"default": c.Whales[0].ID}},
 		{ID: "system-prompt", Config: obj{"includeHarnessIdentity": false, "personaPrefix": ""}},
 		{ID: "tool-registry-native", Config: obj{"allow": c.allTools()}},
@@ -441,11 +439,6 @@ func (c Config) validate() error {
 	if c.Model == "" {
 		return bad("Model", "is empty")
 	}
-	for _, d := range c.WritableDirs {
-		if !filepath.IsAbs(d) {
-			return bad("WritableDirs", "must hold absolute paths, got %q", d)
-		}
-	}
 	if len(c.Whales) == 0 {
 		return bad("Whales", "needs at least one whale")
 	}
@@ -458,14 +451,14 @@ func (c Config) validate() error {
 			return bad("Whales", "lists %q twice", w.ID)
 		}
 		seen[w.ID] = true
-		if err := w.validate(c.WritableDirs); err != nil {
+		if err := w.validate(); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (w Whale) validate(writable []string) error {
+func (w Whale) validate() error {
 	field := func(name string) string { return "whale " + w.ID + ": " + name }
 	if strings.TrimSpace(w.Persona) == "" {
 		return bad(field("Persona"), "is empty")
@@ -475,15 +468,8 @@ func (w Whale) validate(writable []string) error {
 	default:
 		return bad(field("Permission"), "is not a known level: %q", w.Permission)
 	}
-	if w.Home != "" {
-		if !filepath.IsAbs(w.Home) {
-			return bad(field("Home"), "must be an absolute path, got %q", w.Home)
-		}
-		for _, d := range writable {
-			if within(w.Home, d) {
-				return bad(field("Home"), "is inside the writable directory %q, the whale could rewrite its own briefing", d)
-			}
-		}
+	if w.Home != "" && !filepath.IsAbs(w.Home) {
+		return bad(field("Home"), "must be an absolute path, got %q", w.Home)
 	}
 	own := false
 	for _, name := range w.Tools {
@@ -525,7 +511,7 @@ func (w Whale) validate(writable []string) error {
 			return err
 		}
 	}
-	if err := w.validateSkills(field("SkillDir"), writable); err != nil {
+	if err := w.validateSkills(field("SkillDir")); err != nil {
 		return err
 	}
 	seen := map[string]bool{}
@@ -555,7 +541,7 @@ func (s ToolServer) validate(field string) error {
 	return nil
 }
 
-func (w Whale) validateSkills(field string, writable []string) error {
+func (w Whale) validateSkills(field string) error {
 	if slices.Contains(w.Tools, skillTool) != (w.SkillDir != "") {
 		return bad(field, "and the tool %q must be set together", skillTool)
 	}
@@ -565,13 +551,8 @@ func (w Whale) validateSkills(field string, writable []string) error {
 	if !filepath.IsAbs(w.SkillDir) {
 		return bad(field, "must be an absolute path, got %q", w.SkillDir)
 	}
-	if w.Home != "" {
-		writable = append(slices.Clone(writable), WorkDir(w.Home))
-	}
-	for _, d := range writable {
-		if within(w.SkillDir, d) {
-			return bad(field, "is inside %q, the whale could rewrite its own skills", d)
-		}
+	if w.Home != "" && within(w.SkillDir, WorkDir(w.Home)) {
+		return bad(field, "is inside %q, the whale could rewrite its own skills", WorkDir(w.Home))
 	}
 	return nil
 }

@@ -41,7 +41,7 @@ over_limit run: The limit on what one run of this routine may spend is used up, 
 memory: It was not finished. The app gives no more than this as the reason: memory
 watch_lost: It was not finished. The app gives no more than this as the reason: watch_lost
 watch_loop: It was not finished. The app gives no more than this as the reason: watch_loop
-folder_later: It was not finished. The app gives no more than this as the reason: folder_later
+folder_gone: The folder it works in is not there any more: bash: ls. Ask the user where it is now, and do not guess.
 matter: It was not finished. The app gives no more than this as the reason: matter
 reached_kept: It was not finished. The app gives no more than this as the reason: reached_kept
 from_a_later_version: It was not finished. The app gives no more than this as the reason: from_a_later_version

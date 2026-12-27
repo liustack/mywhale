@@ -112,7 +112,7 @@ func (b backend) RequestFolder(ctx context.Context, c tools.Caller, r tools.Fold
 	if ok, err := e.canWrite(ctx, c.WhaleID, real); err != nil {
 		return err
 	} else if ok {
-		return refuse("You may write to %s already. Go ahead.", r.Path)
+		return refuse("%s is open to you already. To change anything in it, start a task there with task_start and folder.", r.Path)
 	}
 	if _, err := e.usable(real); errors.Is(err, ErrOwnFolder) {
 		return refuse("%s holds the records of this app, which no whale may write to. Ask for a narrower folder.", real)
@@ -206,7 +206,7 @@ func (c *conversation) grant(r approval.Request) error {
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
 			return err
 		}
-		c.tellAsker(r, WhaleMadeText(made.ID, p.Name), "", false)
+		c.tellAsker(r, WhaleMadeText(made.ID, p.Name), false)
 	case AskFolder:
 		var f folderWish
 		if err := json.Unmarshal(r.Detail, &f); err != nil {
@@ -228,10 +228,7 @@ func (c *conversation) grant(r approval.Request) error {
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
 			return err
 		}
-		if e.keeper.waitsForRest() {
-			c.notice(Notice{Kind: NoticeFolderLater, Detail: f.Path}, "")
-		}
-		c.tellAsker(r, FolderText(f.Path, true), f.Path, true)
+		c.tellAsker(r, FolderText(f.Path, true, r.TaskID != 0), true)
 	case AskSkill:
 		var p SkillProposal
 		if err := json.Unmarshal(r.Detail, &p); err != nil {
@@ -288,7 +285,7 @@ func (c *conversation) turnDown(r approval.Request) error {
 	case AskRoutine:
 		return nil // no whale asked
 	case AskReached:
-		c.tellAsker(r, ReachedText(false), "", false)
+		c.tellAsker(r, ReachedText(false), false)
 	case AskSkill:
 		p, ok := proposedSkill(r)
 		if !ok {
@@ -296,27 +293,26 @@ func (c *conversation) turnDown(r approval.Request) error {
 		}
 		c.e.draftGone(p.DraftID)
 		c.e.events.emit(Event{Kind: SkillsChanged})
-		c.tellAsker(r, SkillTurnedDownText(p.Name), "", false)
+		c.tellAsker(r, SkillTurnedDownText(p.Name), false)
 	case AskNewWhale:
 		var p proposal
 		if err := json.Unmarshal(r.Detail, &p); err != nil {
 			return err
 		}
-		c.tellAsker(r, WhaleTurnedDownText(p.Name), "", false)
+		c.tellAsker(r, WhaleTurnedDownText(p.Name), false)
 	case AskFolder:
 		var f folderWish
 		if err := json.Unmarshal(r.Detail, &f); err != nil {
 			return err
 		}
-		c.tellAsker(r, FolderText(f.Path, false), "", false)
+		c.tellAsker(r, FolderText(f.Path, false, r.TaskID != 0), false)
 	}
 	return nil
 }
 
 // tellAsker gives the answer to whoever asked. A long task goes on with it,
 // and so does the chat with goOn. Otherwise it is told with the next message.
-// folder is one that dsh has to know before the answer is of use.
-func (c *conversation) tellAsker(r approval.Request, text, folder string, goOn bool) {
+func (c *conversation) tellAsker(r approval.Request, text string, goOn bool) {
 	rest := func(main *conversation) {
 		if !goOn || r.TaskID != 0 {
 			main.check(main.e.store.addNews(main.e.ctx, main.whale, "- "+text, false))
@@ -324,7 +320,7 @@ func (c *conversation) tellAsker(r approval.Request, text, folder string, goOn b
 		}
 		main.outbox = append(main.outbox, outgoing{
 			request: fmt.Sprintf("request-%d", r.ID), text: noteOpen + "\n" + text + " Go on with what you needed it for.\n" + noteClose,
-			news: "- " + text, alone: true, folder: folder,
+			news: "- " + text, alone: true,
 		})
 		main.next()
 	}
@@ -336,7 +332,6 @@ func (c *conversation) tellAsker(r approval.Request, text, folder string, goOn b
 		}
 		w.work.nudged = false
 		w.tell("request", noteOpen+"\n"+text+" Go on with the task.\n"+noteClose)
-		w.outbox[len(w.outbox)-1].folder = folder
 		w.next()
 	}) {
 		return

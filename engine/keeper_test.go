@@ -3,9 +3,9 @@ package engine_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,12 +16,20 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
-// opens hands a whale a folder, which takes a restart of dsh.
-func opens(w *enginetest.World, id int64) string {
+// opens lets a whale control the computer, which takes a restart of dsh.
+func opens(w *enginetest.World, id int64) {
 	w.T.Helper()
-	folder := real(w.T)
-	w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{folder}}))
-	return folder
+	w.Must(w.SetComputer(ctx, id, true))
+}
+
+// controls says whether dsh was set up for a whale to control the computer.
+func controls(s engine.Setup, id int64) bool {
+	for _, p := range s.Presets {
+		if p.Name == fmt.Sprintf("whale-%d", id) {
+			return p.Computer
+		}
+	}
+	return false
 }
 
 func TestACrashInTheMiddleOfATurn(t *testing.T) {
@@ -286,11 +294,11 @@ func TestATurnOfDshItselfIsNotCutOffByASettingsChange(t *testing.T) {
 		w.Say(id, "嗨")
 		w.Dsh.Begin(id, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("跑完了") })
 		w.Settle()
-		folder := opens(w, id)
+		opens(w, id)
 		w.Sleep(5 * time.Minute)
 		lines(t, w, id, "user sent: 嗨", "whale done: ok", "whale done: 跑完了")
-		if starts := w.Dsh.Starts(); !slices.Equal(starts[len(starts)-1].Folders, []string{folder}) {
-			t.Error("the folder is not open")
+		if starts := w.Dsh.Starts(); !controls(starts[len(starts)-1], id) {
+			t.Error("the setting did not take")
 		}
 	})
 }
@@ -300,10 +308,10 @@ func TestASettingsChangeWhileDshComesUp(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Crash()
 		w.Sleep(1500 * time.Millisecond) // it is coming up
-		folder := opens(w, id)
+		opens(w, id)
 		w.Sleep(time.Minute)
-		if starts := w.Dsh.Starts(); !slices.Equal(starts[len(starts)-1].Folders, []string{folder}) {
-			t.Error("the folder is not open")
+		if starts := w.Dsh.Starts(); !controls(starts[len(starts)-1], id) {
+			t.Error("the setting did not take")
 		}
 	})
 }
@@ -433,7 +441,7 @@ func TestACommandLeftRunningCountsAsWork(t *testing.T) {
 		w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") })
 		w.Say(id, "编译")
 		before := len(w.Dsh.Starts())
-		folder := opens(w, other)
+		opens(w, other)
 		w.Sleep(time.Hour)
 		if len(w.Dsh.Starts()) != before {
 			t.Fatal("restarted and killed the command")
@@ -441,8 +449,8 @@ func TestACommandLeftRunningCountsAsWork(t *testing.T) {
 		end()
 		w.Sleep(5 * time.Second)
 		starts := w.Dsh.Starts()
-		if len(starts) != before+1 || !slices.Equal(starts[before].Folders, []string{folder}) {
-			t.Errorf("%d restarts, want 1 with the folder", len(starts)-before)
+		if len(starts) != before+1 || !controls(starts[before], other) {
+			t.Errorf("%d restarts, want 1 with the setting", len(starts)-before)
 		}
 	})
 }
@@ -540,15 +548,16 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "管周报")
 		folder := real(t)
+		before := len(w.Dsh.Starts())
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{folder}}))
 		w.Sleep(5 * time.Second)
 		starts := w.Dsh.Starts()
+		if len(starts) != before {
+			t.Errorf("a folder took %d starts of dsh", len(starts)-before)
+		}
 		p := starts[len(starts)-1].Presets[0]
 		if p.Name != "whale-1" || p.Permission != whale.PermissionWorkspaceWrite || p.ToolsToken == "" || p.Dir != filepath.Join(w.Dir, "whales", "1") {
 			t.Errorf("preset: %+v", p)
-		}
-		if got := starts[len(starts)-1].Folders; !slices.Equal(got, []string{folder}) {
-			t.Errorf("folders: %v", got)
 		}
 		if _, err := os.Stat(filepath.Join(p.Dir, "inbox")); err != nil {
 			t.Error(err)
@@ -559,7 +568,7 @@ func TestWhatDshIsConfiguredWith(t *testing.T) {
 		// One that goes away later must not keep dsh from coming up.
 		w.Must(os.RemoveAll(folder))
 		w.Restart()
-		if starts := w.Dsh.Starts(); len(starts) != 1 || starts[0].Folders != nil {
+		if starts := w.Dsh.Starts(); len(starts) != 1 {
 			t.Errorf("starts: %+v", starts)
 		}
 		w.Logged()

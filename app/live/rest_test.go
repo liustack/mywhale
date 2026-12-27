@@ -448,9 +448,7 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		if got := line(); got != "ok" {
 			t.Errorf("安顿好了写着 %q", got)
 		}
-		dir, err := filepath.EvalSymlinks(t.TempDir())
-		r.must(err)
-		r.must(r.UpdateWhale(context.Background(), id, engine.WhaleUpdate{Folders: &[]string{dir}})) // 这一样要重启 dsh 才换得上
+		r.must(r.SetComputer(context.Background(), id, true)) // 这一样要重启 dsh 才换得上
 		id, err = r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
 		r.must(err)
 		line = func() string { return r.sv.Whales.Whales()[2].Line() }

@@ -17,7 +17,6 @@ import (
 
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/tools"
-	"github.com/liustack/mywhale/whale"
 )
 
 // keeper owns the dsh process. Whales ask it before they start anything, and
@@ -78,10 +77,10 @@ const (
 )
 
 // enter asks to start something. After goAhead the session counts as busy
-// until leave. It has to be able to write to the folders.
-func (k *keeper) enter(w who, folders ...string) (pass, verdict) {
+// until leave.
+func (k *keeper) enter(w who) (pass, verdict) {
 	k.mu.Lock()
-	p, v := k.admit(w, folders)
+	p, v := k.admit(w)
 	if delete(k.kept, w); v == wait {
 		k.kept[w] = true
 	}
@@ -146,7 +145,7 @@ func (k *keeper) waitsFor(whaleID int64) Wait {
 	return Wait{For: WaitOthers, Whales: slices.Compact(others)}
 }
 
-func (k *keeper) admit(w who, folders []string) (pass, verdict) {
+func (k *keeper) admit(w who) (pass, verdict) {
 	switch {
 	case k.problem != "":
 		return pass{}, refused
@@ -161,15 +160,8 @@ func (k *keeper) admit(w who, folders []string) (pass, verdict) {
 		return pass{}, wait
 	}
 	p := k.running.Presets[i]
-	if !k.active[w] && k.dirty() {
-		now := k.wanted.permission(p)
-		if slices.ContainsFunc(folders, func(f string) bool { return !k.running.reaches(now, p.Dir, f) }) {
-			k.needs[w.whale] = true
-			return pass{}, wait
-		}
-		if len(k.needs) > 0 && (w.task != 0 || !k.tasksAtWork()) {
-			return pass{}, wait
-		}
+	if !k.active[w] && k.dirty() && len(k.needs) > 0 && (w.task != 0 || !k.tasksAtWork()) {
+		return pass{}, wait
 	}
 	k.active[w] = true
 	return pass{k.gen, p}, goAhead
@@ -196,21 +188,6 @@ func (k *keeper) tasksAtWork() bool {
 		}
 	}
 	return false
-}
-
-// permission is what a preset may do in this setup, or what it says itself when
-// it is not in there.
-func (s *Setup) permission(p Preset) Permission {
-	if i := slices.IndexFunc(s.Presets, func(o Preset) bool { return o.Name == p.Name }); i >= 0 {
-		return s.Presets[i].Permission
-	}
-	return p.Permission
-}
-
-// reaches says whether dsh lets a whale that works in dir write to a folder.
-func (s *Setup) reaches(p Permission, dir, folder string) bool {
-	return p == whale.PermissionFull || within(folder, dir) ||
-		slices.ContainsFunc(s.Folders, func(f string) bool { return within(folder, f) })
 }
 
 // hold marks a session busy without asking: dsh began something by itself.
@@ -600,20 +577,8 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		if err := e.plugIn(ctx, &p); err != nil {
 			return Setup{}, err
 		}
-		for _, f := range w.Folders {
-			// dsh does not come up at all for a folder that is not there, or
-			// that lies around ours.
-			real, err := e.usable(f)
-			if err != nil {
-				e.log(fmt.Errorf("engine: folder of whale %d left out: %w", w.ID, err))
-				continue
-			}
-			s.Folders = append(s.Folders, real)
-		}
 		s.Presets = append(s.Presets, p)
 	}
-	slices.Sort(s.Folders)
-	s.Folders = slices.Compact(s.Folders)
 	// The order in the list is not part of the setup.
 	slices.SortFunc(s.Presets, func(a, b Preset) int { return compareNames(a.Name, b.Name) })
 	return s, nil

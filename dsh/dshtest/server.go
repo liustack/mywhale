@@ -417,6 +417,7 @@ func (p *proc) readPatch(data []byte) error {
 		Disabled bool
 		Config   json.RawMessage
 		Insert   []struct {
+			Name   string
 			Config struct {
 				ID      string
 				Plugins []struct {
@@ -451,6 +452,9 @@ func (p *proc) readPatch(data []byte) error {
 	}
 	for _, r := range rows {
 		for _, in := range r.Insert {
+			if in.Name != "@deepseek-ai/dsh-agent-preset" {
+				continue // a part for the whole process
+			}
 			pr := preset{id: in.Config.ID}
 			allowed := allow.Allow
 			var has, kit []string

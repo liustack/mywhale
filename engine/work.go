@@ -31,9 +31,16 @@ type work struct {
 	id, card int64
 	run      int64 // of a routine, 0 for none
 	handoff  int64 // the request of another whale it is done for
+	message  int64 // that it came of
 	limit    int64
 	dir      string // its own, for what it makes
-	folder   string // what it is about when that is elsewhere, or empty
+	folder   string // the one of the user it changes, without links, or empty
+	copy     string // a git worktree of folder that it works in instead, see atDesk
+	branch   string // of the copy
+	fresh    bool   // it has not worked yet, so it may still get a copy
+	holds    bool   // it changes folder, and nobody else may, see writers
+	queued   int64  // the task it waits for, as that one changes folder
+	looked   bool   // what is in its folder was noted as it began, see lookAround
 	title    string
 	brief    string
 	why      string // how a run of a routine came about, not kept
@@ -109,13 +116,14 @@ const (
 func newWork(e *Engine, k task.Task) *conversation {
 	c := newConversation(e, k.WhaleID)
 	c.work = &work{
-		id: k.ID, card: k.CardID, run: k.Origin.RoutineRunID, handoff: k.Origin.HandoffID, limit: k.TokenLimit,
+		id: k.ID, card: k.CardID, run: k.Origin.RoutineRunID, handoff: k.Origin.HandoffID, message: k.Origin.MessageID, limit: k.TokenLimit,
 		dir: e.taskDir(k), title: k.Title, brief: k.Brief, phase: k.Phase, note: k.Note,
 		idle: func() {}, waitFor: map[int64]bool{}, asked: map[int64]bool{},
 	}
 	if k.WorkDir != c.work.dir {
 		c.work.folder = k.WorkDir
 	}
+	c.work.copy, c.work.branch = k.Copy, k.Branch
 	return c
 }
 
@@ -245,7 +253,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		return fail(err)
 	}
 	w := newWork(c.e, k)
-	w.work.outside, w.work.why = n.outside, n.why
+	w.work.outside, w.work.why, w.work.fresh = n.outside, n.why, true
 	w.tell("start", "")
 	c.e.workStates.Store(k.ID, workState{who: w.who(), title: k.Title, phase: k.Phase}) // it counts from here on
 	if err := c.e.adoptWork(w); err != nil {
@@ -256,7 +264,8 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 }
 
 // taskDir is where a task puts what it makes when it is about no folder in
-// particular. The session runs in the folder of the whale around it.
+// particular. The session runs in the folder of the whale around it, where it may
+// write.
 func (e *Engine) taskDir(k task.Task) string {
 	return filepath.Join(e.whaleDir(k.WhaleID), "tasks", fmt.Sprint(k.ID))
 }
@@ -295,7 +304,13 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 // brief gathers what a session needs to know of the task it works on.
 func (c *conversation) brief() (TaskBrief, error) {
 	ctx, k := c.e.ctx, c.work
-	b := TaskBrief{ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Home: c.e.whaleDir(c.whale), Folder: k.folder, Note: k.note, Run: k.why}
+	b := TaskBrief{
+		ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Home: c.e.whaleDir(c.whale), Folder: k.folder,
+		Copy: k.copy, Branch: k.branch, Note: k.note, Run: k.why,
+	}
+	if err := c.briefFrom(&b); err != nil {
+		return b, err
+	}
 	said, err := c.e.whales.Before(ctx, c.whale, k.card, 0, 200)
 	if err != nil {
 		return b, err
@@ -312,6 +327,27 @@ func (c *conversation) brief() (TaskBrief, error) {
 	}
 	slices.Reverse(b.Recent)
 	return b, nil
+}
+
+// briefFrom adds what the job comes from: the words of the user, when they are
+// what it came of, and the goal of the whale. Its memories are not for it.
+func (c *conversation) briefFrom(b *TaskBrief) error {
+	ctx, k := c.e.ctx, c.work
+	if k.message != 0 {
+		switch m, err := c.e.whales.Message(ctx, k.message); {
+		case errors.Is(err, whale.ErrMessageNotFound):
+		case err != nil:
+			return err
+		case m.Kind == whale.KindUser && m.WhaleID == c.whale:
+			b.Words = m.Body
+		}
+	}
+	w, err := c.e.whales.Whale(ctx, c.whale)
+	if err != nil {
+		return err
+	}
+	b.Goal = oneLine(w.Duty)
+	return nil
 }
 
 // within says whether a clean path is a folder or lies in it.
@@ -361,12 +397,18 @@ func (c *conversation) publishWork() {
 		return
 	}
 	c.syncPhase()
+	if !k.atWork() && (k.looked || k.holds || k.queued != 0) {
+		c.leftWork(true)
+	}
 	s := workState{
 		who: c.who(), title: k.title, phase: k.phase, note: k.note, tokens: k.tokens,
 		stopping: k.ending != nil && k.ending.to == task.Stopped, left: strings.Join(k.left, "\n"),
 	}
 	if k.atWork() {
 		s.wait = c.waitsFor()
+		if k.queued != 0 {
+			s.wait = Wait{For: WaitFolder, Task: k.queued}
+		}
 	}
 	if c.turn != nil {
 		s.retry = c.turn.retry
@@ -495,6 +537,7 @@ func (c *conversation) closeWork() {
 // after the current function.
 func (c *conversation) dismissWork() {
 	k := c.work
+	c.leftWork(false)
 	k.closed = true
 	k.idle()
 	c.closeSession()
@@ -669,6 +712,8 @@ func (c *conversation) shelve() {
 	}
 	left := c.jobNames()
 	c.moveTo(task.Interrupted)
+	// What it changed is counted from the note of its start once it goes on.
+	c.leftWork(false)
 	now, err := c.e.tasks.Get(c.e.ctx, k.id)
 	if err != nil {
 		c.check(err)

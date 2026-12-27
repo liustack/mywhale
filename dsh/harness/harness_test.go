@@ -1149,14 +1149,7 @@ func TestUploadEndsItForGood(t *testing.T) {
 }
 
 func TestSetupReachesDSH(t *testing.T) {
-	root := t.TempDir()
-	real := filepath.Join(root, "project")
-	link := filepath.Join(root, "link")
-	if err := errors.Join(os.Mkdir(real, 0o755), os.Symlink(real, link)); err != nil {
-		t.Fatal(err)
-	}
 	f := down(t, dshtest.New(t), "whale-1", "whale-2")
-	f.setup.Folders = []string{link, real}
 	f.setup.Presets[1].Permission = whale.PermissionReadOnly
 	f.start()
 	if got := f.srv.Permission(f.session("whale-1")); got != dsh.WorkspaceWrite {
@@ -1166,20 +1159,16 @@ func TestSetupReachesDSH(t *testing.T) {
 		t.Errorf("whale-2 has %s", got)
 	}
 	f.setup.Presets[0].Permission = whale.PermissionFull
-	f.setup.Folders = nil
 	f.start()
 	if got := f.srv.Permission(f.session("whale-1")); got != dsh.DangerFullAccess {
 		t.Errorf("whale-1 has %s", got)
 	}
-	// The resident material must be out of reach.
-	f.setup.Folders = []string{filepath.Dir(filepath.Dir(f.dir("whale-1")))}
-	var known *engine.StartError
-	if err := f.h.Start(testContext(t), f.setup); !errors.As(err, &known) || known.Problem != engine.Broken {
-		t.Errorf("a folder around our own: %v", err)
-	}
 }
 
-// The resident material is only found from below the folder of the whale.
+// The resident material is only found from below the folder of the whale. A long
+// task works in the folder of the user it changes, which dsh lets it write to,
+// and without that material. It must not work next to the folders of the whales,
+// where it would read all of theirs.
 func TestSessionsStayWithTheirWhale(t *testing.T) {
 	f := up(t, dshtest.New(t), "whale-1", "whale-2")
 	task := filepath.Join(f.dir("whale-1"), "tasks", "1")
@@ -1189,7 +1178,14 @@ func TestSessionsStayWithTheirWhale(t *testing.T) {
 	if _, err := f.h.NewSession(testContext(t), "whale-1", task); err != nil {
 		t.Errorf("below its folder: %v", err)
 	}
-	for _, dir := range []string{t.TempDir(), f.dir("whale-2"), filepath.Dir(f.dir("whale-1"))} {
+	if _, err := f.h.NewSession(testContext(t), "whale-1", t.TempDir()); err != nil {
+		t.Errorf("a folder of the user: %v", err)
+	}
+	next := filepath.Join(filepath.Dir(f.dir("whale-1")), "copies")
+	if err := os.Mkdir(next, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{next, f.dir("whale-2"), filepath.Dir(f.dir("whale-1"))} {
 		if _, err := f.h.NewSession(testContext(t), "whale-1", dir); err == nil {
 			t.Errorf("a session in %s", dir)
 		}

@@ -238,16 +238,6 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 		}
 		c.Whales = append(c.Whales, w)
 	}
-	for _, f := range setup.Folders {
-		// dsh drops the whole sandbox over a symlink.
-		f, err := filepath.EvalSymlinks(f)
-		if err != nil {
-			return c, err
-		}
-		c.WritableDirs = append(c.WritableDirs, f)
-	}
-	slices.Sort(c.WritableDirs)
-	c.WritableDirs = slices.Compact(c.WritableDirs)
 	if len(c.Whales) == 0 {
 		c.Whales = []dsh.Whale{{ID: spare, Persona: "Say nothing.", Permission: dsh.ReadOnly}}
 	}
@@ -336,22 +326,32 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		return "", err
 	}
+	outside := false
 	if p, ok := r.preset(preset); ok {
-		// dsh itself would let it work next to its folder as well, where the
-		// others live.
 		home, err := filepath.EvalSymlinks(p.Dir)
 		if err != nil {
 			return "", err
 		}
-		if rel, err := filepath.Rel(home, dir); err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
-			return "", fmt.Errorf("harness: %s is outside the folder of %s", dir, preset)
+		// dsh itself would let it work next to its folder as well, where the
+		// others live, and it would see their briefings.
+		if !within(dir, home) {
+			if within(dir, filepath.Dir(home)) {
+				return "", fmt.Errorf("harness: %s is next to the folder of %s", dir, preset)
+			}
+			outside = true
 		}
 	}
-	s, err := r.client.NewSession(ctx, dsh.SessionOptions{Whale: preset, WorkDir: dir})
+	s, err := r.client.NewSession(ctx, dsh.SessionOptions{Whale: preset, WorkDir: dir, WithoutBriefing: outside})
 	if err != nil {
 		return "", r.fault(err)
 	}
 	return s.ID(), r.attach(s)
+}
+
+// within says whether a path is a folder or lies in it.
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // Skills implements engine.Harness.

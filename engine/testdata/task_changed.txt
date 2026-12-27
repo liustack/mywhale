@@ -1,0 +1,18 @@
+<mywhale-note>
+These files changed since you last worked here, so look at them again before you rely on what you knew:
+- a.txt
+- sub/b.txt
+</mywhale-note>
+
+---
+<mywhale-note>
+These files changed since you began this, your own changes from before you were cut off included, so look at them again before you rely on what you knew:
+- a.txt
+</mywhale-note>
+
+---
+<mywhale-note>
+The folder holds too much for the app to tell what changed since you last worked here. Look before you rely on what you knew of it.
+</mywhale-note>
+
+---

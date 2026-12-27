@@ -8,9 +8,9 @@
 //
 // Where the two differ it is the stricter one. There is no bill for a call that
 // was stopped or failed, a failed turn leaves messages unread, and Stop throws
-// them away. Folders around those of the whales keep it from starting, and a
-// session has to be in the folder of its whale. TestRealEngine in package
-// dsh/harness has the engine run on the real one.
+// them away. A session works in the folder of its whale, or outside the folder
+// that holds those of all whales. TestRealEngine in package dsh/harness has the
+// engine run on the real one.
 package enginetest
 
 import (
@@ -357,13 +357,6 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	clear(h.open)
 	clear(h.dead)
 	err := pop(&h.Faults.Start)
-	for _, f := range s.Folders {
-		if real, statErr := filepath.EvalSymlinks(f); statErr != nil {
-			err = statErr
-		} else if slices.ContainsFunc(s.Presets, func(p engine.Preset) bool { return within(p.Dir, real) || within(real, filepath.Dir(p.Dir)) }) {
-			err = &engine.StartError{Problem: engine.Broken, Detail: "a folder around that of a whale: " + f}
-		}
-	}
 	if h.uploaded {
 		err = &engine.StartError{Problem: engine.LogUploaded, Detail: "a session log was uploaded"}
 	}
@@ -409,7 +402,7 @@ func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
 	if slices.ContainsFunc(h.setup.Presets, func(o engine.Preset) bool { return o.Name == p.Name }) || p.Persona == "" || p.ToolsToken == "" || p.ToolsURL == "" || p.KitURL == "" || p.Dir == "" {
 		h.t.Errorf("dsh: bad preset to add %+v", p)
 	}
-	h.checkExtras(engine.Setup{Presets: []engine.Preset{p}, Folders: h.setup.Folders})
+	h.checkExtras(engine.Setup{Presets: []engine.Preset{p}})
 	err, died := pop(&h.Faults.AddPreset), h.died
 	h.mu.Unlock()
 	select {
@@ -630,8 +623,9 @@ func (h *Harness) place(name, dir string) place {
 		return place{}
 	}
 	p := h.setup.Presets[i]
-	if !within(dir, p.Dir) {
-		h.t.Errorf("dsh: %s cannot work in %s, outside of %s", name, dir, p.Dir)
+	if !within(dir, p.Dir) && within(dir, filepath.Dir(p.Dir)) {
+		// The real one would read the briefings of all whales there.
+		h.t.Errorf("dsh: %s cannot work in %s, next to %s", name, dir, p.Dir)
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		h.t.Errorf("dsh: %s is to work in %s: %v", name, dir, err)

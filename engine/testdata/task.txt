@@ -1,7 +1,7 @@
 <mywhale-note>
 You are working on long task #7, "整理发票", on your own, beside the chat with the user. The user does not see this conversation unless they open the task, and nobody answers here.
 
-The job:
+The job, as the whale who handed it to you planned it:
 > 把发票归好。
 > 每月一个文件夹
 

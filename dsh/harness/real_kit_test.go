@@ -365,6 +365,12 @@ func TestRealKitLooksAtPages(t *testing.T) {
 	w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: "小绿", Duty: "回答要短，照用户说的做", Folders: []string{dir}})
 	p.must(err)
 	s = p.after(p.say(w.ID, fmt.Sprintf("给 %s 这个页面的标题下面加一个每秒走一下的时钟", old)))
+	// A change to a folder of the user is done by a long task in that folder.
+	k := p.ended(w.ID, 0)
+	ms, err := p.TaskMessages(p.ctx, k.ID, 0, 200)
+	p.must(err)
+	in := stepsIn(ms)
+	s.called = append(s.called, in.called...)
 	after, err := os.ReadFile(old)
 	p.must(err)
 	back := pagesOf(w.ID)

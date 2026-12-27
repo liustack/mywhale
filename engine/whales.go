@@ -68,6 +68,9 @@ const (
 	WaitDsh     WaitFor = "dsh"     // it is being started
 	WaitTidying WaitFor = "tidying" // the whale puts its memories in order
 	WaitUpdate  WaitFor = "update"  // nothing starts any more, see Engine.Hold
+	// WaitFolder is for a long task: another one, Wait.Task, changes the folder it
+	// is to change. It begins once that one stops working.
+	WaitFolder WaitFor = "folder"
 )
 
 // Wait says why something has not begun. It is empty when nothing is in the
@@ -75,6 +78,7 @@ const (
 type Wait struct {
 	For    WaitFor
 	Whales []int64 // for WaitOthers, by number. The whale itself can be among them.
+	Task   int64   // for WaitFolder
 }
 
 func (c *conversation) waitsFor() Wait {
@@ -193,8 +197,8 @@ type Whale struct {
 	Hidden     bool // wrapped up, see Engine.WrapUp
 	Notify     bool
 	Permission Permission
-	// Folders were opened through this whale. All whales may write to them, see
-	// Engine.Folders. They close again with the whale.
+	// Folders are those the user added for it. Its long tasks may change them
+	// without asking, see Engine.Folders.
 	Folders  []string
 	Computer bool   // it may control the computer, see Engine.Computer
 	Dir      string // its own
@@ -296,16 +300,17 @@ var (
 	ErrOwnFolder = errors.New("engine: the folder holds the records of the application")
 )
 
-// Folder is one that whales may write to besides their own.
+// Folder is one of the user that whales may change besides their own.
 type Folder struct {
 	Path string
-	// WhaleIDs are the whales it was opened through. It is open to all of them,
-	// and closes when none of these has it any more.
+	// WhaleIDs are the whales it was added for. Their long tasks may change it,
+	// and those of no other whale.
 	WhaleIDs []int64
 }
 
-// Folders lists the folders open to all whales, by path. dsh has one list for
-// all of them. A whale that may only read does not write there either.
+// Folders lists the folders added for whales, by path. A whale does not write
+// to one itself: it starts a long task there. A whale that may only read does
+// not change anything there without asking either.
 func (e *Engine) Folders(ctx context.Context) ([]Folder, error) {
 	all, err := e.whales.Whales(ctx, true)
 	if err != nil {
@@ -346,8 +351,8 @@ func (e *Engine) usable(folder string) (string, error) {
 }
 
 // Private reports whether a path is one of the application's own, or in one of
-// them. What whales have in their folders is not: it is their work, and goes
-// from one to another.
+// them. What whales have in their folders is not, and neither is what is in the
+// copies their tasks work in: it is their work, and goes from one to another.
 func (e *Engine) Private(path string) bool {
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
@@ -358,8 +363,12 @@ func (e *Engine) Private(path string) bool {
 		if err != nil || !within(real, own) {
 			continue
 		}
-		rel, err := filepath.Rel(filepath.Join(own, "whales"), real)
-		return err != nil || strings.HasPrefix(rel, "..") || !strings.Contains(rel, "/")
+		for _, work := range []string{"whales", "copies"} {
+			if rel, err := filepath.Rel(filepath.Join(own, work), real); err == nil && !strings.HasPrefix(rel, "..") && strings.Contains(rel, "/") {
+				return false
+			}
+		}
+		return true
 	}
 	return false
 }

@@ -607,7 +607,7 @@ func (c *conversation) acceptDraft(r *approval.Request, d SkillDraft, text Skill
 			return k, err
 		}
 		c.closeRequest(r.ID)
-		c.tellAsker(*r, SkillMadeText(k), "", false)
+		c.tellAsker(*r, SkillMadeText(k), false)
 	}
 	e.skillsChanged()
 	return k, nil
