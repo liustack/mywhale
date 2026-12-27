@@ -296,6 +296,17 @@ func (c *conversation) tell(kind, text string) {
 func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error) {
 	s := c.session
 	p.Text = o.text
+	if o.message != 0 { // what the user said on the task's page
+		m, err := c.e.whales.Message(c.e.ctx, o.message)
+		if err != nil {
+			return p, nil, err
+		}
+		var pointed []Attachment
+		p.Attachments, pointed = byPath(m.Attachments)
+		if !o.wake {
+			p.Text = TaskUserText(m.Body, pointed)
+		}
+	}
 	if !s.renewed && !o.wake {
 		return p, func() {}, nil
 	}
@@ -353,10 +364,8 @@ func (c *conversation) briefFrom(b *TaskBrief) error {
 	if b.Words, err = c.userSaid(k.message); err != nil {
 		return err
 	}
-	if b.FollowUp != "" {
-		if b.FollowWords, err = c.userSaid(k.wokenBy); err != nil {
-			return err
-		}
+	if b.FollowWords, err = c.userSaid(k.wokenBy); err != nil {
+		return err
 	}
 	w, err := c.e.whales.Whale(ctx, c.whale)
 	if err != nil {
@@ -971,9 +980,10 @@ func (c *conversation) goAgain(kind, text string, limit int64) error {
 
 // wakeFor takes a task that is done up again for more of the same job: followUp is
 // what to do, and message what the whale was answering in the chat. The round
-// may spend limit more. It runs on the goroutine of the task, which the chat has
+// may spend limit more. heard is what the user said to the task itself, which the
+// wake brings it, or 0. It runs on the goroutine of the task, which the chat has
 // just loaded.
-func (c *conversation) wakeFor(followUp string, message, limit int64) error {
+func (c *conversation) wakeFor(followUp string, message, limit, heard int64) error {
 	ctx, k := c.e.ctx, c.work
 	used, err := c.e.spending.Task(ctx, k.id)
 	if err == nil {
@@ -989,7 +999,7 @@ func (c *conversation) wakeFor(followUp string, message, limit int64) error {
 	k.phase, k.limit, k.nudged, k.note = task.Running, used.Sum()+limit, false, ""
 	k.followUp, k.wokenBy = followUp, message
 	k.told++
-	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("task-%d-wake-%d-%d", k.id, c.e.now().UnixMilli(), k.told), wake: true})
+	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("task-%d-wake-%d-%d", k.id, c.e.now().UnixMilli(), k.told), wake: true, message: heard})
 	c.e.workStates.Store(k.id, workState{who: c.who(), title: k.title, phase: k.phase})
 	c.post(c.next)
 	c.publish()
