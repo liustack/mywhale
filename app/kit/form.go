@@ -71,7 +71,7 @@ func Caption[V ui.StringValue](text V) ui.Element {
 	return ui.Text(text).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Padding(0, theme.MD))
 }
 
-// Rows 是一组里的行，行间一根从 from 起的线。items 里放编号，行里的内容自己跟着数据变，
+// Rows 是设置窗口里一组行，行间一根从 from 起的线。items 里放编号，行里的内容自己跟着数据变，
 // 数据一变就重画整行的话，拨到一半的开关会跳。
 func Rows[K comparable](items func() []K, from float32, fn func(K)) {
 	type row struct {
