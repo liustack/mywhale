@@ -98,8 +98,8 @@ const (
 // folders of the whales: from there a task would see the briefing of its whale.
 func (e *Engine) copiesDir() string { return filepath.Join(e.cfg.Dir, "copies") }
 
-// runDir is where a long task works. One without a folder of the user works in
-// its own, not in that of its whale, where it would read what the whale knows.
+// runDir is where a long task works. One without a folder works in that of its
+// whale, where what it makes goes.
 func (c *conversation) runDir() string {
 	switch k := c.work; {
 	case k.copy != "":
@@ -107,7 +107,7 @@ func (c *conversation) runDir() string {
 	case k.folder != "":
 		return k.folder
 	}
-	return c.work.dir
+	return c.e.whaleDir(c.whale)
 }
 
 // atDesk sees that a long task may change its folder before it is sent

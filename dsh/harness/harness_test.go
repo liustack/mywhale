@@ -785,39 +785,6 @@ func TestCompactionOfDSHItself(t *testing.T) {
 	}
 }
 
-// dsh reads the instructions of a whale from the folder it works in up to the
-// first one marked as a root. A long task works below the folder of its whale,
-// and has to be stopped short of what its whale is told.
-func TestATaskBelowItsWhaleDoesNotReachTheBriefing(t *testing.T) {
-	f := up(t, dshtest.New(t), "whale-1")
-	task := filepath.Join(f.dir("whale-1"), "tasks", "7")
-	if err := os.MkdirAll(task, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	reaches := func(from string) bool {
-		for at := from; at != filepath.Dir(at); at = filepath.Dir(at) {
-			if _, err := os.Stat(filepath.Join(at, "whale-1.briefing.md")); err == nil {
-				return true
-			}
-			if _, err := os.Stat(filepath.Join(at, ".whale-root")); err == nil {
-				return false
-			}
-		}
-		return false
-	}
-	for _, dir := range []string{task, f.dir("whale-1")} {
-		if _, err := f.h.NewSession(testContext(t), "whale-1", dir); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if reaches(task) {
-		t.Error("the task reads the briefing of its whale")
-	}
-	if !reaches(f.dir("whale-1")) {
-		t.Error("the whale does not read its briefing")
-	}
-}
-
 func TestAPresetIsAddedWhileDshRuns(t *testing.T) {
 	srv := dshtest.New(t)
 	srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("好") })

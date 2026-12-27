@@ -339,12 +339,6 @@ func (h *Harness) NewSession(ctx context.Context, preset, dir string) (string, e
 				return "", fmt.Errorf("harness: %s is next to the folder of %s", dir, preset)
 			}
 			outside = true
-		} else if dir != home {
-			// A long task below the folder of its whale, which is not to read
-			// what the whale is told.
-			if err := dsh.MarkRoot(dir); err != nil {
-				return "", fmt.Errorf("harness: %w", err)
-			}
 		}
 	}
 	s, err := r.client.NewSession(ctx, dsh.SessionOptions{Whale: preset, WorkDir: dir, WithoutBriefing: outside})
