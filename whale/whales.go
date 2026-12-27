@@ -374,6 +374,9 @@ func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
 	if !w.DutyKind.valid() {
 		return ErrBadDutyKind
 	}
+	if w.Primary && (w.DutyKind != was.DutyKind || w.DoneWhen != was.DoneWhen) {
+		return ErrPrimaryKept
+	}
 	if w.DoneWhen != was.DoneWhen && utf8.RuneCountInString(w.DoneWhen) > MaxDoneWhen {
 		return ErrDoneWhenTooLong
 	}
@@ -422,7 +425,7 @@ func (s *Store) WrapUp(ctx context.Context, id int64, done bool, card int64, als
 			return ErrPrimaryStays
 		case done && !w.HasGoal():
 			return ErrNoGoal
-		case done && w.DutyKind == DutyKeep:
+		case done && w.Kept():
 			return ErrKept
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE whales SET hidden = 1 WHERE id = ?`, id); err != nil {
@@ -462,7 +465,8 @@ func (s *Store) SetPrimary(ctx context.Context, id int64) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 0, duty_by_user = duty_by_user OR duty = '' WHERE is_primary = 1 AND id <> ?`, id); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 1, hidden = 0 WHERE id = ?`, id)
+		// Its goal has no end from now on, see Kept.
+		_, err := tx.ExecContext(ctx, `UPDATE whales SET is_primary = 1, hidden = 0, reached_at = 0, reached_by = 0 WHERE id = ?`, id)
 		return err
 	})
 }

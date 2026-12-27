@@ -88,13 +88,15 @@ func (e *Engine) goalOf(ctx context.Context, id int64) (whale.Whale, error) {
 	switch {
 	case err != nil:
 		return w, err
-	case w.Primary:
-		return w, refuse("You are the main whale and have no goal of your own.")
 	case !w.HasGoal():
 		return w, refuse("Nothing is written down as your goal. Write it with whale_take_on once the user has said what it is.")
 	}
 	return w, nil
 }
+
+// neverSettled is why the main whale raises no card of its goal being reached or
+// missed: it looks after the user, and there is nothing one could check that by.
+const neverSettled = "You are the main whale. Looking after the user has no end, so it is neither done nor missed. Say in the chat what came of this."
 
 // pendingOf keeps the requests of one whale.
 func pendingOf(whaleID int64, all []approval.Request) []approval.Request {
@@ -121,7 +123,9 @@ func (b backend) ProposeReached(ctx context.Context, c tools.Caller, r tools.Rea
 		return err
 	}
 	switch {
-	case w.DutyKind == whale.DutyKeep:
+	case w.Primary:
+		return refuse(neverSettled)
+	case w.Kept():
 		return refuse("Your goal is to be kept, so it has no end. If it did not hold, say so with goal_missed.")
 	case w.Reached():
 		return refuse("The user agreed that it is done already.")
@@ -163,7 +167,10 @@ func (b backend) SayStuck(ctx context.Context, c tools.Caller, s tools.Stuck) er
 	if err != nil {
 		return err
 	}
-	if s.Missed && w.DutyKind != whale.DutyKeep {
+	if s.Missed && w.Primary {
+		return refuse(neverSettled)
+	}
+	if s.Missed && !w.Kept() {
 		return refuse("goal_missed is only for a goal that is kept. If you cannot go on, say where you are stuck with goal_stuck.")
 	}
 	main, err := e.conversation(at.whale)

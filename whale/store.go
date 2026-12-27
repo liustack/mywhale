@@ -27,6 +27,7 @@ var Migrations = []db.Migration{
 	stemMigration,
 	shapeMigration,
 	goalMigration,
+	primaryGoalMigration,
 }
 
 // Store reads and writes the tables of this package.

@@ -47,8 +47,14 @@ func TestReachingAndAgreeingAreOne(t *testing.T) {
 		t.Errorf("reached twice: %v", err)
 	}
 	if _, err := s.Reach(ctx, main.ID, 9, nothing); !errors.Is(err, whale.ErrNoGoal) {
+		t.Errorf("the main whale reached with no goal: %v", err)
+	}
+	must(t, s.UpdateWhale(ctx, main.ID, whale.WhaleUpdate{Duty: ptr("我日常的事")}))
+	if _, err := s.Reach(ctx, main.ID, 9, nothing); !errors.Is(err, whale.ErrKept) {
 		t.Errorf("the main whale reached: %v", err)
 	}
+	wantErr(t, s.UpdateWhale(ctx, main.ID, whale.WhaleUpdate{DutyKind: ptr(whale.DutyEvidence)}), whale.ErrPrimaryKept)
+	wantErr(t, s.UpdateWhale(ctx, main.ID, whale.WhaleUpdate{DoneWhen: ptr("都好了")}), whale.ErrPrimaryKept)
 	keep, err := s.CreateWhale(ctx, whale.NewWhale{Name: "对账", Duty: "每月账对上"})
 	must(t, err)
 	must(t, s.UpdateWhale(ctx, keep.ID, whale.WhaleUpdate{DutyKind: ptr(whale.DutyKeep)}))
@@ -185,4 +191,44 @@ func TestHowItCountsIsTakenBack(t *testing.T) {
 	}
 	_, err = s.Revert(ctx, w.ID, line.ID, c, nil)
 	wantErr(t, err, whale.ErrMovedOn)
+}
+
+// The main whale starts with a goal in the words of the application. Once the
+// user wrote another one or emptied it, that stays.
+func TestTheMainWhaleStartsWithAGoal(t *testing.T) {
+	s, _ := openStore(t)
+	main, other := newWhale(t, s, "小鲸"), newWhale(t, s, "别的")
+	goal := func() whale.Whale {
+		t.Helper()
+		must(t, s.StartPrimaryGoal(ctx, "我日常的事"))
+		w, err := s.Whale(ctx, main.ID)
+		must(t, err)
+		return w
+	}
+	if w := goal(); w.Duty != "我日常的事" || w.DutyByUser || !w.HasGoal() || !w.Kept() {
+		t.Errorf("at the start %+v", w)
+	}
+	if w, _ := s.Whale(ctx, other.ID); w.Duty != "" {
+		t.Errorf("another one has it too: %+v", w)
+	}
+	for _, mine := range []string{"管家里的事", ""} {
+		must(t, s.UpdateWhale(ctx, main.ID, whale.WhaleUpdate{Duty: &mine}))
+		if w := goal(); w.Duty != mine || !w.DutyByUser {
+			t.Errorf("the user made it %q, and it is %+v", mine, w)
+		}
+	}
+}
+
+// A goal that was done has no end any more once its whale is the main one.
+func TestTheGoalOfANewMainWhaleIsKept(t *testing.T) {
+	s, _ := openStore(t)
+	newWhale(t, s, "小鲸")
+	w, err := s.CreateWhale(ctx, whale.NewWhale{Name: "东京之行", Duty: "三月底去东京五天"})
+	must(t, err)
+	_, err = s.Reach(ctx, w.ID, 7, nothing)
+	must(t, err)
+	must(t, s.SetPrimary(ctx, w.ID))
+	if w, err = s.Whale(ctx, w.ID); err != nil || w.Reached() || w.ReachedBy != 0 || !w.Kept() {
+		t.Errorf("got %+v, %v", w, err)
+	}
 }

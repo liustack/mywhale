@@ -112,15 +112,22 @@ func (e *Engine) begin(ctx context.Context, b Beginning) (w whale.Whale, m whale
 	return w, m, nil
 }
 
-// addFirstWhale makes the main whale when there is none at all.
-func (e *Engine) addFirstWhale(ctx context.Context) error {
-	if e.cfg.FirstWhale == "" {
+// settleFirstWhale makes the main whale when there is none at all, and gives it
+// its goal when it has none yet, as those from before had not.
+func (e *Engine) settleFirstWhale(ctx context.Context) error {
+	if e.cfg.FirstWhale != "" {
+		all, err := e.whales.Whales(ctx, true)
+		if err != nil {
+			return err
+		}
+		if len(all) == 0 {
+			if _, err := e.whales.CreateWhale(ctx, NewWhale{Name: e.cfg.FirstWhale}); err != nil {
+				return err
+			}
+		}
+	}
+	if e.cfg.FirstGoal == "" {
 		return nil
 	}
-	all, err := e.whales.Whales(ctx, true)
-	if err != nil || len(all) > 0 {
-		return err
-	}
-	_, err = e.whales.CreateWhale(ctx, NewWhale{Name: e.cfg.FirstWhale})
-	return err
+	return e.whales.StartPrimaryGoal(ctx, e.cfg.FirstGoal)
 }

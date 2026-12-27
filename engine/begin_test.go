@@ -226,3 +226,35 @@ func TestAWhaleBeginsWithItsFolders(t *testing.T) {
 		}
 	})
 }
+
+// The main whale looks after the user from the start, one from before that as
+// well, and what the user makes of it stays.
+func TestTheMainWhaleLooksAfterTheUser(t *testing.T) {
+	goal := ""
+	const said = "日常的事不漏，没想好放哪的事也有着落"
+	enginetest.Run(t, func(w *enginetest.World) {
+		if got := whaleNow(w, 1); got.Duty != "" {
+			t.Fatalf("before there were goals for it: %+v", got)
+		}
+		goal = said
+		w.Restart()
+		if got := whaleNow(w, 1); got.Duty != said || got.DutyByUser {
+			t.Errorf("after the update %+v", got)
+		}
+		w.Say(1, "你好")
+		contains(t, "what it knows of itself", w.Dsh.Resident(1), "> "+said, "It has no end")
+		// What it is there for says nothing of a job, and would pass for one.
+		w.StartTask(1, "整理发票", func(turn *enginetest.Turn) { turn.Done("好了") })
+		w.Sleep(10 * time.Second)
+		for _, p := range w.Dsh.Prompts() {
+			lacks(t, "a prompt", p.Text, "for this goal of the user")
+		}
+		for _, mine := range []string{"家里的事", ""} {
+			w.Must(w.UpdateWhale(ctx, 1, engine.WhaleUpdate{Duty: &mine}))
+			w.Restart()
+			if got := whaleNow(w, 1); got.Duty != mine || !got.DutyByUser {
+				t.Errorf("the user made it %q, after a restart it is %+v", mine, got)
+			}
+		}
+	}, func(c *engine.Config) { c.FirstWhale, c.FirstGoal = "小鲸", goal })
+}

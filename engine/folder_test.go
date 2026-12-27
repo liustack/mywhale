@@ -71,6 +71,7 @@ func putIn(t *testing.T, dir, name, content string) string {
 // changes a folder of the user works in that folder.
 func TestATaskWorksInItsFolder(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "日常的事")
 		id := w.NewWhale("小蓝", "把 1.4 发出去")
 		mine := attached(w, id)
 		starts := len(w.Dsh.Starts())

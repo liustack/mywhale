@@ -346,7 +346,7 @@ func (c *conversation) brief() (TaskBrief, error) {
 
 // briefFrom adds what the job comes from: the words of the user, when they are
 // what it came of or was woken over, and the goal of the whale. Its memories are
-// not for it.
+// not for it. The main whale looks after the user, which says nothing of a job.
 func (c *conversation) briefFrom(b *TaskBrief) error {
 	ctx, k := c.e.ctx, c.work
 	var err error
@@ -362,7 +362,9 @@ func (c *conversation) briefFrom(b *TaskBrief) error {
 	if err != nil {
 		return err
 	}
-	b.Goal = oneLine(w.Duty)
+	if !w.Primary {
+		b.Goal = oneLine(w.Duty)
+	}
 	return nil
 }
 
