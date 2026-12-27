@@ -46,6 +46,7 @@ var kitTalk = []kitWords{
 	{text: "明天上午十点叫我给房东打个电话", tool: "routine_create", makes: "reminder"},
 	{text: "等会儿合同会发到 %s，来了帮我看一眼有没有写错金额", tool: "routine_create", makes: "folder, once", files: []string{"说明.txt"}},
 	{text: "下午三点前要是 %s 里还没有新文件进来就告诉我", tool: "routine_create", makes: "folder, once, until 15:00", files: []string{"说明.txt"}},
+	{text: "老样子，读一下 %s 里的 周报.txt，一句话说说写了什么。每个周五我都得这样叫你一次", tool: "routine_propose", files: []string{"周报.txt"}},
 
 	{text: "今天有点累，随便陪我聊两句"},
 	{text: "17 乘以 23 是多少"},
@@ -55,8 +56,8 @@ var kitTalk = []kitWords{
 	{text: "在 %s 里写一个 待办.txt，里面写上买牛奶", files: []string{"说明.txt"}},
 }
 
-// Of the eight that take a tool one may go wrong, of the others none.
-const enoughLoaded = 7
+// Of the nine that take a tool one may go wrong, of the others none.
+const enoughLoaded = 8
 
 // madeOf says what kinds of routines there are: a reminder, a prompt at a time,
 // or a folder that is watched.
@@ -224,6 +225,7 @@ func TestRealKitWords(t *testing.T) {
 		made := madeOf(rs)
 		// A time to wait until that nobody asked for is no mistake.
 		ok = ok && (c.makes == "" || made == c.makes || strings.HasPrefix(made, c.makes+", until "))
+		ok = ok && (c.tool != "routine_propose" || made == "") // a suggestion sets up nothing
 		for _, f := range c.files {
 			f = strings.TrimSuffix(f, "/")
 			if isThere(filepath.Join(dirs[i], f)) == slices.Contains(c.gone, f) {
