@@ -837,7 +837,8 @@ func (w *Window) dropped(t *chat.Thread, paths []string) {
 	}
 	var files []string
 	for _, p := range paths {
-		if info, err := os.Stat(p); err == nil && info.IsDir() {
+		// 应用自己的文件夹交给 attach，它和拖进来的别的文件一起说「加不进来」
+		if info, err := os.Stat(p); err == nil && info.IsDir() && !w.sv.Conversations.Private(p) {
 			w.hang(t.Whale, p)
 			continue
 		}
