@@ -3,7 +3,7 @@ summary: 'MyWhale 为什么是这样：一个目标一头鲸鱼，做成要有�
 description: '弄懂 MyWhale 背后的几条想法，就知道什么事交给哪头鲸鱼、能等来什么，也明白为什么没有新建对话和群聊。'
 audience: user
 order: 2
-translatedFrom: 27c7cc98fae8
+translatedFrom: 17340f2dd932
 read_when:
   - 刚开始用 MyWhale，想知道它为什么这样工作
   - 拿不准一件事该开一个新目标、开任务，还是当场问一句
