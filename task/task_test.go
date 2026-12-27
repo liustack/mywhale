@@ -486,6 +486,9 @@ func TestDeleteWhale(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := s.SaveSnapshot(ctx, gone.ID, task.Snapshot{Complete: true}); err != nil {
+		t.Fatal(err)
+	}
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -506,6 +509,9 @@ func TestDeleteWhale(t *testing.T) {
 	d.QueryRow(`SELECT count(*) FROM task_evidence`).Scan(&n)
 	if n != 1 {
 		t.Fatalf("evidence rows = %d, want 1", n)
+	}
+	if _, ok, err := s.Snapshot(ctx, gone.ID); ok || err != nil {
+		t.Errorf("its snapshot is left: %v", err)
 	}
 }
 

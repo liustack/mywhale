@@ -43,6 +43,11 @@ func CanMove(from, to Phase) bool {
 	return slices.Contains(transitions[from], to)
 }
 
+// Asleep says that a task is done and can be woken for more of the same job,
+// see Store.Wake. One that was stopped or cut off is not: the user decides
+// about those.
+func Asleep(p Phase) bool { return p == Verified || p == Claimed || p == Failed }
+
 var (
 	ErrNotFound     = errors.New("task: not found")
 	ErrNoOrigin     = errors.New("task: no message, routine run, memory or handoff caused it")
@@ -82,11 +87,40 @@ type Task struct {
 	CardID     int64  // the message that shows it, 0 before Place
 	Note       string // where the whale says it is
 	Summary    string
-	Evidence   []Evidence
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	StartedAt  time.Time // of the latest start
-	EndedAt    time.Time // zero until the phase is final
+	// Evidence is what the latest round was closed with.
+	Evidence []Evidence
+	// Copy is a git worktree of WorkDir that the task works in, as another task
+	// was writing in WorkDir when it began. Branch is that of the copy.
+	Copy, Branch string
+	// Round counts how often it was woken, see Store.Wake. FollowUp is what it
+	// was woken for the last time.
+	Round    int
+	FollowUp string
+	// Changed is how many files the latest round changed in the folder it works
+	// in, -1 when that is not known.
+	Changed   int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	StartedAt time.Time // of the latest start
+	WokenAt   time.Time // of the latest round, zero for the first
+	EndedAt   time.Time // zero until the phase is final
+}
+
+// RunDir is where the task works: its copy, or else WorkDir.
+func (k Task) RunDir() string {
+	if k.Copy != "" {
+		return k.Copy
+	}
+	return k.WorkDir
+}
+
+// since is when what the latest round made begins. A file counts from the first
+// start of a round on: what was made before an interruption is of it too.
+func (k Task) since() time.Time {
+	if k.WokenAt.After(k.CreatedAt) {
+		return k.WokenAt
+	}
+	return k.CreatedAt
 }
 
 // EvidenceKind is the sort of proof handed in.

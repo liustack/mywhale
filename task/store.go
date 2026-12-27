@@ -53,6 +53,18 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 	`ALTER TABLE task ADD COLUMN handoff_id INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE task ADD COLUMN card_id INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE task ADD COLUMN note TEXT NOT NULL DEFAULT ''`,
+}}, {ID: "task/0003-folder", Stmts: []string{
+	`ALTER TABLE task ADD COLUMN copy TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE task ADD COLUMN branch TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE task ADD COLUMN round INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE task ADD COLUMN follow_up TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE task ADD COLUMN changed INTEGER NOT NULL DEFAULT -1`,
+	`ALTER TABLE task ADD COLUMN woken_at INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE task_evidence ADD COLUMN round INTEGER NOT NULL DEFAULT 0`,
+	`CREATE TABLE task_snapshot (
+		task_id INTEGER PRIMARY KEY,
+		data BLOB NOT NULL
+	)`,
 }}}
 
 // Store reads and writes long tasks.
@@ -126,6 +138,16 @@ func (s *Store) SetNote(ctx context.Context, id int64, note string) error {
 	return s.set(ctx, id, `note = ?`, note)
 }
 
+// SetCopy records the copy a task works in, and its branch.
+func (s *Store) SetCopy(ctx context.Context, id int64, copy, branch string) error {
+	return s.set(ctx, id, `copy = ?, branch = ?`, copy, branch)
+}
+
+// SetChanged records how many files the latest round changed, -1 for not known.
+func (s *Store) SetChanged(ctx context.Context, id int64, n int) error {
+	return s.set(ctx, id, `changed = ?`, n)
+}
+
 // SetTokenLimit replaces the limit, 0 for none.
 func (s *Store) SetTokenLimit(ctx context.Context, id, limit int64) error {
 	return s.set(ctx, id, `token_limit = ?`, limit)
@@ -160,6 +182,21 @@ func (s *Store) Move(ctx context.Context, id int64, to Phase) (Task, error) {
 	})
 }
 
+// Wake takes a task that is Asleep up again, for more of the same job. It starts
+// a new round: the summary, the evidence and what it changed are of the round
+// before, and files count from now.
+func (s *Store) Wake(ctx context.Context, id int64, followUp string) (Task, error) {
+	return s.change(ctx, id, func(tx *sql.Tx, k *Task, at time.Time) error {
+		if !Asleep(k.Phase) {
+			return fmt.Errorf("%w: %s cannot be woken", ErrTransition, k.Phase)
+		}
+		k.Phase, k.Summary, k.StartedAt = Running, "", at
+		_, err := tx.ExecContext(ctx, `UPDATE task SET round = round + 1, follow_up = ?, changed = -1, woken_at = ? WHERE id = ?`,
+			followUp, at.UnixMilli(), id)
+		return err
+	})
+}
+
 // Fail ends a task that did not work out.
 func (s *Store) Fail(ctx context.Context, id int64, summary string) (Task, error) {
 	return s.change(ctx, id, func(_ *sql.Tx, k *Task, _ time.Time) error {
@@ -188,8 +225,8 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 			}
 			checked[i].Verified, checked[i].Reason = reason == "", reason
 			if _, err := tx.ExecContext(ctx, `INSERT INTO task_evidence
-				(task_id, kind, path, result_id, excerpt, url, verified, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				k.ID, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, reason == "", reason); err != nil {
+				(task_id, round, kind, path, result_id, excerpt, url, verified, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				k.ID, k.Round, e.Kind, e.Path, e.ResultID, e.Excerpt, e.URL, reason == "", reason); err != nil {
 				return err
 			}
 		}
@@ -198,11 +235,9 @@ func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence [
 	})
 }
 
-// check returns why the evidence does not pass, or "" when it does. A file counts
-// from the first start on: what was made before an interruption is of this task
-// too.
+// check returns why the evidence does not pass, or "" when it does.
 func (s *Store) check(e Evidence, k Task) (Reason, error) {
-	return Check(e, k.CreatedAt, k.WorkDir, s.Stat)
+	return Check(e, k.since(), k.RunDir(), s.Stat)
 }
 
 // Check returns why a piece of evidence does not pass, or "" when it does. A file
@@ -292,8 +327,8 @@ func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) 
 		}
 		k.Evidence[i].Verified, k.Evidence[i].Reason, changed = reason == "", reason, true
 		if _, err := tx.ExecContext(ctx, `UPDATE task_evidence SET verified = ?, reason = ?
-			WHERE task_id = ? AND kind = ? AND path = ? AND reason = ?`,
-			reason == "", reason, id, EvidenceFile, path, ReasonPageNotSeen); err != nil {
+			WHERE task_id = ? AND round = ? AND kind = ? AND path = ? AND reason = ?`,
+			reason == "", reason, id, k.Round, EvidenceFile, path, ReasonPageNotSeen); err != nil {
 			return Task{}, false, fmt.Errorf("task: update %d: %w", id, err)
 		}
 	}
@@ -418,6 +453,7 @@ func (s *Store) Waiting(ctx context.Context) ([]Task, error) {
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
 	for _, stmt := range []string{
 		`DELETE FROM task_evidence WHERE task_id IN (SELECT id FROM task WHERE whale_id = ?)`,
+		`DELETE FROM task_snapshot WHERE task_id IN (SELECT id FROM task WHERE whale_id = ?)`,
 		`DELETE FROM task WHERE whale_id = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, whaleID); err != nil {
@@ -439,7 +475,8 @@ func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, er
 
 func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
-		memory_id, handoff_id, work_dir, token_limit, card_id, note, summary, created_at, updated_at, started_at, ended_at
+		memory_id, handoff_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, changed,
+		created_at, updated_at, started_at, woken_at, ended_at
 		FROM task `+tail, args...)
 	if err != nil {
 		return nil, fmt.Errorf("task: read: %w", err)
@@ -448,14 +485,18 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 	var out []Task
 	for rows.Next() {
 		var k Task
-		var created, updated, started, ended int64
+		var created, updated, started, woken, ended int64
 		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
 			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
-			&created, &updated, &started, &ended); err != nil {
+			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.Changed,
+			&created, &updated, &started, &woken, &ended); err != nil {
 			return nil, fmt.Errorf("task: read: %w", err)
 		}
 		k.CreatedAt, k.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
 		k.StartedAt = time.UnixMilli(started)
+		if woken != 0 {
+			k.WokenAt = time.UnixMilli(woken)
+		}
 		if ended != 0 {
 			k.EndedAt = time.UnixMilli(ended)
 		}
@@ -475,8 +516,9 @@ func addEvidence(ctx context.Context, tx *sql.Tx, tasks []Task) error {
 	for i, k := range tasks {
 		ids[i] = k.ID
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT task_id, kind, path, result_id, excerpt, url, verified, reason
-		FROM task_evidence WHERE task_id IN (`+marks(len(ids))+`) ORDER BY id`, ids...)
+	rows, err := tx.QueryContext(ctx, `SELECT e.task_id, e.kind, e.path, e.result_id, e.excerpt, e.url, e.verified, e.reason
+		FROM task_evidence e JOIN task t ON t.id = e.task_id AND t.round = e.round
+		WHERE e.task_id IN (`+marks(len(ids))+`) ORDER BY e.id`, ids...)
 	if err != nil {
 		return fmt.Errorf("task: read evidence: %w", err)
 	}
