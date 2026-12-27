@@ -55,7 +55,7 @@ func controls() []control {
 		{name: "Large.Delete", off: true, draw: button(func() ui.Element { return kit.Large{}.Delete("删掉", "控件", do) })},
 		{name: "Turning", draw: button(func() ui.Element { return kit.Turning(func() string { return "看原话" }, do) })},
 		{name: "IconButton", draw: button(func() ui.Element { return kit.IconButton("plus", "添加", do) })},
-		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("slider.horizontal.2.square", "右栏", do) })},
+		{name: "ToolButton", draw: button(func() ui.Element { return kit.ToolButton("info.circle", "右栏", do) })},
 		{name: "FullToolButton", draw: button(func() ui.Element { return kit.FullToolButton("sidebar.left", "左栏", do) })},
 		{name: "QuietIcon", draw: button(func() ui.Element { return kit.QuietIcon("plus", "添加", do) })},
 		{name: "StopButton", draw: button(func() ui.Element { return kit.StopButton("停下", do) })},
