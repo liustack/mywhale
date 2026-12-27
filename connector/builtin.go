@@ -2,10 +2,7 @@ package connector
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"slices"
 )
 
@@ -25,35 +22,22 @@ func alone(key, tool string) bool {
 	return slices.ContainsFunc(Builtins(), func(b Builtin) bool { return b.Key == key && slices.Contains(b.New.Blocked, tool) })
 }
 
-// NoChrome is the Problem of the browser on a computer without Google Chrome.
-const NoChrome = "Google Chrome is not installed"
+// Problems of the browser on a computer that lacks what it runs on.
+const (
+	NoChrome = "neither Google Chrome nor Microsoft Edge is installed"
+	NoNode   = "there is no Node.js 20 or later"
+)
 
-// hasChrome looks for the program: the server lists its tools all the same
-// without it, and fails with the first page.
-func (s *Store) hasChrome() error {
-	_, err := os.Stat(s.cfg.Chrome)
-	if errors.Is(err, fs.ErrNotExist) {
-		return errors.New(NoChrome)
-	}
-	return err
-}
-
-// browser lets a whale use a browser of its own: the Chrome on this computer,
-// in a window the user sees, with a profile kept between uses. The user signs
-// in there once. It is not the user's own profile, so a whale does not act with
-// every login the user has.
+// browser lets a whale use a browser: see Browser. What it runs on is known there,
+// so the command only stands for it.
 func browser() New {
 	return New{
-		Definition: Definition{
-			Name: "browser", Title: "Browser", Transport: Stdio, Command: "npx",
-			// One version, tried with dsh, so that a new release does not
-			// change what whales can do.
-			Args: []string{"-y", "@playwright/mcp@0.0.88", "--browser=chrome", "--user-data-dir=" + Dir + "/profile", "--output-dir=" + Dir + "/files"},
-		},
+		Definition: Definition{Name: "browser", Title: "Browser", Transport: Stdio, Command: "browser"},
 		Blocked: []string{
 			"browser_run_code_unsafe", // any code, outside the sandbox of dsh
 			"browser_evaluate",        // any code in a page the user is signed in to
 			"browser_file_upload",     // files of the user leave the computer
+			"browser_drop",            // so they do this way
 		},
 	}
 }

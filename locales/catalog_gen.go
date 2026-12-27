@@ -4669,6 +4669,76 @@ func (msgs Messages) NoticesIsOffRoutineDone() string {
 	return Catalog.Format(msgs.locale, "noticesIsOffRoutineDone", nil)
 }
 
+// NoticesApproveWrite says "Approve New File {name}"
+// in the language the app shows.
+//
+// Button on a system notification: approves writing one new document. Next
+// to it is Deny. name is the file name.
+func NoticesApproveWrite(name string) string {
+	return Catalog.Say("noticesApproveWrite", map[string]any{"name": name})
+}
+
+// NoticesApproveWrite says "Approve New File {name}"
+// in the language of msgs.
+//
+// Button on a system notification: approves writing one new document. Next
+// to it is Deny. name is the file name.
+func (msgs Messages) NoticesApproveWrite(name string) string {
+	return Catalog.Format(msgs.locale, "noticesApproveWrite", map[string]any{"name": name})
+}
+
+// NoticesApproveWhale says "Approve New Whale “{name}”"
+// in the language the app shows.
+//
+// Button on a system notification: approves a whale that was proposed. Next
+// to it is Deny.
+func NoticesApproveWhale(name string) string {
+	return Catalog.Say("noticesApproveWhale", map[string]any{"name": name})
+}
+
+// NoticesApproveWhale says "Approve New Whale “{name}”"
+// in the language of msgs.
+//
+// Button on a system notification: approves a whale that was proposed. Next
+// to it is Deny.
+func (msgs Messages) NoticesApproveWhale(name string) string {
+	return Catalog.Format(msgs.locale, "noticesApproveWhale", map[string]any{"name": name})
+}
+
+// NoticesNotTaken says "Your click on the notification didn’t count"
+// in the language the app shows.
+//
+// Message in the window after a button of a system notification did
+// nothing. The reason follows, and a button that shows the card.
+func NoticesNotTaken() string {
+	return Catalog.Say("noticesNotTaken", nil)
+}
+
+// NoticesNotTaken says "Your click on the notification didn’t count"
+// in the language of msgs.
+//
+// Message in the window after a button of a system notification did
+// nothing. The reason follows, and a button that shows the card.
+func (msgs Messages) NoticesNotTaken() string {
+	return Catalog.Format(msgs.locale, "noticesNotTaken", nil)
+}
+
+// NoticesLook says "Take a Look"
+// in the language the app shows.
+//
+// Button next to that message. It goes to the card.
+func NoticesLook() string {
+	return Catalog.Say("noticesLook", nil)
+}
+
+// NoticesLook says "Take a Look"
+// in the language of msgs.
+//
+// Button next to that message. It goes to the card.
+func (msgs Messages) NoticesLook() string {
+	return Catalog.Format(msgs.locale, "noticesLook", nil)
+}
+
 // SpendingUnreadable says "Usage can’t be read"
 // in the language the app shows.
 //
@@ -6601,7 +6671,7 @@ func (msgs Messages) ToolsEach() string {
 	return Catalog.Format(msgs.locale, "toolsEach", nil)
 }
 
-// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The three tools that run code or upload files don’t change wit…"
+// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The four tools that run code or upload files don’t change with…"
 // in the language the app shows.
 //
 // Below the first heading, on the Browser page.
@@ -6609,7 +6679,7 @@ func ToolsBrowserDetail() string {
 	return Catalog.Say("toolsBrowserDetail", nil)
 }
 
-// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The three tools that run code or upload files don’t change wit…"
+// ToolsBrowserDetail says "With Allow, it also posts and orders without asking. The four tools that run code or upload files don’t change with…"
 // in the language of msgs.
 //
 // Below the first heading, on the Browser page.
@@ -6681,7 +6751,7 @@ func (msgs Messages) ToolAllow() string {
 	return Catalog.Format(msgs.locale, "toolAllow", nil)
 }
 
-// BrowserDetailAsk says "It asks before it clicks or types anything"
+// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one"
 // in the language the app shows.
 //
 // Something to know before turning the browser on.
@@ -6689,12 +6759,28 @@ func BrowserDetailAsk() string {
 	return Catalog.Say("browserDetailAsk", nil)
 }
 
-// BrowserDetailAsk says "It asks before it clicks or types anything"
+// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one"
 // in the language of msgs.
 //
 // Something to know before turning the browser on.
 func (msgs Messages) BrowserDetailAsk() string {
 	return Catalog.Format(msgs.locale, "browserDetailAsk", nil)
+}
+
+// BrowserSwitch says "Let whales use the browser"
+// in the language the app shows.
+//
+// Switch at the top of the browser page. It is for all whales.
+func BrowserSwitch() string {
+	return Catalog.Say("browserSwitch", nil)
+}
+
+// BrowserSwitch says "Let whales use the browser"
+// in the language of msgs.
+//
+// Switch at the top of the browser page. It is for all whales.
+func (msgs Messages) BrowserSwitch() string {
+	return Catalog.Format(msgs.locale, "browserSwitch", nil)
 }
 
 // BrowserUnasked says "{tools} won’t ask first"
@@ -6747,7 +6833,7 @@ func (msgs Messages) BrowserToolsJoin(a string, b string) string {
 	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
 }
 
-// BrowserStays says "Websites you sign in to in its window stay signed in, so it can act as you there"
+// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you"
 // in the language the app shows.
 //
 // Something to know.
@@ -6755,7 +6841,7 @@ func BrowserStays() string {
 	return Catalog.Say("browserStays", nil)
 }
 
-// BrowserStays says "Websites you sign in to in its window stay signed in, so it can act as you there"
+// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you"
 // in the language of msgs.
 //
 // Something to know.
@@ -6763,7 +6849,7 @@ func (msgs Messages) BrowserStays() string {
 	return Catalog.Format(msgs.locale, "browserStays", nil)
 }
 
-// BrowserOwn says "It has its own browser profile, so it can’t see your usual sign-ins or history"
+// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history"
 // in the language the app shows.
 //
 // Something to know.
@@ -6771,7 +6857,7 @@ func BrowserOwn() string {
 	return Catalog.Say("browserOwn", nil)
 }
 
-// BrowserOwn says "It has its own browser profile, so it can’t see your usual sign-ins or history"
+// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history"
 // in the language of msgs.
 //
 // Something to know.
@@ -6779,7 +6865,59 @@ func (msgs Messages) BrowserOwn() string {
 	return Catalog.Format(msgs.locale, "browserOwn", nil)
 }
 
-// BrowserNoChrome says "Google Chrome isn’t on this Mac"
+// BrowserOld says "You’ll need to sign in to websites once more"
+// in the language the app shows.
+//
+// Shown once whales share one browser, while the sign-ins each had before
+// are still on the disk.
+func BrowserOld() string {
+	return Catalog.Say("browserOld", nil)
+}
+
+// BrowserOld says "You’ll need to sign in to websites once more"
+// in the language of msgs.
+//
+// Shown once whales share one browser, while the sign-ins each had before
+// are still on the disk.
+func (msgs Messages) BrowserOld() string {
+	return Catalog.Format(msgs.locale, "browserOld", nil)
+}
+
+// BrowserOldMore says "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. The…"
+// in the language the app shows.
+//
+// Below “You’ll need to sign in to websites once more”. A button
+// beside it moves the old sign-ins to the Trash.
+func BrowserOldMore() string {
+	return Catalog.Say("browserOldMore", nil)
+}
+
+// BrowserOldMore says "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. The…"
+// in the language of msgs.
+//
+// Below “You’ll need to sign in to websites once more”. A button
+// beside it moves the old sign-ins to the Trash.
+func (msgs Messages) BrowserOldMore() string {
+	return Catalog.Format(msgs.locale, "browserOldMore", nil)
+}
+
+// BrowserOldTrash says "Move to Trash"
+// in the language the app shows.
+//
+// Button: moves the old sign-ins of the browser to the Trash.
+func BrowserOldTrash() string {
+	return Catalog.Say("browserOldTrash", nil)
+}
+
+// BrowserOldTrash says "Move to Trash"
+// in the language of msgs.
+//
+// Button: moves the old sign-ins of the browser to the Trash.
+func (msgs Messages) BrowserOldTrash() string {
+	return Catalog.Format(msgs.locale, "browserOldTrash", nil)
+}
+
+// BrowserNoChrome says "Neither Google Chrome nor Microsoft Edge is on this Mac"
 // in the language the app shows.
 //
 // Shown at the top of the page.
@@ -6787,7 +6925,7 @@ func BrowserNoChrome() string {
 	return Catalog.Say("browserNoChrome", nil)
 }
 
-// BrowserNoChrome says "Google Chrome isn’t on this Mac"
+// BrowserNoChrome says "Neither Google Chrome nor Microsoft Edge is on this Mac"
 // in the language of msgs.
 //
 // Shown at the top of the page.
@@ -6795,7 +6933,7 @@ func (msgs Messages) BrowserNoChrome() string {
 	return Catalog.Format(msgs.locale, "browserNoChrome", nil)
 }
 
-// BrowserNoChromeMore says "Whales browse with it. Install it, then try again."
+// BrowserNoChromeMore says "Whales browse with one of them. Install one, then try again."
 // in the language the app shows.
 //
 // Below that line.
@@ -6803,12 +6941,28 @@ func BrowserNoChromeMore() string {
 	return Catalog.Say("browserNoChromeMore", nil)
 }
 
-// BrowserNoChromeMore says "Whales browse with it. Install it, then try again."
+// BrowserNoChromeMore says "Whales browse with one of them. Install one, then try again."
 // in the language of msgs.
 //
 // Below that line.
 func (msgs Messages) BrowserNoChromeMore() string {
 	return Catalog.Format(msgs.locale, "browserNoChromeMore", nil)
+}
+
+// BrowserNoNode says "There’s no Node.js 20 or later on this Mac"
+// in the language the app shows.
+//
+// Why the browser of whales did not work. Node.js is the name of a program.
+func BrowserNoNode() string {
+	return Catalog.Say("browserNoNode", nil)
+}
+
+// BrowserNoNode says "There’s no Node.js 20 or later on this Mac"
+// in the language of msgs.
+//
+// Why the browser of whales did not work. Node.js is the name of a program.
+func (msgs Messages) BrowserNoNode() string {
+	return Catalog.Format(msgs.locale, "browserNoNode", nil)
 }
 
 // BrowserDownload says "Download"
@@ -6825,22 +6979,6 @@ func BrowserDownload() string {
 // Button that opens the website of Chrome.
 func (msgs Messages) BrowserDownload() string {
 	return Catalog.Format(msgs.locale, "browserDownload", nil)
-}
-
-// BrowserNeeds says "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js."
-// in the language the app shows.
-//
-// Below the heading Connection.
-func BrowserNeeds() string {
-	return Catalog.Say("browserNeeds", nil)
-}
-
-// BrowserNeeds says "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js."
-// in the language of msgs.
-//
-// Below the heading Connection.
-func (msgs Messages) BrowserNeeds() string {
-	return Catalog.Format(msgs.locale, "browserNeeds", nil)
 }
 
 // OnceOnHeading says "Once It’s On"
@@ -12545,6 +12683,564 @@ func (msgs Messages) ApprovalBrowser(action string) string {
 	return Catalog.Format(msgs.locale, "approvalBrowser", map[string]any{"action": action})
 }
 
+// ApprovalSite says "Do things on {site}"
+// in the language the app shows.
+//
+// Title of a card. The whale is about to do the first thing on a website,
+// such as fill in a field.
+func ApprovalSite(site string) string {
+	return Catalog.Say("approvalSite", map[string]any{"site": site})
+}
+
+// ApprovalSite says "Do things on {site}"
+// in the language of msgs.
+//
+// Title of a card. The whale is about to do the first thing on a website,
+// such as fill in a field.
+func (msgs Messages) ApprovalSite(site string) string {
+	return Catalog.Format(msgs.locale, "approvalSite", map[string]any{"site": site})
+}
+
+// ApprovalSiteNote says "Until this job is done it can fill things in and follow links on {site} without asking again. It still asks before ea…"
+// in the language the app shows.
+//
+// Under approvalSite: what approving means.
+func ApprovalSiteNote(site string) string {
+	return Catalog.Say("approvalSiteNote", map[string]any{"site": site})
+}
+
+// ApprovalSiteNote says "Until this job is done it can fill things in and follow links on {site} without asking again. It still asks before ea…"
+// in the language of msgs.
+//
+// Under approvalSite: what approving means.
+func (msgs Messages) ApprovalSiteNote(site string) string {
+	return Catalog.Format(msgs.locale, "approvalSiteNote", map[string]any{"site": site})
+}
+
+// ApprovalClick says "Click “{words}” on {site}"
+// in the language the app shows.
+//
+// Title of a card. words are what the button on the page says.
+func ApprovalClick(site string, words string) string {
+	return Catalog.Say("approvalClick", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalClick says "Click “{words}” on {site}"
+// in the language of msgs.
+//
+// Title of a card. words are what the button on the page says.
+func (msgs Messages) ApprovalClick(site string, words string) string {
+	return Catalog.Format(msgs.locale, "approvalClick", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalClickBare says "Click a button without a name on {site}"
+// in the language the app shows.
+//
+// Title of a card, when the button on the page has no text.
+func ApprovalClickBare(site string) string {
+	return Catalog.Say("approvalClickBare", map[string]any{"site": site})
+}
+
+// ApprovalClickBare says "Click a button without a name on {site}"
+// in the language of msgs.
+//
+// Title of a card, when the button on the page has no text.
+func (msgs Messages) ApprovalClickBare(site string) string {
+	return Catalog.Format(msgs.locale, "approvalClickBare", map[string]any{"site": site})
+}
+
+// ApprovalSend says "Type “{words}” on {site} and press Enter"
+// in the language the app shows.
+//
+// Title of a card.
+func ApprovalSend(site string, words string) string {
+	return Catalog.Say("approvalSend", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalSend says "Type “{words}” on {site} and press Enter"
+// in the language of msgs.
+//
+// Title of a card.
+func (msgs Messages) ApprovalSend(site string, words string) string {
+	return Catalog.Format(msgs.locale, "approvalSend", map[string]any{"site": site, "words": words})
+}
+
+// ApprovalKey says "Press {key} on {site}"
+// in the language the app shows.
+//
+// Title of a card. key is the name of a key, such as Enter.
+func ApprovalKey(site string, key string) string {
+	return Catalog.Say("approvalKey", map[string]any{"site": site, "key": key})
+}
+
+// ApprovalKey says "Press {key} on {site}"
+// in the language of msgs.
+//
+// Title of a card. key is the name of a key, such as Enter.
+func (msgs Messages) ApprovalKey(site string, key string) string {
+	return Catalog.Format(msgs.locale, "approvalKey", map[string]any{"site": site, "key": key})
+}
+
+// ApprovalBoxYes says "Answer OK to a message from {site}"
+// in the language the app shows.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func ApprovalBoxYes(site string) string {
+	return Catalog.Say("approvalBoxYes", map[string]any{"site": site})
+}
+
+// ApprovalBoxYes says "Answer OK to a message from {site}"
+// in the language of msgs.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func (msgs Messages) ApprovalBoxYes(site string) string {
+	return Catalog.Format(msgs.locale, "approvalBoxYes", map[string]any{"site": site})
+}
+
+// ApprovalBoxNo says "Answer Cancel to a message from {site}"
+// in the language the app shows.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func ApprovalBoxNo(site string) string {
+	return Catalog.Say("approvalBoxNo", map[string]any{"site": site})
+}
+
+// ApprovalBoxNo says "Answer Cancel to a message from {site}"
+// in the language of msgs.
+//
+// Title of a card. A website shows a box with OK and Cancel. The text of
+// the box is underneath.
+func (msgs Messages) ApprovalBoxNo(site string) string {
+	return Catalog.Format(msgs.locale, "approvalBoxNo", map[string]any{"site": site})
+}
+
+// ApprovalOnSite says "On {site}: {action}"
+// in the language the app shows.
+//
+// Title of a card. action is the name of a tool, such as “Drag something
+// on the page”.
+func ApprovalOnSite(site string, action string) string {
+	return Catalog.Say("approvalOnSite", map[string]any{"site": site, "action": action})
+}
+
+// ApprovalOnSite says "On {site}: {action}"
+// in the language of msgs.
+//
+// Title of a card. action is the name of a tool, such as “Drag something
+// on the page”.
+func (msgs Messages) ApprovalOnSite(site string, action string) string {
+	return Catalog.Format(msgs.locale, "approvalOnSite", map[string]any{"site": site, "action": action})
+}
+
+// ApprovalOnSiteWords says "On {site}: {action}, “{words}”"
+// in the language the app shows.
+//
+// Title of a card. action is the name of a tool, such as “Click”, and
+// words are what the thing on the page says.
+func ApprovalOnSiteWords(site string, action string, words string) string {
+	return Catalog.Say("approvalOnSiteWords", map[string]any{"site": site, "action": action, "words": words})
+}
+
+// ApprovalOnSiteWords says "On {site}: {action}, “{words}”"
+// in the language of msgs.
+//
+// Title of a card. action is the name of a tool, such as “Click”, and
+// words are what the thing on the page says.
+func (msgs Messages) ApprovalOnSiteWords(site string, action string, words string) string {
+	return Catalog.Format(msgs.locale, "approvalOnSiteWords", map[string]any{"site": site, "action": action, "words": words})
+}
+
+// ApprovalOnSiteNote says "MyWhale can’t tell what this does on the page. Look at the picture before you approve."
+// in the language the app shows.
+//
+// Under approvalOnSite and approvalOnSiteWords.
+func ApprovalOnSiteNote() string {
+	return Catalog.Say("approvalOnSiteNote", nil)
+}
+
+// ApprovalOnSiteNote says "MyWhale can’t tell what this does on the page. Look at the picture before you approve."
+// in the language of msgs.
+//
+// Under approvalOnSite and approvalOnSiteWords.
+func (msgs Messages) ApprovalOnSiteNote() string {
+	return Catalog.Format(msgs.locale, "approvalOnSiteNote", nil)
+}
+
+// ApprovalPicture says "The page as it is now"
+// in the language the app shows.
+//
+// Accessibility label of a picture of the website on a card.
+func ApprovalPicture() string {
+	return Catalog.Say("approvalPicture", nil)
+}
+
+// ApprovalPicture says "The page as it is now"
+// in the language of msgs.
+//
+// Accessibility label of a picture of the website on a card.
+func (msgs Messages) ApprovalPicture() string {
+	return Catalog.Format(msgs.locale, "approvalPicture", nil)
+}
+
+// BrowserStepSignIn says "{site} wants you to sign in"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. site is such as example.com.
+func BrowserStepSignIn(site string) string {
+	return Catalog.Say("browserStepSignIn", map[string]any{"site": site})
+}
+
+// BrowserStepSignIn says "{site} wants you to sign in"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. site is such as example.com.
+func (msgs Messages) BrowserStepSignIn(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepSignIn", map[string]any{"site": site})
+}
+
+// BrowserStepCaptcha says "{site} wants to check that you’re human"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. A captcha.
+func BrowserStepCaptcha(site string) string {
+	return Catalog.Say("browserStepCaptcha", map[string]any{"site": site})
+}
+
+// BrowserStepCaptcha says "{site} wants to check that you’re human"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. A captcha.
+func (msgs Messages) BrowserStepCaptcha(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepCaptcha", map[string]any{"site": site})
+}
+
+// BrowserStepPasskey says "{site} needs your passkey"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func BrowserStepPasskey(site string) string {
+	return Catalog.Say("browserStepPasskey", map[string]any{"site": site})
+}
+
+// BrowserStepPasskey says "{site} needs your passkey"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func (msgs Messages) BrowserStepPasskey(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepPasskey", map[string]any{"site": site})
+}
+
+// BrowserStepPayment says "{site} needs you to pay"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func BrowserStepPayment(site string) string {
+	return Catalog.Say("browserStepPayment", map[string]any{"site": site})
+}
+
+// BrowserStepPayment says "{site} needs you to pay"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves.
+func (msgs Messages) BrowserStepPayment(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepPayment", map[string]any{"site": site})
+}
+
+// BrowserStepOther says "There’s a step for you on {site}"
+// in the language the app shows.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. What it is stands below, in the words of the
+// whale.
+func BrowserStepOther(site string) string {
+	return Catalog.Say("browserStepOther", map[string]any{"site": site})
+}
+
+// BrowserStepOther says "There’s a step for you on {site}"
+// in the language of msgs.
+//
+// Title of a card: the whale has stopped in its browser and the user has to
+// do this step themselves. What it is stands below, in the words of the
+// whale.
+func (msgs Messages) BrowserStepOther(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepOther", map[string]any{"site": site})
+}
+
+// BrowserStepTaken says "You’ve taken over {site}"
+// in the language the app shows.
+//
+// Title of a card: the user took the whale’s browser unasked, and the
+// whale waits to go on.
+func BrowserStepTaken(site string) string {
+	return Catalog.Say("browserStepTaken", map[string]any{"site": site})
+}
+
+// BrowserStepTaken says "You’ve taken over {site}"
+// in the language of msgs.
+//
+// Title of a card: the user took the whale’s browser unasked, and the
+// whale waits to go on.
+func (msgs Messages) BrowserStepTaken(site string) string {
+	return Catalog.Format(msgs.locale, "browserStepTaken", map[string]any{"site": site})
+}
+
+// BrowserStepHow says "Do it in its browser window. Until you’re done, it can’t see or touch the page, and nothing you type gets into th…"
+// in the language the app shows.
+//
+// Line on the card where the user has to do a step in the whale’s
+// browser.
+func BrowserStepHow() string {
+	return Catalog.Say("browserStepHow", nil)
+}
+
+// BrowserStepHow says "Do it in its browser window. Until you’re done, it can’t see or touch the page, and nothing you type gets into th…"
+// in the language of msgs.
+//
+// Line on the card where the user has to do a step in the whale’s
+// browser.
+func (msgs Messages) BrowserStepHow() string {
+	return Catalog.Format(msgs.locale, "browserStepHow", nil)
+}
+
+// BrowserGoSignIn says "Sign In…"
+// in the language the app shows.
+//
+// Button on a card: brings the whale’s browser window to the front, at a
+// page to sign in to.
+func BrowserGoSignIn() string {
+	return Catalog.Say("browserGoSignIn", nil)
+}
+
+// BrowserGoSignIn says "Sign In…"
+// in the language of msgs.
+//
+// Button on a card: brings the whale’s browser window to the front, at a
+// page to sign in to.
+func (msgs Messages) BrowserGoSignIn() string {
+	return Catalog.Format(msgs.locale, "browserGoSignIn", nil)
+}
+
+// BrowserGo says "Open Window"
+// in the language the app shows.
+//
+// Button on a card: brings the whale’s browser window to the front.
+func BrowserGo() string {
+	return Catalog.Say("browserGo", nil)
+}
+
+// BrowserGo says "Open Window"
+// in the language of msgs.
+//
+// Button on a card: brings the whale’s browser window to the front.
+func (msgs Messages) BrowserGo() string {
+	return Catalog.Format(msgs.locale, "browserGo", nil)
+}
+
+// BrowserDone says "Done"
+// in the language the app shows.
+//
+// Button on a card: the user has done the step in the browser, and the
+// whale can go on.
+func BrowserDone() string {
+	return Catalog.Say("browserDone", nil)
+}
+
+// BrowserDone says "Done"
+// in the language of msgs.
+//
+// Button on a card: the user has done the step in the browser, and the
+// whale can go on.
+func (msgs Messages) BrowserDone() string {
+	return Catalog.Format(msgs.locale, "browserDone", nil)
+}
+
+// BrowserNotNow says "Not Now"
+// in the language the app shows.
+//
+// Button on a card: the user will not do the step in the browser.
+func BrowserNotNow() string {
+	return Catalog.Say("browserNotNow", nil)
+}
+
+// BrowserNotNow says "Not Now"
+// in the language of msgs.
+//
+// Button on a card: the user will not do the step in the browser.
+func (msgs Messages) BrowserNotNow() string {
+	return Catalog.Format(msgs.locale, "browserNotNow", nil)
+}
+
+// BrowserTake says "Take Over"
+// in the language the app shows.
+//
+// Button beside the site a whale has open in its browser: the user takes
+// the browser from here.
+func BrowserTake() string {
+	return Catalog.Say("browserTake", nil)
+}
+
+// BrowserTake says "Take Over"
+// in the language of msgs.
+//
+// Button beside the site a whale has open in its browser: the user takes
+// the browser from here.
+func (msgs Messages) BrowserTake() string {
+	return Catalog.Format(msgs.locale, "browserTake", nil)
+}
+
+// BrowserShow says "Show its window, now on {site}"
+// in the language the app shows.
+//
+// Accessibility label and tooltip of a row in the side panel. Clicking it
+// brings the browser window to the front, the whale goes on.
+func BrowserShow(site string) string {
+	return Catalog.Say("browserShow", map[string]any{"site": site})
+}
+
+// BrowserShow says "Show its window, now on {site}"
+// in the language of msgs.
+//
+// Accessibility label and tooltip of a row in the side panel. Clicking it
+// brings the browser window to the front, the whale goes on.
+func (msgs Messages) BrowserShow(site string) string {
+	return Catalog.Format(msgs.locale, "browserShow", map[string]any{"site": site})
+}
+
+// BrowserGiveBack says "Give Back"
+// in the language the app shows.
+//
+// Button: the user is done with the whale’s browser, and it can go on.
+func BrowserGiveBack() string {
+	return Catalog.Say("browserGiveBack", nil)
+}
+
+// BrowserGiveBack says "Give Back"
+// in the language of msgs.
+//
+// Button: the user is done with the whale’s browser, and it can go on.
+func (msgs Messages) BrowserGiveBack() string {
+	return Catalog.Format(msgs.locale, "browserGiveBack", nil)
+}
+
+// BrowserYouDid says "You did it"
+// in the language the app shows.
+//
+// What the card about a step in the browser reads once the user has done
+// it. The title of the card follows.
+func BrowserYouDid() string {
+	return Catalog.Say("browserYouDid", nil)
+}
+
+// BrowserYouDid says "You did it"
+// in the language of msgs.
+//
+// What the card about a step in the browser reads once the user has done
+// it. The title of the card follows.
+func (msgs Messages) BrowserYouDid() string {
+	return Catalog.Format(msgs.locale, "browserYouDid", nil)
+}
+
+// BrowserYouDidNot says "You skipped it"
+// in the language the app shows.
+//
+// What the card about a step in the browser reads once the user has said
+// no. The title of the card follows.
+func BrowserYouDidNot() string {
+	return Catalog.Say("browserYouDidNot", nil)
+}
+
+// BrowserYouDidNot says "You skipped it"
+// in the language of msgs.
+//
+// What the card about a step in the browser reads once the user has said
+// no. The title of the card follows.
+func (msgs Messages) BrowserYouDidNot() string {
+	return Catalog.Format(msgs.locale, "browserYouDidNot", nil)
+}
+
+// BrowserGaveBack says "Given back"
+// in the language the app shows.
+//
+// What the card reads once the user has given the browser back. The title
+// of the card follows.
+func BrowserGaveBack() string {
+	return Catalog.Say("browserGaveBack", nil)
+}
+
+// BrowserGaveBack says "Given back"
+// in the language of msgs.
+//
+// What the card reads once the user has given the browser back. The title
+// of the card follows.
+func (msgs Messages) BrowserGaveBack() string {
+	return Catalog.Format(msgs.locale, "browserGaveBack", nil)
+}
+
+// BrowserYours says "You have it. The whale is waiting."
+// in the language the app shows.
+//
+// Below the site in the panel at the right, while the user has taken over
+// the whale’s browser.
+func BrowserYours() string {
+	return Catalog.Say("browserYours", nil)
+}
+
+// BrowserYours says "You have it. The whale is waiting."
+// in the language of msgs.
+//
+// Below the site in the panel at the right, while the user has taken over
+// the whale’s browser.
+func (msgs Messages) BrowserYours() string {
+	return Catalog.Format(msgs.locale, "browserYours", nil)
+}
+
+// BrowserNoWindow says "This whale has no page open in its browser."
+// in the language the app shows.
+//
+// Said when the user wanted to take over a browser that is gone.
+func BrowserNoWindow() string {
+	return Catalog.Say("browserNoWindow", nil)
+}
+
+// BrowserNoWindow says "This whale has no page open in its browser."
+// in the language of msgs.
+//
+// Said when the user wanted to take over a browser that is gone.
+func (msgs Messages) BrowserNoWindow() string {
+	return Catalog.Format(msgs.locale, "browserNoWindow", nil)
+}
+
+// BrowserBrief says "Needs you in the browser"
+// in the language the app shows.
+//
+// Short line in the list of what is waiting for the user: the whale stopped
+// in its browser at a step the user does. The title of the card stands
+// beside it.
+func BrowserBrief() string {
+	return Catalog.Say("browserBrief", nil)
+}
+
+// BrowserBrief says "Needs you in the browser"
+// in the language of msgs.
+//
+// Short line in the list of what is waiting for the user: the whale stopped
+// in its browser at a step the user does. The title of the card stands
+// beside it.
+func (msgs Messages) BrowserBrief() string {
+	return Catalog.Format(msgs.locale, "browserBrief", nil)
+}
+
 // ApprovalConnector says "Use {tool} in “{connector}”"
 // in the language the app shows.
 //
@@ -14313,6 +15009,432 @@ func TaskHint() string {
 // Placeholder of the input at the bottom of a task's own page.
 func (msgs Messages) TaskHint() string {
 	return Catalog.Format(msgs.locale, "taskHint", nil)
+}
+
+// TaskFromSaid says "You said: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what it came from, a message of the
+// user. A click goes back to it.
+func TaskFromSaid(text string) string {
+	return Catalog.Say("taskFromSaid", map[string]any{"text": text})
+}
+
+// TaskFromSaid says "You said: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what it came from, a message of the
+// user. A click goes back to it.
+func (msgs Messages) TaskFromSaid(text string) string {
+	return Catalog.Format(msgs.locale, "taskFromSaid", map[string]any{"text": text})
+}
+
+// TaskFromFiles says "You gave it {names}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what it came from, files the user
+// handed over without a word. names is a list of file names.
+func TaskFromFiles(names string) string {
+	return Catalog.Say("taskFromFiles", map[string]any{"names": names})
+}
+
+// TaskFromFiles says "You gave it {names}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what it came from, files the user
+// handed over without a word. names is a list of file names.
+func (msgs Messages) TaskFromFiles(names string) string {
+	return Catalog.Format(msgs.locale, "taskFromFiles", map[string]any{"names": names})
+}
+
+// TaskFromRun says "Automation: {name}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: the automation whose run started it. A
+// click goes back to that run.
+func TaskFromRun(name string) string {
+	return Catalog.Say("taskFromRun", map[string]any{"name": name})
+}
+
+// TaskFromRun says "Automation: {name}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: the automation whose run started it. A
+// click goes back to that run.
+func (msgs Messages) TaskFromRun(name string) string {
+	return Catalog.Format(msgs.locale, "taskFromRun", map[string]any{"name": name})
+}
+
+// TaskFromForward says "Forwarded from {name}: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what the user said to another whale,
+// called name, which passed it on here.
+func TaskFromForward(name string, text string) string {
+	return Catalog.Say("taskFromForward", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromForward says "Forwarded from {name}: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what the user said to another whale,
+// called name, which passed it on here.
+func (msgs Messages) TaskFromForward(name string, text string) string {
+	return Catalog.Format(msgs.locale, "taskFromForward", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromWhale says "Passed on by {name}: {text}"
+// in the language the app shows.
+//
+// At the top of a thread's own page: what another whale, called name, asked
+// for.
+func TaskFromWhale(name string, text string) string {
+	return Catalog.Say("taskFromWhale", map[string]any{"name": name, "text": text})
+}
+
+// TaskFromWhale says "Passed on by {name}: {text}"
+// in the language of msgs.
+//
+// At the top of a thread's own page: what another whale, called name, asked
+// for.
+func (msgs Messages) TaskFromWhale(name string, text string) string {
+	return Catalog.Format(msgs.locale, "taskFromWhale", map[string]any{"name": name, "text": text})
+}
+
+// TaskTop says "Where it came from and what it did"
+// in the language the app shows.
+//
+// VoiceOver reads this for the few lines at the top of a thread's own page.
+func TaskTop() string {
+	return Catalog.Say("taskTop", nil)
+}
+
+// TaskTop says "Where it came from and what it did"
+// in the language of msgs.
+//
+// VoiceOver reads this for the few lines at the top of a thread's own page.
+func (msgs Messages) TaskTop() string {
+	return Catalog.Format(msgs.locale, "taskTop", nil)
+}
+
+// TaskEarlier says "{count, plural, one {# earlier step} other {# earlier steps}}"
+// in the language the app shows.
+//
+// At the top of a long-running thread's page, above its last three steps. A
+// click shows the others.
+func TaskEarlier(count int) string {
+	return Catalog.Say("taskEarlier", map[string]any{"count": count})
+}
+
+// TaskEarlier says "{count, plural, one {# earlier step} other {# earlier steps}}"
+// in the language of msgs.
+//
+// At the top of a long-running thread's page, above its last three steps. A
+// click shows the others.
+func (msgs Messages) TaskEarlier(count int) string {
+	return Catalog.Format(msgs.locale, "taskEarlier", map[string]any{"count": count})
+}
+
+// TaskPull says "PR #{number}"
+// in the language the app shows.
+//
+// A pull request that a thread opened, on its card when it is done.
+func TaskPull(number string) string {
+	return Catalog.Say("taskPull", map[string]any{"number": number})
+}
+
+// TaskPull says "PR #{number}"
+// in the language of msgs.
+//
+// A pull request that a thread opened, on its card when it is done.
+func (msgs Messages) TaskPull(number string) string {
+	return Catalog.Format(msgs.locale, "taskPull", map[string]any{"number": number})
+}
+
+// TaskPullOpen says "Open when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked. The app does not
+// ask again, so it may have changed since.
+func TaskPullOpen() string {
+	return Catalog.Say("taskPullOpen", nil)
+}
+
+// TaskPullOpen says "Open when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked. The app does not
+// ask again, so it may have changed since.
+func (msgs Messages) TaskPullOpen() string {
+	return Catalog.Format(msgs.locale, "taskPullOpen", nil)
+}
+
+// TaskPullDraft says "A draft when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked.
+func TaskPullDraft() string {
+	return Catalog.Say("taskPullDraft", nil)
+}
+
+// TaskPullDraft says "A draft when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked.
+func (msgs Messages) TaskPullDraft() string {
+	return Catalog.Format(msgs.locale, "taskPullDraft", nil)
+}
+
+// TaskPullClosed says "Closed when it finished"
+// in the language the app shows.
+//
+// How a pull request stood when the thread last looked: closed and not
+// merged.
+func TaskPullClosed() string {
+	return Catalog.Say("taskPullClosed", nil)
+}
+
+// TaskPullClosed says "Closed when it finished"
+// in the language of msgs.
+//
+// How a pull request stood when the thread last looked: closed and not
+// merged.
+func (msgs Messages) TaskPullClosed() string {
+	return Catalog.Format(msgs.locale, "taskPullClosed", nil)
+}
+
+// TaskPullMerged says "Merged"
+// in the language the app shows.
+//
+// A pull request that is merged.
+func TaskPullMerged() string {
+	return Catalog.Say("taskPullMerged", nil)
+}
+
+// TaskPullMerged says "Merged"
+// in the language of msgs.
+//
+// A pull request that is merged.
+func (msgs Messages) TaskPullMerged() string {
+	return Catalog.Format(msgs.locale, "taskPullMerged", nil)
+}
+
+// TaskPullMerging says "Told to merge"
+// in the language the app shows.
+//
+// The thread gave the command to merge the pull request, and did not look
+// at what came of it. It may still wait in a queue.
+func TaskPullMerging() string {
+	return Catalog.Say("taskPullMerging", nil)
+}
+
+// TaskPullMerging says "Told to merge"
+// in the language of msgs.
+//
+// The thread gave the command to merge the pull request, and did not look
+// at what came of it. It may still wait in a queue.
+func (msgs Messages) TaskPullMerging() string {
+	return Catalog.Format(msgs.locale, "taskPullMerging", nil)
+}
+
+// TaskCommits says "{count, plural, one {# commit} other {# commits}}"
+// in the language the app shows.
+//
+// How many git commits a thread made, on its card when it is done.
+func TaskCommits(count int) string {
+	return Catalog.Say("taskCommits", map[string]any{"count": count})
+}
+
+// TaskCommits says "{count, plural, one {# commit} other {# commits}}"
+// in the language of msgs.
+//
+// How many git commits a thread made, on its card when it is done.
+func (msgs Messages) TaskCommits(count int) string {
+	return Catalog.Format(msgs.locale, "taskCommits", map[string]any{"count": count})
+}
+
+// TaskTestsGood says "Passed"
+// in the language the app shows.
+//
+// At the end of the line with the last run of the tests: all of them
+// passed.
+func TaskTestsGood() string {
+	return Catalog.Say("taskTestsGood", nil)
+}
+
+// TaskTestsGood says "Passed"
+// in the language of msgs.
+//
+// At the end of the line with the last run of the tests: all of them
+// passed.
+func (msgs Messages) TaskTestsGood() string {
+	return Catalog.Format(msgs.locale, "taskTestsGood", nil)
+}
+
+// TaskTestsBad says "Failed"
+// in the language the app shows.
+//
+// At the end of the line with the last run of the tests: it did not pass.
+func TaskTestsBad() string {
+	return Catalog.Say("taskTestsBad", nil)
+}
+
+// TaskTestsBad says "Failed"
+// in the language of msgs.
+//
+// At the end of the line with the last run of the tests: it did not pass.
+func (msgs Messages) TaskTestsBad() string {
+	return Catalog.Format(msgs.locale, "taskTestsBad", nil)
+}
+
+// TaskTestsPassed says "{count, plural, one {# passed} other {# passed}}"
+// in the language the app shows.
+//
+// How many tests passed.
+func TaskTestsPassed(count int) string {
+	return Catalog.Say("taskTestsPassed", map[string]any{"count": count})
+}
+
+// TaskTestsPassed says "{count, plural, one {# passed} other {# passed}}"
+// in the language of msgs.
+//
+// How many tests passed.
+func (msgs Messages) TaskTestsPassed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPassed", map[string]any{"count": count})
+}
+
+// TaskTestsFailed says "{count, plural, one {# failed} other {# failed}}"
+// in the language the app shows.
+//
+// How many tests failed.
+func TaskTestsFailed(count int) string {
+	return Catalog.Say("taskTestsFailed", map[string]any{"count": count})
+}
+
+// TaskTestsFailed says "{count, plural, one {# failed} other {# failed}}"
+// in the language of msgs.
+//
+// How many tests failed.
+func (msgs Messages) TaskTestsFailed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsFailed", map[string]any{"count": count})
+}
+
+// TaskTestsSkipped says "{count, plural, one {# skipped} other {# skipped}}"
+// in the language the app shows.
+//
+// How many tests were skipped.
+func TaskTestsSkipped(count int) string {
+	return Catalog.Say("taskTestsSkipped", map[string]any{"count": count})
+}
+
+// TaskTestsSkipped says "{count, plural, one {# skipped} other {# skipped}}"
+// in the language of msgs.
+//
+// How many tests were skipped.
+func (msgs Messages) TaskTestsSkipped(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsSkipped", map[string]any{"count": count})
+}
+
+// TaskTestsPackages says "{count, plural, one {# package passed} other {# packages passed}}"
+// in the language the app shows.
+//
+// How many packages passed their tests. For Go, which counts by package.
+func TaskTestsPackages(count int) string {
+	return Catalog.Say("taskTestsPackages", map[string]any{"count": count})
+}
+
+// TaskTestsPackages says "{count, plural, one {# package passed} other {# packages passed}}"
+// in the language of msgs.
+//
+// How many packages passed their tests. For Go, which counts by package.
+func (msgs Messages) TaskTestsPackages(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPackages", map[string]any{"count": count})
+}
+
+// TaskTestsPackagesFailed says "{count, plural, one {# package failed} other {# packages failed}}"
+// in the language the app shows.
+//
+// How many packages failed their tests.
+func TaskTestsPackagesFailed(count int) string {
+	return Catalog.Say("taskTestsPackagesFailed", map[string]any{"count": count})
+}
+
+// TaskTestsPackagesFailed says "{count, plural, one {# package failed} other {# packages failed}}"
+// in the language of msgs.
+//
+// How many packages failed their tests.
+func (msgs Messages) TaskTestsPackagesFailed(count int) string {
+	return Catalog.Format(msgs.locale, "taskTestsPackagesFailed", map[string]any{"count": count})
+}
+
+// TaskTestsBroke says "It gave no results"
+// in the language the app shows.
+//
+// The last run of the tests went wrong before any test was counted.
+func TaskTestsBroke() string {
+	return Catalog.Say("taskTestsBroke", nil)
+}
+
+// TaskTestsBroke says "It gave no results"
+// in the language of msgs.
+//
+// The last run of the tests went wrong before any test was counted.
+func (msgs Messages) TaskTestsBroke() string {
+	return Catalog.Format(msgs.locale, "taskTestsBroke", nil)
+}
+
+// TaskTestsStale says "files changed after that"
+// in the language the app shows.
+//
+// Added to the result of the tests: the thread changed files after this
+// run, so it may not hold any more.
+func TaskTestsStale() string {
+	return Catalog.Say("taskTestsStale", nil)
+}
+
+// TaskTestsStale says "files changed after that"
+// in the language of msgs.
+//
+// Added to the result of the tests: the thread changed files after this
+// run, so it may not hold any more.
+func (msgs Messages) TaskTestsStale() string {
+	return Catalog.Format(msgs.locale, "taskTestsStale", nil)
+}
+
+// TaskClaimedTests says "Says it’s done, but the tests failed"
+// in the language the app shows.
+//
+// Headline on the card of a thread that says it is done while its last run
+// of the tests failed.
+func TaskClaimedTests() string {
+	return Catalog.Say("taskClaimedTests", nil)
+}
+
+// TaskClaimedTests says "Says it’s done, but the tests failed"
+// in the language of msgs.
+//
+// Headline on the card of a thread that says it is done while its last run
+// of the tests failed.
+func (msgs Messages) TaskClaimedTests() string {
+	return Catalog.Format(msgs.locale, "taskClaimedTests", nil)
+}
+
+// TaskWhyTestsFailed says "The tests failed"
+// in the language the app shows.
+//
+// Why a piece of proof did not count: the last run of the tests in this
+// thread failed.
+func TaskWhyTestsFailed() string {
+	return Catalog.Say("taskWhyTestsFailed", nil)
+}
+
+// TaskWhyTestsFailed says "The tests failed"
+// in the language of msgs.
+//
+// Why a piece of proof did not count: the last run of the tests in this
+// thread failed.
+func (msgs Messages) TaskWhyTestsFailed() string {
+	return Catalog.Format(msgs.locale, "taskWhyTestsFailed", nil)
 }
 
 // PutBackOpen says "Put Back…"
@@ -22361,6 +23483,58 @@ func ErrorAskGone() string {
 // Approving or denying.
 func (msgs Messages) ErrorAskGone() string {
 	return Catalog.Format(msgs.locale, "errorAskGone", nil)
+}
+
+// ErrorAskOver says "It isn’t waiting for this anymore."
+// in the language the app shows.
+//
+// Why a button of an old notification did nothing: the request lapsed.
+func ErrorAskOver() string {
+	return Catalog.Say("errorAskOver", nil)
+}
+
+// ErrorAskOver says "It isn’t waiting for this anymore."
+// in the language of msgs.
+//
+// Why a button of an old notification did nothing: the request lapsed.
+func (msgs Messages) ErrorAskOver() string {
+	return Catalog.Format(msgs.locale, "errorAskOver", nil)
+}
+
+// ErrorLookFirst says "Decide this one on its card."
+// in the language the app shows.
+//
+// Why a button of a notification did nothing: things changed, and the user
+// has to see the card first.
+func ErrorLookFirst() string {
+	return Catalog.Say("errorLookFirst", nil)
+}
+
+// ErrorLookFirst says "Decide this one on its card."
+// in the language of msgs.
+//
+// Why a button of a notification did nothing: things changed, and the user
+// has to see the card first.
+func (msgs Messages) ErrorLookFirst() string {
+	return Catalog.Format(msgs.locale, "errorLookFirst", nil)
+}
+
+// ErrorScreenLocked says "The screen was locked."
+// in the language the app shows.
+//
+// Why a button of a notification did nothing: anybody could have clicked
+// it.
+func ErrorScreenLocked() string {
+	return Catalog.Say("errorScreenLocked", nil)
+}
+
+// ErrorScreenLocked says "The screen was locked."
+// in the language of msgs.
+//
+// Why a button of a notification did nothing: anybody could have clicked
+// it.
+func (msgs Messages) ErrorScreenLocked() string {
+	return Catalog.Format(msgs.locale, "errorScreenLocked", nil)
 }
 
 // ErrorNoAnswer says "Write an answer first."

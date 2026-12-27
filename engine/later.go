@@ -36,7 +36,7 @@ func laterFrom(now time.Time) time.Time {
 // decided: whoever asked waits on, and the card is pending like any other. It
 // only is no longer among what the user is to look at now.
 func (e *Engine) Later(ctx context.Context, id int64) (until time.Time, err error) {
-	return until, e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	return until, e.onAsk(ctx, id, onCard, func(c *conversation, r approval.Request) error {
 		until = laterFrom(e.now().In(e.cfg.Location))
 		if _, err := e.approvals.PutOff(e.ctx, id, until); err != nil {
 			return err
@@ -49,7 +49,7 @@ func (e *Engine) Later(ctx context.Context, id int64) (until time.Time, err erro
 
 // TakeUp brings back a card that was put off, before its time.
 func (e *Engine) TakeUp(ctx context.Context, id int64) error {
-	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	return e.onAsk(ctx, id, onCard, func(c *conversation, r approval.Request) error {
 		if _, err := e.approvals.PutOff(e.ctx, id, time.Time{}); err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func (s *schedule) takeUpDue() error {
 		return err
 	}
 	for _, r := range due {
-		err := s.e.onAsk(s.e.ctx, r.ID, func(c *conversation, now approval.Request) error {
+		err := s.e.onAsk(s.e.ctx, r.ID, onCard, func(c *conversation, now approval.Request) error {
 			if now.Status != approval.Pending {
 				return nil
 			}

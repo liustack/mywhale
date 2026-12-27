@@ -2,6 +2,7 @@
 package approvals
 
 import (
+	"image"
 	"time"
 
 	"github.com/liustack/mywhale/locales"
@@ -58,7 +59,12 @@ type Request struct {
 	Stuck *Stuck
 	// Later 是你说了以后再说，到什么时候再提醒你。没推迟就是零值。推迟不等于定了，它还等着。
 	Later time.Time
-	At    time.Time
+	// Yours 是浏览器里要你自己做的一步，别的审批是 nil。批准是做好了，拒绝是先不做。
+	Yours *Yours
+	// Site 是要在哪个网站上动手，别的审批是空的。Picture 是那个网页现在的样子，拿不到就是 nil。
+	Site    string
+	Picture image.Image
+	At      time.Time
 }
 
 // Stopped 是一件被停用了的例行任务。
@@ -80,11 +86,12 @@ func (r Request) PutOff() bool { return r.Verdict == Pending && !r.Later.IsZero(
 func (r Request) Final() bool { return r.Loses || r.Reached != nil }
 
 // Answers 报告这张卡片能用行或不行来定。卡住、没守住的不能，你回一句话就是回答。
-func (r Request) Answers() bool { return r.Stuck == nil }
+// 浏览器里要你做的一步也不能：做没做好只有你知道，快捷键不能替你说做好了。
+func (r Request) Answers() bool { return r.Stuck == nil && r.Yours == nil }
 
 // Label 是一张没定的审批在卡片外面的说法：左栏、胶囊、读屏。
 func (r Request) Label() string {
-	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil {
+	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil || r.Yours != nil {
 		return r.Title // 标题已经说清是什么事，没有谁在等你批准
 	}
 	return locales.ApprovalLabel(r.Title)
@@ -125,6 +132,8 @@ type Desk interface {
 	// Approve 批准一张，作废了还能再批准的也行。
 	Approve(id int64) error
 	Deny(id int64) error
+	// TakeBrowser 把一头鲸鱼的浏览器窗口拿到前面，交给你。
+	TakeBrowser(whale int64) error
 	// Proposed 是同意了一张「交给一头新鲸鱼」以后建出来的那头。Approve 返回时它已经在了，
 	// 该对它说的话已经是它的草稿。不是这种卡片，或者它后来删了，就是 0。
 	Proposed(id int64) (whale int64)

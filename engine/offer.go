@@ -12,13 +12,13 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
-// Offer is a routine a whale suggests, on a card in its chat. It waits for
+// RoutineOffer is a routine a whale suggests, on a card in its chat. It waits for
 // nobody and holds nothing up, so it is not among what waits for the user, and
 // it is not told of outside the window. Nothing comes up for it until the user
 // takes it, see Engine.TakeOffer.
 type (
-	Offer       = routine.Offer
-	OfferStatus = routine.OfferStatus
+	RoutineOffer       = routine.Offer
+	RoutineOfferStatus = routine.OfferStatus
 )
 
 const (
@@ -90,7 +90,7 @@ func (c *conversation) offerSettled(id int64, news string) {
 }
 
 // showOffer puts the card of an offer into the chat, or finds the one there is.
-func (c *conversation) showOffer(o Offer) {
+func (c *conversation) showOffer(o RoutineOffer) {
 	c.add(whale.NewMessage{Kind: whale.KindOffer, Ref: o.ID, ClientKey: fmt.Sprintf("offer-%d", o.ID)})
 }
 
@@ -123,7 +123,7 @@ func (b backend) ProposeRoutine(ctx context.Context, c tools.Caller, p tools.Rou
 		return err
 	}
 	for _, r := range have {
-		if (Offer{Spec: r.Spec}).Same(spec) {
+		if (RoutineOffer{Spec: r.Spec}).Same(spec) {
 			return refuse("There is a routine like that already, #%d %q. Do not suggest it.", r.ID, oneLine(r.Title))
 		}
 	}
@@ -145,7 +145,7 @@ func (b backend) ProposeRoutine(ctx context.Context, c tools.Caller, p tools.Rou
 		if main.round != nil {
 			return refuse("This turn is for tidying up. Suggest nothing in it.")
 		}
-		if len(unread) > 0 && !slices.ContainsFunc(turnedDown, func(o Offer) bool { return o.Same(spec) }) {
+		if len(unread) > 0 && !slices.ContainsFunc(turnedDown, func(o RoutineOffer) bool { return o.Same(spec) }) {
 			return refuse("The user turned these down before:\n%s\nIf what you have in mind is one of them in other words, leave it. "+
 				"If it is something else, call this again and give their numbers in not_like.", strings.Join(unread, "\n"))
 		}

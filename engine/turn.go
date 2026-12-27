@@ -35,8 +35,9 @@ type turn struct {
 	calling  bool  // the model is being asked, and there is no bill for it yet
 	heard    int64 // characters of its answer
 	retry    Retry
-	drafts   []int64  // of skills, which it was asked to write
-	gates    []string // calls to connectors that were asked about, see closeGates
+	drafts   []int64         // of skills, which it was asked to write
+	gates    []string        // calls to connectors that were asked about, see closeGates
+	sites    map[string]bool // see agreedTo
 	// forwards got where they were to go in this turn. Their lines come after
 	// the reply, which says why.
 	forwards []handoffRow
@@ -195,7 +196,7 @@ func (c *conversation) handle(session string, what What) {
 		if k := t.calls[w.CallID]; k != nil && k.tool == w.Tool {
 			args = k.args
 		}
-		c.approvalAsked(t, w, args)
+		c.approvalAsked(t, w, args, args, nil)
 	case QuestionAsked:
 		c.questionAsked(t, w)
 	case AskWithdrawn:
@@ -384,6 +385,9 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 	k.done, k.failed = true, w.Failed
 	c.worked()
 	c.endTool(k, w, whale.StateDone)
+	if c.work != nil && !w.Failed {
+		c.follow(k)
+	}
 	if !slices.ContainsFunc(t.order, func(k *call) bool { return !k.done }) {
 		t.calling = true // with what the tools gave back
 	}
@@ -402,7 +406,7 @@ func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 	}
 	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
 		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, Succeeded: w.Succeeded,
-		TookMS: c.e.now().Sub(k.begun).Milliseconds(),
+		TookMS: c.e.now().Sub(k.begun).Milliseconds(), EndedMS: c.e.now().UnixMilli(),
 	}), state))
 	c.changed(k.message)
 }

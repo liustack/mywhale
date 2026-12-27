@@ -12,10 +12,10 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/live"
-	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/connector/chrome"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -78,10 +78,12 @@ type house struct {
 	db      *sql.DB
 	engine  *engine.Engine
 	live    *live.Live
+	surf    *chrome.Browser // 鲸鱼的浏览器，dsh 重启时留着，关应用时才关
 	viewer  *view.Viewer    // 没有 plan.pages 时是 nil
 	updater *update.Updater // 不更新时是 nil
 
 	once   sync.Once
+	up     chan struct{} // 引擎起完了就关上，起没起来都关
 	ctx    context.Context
 	cancel context.CancelFunc
 	work   sync.WaitGroup
@@ -99,7 +101,7 @@ func furnish(ctx context.Context, p plan, on opened) (*house, error) {
 	if on.err != nil {
 		return nil, on.err
 	}
-	h := &house{plan: p, db: on.db}
+	h := &house{plan: p, db: on.db, up: make(chan struct{})}
 	h.ctx, h.cancel = context.WithCancel(ctx)
 	if err := h.build(on.up); err != nil {
 		h.cancel()
@@ -140,6 +142,8 @@ func (h *house) build(up db.Upgrade) error {
 		tell = newHerald(h.show, h.log)
 		conf.Notifier = tell
 	}
+	h.surf = chrome.New(chrome.Config{Dir: filepath.Join(string(work), "connectors", "browser"), Front: toFront})
+	conf.Browser = h.surf
 	if h.engine, err = engine.New(conf); err != nil {
 		return err
 	}
@@ -162,8 +166,7 @@ func (h *house) build(up db.Upgrade) error {
 		return err
 	}
 	if tell != nil {
-		label := func(k engine.NotificationKind) string { return notices.Off[notices.Kind(k)]() }
-		go tell.run(h.ctx, h.live.Banner, label, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
+		go tell.run(h.ctx, h.live.Banner, buttonsOf(h.live), h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
 	}
 	return nil
 }
@@ -201,10 +204,23 @@ func (h *house) settled() {
 			if err := h.live.Start(h.ctx); err != nil && h.ctx.Err() == nil {
 				h.log(err) // 窗口里由 live 说
 			}
+			close(h.up)
 			if h.updater != nil {
 				h.updater.Run(h.ctx)
 			}
 		})
+	})
+}
+
+// ready 等引擎起完了再做 do，不等它：引擎正在起的那一会儿什么都不收，主线程也不能停在这里。
+func (h *house) ready(do func()) {
+	h.work.Go(func() {
+		select {
+		case <-h.up:
+			do()
+		case <-h.ctx.Done():
+			h.log(errors.New("a button of a notification was clicked while quitting, nothing was done"))
+		}
 	})
 }
 
@@ -227,6 +243,9 @@ func (h *house) tear() error {
 	}
 	if h.engine != nil {
 		errs = append(errs, h.engine.Close())
+	}
+	if h.surf != nil {
+		h.surf.Close()
 	}
 	if h.db != nil {
 		errs = append(errs, h.db.Close())

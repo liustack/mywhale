@@ -17,14 +17,15 @@ import (
 
 // extras 是技能、连接器和操作电脑的开关。
 type extras struct {
-	skills   []skill
-	drafts   []skills.Draft
-	foreign  map[int64][]string // 别人放进鲸鱼技能文件夹里的
-	plugs    []connectors.Connector
-	switched map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
-	sockets  map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
-	control  computer.Use
-	prefs    prefs
+	skills    []skill
+	drafts    []skills.Draft
+	foreign   map[int64][]string // 别人放进鲸鱼技能文件夹里的
+	plugs     []connectors.Connector
+	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
+	sockets   map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
+	control   computer.Use
+	prefs     prefs
+	oldLogins bool
 }
 
 type skill struct {
@@ -471,7 +472,7 @@ func (k rack) OfWhale(whale int64) []connectors.Use {
 }
 
 func (k rack) Browser(whale int64) connectors.Browser {
-	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true, Downloads: true}
+	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true}
 	for _, c := range k.Connectors() {
 		if !c.Browser {
 			continue
@@ -494,11 +495,37 @@ func (k rack) Browser(whale int64) connectors.Browser {
 	return b
 }
 
-func (k rack) SetBrowser(whale int64, on bool) error {
+func (k rack) OldLogins() bool {
+	k.w.mu.Lock()
+	defer k.w.mu.Unlock()
+	return k.w.extras.oldLogins
+}
+
+func (k rack) TrashOldLogins() error { k.w.LeaveLogins(false); return nil }
+
+// LeaveLogins 是还有没有以前每头鲸鱼各登各的那几份登录。
+func (w *World) LeaveLogins(there bool) {
+	w.mu.Lock()
+	w.extras.oldLogins = there
+	w.mu.Unlock()
+	w.changed()
+}
+
+func (k rack) SetBrowser(on bool) error {
 	for _, c := range k.Connectors() {
-		if c.Browser {
-			return k.SetForWhale(c.ID, whale, on)
+		if !c.Browser {
+			continue
 		}
+		if !on {
+			k.w.mu.Lock()
+			for key, has := range k.w.extras.switched {
+				if key[0] == c.ID && has {
+					delete(k.w.extras.switched, key)
+				}
+			}
+			k.w.mu.Unlock()
+		}
+		return k.SetForEveryone(c.ID, on)
 	}
 	if !on {
 		return nil
@@ -506,13 +533,13 @@ func (k rack) SetBrowser(whale int64, on bool) error {
 	k.w.mu.Lock() // 头一次打开才有它
 	k.w.extras.plugs = append(k.w.extras.plugs, browserPlug())
 	k.w.mu.Unlock()
-	if err := k.SetForWhale(browserID, whale, true); err != nil {
+	if err := k.SetForEveryone(browserID, true); err != nil {
 		return err
 	}
 	return k.Try(browserID)
 }
 
-const noChrome = "这台电脑没装 Google Chrome"
+const noChrome = "这台电脑没装 Google Chrome 或 Microsoft Edge"
 
 // LoseChrome 演示没装 Google Chrome。
 func (w *World) LoseChrome() {
@@ -595,7 +622,7 @@ const browserID = 1101
 // browserPlug 是自带的浏览器，还没试过。
 func browserPlug() connectors.Connector {
 	return connectors.Connector{ID: browserID, Browser: true, Trial: connectors.Untried,
-		Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "@playwright/mcp"}},
+		Definition: connectors.Definition{Name: "browser", Title: "浏览器", Transport: connectors.Program, Command: "browser"},
 		Tools: []connectors.Tool{tool("browser_navigate", "Navigate to a URL", false, connectors.ToolAsk), tool("browser_click", "Perform click on a web page", false, connectors.ToolAsk), tool("browser_type", "Type text into editable element", false, connectors.ToolAsk), tool("browser_fill_form", "Fill multiple form fields", false, connectors.ToolAsk), tool("browser_press_key", "Press a key on the keyboard", false, connectors.ToolAsk), tool("browser_tabs", "List, create, close, or select a browser tab", false, connectors.ToolAsk), tool("browser_snapshot", "Capture accessibility snapshot of the current page", true, connectors.ToolDirect),
 			alone("browser_evaluate", "Evaluate JavaScript expression on page or element"), alone("browser_file_upload", "Upload one or multiple files")}}
 }
@@ -626,7 +653,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	}
 
 	used := browserPlug()
-	used.Trial, used.Tried = connectors.Works, ago(day)
+	used.Everyone, used.Trial, used.Tried = true, connectors.Works, ago(day)
 	w.extras.plugs = []connectors.Connector{
 		used,
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
@@ -637,7 +664,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},
 	}
-	w.extras.switched = map[[2]int64]bool{{1101, Tokyo}: true, {1103, Accounts}: true, {1104, Main}: true, {1102, Newborn}: false}
+	w.extras.switched = map[[2]int64]bool{{1103, Accounts}: true, {1104, Main}: true, {1102, Newborn}: false}
 	w.seedPrefs(ago)
 	w.extras.sockets = map[[2]int64]connectors.State{{1102, Release}: connectors.Lost, {1102, Builds}: connectors.Partly, {1102, Practice}: connectors.Waiting}
 }

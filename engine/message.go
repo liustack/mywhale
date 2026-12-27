@@ -45,14 +45,14 @@ type Message struct {
 	AmendedBy   int64 // the message that took the place of this one, 0 for none
 	At          time.Time
 
-	Tool    *ToolUse // for whale.KindTool
-	Ask     *Ask     // for whale.KindApproval and whale.KindQuestion
-	Notice  *Notice  // for whale.KindSystem
-	Run     *Run     // for whale.KindRoutine
-	Offer   *Offer   // for whale.KindOffer, as it stands now
-	Handoff *Handoff // for whale.KindHandoff
-	Task    *Task    // for whale.KindTask and a Run that has one, as it is now
-	Files   []File   // for whale.KindFile
+	Tool    *ToolUse      // for whale.KindTool
+	Ask     *Ask          // for whale.KindApproval and whale.KindQuestion
+	Notice  *Notice       // for whale.KindSystem
+	Run     *Run          // for whale.KindRoutine
+	Offer   *RoutineOffer // for whale.KindOffer, as it stands now
+	Handoff *Handoff      // for whale.KindHandoff
+	Task    *Task         // for whale.KindTask and a Run that has one, as it is now
+	Files   []File        // for whale.KindFile
 	// Outcome is for the line at the end of a long task, next to the card it
 	// began with.
 	Outcome *Outcome
@@ -88,6 +88,8 @@ type Ask struct {
 	// Connector is the name the user gave the connector whose tool it is about.
 	// Empty for anything else.
 	Connector string
+	// Browser is what a card about the browser is about, nil for any other.
+	Browser *BrowserAsk
 	// Text is the whale's reason, or the question.
 	Text string
 	// Args is what the tool would be called with. Unseen says that it could
@@ -185,6 +187,7 @@ type toolData struct {
 	Failed    bool   `json:"failed,omitempty"`
 	Succeeded bool   `json:"succeeded,omitempty"`
 	TookMS    int64  `json:"took_ms,omitempty"`
+	EndedMS   int64  `json:"ended_ms,omitempty"` // the time, as it may have waited to be approved
 }
 
 // view turns a stored message into what the interface shows.
@@ -301,6 +304,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
 		if viaConnector(r.Tool) {
 			a.Connector, a.Text = a.Text, "" // see askFirst
+			if d, ok := browserAsk(r); ok {
+				a.Browser, a.Args = d.Browser, d.Args
+			}
 		}
 		if s, ok := stoppedRoutine(r); ok {
 			a.Routine = &s

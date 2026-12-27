@@ -17,6 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/liustack/mywhale/connector/browsertest"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/routine"
@@ -36,6 +37,8 @@ type World struct {
 	// Keys stands for the keychain, Servers for the connectors by URL.
 	Keys    *Keys
 	Servers *Servers
+	// Browser stands for the one whales use.
+	Browser *browsertest.Browser
 	// Pages stands for the window web pages are opened in.
 	Pages *Pages
 	// Operator stands for the program that controls the computer.
@@ -132,7 +135,7 @@ func (w *World) Awake() bool {
 func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, Pages: &Pages{}, Operator: NewOperator(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
+		w := &World{T: t, Dir: t.TempDir(), Trash: t.TempDir(), disk: NewDisk(), Keys: &Keys{}, Servers: &Servers{}, Browser: &browsertest.Browser{}, Pages: &Pages{}, Operator: NewOperator(), clock: clock{ahead: &atomic.Int64{}}, config: func(c *engine.Config) {
 			for _, set := range config {
 				set(c)
 			}
@@ -162,7 +165,7 @@ func (w *World) boot(file string) {
 	cfg := engine.Config{
 		DB: d, Harness: w.Dsh, Dir: w.Dir, Location: time.UTC, Clock: w.clock,
 		Notifier: notifier{w}, Awake: awake{w}, Trash: w.trash, Look: w.Pages.look, Operator: w.Operator,
-		Secrets: w.Keys, ConnectorHTTP: w.Servers, ConnectorEnv: []string{"PATH=" + filepath.Join(w.Dir, "bin")}, Chrome: filepath.Join(w.Dir, "bin", "chrome"),
+		Secrets: w.Keys, ConnectorHTTP: w.Servers, ConnectorEnv: []string{"PATH=" + filepath.Join(w.Dir, "bin")}, Browser: w.Browser,
 		Log: func(err error) {
 			w.mu.Lock()
 			defer w.mu.Unlock()

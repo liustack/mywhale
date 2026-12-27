@@ -101,7 +101,7 @@ func (a agenda) Decline(offer int64) error {
 }
 
 // offer 是一条建议在界面上的样子，什么时候和列表里写的一样。
-func (l *Live) offer(o engine.Offer) *routines.Offer {
+func (l *Live) offer(o engine.RoutineOffer) *routines.Offer {
 	r := l.routine(engine.Routine{WhaleID: o.WhaleID, RoutineSpec: o.Spec})
 	return &routines.Offer{ID: o.ID, Whale: o.WhaleID, Spec: r.Spec, When: r.When, Outside: o.Outside, Status: routines.OfferStatus(o.Status)}
 }

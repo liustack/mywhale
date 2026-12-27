@@ -16,6 +16,8 @@ import (
 const (
 	askApproval = approval.KindApproval
 	askQuestion = approval.KindQuestion
+	// questionTool is the one dsh asks the user with.
+	questionTool = "ask_user_question"
 )
 
 // ask is one pending card and the call of dsh that waits for it. It waits for
@@ -38,15 +40,15 @@ type questions struct {
 }
 
 // approvalAsked opens a card. args are those of the action, nil when they cannot
-// be known.
-func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMessage) {
+// be known, detail is what the card is to show, and shot a picture for it or nil.
+func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args, detail json.RawMessage, shot []byte) {
 	if t.hidden {
 		// Nobody watches this round, so there is nobody to ask, and it has no
 		// business doing anything that needs asking.
 		c.decide(w.AskID, false)
 		return
 	}
-	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: args}
+	n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askApproval, Tool: w.Tool, Summary: w.Reason, CallID: w.CallID, Args: args, Detail: detail}
 	r, err := c.e.approvals.Open(c.e.ctx, n)
 	if errors.Is(err, approval.ErrBadJSON) {
 		// Arguments that can be read in two ways are not shown as if they
@@ -64,9 +66,13 @@ func (c *conversation) approvalAsked(t *turn, w ApprovalAsked, args json.RawMess
 		if k := t.calls[w.CallID]; k != nil {
 			k.agreed = true
 		}
+		c.agree(r)
 		c.notice(Notice{Kind: NoticePreApproved, Asks: []int64{r.ID}, Detail: (&call{tool: w.Tool, args: n.Args}).String()}, "")
 		c.decide(w.AskID, true)
 		return
+	}
+	if shot != nil {
+		c.e.shots.Store(r.ID, shot)
 	}
 	id, _ := c.add(whale.NewMessage{Kind: whale.KindApproval, Body: w.Reason, Ref: r.ID})
 	c.asks[r.ID] = &ask{message: id, askID: w.AskID, callID: w.CallID}
@@ -93,7 +99,7 @@ func (c *conversation) openQuestions(w QuestionAsked) {
 		if err != nil {
 			panic(err) // only strings
 		}
-		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
+		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: questionTool, Summary: q.Text, Detail: detail, CallID: w.CallID}
 		if q.App != "" {
 			n.Tool, n.Summary = computerTool, q.App
 		}
@@ -186,6 +192,7 @@ func (c *conversation) settle(id int64) {
 	a := c.asks[id]
 	delete(c.asks, id)
 	c.e.cards.Delete(id)
+	c.e.shots.Delete(id)
 	if a.message != 0 {
 		c.changed(a.message)
 	}
@@ -240,9 +247,16 @@ func (c *conversation) dropQuestions(g *questions, as AskStatus) {
 	}
 }
 
+// objection says why a request, as it is now, is not to be decided. Nil lets it
+// be decided.
+type objection func(approval.Request) error
+
+// onCard has none, for a decision on the card itself, where the user sees it all.
+func onCard(approval.Request) error { return nil }
+
 // onAsk runs f on the goroutine of the chat or the long task a
-// request belongs to.
-func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r approval.Request) error) error {
+// request belongs to, unless there is an objection.
+func (e *Engine) onAsk(ctx context.Context, id int64, object objection, f func(c *conversation, r approval.Request) error) error {
 	r, err := e.approvals.Get(ctx, id)
 	if err != nil {
 		return err
@@ -252,6 +266,9 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 		// Read again: it may have been decided while this waited its turn.
 		r, err := e.approvals.Get(e.ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := object(r); err != nil {
 			return err
 		}
 		return f(c, r)
@@ -269,9 +286,11 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 // Approve lets the whale do what it asked for, this once. A request that
 // lapsed because dsh went away can be approved too: the whale is told to ask
 // again, and passes if it asks for the very same thing.
-func (e *Engine) Approve(ctx context.Context, id int64) error {
+func (e *Engine) Approve(ctx context.Context, id int64) error { return e.approve(ctx, id, onCard) }
+
+func (e *Engine) approve(ctx context.Context, id int64, object objection) error {
 	var reached int64
-	err := e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	err := e.onAsk(ctx, id, object, func(c *conversation, r approval.Request) error {
 		if r.Standing {
 			if r.Tool == AskReached {
 				reached = r.WhaleID
@@ -287,9 +306,9 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 			}
 			c.cardChanged(r)
 			if c.work != nil {
-				return c.goAgain("approved", ApprovedLateText(r.Tool, string(r.Detail)), 0)
+				return c.goAgain("approved", ApprovedLateText(r.Tool, string(argsOf(r))), 0)
 			}
-			c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("approved-%d", id), text: ApprovedLateText(r.Tool, string(r.Detail))})
+			c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("approved-%d", id), text: ApprovedLateText(r.Tool, string(argsOf(r)))})
 			c.post(c.next)
 			return nil
 		}
@@ -301,6 +320,7 @@ func (e *Engine) Approve(ctx context.Context, id int64) error {
 		if k := c.turn.calls[a.callID]; k != nil {
 			k.agreed, k.begun = true, e.now()
 		}
+		c.agree(r)
 		c.decide(a.askID, true)
 		return nil
 	})
@@ -328,8 +348,10 @@ func (c *conversation) cardChanged(r approval.Request) {
 
 // Deny refuses an approval, or leaves a question unanswered. Questions the
 // whale asked in one go are dismissed together.
-func (e *Engine) Deny(ctx context.Context, id int64) error {
-	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+func (e *Engine) Deny(ctx context.Context, id int64) error { return e.deny(ctx, id, onCard) }
+
+func (e *Engine) deny(ctx context.Context, id int64, object objection) error {
+	return e.onAsk(ctx, id, object, func(c *conversation, r approval.Request) error {
 		if r.Standing {
 			return c.turnDown(r)
 		}
@@ -355,8 +377,12 @@ var ErrOneAnswer = errors.New("engine: this question takes one answer")
 // One with Ask.Multi takes several. The whale goes on once all it asked in one
 // go is answered.
 func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error {
+	return e.answer(ctx, id, onCard, answers...)
+}
+
+func (e *Engine) answer(ctx context.Context, id int64, object objection, answers ...string) error {
 	answers = slices.DeleteFunc(slices.Clone(answers), func(s string) bool { return s == "" })
-	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	return e.onAsk(ctx, id, object, func(c *conversation, r approval.Request) error {
 		if len(answers) > 1 {
 			if view, err := viewAsk(r); err != nil {
 				return err

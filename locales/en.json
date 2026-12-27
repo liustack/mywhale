@@ -1443,6 +1443,32 @@
   "@noticesIsOffRoutineDone": {
     "description": "Message in the window after that button, with an Undo button next to it."
   },
+  "noticesApproveWrite": "Approve New File {name}",
+  "@noticesApproveWrite": {
+    "description": "Button on a system notification: approves writing one new document. Next to it is Deny. name is the file name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesApproveWhale": "Approve New Whale “{name}”",
+  "@noticesApproveWhale": {
+    "description": "Button on a system notification: approves a whale that was proposed. Next to it is Deny.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesNotTaken": "Your click on the notification didn’t count",
+  "@noticesNotTaken": {
+    "description": "Message in the window after a button of a system notification did nothing. The reason follows, and a button that shows the card."
+  },
+  "noticesLook": "Take a Look",
+  "@noticesLook": {
+    "description": "Button next to that message. It goes to the card."
+  },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
     "description": "Shown when the numbers cannot be read. The reason follows below."
@@ -2085,7 +2111,7 @@
   "@toolsEach": {
     "description": "Opens the list of all tools, each with its own switch."
   },
-  "toolsBrowserDetail": "With Allow, it also posts and orders without asking. The three tools that run code or upload files don’t change with the group.",
+  "toolsBrowserDetail": "With Allow, it also posts and orders without asking. The four tools that run code or upload files don’t change with the group.",
   "@toolsBrowserDetail": {
     "description": "Below the first heading, on the Browser page."
   },
@@ -2105,9 +2131,13 @@
   "@toolAllow": {
     "description": "One of three choices for a tool, in a narrow segmented control."
   },
-  "browserDetailAsk": "It asks before it clicks or types anything",
+  "browserDetailAsk": "It looks at pages without asking, and asks before it does anything on one",
   "@browserDetailAsk": {
     "description": "Something to know before turning the browser on."
+  },
+  "browserSwitch": "Let whales use the browser",
+  "@browserSwitch": {
+    "description": "Switch at the top of the browser page. It is for all whales."
   },
   "browserUnasked": "{tools} won’t ask first",
   "@browserUnasked": {
@@ -2139,29 +2169,41 @@
       }
     }
   },
-  "browserStays": "Websites you sign in to in its window stay signed in, so it can act as you there",
+  "browserStays": "Sign in to a website once in its window, and every whale you let use the browser can act there as you",
   "@browserStays": {
     "description": "Something to know."
   },
-  "browserOwn": "It has its own browser profile, so it can’t see your usual sign-ins or history",
+  "browserOwn": "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history",
   "@browserOwn": {
     "description": "Something to know."
   },
-  "browserNoChrome": "Google Chrome isn’t on this Mac",
+  "browserOld": "You’ll need to sign in to websites once more",
+  "@browserOld": {
+    "description": "Shown once whales share one browser, while the sign-ins each had before are still on the disk."
+  },
+  "browserOldMore": "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. They’re still on this Mac, and nothing uses them.",
+  "@browserOldMore": {
+    "description": "Below “You’ll need to sign in to websites once more”. A button beside it moves the old sign-ins to the Trash."
+  },
+  "browserOldTrash": "Move to Trash",
+  "@browserOldTrash": {
+    "description": "Button: moves the old sign-ins of the browser to the Trash."
+  },
+  "browserNoChrome": "Neither Google Chrome nor Microsoft Edge is on this Mac",
   "@browserNoChrome": {
     "description": "Shown at the top of the page."
   },
-  "browserNoChromeMore": "Whales browse with it. Install it, then try again.",
+  "browserNoChromeMore": "Whales browse with one of them. Install one, then try again.",
   "@browserNoChromeMore": {
     "description": "Below that line."
+  },
+  "browserNoNode": "There’s no Node.js 20 or later on this Mac",
+  "@browserNoNode": {
+    "description": "Why the browser of whales did not work. Node.js is the name of a program."
   },
   "browserDownload": "Download",
   "@browserDownload": {
     "description": "Button that opens the website of Chrome."
-  },
-  "browserNeeds": "The first time, it downloads a few things. This Mac also needs Google Chrome and Node.js.",
-  "@browserNeeds": {
-    "description": "Below the heading Connection."
   },
   "onceOnHeading": "Once It’s On",
   "@onceOnHeading": {
@@ -4398,6 +4440,237 @@
       }
     }
   },
+  "approvalSite": "Do things on {site}",
+  "@approvalSite": {
+    "description": "Title of a card. The whale is about to do the first thing on a website, such as fill in a field.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalSiteNote": "Until this job is done it can fill things in and follow links on {site} without asking again. It still asks before each button and each Enter.",
+  "@approvalSiteNote": {
+    "description": "Under approvalSite: what approving means.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalClick": "Click “{words}” on {site}",
+  "@approvalClick": {
+    "description": "Title of a card. words are what the button on the page says.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalClickBare": "Click a button without a name on {site}",
+  "@approvalClickBare": {
+    "description": "Title of a card, when the button on the page has no text.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalSend": "Type “{words}” on {site} and press Enter",
+  "@approvalSend": {
+    "description": "Title of a card.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalKey": "Press {key} on {site}",
+  "@approvalKey": {
+    "description": "Title of a card. key is the name of a key, such as Enter.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalBoxYes": "Answer OK to a message from {site}",
+  "@approvalBoxYes": {
+    "description": "Title of a card. A website shows a box with OK and Cancel. The text of the box is underneath.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalBoxNo": "Answer Cancel to a message from {site}",
+  "@approvalBoxNo": {
+    "description": "Title of a card. A website shows a box with OK and Cancel. The text of the box is underneath.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalOnSite": "On {site}: {action}",
+  "@approvalOnSite": {
+    "description": "Title of a card. action is the name of a tool, such as “Drag something on the page”.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalOnSiteWords": "On {site}: {action}, “{words}”",
+  "@approvalOnSiteWords": {
+    "description": "Title of a card. action is the name of a tool, such as “Click”, and words are what the thing on the page says.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "action": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalOnSiteNote": "MyWhale can’t tell what this does on the page. Look at the picture before you approve.",
+  "@approvalOnSiteNote": {
+    "description": "Under approvalOnSite and approvalOnSiteWords."
+  },
+  "approvalPicture": "The page as it is now",
+  "@approvalPicture": {
+    "description": "Accessibility label of a picture of the website on a card."
+  },
+  "browserStepSignIn": "{site} wants you to sign in",
+  "@browserStepSignIn": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves. site is such as example.com.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepCaptcha": "{site} wants to check that you’re human",
+  "@browserStepCaptcha": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves. A captcha.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepPasskey": "{site} needs your passkey",
+  "@browserStepPasskey": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepPayment": "{site} needs you to pay",
+  "@browserStepPayment": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepOther": "There’s a step for you on {site}",
+  "@browserStepOther": {
+    "description": "Title of a card: the whale has stopped in its browser and the user has to do this step themselves. What it is stands below, in the words of the whale.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepTaken": "You’ve taken over {site}",
+  "@browserStepTaken": {
+    "description": "Title of a card: the user took the whale’s browser unasked, and the whale waits to go on.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserStepHow": "Do it in its browser window. Until you’re done, it can’t see or touch the page, and nothing you type gets into the chat.",
+  "@browserStepHow": {
+    "description": "Line on the card where the user has to do a step in the whale’s browser."
+  },
+  "browserGoSignIn": "Sign In…",
+  "@browserGoSignIn": {
+    "description": "Button on a card: brings the whale’s browser window to the front, at a page to sign in to."
+  },
+  "browserGo": "Open Window",
+  "@browserGo": {
+    "description": "Button on a card: brings the whale’s browser window to the front."
+  },
+  "browserDone": "Done",
+  "@browserDone": {
+    "description": "Button on a card: the user has done the step in the browser, and the whale can go on."
+  },
+  "browserNotNow": "Not Now",
+  "@browserNotNow": {
+    "description": "Button on a card: the user will not do the step in the browser."
+  },
+  "browserTake": "Take Over",
+  "@browserTake": {
+    "description": "Button beside the site a whale has open in its browser: the user takes the browser from here."
+  },
+  "browserShow": "Show its window, now on {site}",
+  "@browserShow": {
+    "description": "Accessibility label and tooltip of a row in the side panel. Clicking it brings the browser window to the front, the whale goes on.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserGiveBack": "Give Back",
+  "@browserGiveBack": {
+    "description": "Button: the user is done with the whale’s browser, and it can go on."
+  },
+  "browserYouDid": "You did it",
+  "@browserYouDid": {
+    "description": "What the card about a step in the browser reads once the user has done it. The title of the card follows."
+  },
+  "browserYouDidNot": "You skipped it",
+  "@browserYouDidNot": {
+    "description": "What the card about a step in the browser reads once the user has said no. The title of the card follows."
+  },
+  "browserGaveBack": "Given back",
+  "@browserGaveBack": {
+    "description": "What the card reads once the user has given the browser back. The title of the card follows."
+  },
+  "browserYours": "You have it. The whale is waiting.",
+  "@browserYours": {
+    "description": "Below the site in the panel at the right, while the user has taken over the whale’s browser."
+  },
+  "browserNoWindow": "This whale has no page open in its browser.",
+  "@browserNoWindow": {
+    "description": "Said when the user wanted to take over a browser that is gone."
+  },
+  "browserBrief": "Needs you in the browser",
+  "@browserBrief": {
+    "description": "Short line in the list of what is waiting for the user: the whale stopped in its browser at a step the user does. The title of the card stands beside it."
+  },
   "approvalConnector": "Use {tool} in “{connector}”",
   "@approvalConnector": {
     "description": "Title of a card.",
@@ -4998,6 +5271,177 @@
   "taskHint": "Message this thread",
   "@taskHint": {
     "description": "Placeholder of the input at the bottom of a task's own page."
+  },
+  "taskFromSaid": "You said: {text}",
+  "@taskFromSaid": {
+    "description": "At the top of a thread's own page: what it came from, a message of the user. A click goes back to it.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromFiles": "You gave it {names}",
+  "@taskFromFiles": {
+    "description": "At the top of a thread's own page: what it came from, files the user handed over without a word. names is a list of file names.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromRun": "Automation: {name}",
+  "@taskFromRun": {
+    "description": "At the top of a thread's own page: the automation whose run started it. A click goes back to that run.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromForward": "Forwarded from {name}: {text}",
+  "@taskFromForward": {
+    "description": "At the top of a thread's own page: what the user said to another whale, called name, which passed it on here.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromWhale": "Passed on by {name}: {text}",
+  "@taskFromWhale": {
+    "description": "At the top of a thread's own page: what another whale, called name, asked for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskTop": "Where it came from and what it did",
+  "@taskTop": {
+    "description": "VoiceOver reads this for the few lines at the top of a thread's own page."
+  },
+  "taskEarlier": "{count, plural, one {# earlier step} other {# earlier steps}}",
+  "@taskEarlier": {
+    "description": "At the top of a long-running thread's page, above its last three steps. A click shows the others.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskPull": "PR #{number}",
+  "@taskPull": {
+    "description": "A pull request that a thread opened, on its card when it is done.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "taskPullOpen": "Open when it finished",
+  "@taskPullOpen": {
+    "description": "How a pull request stood when the thread last looked. The app does not ask again, so it may have changed since."
+  },
+  "taskPullDraft": "A draft when it finished",
+  "@taskPullDraft": {
+    "description": "How a pull request stood when the thread last looked."
+  },
+  "taskPullClosed": "Closed when it finished",
+  "@taskPullClosed": {
+    "description": "How a pull request stood when the thread last looked: closed and not merged."
+  },
+  "taskPullMerged": "Merged",
+  "@taskPullMerged": {
+    "description": "A pull request that is merged."
+  },
+  "taskPullMerging": "Told to merge",
+  "@taskPullMerging": {
+    "description": "The thread gave the command to merge the pull request, and did not look at what came of it. It may still wait in a queue."
+  },
+  "taskCommits": "{count, plural, one {# commit} other {# commits}}",
+  "@taskCommits": {
+    "description": "How many git commits a thread made, on its card when it is done.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsGood": "Passed",
+  "@taskTestsGood": {
+    "description": "At the end of the line with the last run of the tests: all of them passed."
+  },
+  "taskTestsBad": "Failed",
+  "@taskTestsBad": {
+    "description": "At the end of the line with the last run of the tests: it did not pass."
+  },
+  "taskTestsPassed": "{count, plural, one {# passed} other {# passed}}",
+  "@taskTestsPassed": {
+    "description": "How many tests passed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsFailed": "{count, plural, one {# failed} other {# failed}}",
+  "@taskTestsFailed": {
+    "description": "How many tests failed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsSkipped": "{count, plural, one {# skipped} other {# skipped}}",
+  "@taskTestsSkipped": {
+    "description": "How many tests were skipped.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsPackages": "{count, plural, one {# package passed} other {# packages passed}}",
+  "@taskTestsPackages": {
+    "description": "How many packages passed their tests. For Go, which counts by package.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsPackagesFailed": "{count, plural, one {# package failed} other {# packages failed}}",
+  "@taskTestsPackagesFailed": {
+    "description": "How many packages failed their tests.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsBroke": "It gave no results",
+  "@taskTestsBroke": {
+    "description": "The last run of the tests went wrong before any test was counted."
+  },
+  "taskTestsStale": "files changed after that",
+  "@taskTestsStale": {
+    "description": "Added to the result of the tests: the thread changed files after this run, so it may not hold any more."
+  },
+  "taskClaimedTests": "Says it’s done, but the tests failed",
+  "@taskClaimedTests": {
+    "description": "Headline on the card of a thread that says it is done while its last run of the tests failed."
+  },
+  "taskWhyTestsFailed": "The tests failed",
+  "@taskWhyTestsFailed": {
+    "description": "Why a piece of proof did not count: the last run of the tests in this thread failed."
   },
   "putBackOpen": "Put Back…",
   "@putBackOpen": {
@@ -7926,6 +8370,18 @@
   "errorAskGone": "This is no longer there.",
   "@errorAskGone": {
     "description": "Approving or denying."
+  },
+  "errorAskOver": "It isn’t waiting for this anymore.",
+  "@errorAskOver": {
+    "description": "Why a button of an old notification did nothing: the request lapsed."
+  },
+  "errorLookFirst": "Decide this one on its card.",
+  "@errorLookFirst": {
+    "description": "Why a button of a notification did nothing: things changed, and the user has to see the card first."
+  },
+  "errorScreenLocked": "The screen was locked.",
+  "@errorScreenLocked": {
+    "description": "Why a button of a notification did nothing: anybody could have clicked it."
   },
   "errorNoAnswer": "Write an answer first.",
   "@errorNoAnswer": {

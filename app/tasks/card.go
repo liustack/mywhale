@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"reflect"
 	"slices"
 	"strconv"
@@ -118,6 +119,9 @@ func Result(t Task) string {
 	switch t.Phase {
 	case Claimed:
 		if i := t.unproven(); i >= 0 {
+			if t.Evidence[i].Kind == Tests {
+				return locales.TaskClaimedTests()
+			}
 			return locales.TaskClaimedUnchecked(t.Evidence[i].Title)
 		}
 	case Stopped: // 停了就是你停的，不用再说一遍是谁
@@ -284,31 +288,45 @@ func paper(e Evidence, h Hands) {
 	}), h.Files).Description(func() string { return kit.Say(under(), e.word()) })
 }
 
-// word 是核对上了没有。
+// word 是右端那几个字：应用自己找到的写它怎么样，别的写核对上了没有。
 func (e Evidence) word() string {
-	if e.Verified {
+	switch {
+	case e.State != "":
+		return e.State
+	case e.Verified:
 		return locales.TaskProofGood()
 	}
 	return locales.TaskProofBad()
 }
 
-// proof 是一条命令或者链接的证据，右端写核对上了没有。
+// marks 是不是文件的那几种证据前面的图标。
+var marks = map[string]string{Command: "terminal", Link: "link", Tests: "checkmark.rectangle.stack", Commits: "arrow.triangle.branch", Pull: "arrow.triangle.pull"}
+
+// proof 是一条不是文件的证据，右端写它怎么样。有地址的点一下在浏览器里打开。
 func proof(e Evidence) {
-	icon := map[string]string{"command": "terminal", "link": "link"}[e.Kind]
-	if icon == "" {
-		icon = "doc.text"
-	}
-	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
+	lead := func() { kit.Icon(cmp.Or(marks[e.Kind], "doc.text"), theme.IconRow, theme.Secondary) }
+	fn := func() {
 		kit.Two(func() {
 			st := theme.Body
-			if e.Kind == "command" {
+			if e.Kind == Command || e.Kind == Tests {
 				st = theme.Code
 			}
 			ui.Text(e.Title).Style(st, theme.OneLine)
 		}, func() { ui.Text(e.Detail).Style(theme.Note, theme.OneLine) })
 		kit.Plainly(e.word()).Style(s.Shrink(0))
-	}).Role(ui.RoleGroup).Label(func() string {
-		if e.Verified {
+		if e.URL != "" {
+			kit.Arrow()
+		}
+	}
+	if c := ui.Current(); e.URL != "" {
+		kit.EntryButton(theme.RowTall, kit.Say(e.Title, e.Detail, e.word()), func() { c.OpenURL(e.URL) }, lead, fn)
+		return
+	}
+	kit.Entry(theme.RowTall, lead, fn).Role(ui.RoleGroup).Label(func() string {
+		switch {
+		case e.State != "":
+			return kit.Say(e.Title, e.Detail, e.State)
+		case e.Verified:
 			return locales.TaskProofGoodLabel(e.Title)
 		}
 		return locales.TaskProofBadLabel(e.Title, e.Detail)

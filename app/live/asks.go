@@ -59,6 +59,8 @@ func (d desk) TakeUp(id int64) error {
 	return d.l.using(func() error { return d.l.eng.TakeUp(d.l.ctx, id) })
 }
 
+func (d desk) TakeBrowser(whaleID int64) error { return browsers(d).Take(whaleID) }
+
 func (d desk) Answer(id int64, picked []int, reply string) error {
 	done, err := d.l.work.begin()
 	if err != nil {
@@ -143,7 +145,7 @@ func (l *Live) request(a engine.Ask) *approvals.Request {
 	delete(l.stills, a.ID)
 	r := l.lay(a, false)
 	r.Verdict = verdicts[a.Status]
-	r.Again = a.Status == approval.Expired && !a.Unseen
+	r.Again = a.Status == approval.Expired && !a.Unseen && r.Yours == nil // 等你做的那一回没了，再说做好了也没人接
 	if a.Reapproved {
 		r.Verdict, r.Again = approvals.Approved, false
 	}
@@ -179,6 +181,15 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		}
 		delete(args, name)
 		return true
+	}
+	if b := a.Browser; b != nil && b.Step != "" {
+		title, ok := steps[b.Step]
+		if !ok {
+			title = locales.BrowserStepOther
+		}
+		r.Title, r.Why = title(b.Site), ""
+		r.Yours = &approvals.Yours{SignIn: b.Step == engine.StepSignIn, Taken: b.Step == engine.StepTaken, What: oneLine(b.What)}
+		return r
 	}
 	var path string
 	abs := func() string { return within(home, path) }
@@ -310,11 +321,11 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		if strings.HasPrefix(a.Tool, "mcp__") {
 			r.Title, r.Why, outside = locales.ApprovalTool(plug(a.Tool)), "", true
 			server, name, _ := strings.Cut(strings.TrimPrefix(a.Tool, "mcp__"), "__")
-			switch title := connectors.BrowserTool(name); {
-			case server == "browser" && title != name:
-				r.Title = locales.ApprovalBrowser(title)
-			case server == "browser":
-				r.Title = locales.ApprovalConnector(name, locales.SettingsBrowser())
+			switch {
+			case a.Browser != nil:
+				l.layBrowser(&r, a.Browser, name, take, whole)
+			case server == "browser": // 从前的，那时没记是哪个网站
+				r.Title = locales.ApprovalBrowser(connectors.BrowserTool(name))
 			case a.Connector != "":
 				r.Title = locales.ApprovalConnector(name, a.Connector)
 			}
