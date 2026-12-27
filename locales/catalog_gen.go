@@ -13757,7 +13757,7 @@ func (msgs Messages) TaskInCopy(branch string) string {
 	return Catalog.Format(msgs.locale, "taskInCopy", map[string]any{"branch": branch})
 }
 
-// TaskHint says "Message this task"
+// TaskHint says "Message this thread"
 // in the language the app shows.
 //
 // Placeholder of the input at the bottom of a task's own page.
@@ -13765,7 +13765,7 @@ func TaskHint() string {
 	return Catalog.Say("taskHint", nil)
 }
 
-// TaskHint says "Message this task"
+// TaskHint says "Message this thread"
 // in the language of msgs.
 //
 // Placeholder of the input at the bottom of a task's own page.
@@ -20345,7 +20345,7 @@ func (msgs Messages) ErrorTaskOver() string {
 	return Catalog.Format(msgs.locale, "errorTaskOver", nil)
 }
 
-// ErrorTaskFolderGone says "This task’s folder is gone. Tell the whale in the chat where it went."
+// ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
 // in the language the app shows.
 //
 // Shown when the user writes to a done task whose folder was moved or
@@ -20354,7 +20354,7 @@ func ErrorTaskFolderGone() string {
 	return Catalog.Say("errorTaskFolderGone", nil)
 }
 
-// ErrorTaskFolderGone says "This task’s folder is gone. Tell the whale in the chat where it went."
+// ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
 // in the language of msgs.
 //
 // Shown when the user writes to a done task whose folder was moved or
@@ -20363,7 +20363,7 @@ func (msgs Messages) ErrorTaskFolderGone() string {
 	return Catalog.Format(msgs.locale, "errorTaskFolderGone", nil)
 }
 
-// ErrorTaskCopyGone says "The copy this task worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
+// ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
 // in the language the app shows.
 //
 // Shown when the user writes to a done task whose git copy of the folder
@@ -20372,7 +20372,7 @@ func ErrorTaskCopyGone() string {
 	return Catalog.Say("errorTaskCopyGone", nil)
 }
 
-// ErrorTaskCopyGone says "The copy this task worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
+// ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
 // in the language of msgs.
 //
 // Shown when the user writes to a done task whose git copy of the folder
@@ -20381,7 +20381,7 @@ func (msgs Messages) ErrorTaskCopyGone() string {
 	return Catalog.Format(msgs.locale, "errorTaskCopyGone", nil)
 }
 
-// ErrorTooManyTasks says "Too many tasks are running. Try again when one is done."
+// ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
 // in the language the app shows.
 //
 // Shown when the user writes to a done task while the whale already runs as
@@ -20390,7 +20390,7 @@ func ErrorTooManyTasks() string {
 	return Catalog.Say("errorTooManyTasks", nil)
 }
 
-// ErrorTooManyTasks says "Too many tasks are running. Try again when one is done."
+// ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
 // in the language of msgs.
 //
 // Shown when the user writes to a done task while the whale already runs as
@@ -20399,7 +20399,7 @@ func (msgs Messages) ErrorTooManyTasks() string {
 	return Catalog.Format(msgs.locale, "errorTooManyTasks", nil)
 }
 
-// ErrorTaskEnding says "This task is just finishing. Try again in a moment."
+// ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
 // in the language the app shows.
 //
 // Shown when the user writes to a task in the moment it closes.
@@ -20407,7 +20407,7 @@ func ErrorTaskEnding() string {
 	return Catalog.Say("errorTaskEnding", nil)
 }
 
-// ErrorTaskEnding says "This task is just finishing. Try again in a moment."
+// ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
 // in the language of msgs.
 //
 // Shown when the user writes to a task in the moment it closes.

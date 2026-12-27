@@ -49,7 +49,7 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	if !d.HasText("先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。") {
 		t.Error("没有它自己的经过")
 	}
-	if _, ok := d.starts("跟这个任务说"); !ok {
+	if _, ok := d.starts("跟这条支线说"); !ok {
 		t.Error("底下没有跟它说话的输入框")
 	}
 	d.press(0, ui.KeyEscape)

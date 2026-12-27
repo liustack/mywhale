@@ -404,7 +404,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	d = open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
 	d.tap(t, "核对 12 月的账，对账，没做成") // 推进来它自己的那一页，再给它一份就是跟它说
 	d.tap(t, "给它一份新的…")
-	if d.holds() != "跟这个任务说" || !d.HasText("照这一份再做") {
+	if d.holds() != "跟这条支线说" || !d.HasText("照这一份再做") {
 		t.Errorf("焦点在 %q", d.holds())
 	}
 }

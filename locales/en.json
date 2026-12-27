@@ -4789,7 +4789,7 @@
       }
     }
   },
-  "taskHint": "Message this task",
+  "taskHint": "Message this thread",
   "@taskHint": {
     "description": "Placeholder of the input at the bottom of a task's own page."
   },
@@ -7212,19 +7212,19 @@
   "@errorTaskOver": {
     "description": "Any action on a task."
   },
-  "errorTaskFolderGone": "This task’s folder is gone. Tell the whale in the chat where it went.",
+  "errorTaskFolderGone": "This thread’s folder is gone. Tell the whale in the chat where it went.",
   "@errorTaskFolderGone": {
     "description": "Shown when the user writes to a done task whose folder was moved or deleted."
   },
-  "errorTaskCopyGone": "The copy this task worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
+  "errorTaskCopyGone": "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
   "@errorTaskCopyGone": {
     "description": "Shown when the user writes to a done task whose git copy of the folder was deleted."
   },
-  "errorTooManyTasks": "Too many tasks are running. Try again when one is done.",
+  "errorTooManyTasks": "Too many threads are running. Try again when one is done.",
   "@errorTooManyTasks": {
     "description": "Shown when the user writes to a done task while the whale already runs as many tasks as it can."
   },
-  "errorTaskEnding": "This task is just finishing. Try again in a moment.",
+  "errorTaskEnding": "This thread is just finishing. Try again in a moment.",
   "@errorTaskEnding": {
     "description": "Shown when the user writes to a task in the moment it closes."
   },
