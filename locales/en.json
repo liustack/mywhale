@@ -1450,6 +1450,22 @@
   "@noticesOpenSystem": {
     "description": "Button."
   },
+  "noticesOffTaskDone": "Mute Finished Threads",
+  "@noticesOffTaskDone": {
+    "description": "Button on a system notification that says a thread is done. It turns off that kind. Ones that failed still notify."
+  },
+  "noticesOffRoutineDone": "Mute Finished Automations",
+  "@noticesOffRoutineDone": {
+    "description": "Button on a system notification that says an automation is done. It turns off that kind. Ones that failed still notify."
+  },
+  "noticesIsOffTaskDone": "Finished threads won’t notify you",
+  "@noticesIsOffTaskDone": {
+    "description": "Message in the window after that button, with an Undo button next to it."
+  },
+  "noticesIsOffRoutineDone": "Finished automations won’t notify you",
+  "@noticesIsOffRoutineDone": {
+    "description": "Message in the window after that button, with an Undo button next to it."
+  },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
     "description": "Shown when the numbers cannot be read. The reason follows below."

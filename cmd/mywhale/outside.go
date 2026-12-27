@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/engine"
 )
 
@@ -41,8 +42,8 @@ func (h *herald) Notify(_ context.Context, n engine.Notification) error {
 }
 
 // run 弹到 ctx 结束。头一条弹的时候系统才问用户答不答应，后面的跟着等。
-// 字由 words 写，弹的时候界面是哪种语言就是哪种。系统让不让弹，告诉 blocked。
-func (h *herald) run(ctx context.Context, words func(engine.Notification) (title, text string), blocked func(bool)) {
+// 字由 words 写，label 是关掉一类的那颗按钮的字，弹的时候界面是哪种语言就是哪种。系统让不让弹，告诉 blocked。
+func (h *herald) run(ctx context.Context, words func(engine.Notification) (title, text string), label func(off engine.NotificationKind) string, blocked func(bool)) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -53,10 +54,14 @@ func (h *herald) run(ctx context.Context, words func(engine.Notification) (title
 				at.message = 0 // 那一条在后台任务自己的对话里，主对话里找不到，去它的卡片
 			}
 			title, text := words(n)
-			err := h.show(ctx, mygo.NotificationOptions{
+			o := mygo.NotificationOptions{
 				ID: at.id(n.Kind), Title: title, Body: text,
 				Group: string(n.Kind), // 同一类的在通知中心叠成一摞
-			})
+			}
+			if n.Off != "" { // 不把应用叫到前面来：嫌它吵才按的
+				o.Actions = []mygo.NotificationAction{{ID: offAction + string(n.Off), Title: label(n.Off)}}
+			}
+			err := h.show(ctx, o)
 			switch {
 			case ctx.Err() != nil:
 				return
@@ -101,6 +106,19 @@ func parseSpot(id string) (s spot, ok bool) {
 		*to = n
 	}
 	return s, true
+}
+
+// offAction 开头的按钮关掉一类通知，后面跟着是哪一类。应用关了再按也认得。
+const offAction = "off/"
+
+// parseOff 从按下的按钮认出要关掉哪一类。
+func parseOff(id, action string) (notices.Kind, bool) {
+	if _, ok := parseSpot(id); !ok {
+		return "", false
+	}
+	kind, ok := strings.CutPrefix(action, offAction)
+	k := notices.Kind(kind)
+	return k, ok && notices.Off[k] != nil
 }
 
 // vigil 不让电脑闲着睡过去，插着电才管。合上盖子、自己点了睡眠都照样睡。

@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/live"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
@@ -151,7 +152,8 @@ func (h *house) build(up db.Upgrade) error {
 		return err
 	}
 	if tell != nil {
-		go tell.run(h.ctx, h.live.Banner, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
+		label := func(k engine.NotificationKind) string { return notices.Off[notices.Kind(k)]() }
+		go tell.run(h.ctx, h.live.Banner, label, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
 	}
 	return nil
 }

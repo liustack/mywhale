@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/gallery"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
@@ -34,10 +35,11 @@ type desk struct {
 	viewer   *view.Viewer // 打开网页的那个
 	finder   *finderMenu  // 访达右键菜单里那一项，没有就是 nil
 	state    string
-	summoner string    // 正注册着的全局快捷键
-	shown    func()    // 第一次显示出来时叫一次
-	wanted   *spot     // 窗口还没开好时点了通知，开好了再去
-	brought  *arrivals // 从 Dock、「打开方式」和访达右键菜单送来的文件
+	summoner string         // 正注册着的全局快捷键
+	shown    func()         // 第一次显示出来时叫一次
+	wanted   *spot          // 窗口还没开好时点了通知，开好了再去
+	hushed   []notices.Kind // 窗口还没开好时在通知上关掉的，开好了再关
+	brought  *arrivals      // 从 Dock、「打开方式」和访达右键菜单送来的文件
 	saved    app.Saved
 	early    func() bool  // 开窗之前要做的，返回 true 就不开了
 	quit     func() error // 窗口都关了以后叫
@@ -131,6 +133,10 @@ func (d *desk) take() {
 
 // begun 是真的窗口头一次出来了。
 func (d *desk) begun() {
+	for _, k := range d.hushed { // 在 shown 之前：引擎正在起的那一会儿不收
+		d.hush(k)
+	}
+	d.hushed = nil
 	d.shown()
 	if d.wanted != nil {
 		d.visit(*d.wanted)
@@ -294,6 +300,16 @@ func (d *desk) visit(at spot) {
 	}
 	d.summon()
 	d.win.Update(func() { d.model.Visit(at.whale, at.message, at.task) })
+}
+
+// hush 关掉一类通知，不唤出窗口。
+func (d *desk) hush(k notices.Kind) {
+	if d.model == nil || d.win == nil {
+		d.hushed = append(d.hushed, k)
+		return
+	}
+	err := d.sv.Notices.Mute(k, true)
+	d.win.Update(func() { d.model.Hushed(k, err) })
 }
 
 // keep 把窗口此刻的样子存下来。

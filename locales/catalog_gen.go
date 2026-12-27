@@ -4677,6 +4677,74 @@ func (msgs Messages) NoticesOpenSystem() string {
 	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
 }
 
+// NoticesOffTaskDone says "Mute Finished Threads"
+// in the language the app shows.
+//
+// Button on a system notification that says a thread is done. It turns off
+// that kind. Ones that failed still notify.
+func NoticesOffTaskDone() string {
+	return Catalog.Say("noticesOffTaskDone", nil)
+}
+
+// NoticesOffTaskDone says "Mute Finished Threads"
+// in the language of msgs.
+//
+// Button on a system notification that says a thread is done. It turns off
+// that kind. Ones that failed still notify.
+func (msgs Messages) NoticesOffTaskDone() string {
+	return Catalog.Format(msgs.locale, "noticesOffTaskDone", nil)
+}
+
+// NoticesOffRoutineDone says "Mute Finished Automations"
+// in the language the app shows.
+//
+// Button on a system notification that says an automation is done. It turns
+// off that kind. Ones that failed still notify.
+func NoticesOffRoutineDone() string {
+	return Catalog.Say("noticesOffRoutineDone", nil)
+}
+
+// NoticesOffRoutineDone says "Mute Finished Automations"
+// in the language of msgs.
+//
+// Button on a system notification that says an automation is done. It turns
+// off that kind. Ones that failed still notify.
+func (msgs Messages) NoticesOffRoutineDone() string {
+	return Catalog.Format(msgs.locale, "noticesOffRoutineDone", nil)
+}
+
+// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// in the language the app shows.
+//
+// Message in the window after that button, with an Undo button next to it.
+func NoticesIsOffTaskDone() string {
+	return Catalog.Say("noticesIsOffTaskDone", nil)
+}
+
+// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// in the language of msgs.
+//
+// Message in the window after that button, with an Undo button next to it.
+func (msgs Messages) NoticesIsOffTaskDone() string {
+	return Catalog.Format(msgs.locale, "noticesIsOffTaskDone", nil)
+}
+
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// in the language the app shows.
+//
+// Message in the window after that button, with an Undo button next to it.
+func NoticesIsOffRoutineDone() string {
+	return Catalog.Say("noticesIsOffRoutineDone", nil)
+}
+
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// in the language of msgs.
+//
+// Message in the window after that button, with an Undo button next to it.
+func (msgs Messages) NoticesIsOffRoutineDone() string {
+	return Catalog.Format(msgs.locale, "noticesIsOffRoutineDone", nil)
+}
+
 // SpendingUnreadable says "Usage can’t be read"
 // in the language the app shows.
 //

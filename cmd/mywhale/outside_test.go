@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/engine"
 )
 
@@ -30,9 +31,10 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		}, func(err error) { t.Error(err) })
 		var told []bool
 		words := func(n engine.Notification) (title, text string) { return n.Whale, n.About[0].Title }
-		go h.run(ctx, words, func(on bool) { told = append(told, on) })
+		label := func(k engine.NotificationKind) string { return "关掉 " + string(k) }
+		go h.run(ctx, words, label, func(on bool) { told = append(told, on) })
 		a := engine.Notification{Kind: engine.NotifyNeedsYou, Whale: "小鲸", About: []engine.About{{Title: "要推标签"}}, WhaleID: 3, MessageID: 40, TaskID: 5}
-		b := engine.Notification{Kind: engine.NotifyTaskDone, Whale: "每月对账", About: []engine.About{{Title: "好了"}}, WhaleID: 4}
+		b := engine.Notification{Kind: engine.NotifyTaskDone, Whale: "每月对账", About: []engine.About{{Title: "好了"}}, WhaleID: 4, Off: engine.NotifyTaskDone}
 		for _, n := range []engine.Notification{a, b} {
 			if err := h.Notify(ctx, n); err != nil {
 				t.Fatal(err)
@@ -55,6 +57,14 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 		if at, ok := parseSpot(shown[0].ID); !ok || at != (spot{whale: 3, task: 5}) {
 			t.Errorf("点了去 %+v", at)
 		}
+		if len(shown[0].Actions) != 0 {
+			t.Errorf("待处理的事上有按钮 %+v", shown[0].Actions)
+		}
+		if as := shown[1].Actions; len(as) != 1 || as[0].Title != "关掉 task_done" || as[0].Foreground || as[0].Destructive {
+			t.Errorf("做完的那条上，按钮是 %+v", as)
+		} else if k, ok := parseOff(shown[1].ID, as[0].ID); !ok || k != notices.TaskDone {
+			t.Errorf("按了关掉的是 %q", k)
+		}
 		h.Notify(ctx, a) // 还没答就退出
 		synctest.Wait()
 		cancel()
@@ -70,13 +80,25 @@ func TestSpotsOfOthersAreLeftAlone(t *testing.T) {
 	}
 }
 
+// 按钮只认自己写的，也只关通知上关得掉的那两类。
+func TestOnlyOurOwnButtonsTurnKindsOff(t *testing.T) {
+	ours := spot{whale: 1}.id(engine.NotifyTaskDone)
+	for _, c := range []struct{ id, action string }{
+		{"mygo-abc", "off/task_done"}, {ours, ""}, {ours, "task_done"}, {ours, "off/"}, {ours, "off/nonsense"}, {ours, "off/needs_you"},
+	} {
+		if k, ok := parseOff(c.id, c.action); ok {
+			t.Errorf("%q 上的 %q 认成了 %q", c.id, c.action, k)
+		}
+	}
+}
+
 func TestNotifyingThatFailsIsLogged(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var logged []error
 		h := newHerald(func(context.Context, mygo.NotificationOptions) error { return errors.New("no") }, func(err error) { logged = append(logged, err) })
-		go h.run(ctx, func(engine.Notification) (title, text string) { return "", "" }, func(on bool) { t.Errorf("不是系统不让，却说了 %v", on) })
+		go h.run(ctx, func(engine.Notification) (title, text string) { return "", "" }, nil, func(on bool) { t.Errorf("不是系统不让，却说了 %v", on) })
 		h.Notify(ctx, engine.Notification{})
 		synctest.Wait()
 		if len(logged) != 1 {
