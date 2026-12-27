@@ -24,6 +24,10 @@ func TestWhaleAsk(t *testing.T) {
 	e.ok(s, "whale_ask", args{"whale_id": 2, "message": "Find the paper", "memory_id": 12},
 		"AskWhale", tools.Caller{WhaleID: 1}, tools.Ask{WhaleID: 2, Message: "Find the paper", MemoryID: 12},
 		"Sent to whale #2. Its reply will come to you later, do not wait or send it again.")
+	e.ok(s, "whale_ask", args{"whale_id": 2, "message": "the rent is paid", "forward": true},
+		"AskWhale", tools.Caller{WhaleID: 1}, tools.Ask{WhaleID: 2, Message: "the rent is paid", Forward: true},
+		"Forwarded to whale #2. It answers the user in its own chat, and nothing comes back to you. "+
+			"Now tell the user in one plain sentence that this belongs to that whale's goal, naming the goal, and that you forwarded it there. Say nothing more about it.")
 	e.rejects(s,
 		bad{"whale_ask", args{"message": "m"}, "whale_id is required"},
 		bad{"whale_ask", args{"whale_id": 1, "message": "m"}, "that is you"},

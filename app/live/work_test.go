@@ -647,6 +647,30 @@ func TestHandoverShowsOnBothSides(t *testing.T) {
 	})
 }
 
+// 说错了地方的话转发：这头先是鲸鱼说为什么，底下一行转发到哪，没有动作那一行。
+// 那头一行从哪转发来，回答只在那头。
+func TestForwardShowsOnBothSides(t *testing.T) {
+	run(t, func(r *rig) {
+		one, two := r.NewWhale("小鲸", ""), r.NewWhale("每月对账", "")
+		a, b := r.watch(one, 100), r.watch(two, 100)
+		r.Dsh.Play(one, func(t *enginetest.Turn) {
+			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "房租交了 3200", "forward": true})
+			t.Say("这是「每月对账」那边的事，我把这句转发过去了")
+		})
+		r.Dsh.Play(two, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("记进三月的账了") })
+		r.send(one, "房租交了 3200")
+		r.Sleep(5 * time.Minute)
+		if got, want := a.lines(), []string{"你 sent: 房租交了 3200", "它: 这是「每月对账」那边的事，我把这句转发过去了", "转发 小鲸→每月对账 done: 房租交了 3200"}; !slices.Equal(got, want) {
+			t.Errorf("说的那边是 %q，应当是 %q", got, want)
+		}
+		if got, want := b.lines(), []string{"转发 小鲸→每月对账 done: 房租交了 3200", "它: 记进三月的账了"}; !slices.Equal(got, want) {
+			t.Errorf("转去的那边是 %q，应当是 %q", got, want)
+		}
+		a.same(r, one)
+		b.same(r, two)
+	})
+}
+
 // 要文件夹和提议新鲸鱼都要你点头，点了才有。
 func TestNothingNewWithoutYou(t *testing.T) {
 	run(t, func(r *rig) {

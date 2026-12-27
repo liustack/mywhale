@@ -85,6 +85,13 @@ func deedOf(tool, summary string, args json.RawMessage) (do chat.Deed, object st
 	return chat.DeedOther, summary
 }
 
+// forwards 说这一步是不是转发。转发自己有一行，不画成一步。
+func forwards(tool string, args json.RawMessage) bool {
+	var a struct{ Forward bool }
+	name, ours := toolname.Ours(tool)
+	return ours && name == "whale_ask" && json.Unmarshal(args, &a) == nil && a.Forward
+}
+
 // helped 认出整条命令就是我们自己的一个（cmd/whalekit），画成和工具一样的一步。拼在管道、循环
 // 里的，或者还带着别的命令的，就是一条终端命令，照实说。
 func helped(command string) (do chat.Deed, object string, ok bool) {

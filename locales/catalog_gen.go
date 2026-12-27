@@ -10933,6 +10933,62 @@ func (msgs Messages) HandoffNoReply(reason string) string {
 	return Catalog.Format(msgs.locale, "handoffNoReply", map[string]any{"reason": reason})
 }
 
+// ForwardTo says "Forwarded to {name}"
+// in the language the app shows.
+//
+// Under the whale's reply, a line to the chat of the whale that what the
+// user said went to. The avatar goes in front of name, which is also what
+// VoiceOver reads.
+func ForwardTo(name string) string {
+	return Catalog.Say("forwardTo", map[string]any{"name": name})
+}
+
+// ForwardTo says "Forwarded to {name}"
+// in the language of msgs.
+//
+// Under the whale's reply, a line to the chat of the whale that what the
+// user said went to. The avatar goes in front of name, which is also what
+// VoiceOver reads.
+func (msgs Messages) ForwardTo(name string) string {
+	return Catalog.Format(msgs.locale, "forwardTo", map[string]any{"name": name})
+}
+
+// ForwardFrom says "Forwarded from {name}"
+// in the language the app shows.
+//
+// In the chat of the whale it went to, a line to the chat where the user
+// said it. The avatar goes in front of name. The user's words follow as
+// their own message.
+func ForwardFrom(name string) string {
+	return Catalog.Say("forwardFrom", map[string]any{"name": name})
+}
+
+// ForwardFrom says "Forwarded from {name}"
+// in the language of msgs.
+//
+// In the chat of the whale it went to, a line to the chat where the user
+// said it. The avatar goes in front of name. The user's words follow as
+// their own message.
+func (msgs Messages) ForwardFrom(name string) string {
+	return Catalog.Format(msgs.locale, "forwardFrom", map[string]any{"name": name})
+}
+
+// ForwardFromLabel says "Forwarded from {from}: {text}"
+// in the language the app shows.
+//
+// VoiceOver reads this. text is what the user said.
+func ForwardFromLabel(from string, text string) string {
+	return Catalog.Say("forwardFromLabel", map[string]any{"from": from, "text": text})
+}
+
+// ForwardFromLabel says "Forwarded from {from}: {text}"
+// in the language of msgs.
+//
+// VoiceOver reads this. text is what the user said.
+func (msgs Messages) ForwardFromLabel(from string, text string) string {
+	return Catalog.Format(msgs.locale, "forwardFromLabel", map[string]any{"from": from, "text": text})
+}
+
 // ApprovalLabel says "Waiting for approval: {what}"
 // in the language the app shows.
 //

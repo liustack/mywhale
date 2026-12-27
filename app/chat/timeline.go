@@ -271,6 +271,12 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 }
 
 // yours 是你的话：附件在上，话在一个浅灰的泡里，靠右。
+// bubble 是你说的话的样子。转发来的你的原话也是这样。
+var bubble = s.Of(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel), s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare)))
+
+// quiet 是一行旁白的字。
+var quiet = s.Of(theme.Body, s.TextColor(theme.Secondary))
+
 func (v *Stage) yours(t *Thread, l *line) {
 	e := l.entry.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(theme.SM)).Children(func() {
@@ -278,8 +284,7 @@ func (v *Stage) yours(t *Thread, l *line) {
 			v.attached(t, e.Attachments)
 		}
 		if e.Text != "" {
-			ui.Text(l.text).Style(theme.Body, theme.Passage, s.Background(theme.Fill), s.Radius(theme.RadiusPanel),
-				s.Padding(theme.BubbleInset, theme.MD), s.MaxWidth(s.Percent(theme.BubbleShare))).ContextMenu(v.menu(t, l))
+			ui.Text(l.text).Style(bubble).ContextMenu(v.menu(t, l))
 		}
 		ui.DynamicOn(func() Delivery { return l.entry.Get().Delivery }, func(d Delivery) {
 			switch d {
@@ -473,6 +478,10 @@ func (v *Stage) papers(st Step) {
 func (v *Stage) handoff(here int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
 	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
+	if h.Forward {
+		v.forwarded(here, h, from, to)
+		return
+	}
 	icon, before, after, other, label := kit.HandOut, locales.HandoffTo(), "", to, locales.HandoffLabel
 	if h.To == here {
 		icon, before, after, other = kit.HandIn, "", locales.HandoffFrom(), from
@@ -483,7 +492,6 @@ func (v *Stage) handoff(here int64, h Handover) {
 	if h.What == "" || !h.Back && h.Status == HandoverFailed {
 		h.What = strings.TrimSpace(locales.HandoffFailed(h.What, h.Reason))
 	}
-	quiet := s.Of(theme.Body, s.TextColor(theme.Secondary))
 	aside(ui.ButtonBase().Label(label(from.Name, to.Name, h.What)).OnClick(func() { v.Visit(other.ID) })).Children(func() {
 		kit.Icon(icon, theme.IconNote, theme.Secondary)
 		if before != "" {
@@ -499,6 +507,44 @@ func (v *Stage) handoff(here int64, h Handover) {
 		ui.Text(h.What).Style(quiet, theme.OneLine)
 		kit.Arrow()
 	})
+}
+
+// forwarded 是转发：说的那头在鲸鱼那句话底下一行，写转发到了哪头。你的话就在上面，不再写一遍。
+// 转去的那头一行写从哪头转发来，底下是你的原话，和你在这里说的一样。两行都点了去另一头。
+// 没转发成的没有这一行，鲸鱼自己说为什么。
+func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
+	icon, other, say, label := kit.HandOut, to, locales.ForwardTo, locales.ForwardTo(to.Name)
+	if h.To == here {
+		icon, other, say, label = kit.HandIn, from, locales.ForwardFrom, locales.ForwardFromLabel(from.Name, h.What)
+	}
+	before, after := around(say)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+		aside(ui.ButtonBase().Label(label).OnClick(func() { v.Visit(other.ID) })).Children(func() {
+			kit.Icon(icon, theme.IconNote, theme.Secondary)
+			if before != "" {
+				ui.Text(before).Style(quiet, s.Shrink(0))
+			}
+			whales.Still(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceText)
+			ui.Text(other.Name).Style(quiet, theme.OneLine)
+			if after != "" {
+				ui.Text(after).Style(quiet, s.Shrink(0))
+			}
+			kit.Arrow()
+		})
+		if h.To == here {
+			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() {
+				ui.Text(h.What).Style(bubble).Selectable()
+			})
+		}
+	})
+}
+
+// around 把一句带名字的话在名字处分成前后两半，名字前面好放头像。整句在 locales 里，
+// 语序由每种语言自己定。
+func around(say func(name string) string) (before, after string) {
+	const mark = "\x00"
+	before, after, _ = strings.Cut(say(mark), mark)
+	return strings.TrimSpace(before), strings.TrimSpace(after)
 }
 
 // notice 是应用自己说的话，居中，不和对话混在一起。没成、停了、断了网都照实写，不带图标。

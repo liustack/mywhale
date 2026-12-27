@@ -927,6 +927,9 @@ func (e *Engine) openItems(ctx context.Context, whaleID int64) ([]OpenItem, erro
 		return nil, err
 	}
 	for _, h := range asked {
+		if h.Forward {
+			continue // no reply comes of it
+		}
 		out = append(out, OpenItem{Kind: "a reply from whale " + h.To.Name, Text: h.Text})
 	}
 	for _, r := range all {

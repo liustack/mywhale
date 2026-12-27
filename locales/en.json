@@ -3820,6 +3820,36 @@
       }
     }
   },
+  "forwardTo": "Forwarded to {name}",
+  "@forwardTo": {
+    "description": "Under the whale's reply, a line to the chat of the whale that what the user said went to. The avatar goes in front of name, which is also what VoiceOver reads.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardFrom": "Forwarded from {name}",
+  "@forwardFrom": {
+    "description": "In the chat of the whale it went to, a line to the chat where the user said it. The avatar goes in front of name. The user's words follow as their own message.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardFromLabel": "Forwarded from {from}: {text}",
+  "@forwardFromLabel": {
+    "description": "VoiceOver reads this. text is what the user said.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "approvalLabel": "Waiting for approval: {what}",
   "@approvalLabel": {
     "description": "VoiceOver name of a card, and a line in the list of whales.",
