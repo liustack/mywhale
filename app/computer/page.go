@@ -84,7 +84,7 @@ func rights(sw Switch, use func() Use) {
 }
 
 func right(sw Switch, p Permission, icon, name, why string, now func() Grant, how func() string) {
-	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Label) }, func() {
+	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
 		kit.Two(func() { ui.Text(name).Style(theme.Body) }, func() {
 			ui.Text(func() string {
 				switch now() {
