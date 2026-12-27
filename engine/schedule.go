@@ -64,12 +64,18 @@ func newSchedule(e *Engine) *schedule {
 // long it slept.
 func (e *Engine) Woke() { e.schedule.post(e.schedule.look) }
 
-// look starts what is due and waits for what comes next.
+// look starts what is due, brings back what was put off until now, and waits
+// for what comes next.
 func (s *schedule) look() {
 	ctx := s.e.ctx
 	s.noTimer()
 	if s.e.keeper.isBarred() {
 		return // it is looked again once that is over
+	}
+	if err := s.takeUpDue(); err != nil {
+		s.e.log(fmt.Errorf("engine: requests put off: %w", err))
+		s.lookIn(lookAfterError)
+		return
 	}
 	now := s.e.now()
 	start, skipped, err := s.e.routines.Check(ctx, now)
@@ -97,7 +103,16 @@ func (s *schedule) look() {
 		s.lookIn(lookAfterError)
 		return
 	}
+	later, err := s.e.approvals.NextLater(ctx)
+	if err != nil {
+		s.e.log(fmt.Errorf("engine: requests put off: %w", err))
+		s.lookIn(lookAfterError)
+		return
+	}
 	wait := lookAtMost
+	if !later.IsZero() {
+		wait = min(wait, max(later.Sub(s.e.now()), 0))
+	}
 	if !next.IsZero() {
 		in := max(next.Sub(s.e.now()), 0)
 		wait = min(wait, in)

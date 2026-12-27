@@ -372,8 +372,8 @@ func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error 
 		g := a.group
 		var own []string
 		for _, s := range answers {
-			if slices.Contains(r.Choices, s) {
-				g.answers[a.index].Choices = append(g.answers[a.index].Choices, s)
+			if label, ok := labelOf(r.Choices, s); ok {
+				g.answers[a.index].Choices = append(g.answers[a.index].Choices, label)
 			} else {
 				own = append(own, s)
 			}
@@ -400,7 +400,7 @@ func answersData(answers []string) string {
 }
 
 // Waiting lists everything that waits for the user, of all whales, the oldest
-// first.
+// first. What they put off is among it, with Ask.Later.
 func (e *Engine) Waiting(ctx context.Context) ([]Ask, error) {
 	all, err := e.approvals.Pending(ctx)
 	if err != nil {

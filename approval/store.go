@@ -55,6 +55,8 @@ var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
 	`DELETE FROM approval WHERE thread_id <> 0`,
 	`ALTER TABLE approval_grant DROP COLUMN thread_id`,
 	`ALTER TABLE approval DROP COLUMN thread_id`,
+}}, {ID: "approval/0006-later", Stmts: []string{
+	`ALTER TABLE approval ADD COLUMN later INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // Store reads and writes approvals and questions.
@@ -206,7 +208,7 @@ func (s *Store) decideIn(ctx context.Context, tx *sql.Tx, id int64, kind Kind, s
 	if r.Status != Pending {
 		return Request{}, ErrDecided
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, answer = ?, decided_at = ? WHERE id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, answer = ?, decided_at = ?, later = 0 WHERE id = ?`,
 		status, answer, s.now().UnixMilli(), id); err != nil {
 		return Request{}, err
 	}
@@ -270,12 +272,12 @@ func (s *Store) expire(ctx context.Context, cond string, args ...any) ([]Request
 			return err
 		}
 		at := s.now().UnixMilli()
-		if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, decided_at = ? WHERE status = ? AND standing = 0 AND `+cond,
+		if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, decided_at = ?, later = 0 WHERE status = ? AND standing = 0 AND `+cond,
 			append([]any{Expired, at, Pending}, args...)...); err != nil {
 			return err
 		}
 		for i := range out {
-			out[i].Status, out[i].DecidedAt = Expired, time.UnixMilli(at)
+			out[i].Status, out[i].DecidedAt, out[i].Later = Expired, time.UnixMilli(at), time.Time{}
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE approval_grant SET revoked = 1 WHERE used_by = 0 AND `+cond, args...)
 		return err
@@ -283,7 +285,62 @@ func (s *Store) expire(ctx context.Context, cond string, args ...any) ([]Request
 	return out, err
 }
 
-// Pending lists what waits for the user across all whales, oldest first.
+// PutOff has a pending request come back at a time, and with the zero time at
+// once. It stays pending: nothing is decided, by this or by the time passing.
+func (s *Store) PutOff(ctx context.Context, id int64, until time.Time) (Request, error) {
+	var out Request
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		r, err := get(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if r.Status != Pending {
+			return ErrDecided
+		}
+		at := int64(0)
+		if !until.IsZero() {
+			at = until.UnixMilli()
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE approval SET later = ? WHERE id = ?`, at, id); err != nil {
+			return err
+		}
+		out, err = get(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
+// TakeUpDue brings back the requests whose time has come, and gives them.
+func (s *Store) TakeUpDue(ctx context.Context, now time.Time) ([]Request, error) {
+	var out []Request
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		const due = `WHERE status = ? AND later <> 0 AND later <= ?`
+		if out, err = list(ctx, tx, due+` ORDER BY created_at, id`, Pending, now.UnixMilli()); err != nil || len(out) == 0 {
+			return err
+		}
+		for i := range out {
+			out[i].Later = time.Time{}
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE approval SET later = 0 `+due, Pending, now.UnixMilli())
+		return err
+	})
+	return out, err
+}
+
+// NextLater is when the next one that is put off comes back, zero for none.
+func (s *Store) NextLater(ctx context.Context) (time.Time, error) {
+	var at sql.NullInt64
+	if err := s.d.QueryRowContext(ctx, `SELECT min(later) FROM approval WHERE status = ? AND later <> 0`, Pending).Scan(&at); err != nil {
+		return time.Time{}, fmt.Errorf("approval: next: %w", err)
+	}
+	if !at.Valid {
+		return time.Time{}, nil
+	}
+	return time.UnixMilli(at.Int64), nil
+}
+
+// Pending lists what waits for the user across all whales, oldest first, those
+// that are put off among them.
 func (s *Store) Pending(ctx context.Context) ([]Request, error) {
 	var out []Request
 	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
@@ -309,26 +366,32 @@ func (s *Store) Lapsed(ctx context.Context, whaleID int64) ([]Request, error) {
 	return out, err
 }
 
-// PendingCounts gives the number of pending requests of each whale that has any.
-func (s *Store) PendingCounts(ctx context.Context) (map[int64]int, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, count(*) FROM approval WHERE status = ? GROUP BY whale_id`, Pending)
+// PendingCounts gives the number of pending requests of each whale that has any,
+// those that are put off apart from the others.
+func (s *Store) PendingCounts(ctx context.Context) (now, later map[int64]int, err error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT whale_id, sum(later = 0), sum(later <> 0) FROM approval WHERE status = ? GROUP BY whale_id`, Pending)
 	if err != nil {
-		return nil, fmt.Errorf("approval: count: %w", err)
+		return nil, nil, fmt.Errorf("approval: count: %w", err)
 	}
 	defer rows.Close()
-	out := map[int64]int{}
+	now, later = map[int64]int{}, map[int64]int{}
 	for rows.Next() {
 		var whale int64
-		var n int
-		if err := rows.Scan(&whale, &n); err != nil {
-			return nil, fmt.Errorf("approval: count: %w", err)
+		var n, off int
+		if err := rows.Scan(&whale, &n, &off); err != nil {
+			return nil, nil, fmt.Errorf("approval: count: %w", err)
 		}
-		out[whale] = n
+		if n > 0 {
+			now[whale] = n
+		}
+		if off > 0 {
+			later[whale] = off
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("approval: count: %w", err)
+		return nil, nil, fmt.Errorf("approval: count: %w", err)
 	}
-	return out, nil
+	return now, later, nil
 }
 
 // DeleteWhale removes everything this package holds for a whale.
@@ -373,7 +436,7 @@ func get(ctx context.Context, tx *sql.Tx, id int64) (Request, error) {
 
 func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, task_id, kind, tool, summary, detail, choices,
-		call_id, standing, loss, fingerprint, status, pre_approved, answer, created_at, decided_at,
+		call_id, standing, loss, fingerprint, status, pre_approved, answer, later, created_at, decided_at,
 		EXISTS (SELECT 1 FROM approval_grant WHERE request_id = approval.id) FROM approval `+tail, args...)
 	if err != nil {
 		return nil, fmt.Errorf("approval: read: %w", err)
@@ -383,9 +446,9 @@ func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request,
 	for rows.Next() {
 		var r Request
 		var detail, choices, lost string
-		var created, decided int64
+		var later, created, decided int64
 		if err := rows.Scan(&r.ID, &r.WhaleID, &r.TaskID, &r.Kind, &r.Tool, &r.Summary, &detail, &choices,
-			&r.CallID, &r.Standing, &lost, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &created, &decided, &r.Reapproved); err != nil {
+			&r.CallID, &r.Standing, &lost, &r.Fingerprint, &r.Status, &r.PreApproved, &r.Answer, &later, &created, &decided, &r.Reapproved); err != nil {
 			return nil, fmt.Errorf("approval: read: %w", err)
 		}
 		if detail != "" {
@@ -398,6 +461,9 @@ func list(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Request,
 			return nil, fmt.Errorf("approval: read the loss of %d: %w", r.ID, err)
 		}
 		r.CreatedAt = time.UnixMilli(created)
+		if later != 0 {
+			r.Later = time.UnixMilli(later)
+		}
 		if decided != 0 {
 			r.DecidedAt = time.UnixMilli(decided)
 		}

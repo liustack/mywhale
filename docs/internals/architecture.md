@@ -65,7 +65,7 @@ flowchart TB
 | 目标怎么算数、做没做成 | `whale` | 引擎。做成只来自用户点头 |
 | 记忆和每一次改动 | `memory` | 引擎。鲸鱼只能用工具提请求，来由由 `memory` 判 |
 | 任务、证据、阶段 | `task` | 引擎 |
-| 待审批、待回答 | `approval` | 引擎。决定只来自用户 |
+| 待审批、待回答，推迟到什么时候 | `approval` | 引擎。决定只来自用户 |
 | 自动化、每次运行 | `routine` | 引擎 |
 | 花费流水 | `spend` | 引擎 |
 | 产物 | `artifact` | 引擎 |
@@ -241,6 +241,8 @@ dsh 对配置很宽容，漏了什么多半只打一句警告照常跑，所以�
 5. 回复逐字到达，引擎一边推给界面一边每 300 毫秒存一次。
 6. 鲸鱼用工具，对话里出一行工具活动。用过我们以外的任何工具就记为「读过外面的内容」，直到它读到用户下一句话。
 7. 要越出权限时 dsh 发审批请求。引擎记进 `approval`，算好批准后会没掉什么（见「什么算收不回来」），对话里出卡片，同时进「待处理」。决定之前回合停住。
+   鲸鱼的建议当数据给界面：审批是它放宽权限时写的理由，提问是 dsh 让它写在选项后面的 `(Recommended)`（`engine/later.go` 的 `shownLabels` 摘下来，交回 dsh 的还是原来的选项）。它没说就没有。
+   用户说以后再说（`Engine.Later`）只记下什么时候回来，状态还是等着，dsh 那边一句话都不发。`Waiting` 照样列出它，带着 `Ask.Later`。左栏的数和通知不算它。到点由 `schedule` 叫回来，再提醒一次。查重复（同一个提议、同一个文件夹）看的是全部没定的，推迟了的也在里面。
 8. 每问一次模型记一笔用量，核对上限。
 9. 回合结束。鲸鱼这回合写的记忆逐条显示，可撤销。再看要不要整理和压缩（见「不失忆」）。
 
@@ -730,6 +732,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
+| 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |

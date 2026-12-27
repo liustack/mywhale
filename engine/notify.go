@@ -207,7 +207,7 @@ func (n *notifications) show(kind NotificationKind) {
 			continue
 		}
 		if h.ask != 0 {
-			if r, err := n.e.approvals.Get(n.e.ctx, h.ask); err != nil || r.Status != approval.Pending {
+			if r, err := n.e.approvals.Get(n.e.ctx, h.ask); err != nil || r.Status != approval.Pending || !r.Later.IsZero() {
 				continue
 			}
 		}

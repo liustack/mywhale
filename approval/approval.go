@@ -80,6 +80,9 @@ type Request struct {
 	PreApproved bool // allowed by a pre-approval, without asking
 	Reapproved  bool // expired, and approved again since
 	Answer      string
-	CreatedAt   time.Time
-	DecidedAt   time.Time // zero while pending
+	// Later is when a pending request the user put off comes back, zero for one
+	// that is not put off. Putting off decides nothing.
+	Later     time.Time
+	CreatedAt time.Time
+	DecidedAt time.Time // zero while pending
 }

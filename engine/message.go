@@ -111,6 +111,9 @@ type Ask struct {
 	Reached *Reaching
 	// Stuck is what a card of AskStuck or AskMissed is about, nil for any other.
 	Stuck *Stuck
+	// Later is when a pending one the user put off comes back, zero for one that
+	// is not put off. See Engine.Later.
+	Later time.Time
 	At    time.Time
 }
 
@@ -285,7 +288,7 @@ type askDetail struct {
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
-	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, At: r.CreatedAt}
+	a := Ask{ID: r.ID, WhaleID: r.WhaleID, TaskID: r.TaskID, Kind: r.Kind, Status: r.Status, Tool: r.Tool, Text: r.Summary, Later: r.Later, At: r.CreatedAt}
 	if r.Kind == approval.KindApproval {
 		a.Reapproved = r.Reapproved
 		a.Args, a.Unseen, a.Loss = r.Detail, len(r.Detail) == 0, r.Loss
@@ -318,6 +321,10 @@ func viewAsk(r approval.Request) (Ask, error) {
 	a.Choices, a.Multi, a.App = d.Choices, d.Multi, d.App
 	if a.App != "" {
 		a.Text = ""
+	}
+	shown, picks := shownLabels(r.Choices)
+	for i := range a.Choices {
+		a.Choices[i].Label, a.Choices[i].Suggested = shown[i], picks[i]
 	}
 	if r.Answer != "" {
 		if err := json.Unmarshal([]byte(r.Answer), &a.Answers); err != nil {
