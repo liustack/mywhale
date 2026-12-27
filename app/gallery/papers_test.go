@@ -113,6 +113,13 @@ func TestAPDFOnTheStage(t *testing.T) {
 	if _, ok := r.AccessByRole(ui.RoleButton, locales.CommonDone()); !ok || !r.HasText(locales.FindPlace(1, 3)) {
 		t.Error("the bar does not say which of how many it found")
 	}
+	arrow := func() ui.Rect { a, _ := r.AccessByRole(ui.RoleButton, locales.FindNext()); return a.Bounds }
+	was := arrow()
+	r.Type("鱼")
+	r.Advance(time.Second)
+	if now := arrow(); now != was {
+		t.Errorf("the arrows went from %+v to %+v as what the bar says changed", was, now)
+	}
 	r.Key(0, ui.KeyEscape) // the field's: the bar goes, and the gallery stays
 	r.Advance(time.Second)
 	if !r.v.Showing() || l.finding.Peek() || b.ends == 0 {

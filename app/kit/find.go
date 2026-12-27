@@ -35,9 +35,9 @@ func FindBar(f Finding) ui.Element {
 			}
 			return true
 		})
-		field.Style(s.Grow(1), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0))
+		field.Style(s.Grow(3), s.MaxWidth(theme.Pt(theme.FindWidth)), s.MinWidth(0))
 		Stepper(locales.FindPrevious(), locales.FindNext(), func() bool { _, of := f.Place(); return of > 0 }, f.Step)
-		// 第几处写在两颗箭头后面，字数变了也不会把箭头从鼠标底下挪走。
+		// 第几处写在两颗箭头后面，占的宽和字数无关，字多了也不会把箭头从鼠标底下挪走。
 		ui.Text(func() string {
 			switch at, of := f.Place(); {
 			case f.Query.Get() == "":
@@ -47,8 +47,7 @@ func FindBar(f Finding) ui.Element {
 			default:
 				return locales.FindPlace(at, of)
 			}
-		}).Style(theme.Note, theme.Figures, theme.OneLine, s.MinWidth(0)).Role(ui.RoleStatus)
-		ui.Spacer()
+		}).Style(theme.Note, theme.Figures, theme.OneLine, s.Grow(2), s.MinWidth(0)).Role(ui.RoleStatus)
 		Button(locales.CommonDone, Plain, f.Done)
 	})
 }
