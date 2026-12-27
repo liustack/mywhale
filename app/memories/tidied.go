@@ -24,7 +24,7 @@ func Tidied(panel ui.Element, whale int64, name string, book Book, now func() ti
 			ui.For(all, func(t Tidy) int64 { return t.ID }, func(t Tidy) { tidy(t, whale, book, now()) })
 		})
 	}, func() {
-		ui.Text(locales.CleanupNone).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+		kit.None(locales.CleanupNone)
 	})
 	kit.Choices(func(big kit.Large) { big.Button(locales.CommonDone(), kit.Prominent, done).AutoFocus() })
 }

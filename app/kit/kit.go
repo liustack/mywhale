@@ -399,7 +399,25 @@ func Drop(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 }
 
 func sheet(panel ui.Element, width float32) {
-	panel.Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(theme.Lift))
+	Raise(panel, theme.Lift).Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)))
+}
+
+// Raise 是浮起来的面，全应用一种：圆角 16，底是 Raised，一圈细边，一道影子。
+// 影子两档：盖在整个窗口上的小窗口和 ⌘K 用 theme.Lift，浮在内容上的（查找条、简介、播放条）用 theme.Float。
+func Raise(el ui.Element, shadow s.BoxShadow) ui.Element {
+	return el.Style(s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(shadow))
+}
+
+// DropHint 是拖着文件经过时，接得住的那一块上面的提示：整块亮一点，中间一颗胶囊写松手会怎样。
+// past 是比放它的那一块每边多出多少。
+func DropHint(icon string, words func() string, past float32) {
+	ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(-past), s.Bottom(-past), s.Left(-past), s.Right(-past),
+		s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), Arrive).Children(func() {
+		Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+			Icon(icon, theme.IconRow, theme.Accent)
+			ui.Text(words).Style(theme.Headline)
+		})
+	})
 }
 
 // Toasts 摆窗口里的提示条。place 说它们排在哪一块，提示条贴着那一块的底，居中，
@@ -521,6 +539,11 @@ func Blank(icon, title, detail string, more func()) ui.Element {
 			ui.Row().Style(s.Gap(theme.SM), s.Margin(theme.MD, 0, 0, 0)).Children(more)
 		}
 	})
+}
+
+// None 是一块地方里一条都没有：没搜到，或者还没有记录。一句居中的灰字。整页空着、有下一步的用 Blank。
+func None[V ui.StringValue](words V) ui.Element {
+	return ui.Text(words).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
 }
 
 // Panel 是一组行，右栏、设置都用它。只有一层底。设置里的行间用 Rule 画线，右栏的不画。

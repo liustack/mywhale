@@ -73,7 +73,7 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 					kit.Blank(kit.Memory, locales.MemoryNone(), locales.MemoryNoneDetail(), nil)
 					return
 				}
-				ui.Text(locales.CommonNotFound).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
+				kit.None(locales.CommonNotFound)
 			})
 		})
 	})

@@ -230,8 +230,8 @@ func (sit *sitting) infoOf(i int) []about1 {
 
 func (sit *sitting) infoPanel() {
 	ui.Show(sit.info.Get, func() {
-		ui.Column().OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Right(theme.StageMargin), s.Width(theme.InfoWide),
-			s.Padding(theme.SM, theme.MD), s.Gap(theme.XS), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.Shadow(theme.Float)).Children(func() {
+		kit.Raise(ui.Column().OnHover(sit.hovered), theme.Float).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Right(theme.StageMargin), s.Width(theme.InfoWide),
+			s.Padding(theme.MD), s.Gap(theme.XS)).Children(func() {
 			ui.For(func() []about1 { return sit.infoOf(sit.at.Get()) }, func(a about1) string { return a.what + "\x00" + a.value }, func(a about1) {
 				ui.Row().Style(s.Gap(theme.SM)).Children(func() {
 					ui.Text(a.what).Style(theme.Note, theme.OneLine, s.TextColor(theme.Secondary), s.Width(theme.InfoLabel), s.Shrink(0))

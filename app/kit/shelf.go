@@ -113,7 +113,7 @@ func (o Shelf) side(all func() []int64) {
 				ui.Shortcut(ui.Cmd, ui.KeyF, func() { f.Focus() })
 			})
 			ui.Show(func() bool { return len(all()) > 0 && len(o.Rows()) == 0 }, func() {
-				ui.Text(o.Lost).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.Padding(theme.SM, theme.SidebarLead-theme.SidebarInset)).Role(ui.RoleStatus)
+				None(o.Lost)
 			})
 		}
 		rows := ui.NewMemoFunc(o.Rows, slices.Equal)

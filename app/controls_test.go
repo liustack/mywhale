@@ -136,6 +136,10 @@ func controls() []control {
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
+		{name: "Raise", inert: true, draw: button(func() ui.Element {
+			return kit.Raise(ui.Column(), theme.Float).Children(func() { kit.Still(theme.Row, words("浮起来的面")) })
+		})},
+		{name: "None", inert: true, draw: button(func() ui.Element { return kit.None("没找到") })},
 		{name: "Inset", inert: true, high: 2 * cellH, draw: button(func() ui.Element {
 			return kit.Card(func() {
 				kit.Inset(func() {

@@ -101,12 +101,12 @@ func (l List) Page(whale int64, top func() float32) {
 			list.AlwaysBounce()
 			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
 		}, func() {
-			ui.Text(func() string {
+			kit.None(func() string {
 				if strings.TrimSpace(query.Get()) != "" {
 					return locales.CommonNotFound()
 				}
 				return locales.FilesNone()
-			}).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
+			})
 		})
 	})
 }

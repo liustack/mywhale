@@ -228,7 +228,7 @@ func (w *Window) jumpDialog() {
 			list.RowStyle(s.Of(s.Radius(theme.RadiusRow))).Label(locales.JumpResults()).Style(s.Width(s.Fill), s.Padding(0, theme.SM, theme.SM, theme.SM), s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.SM) }))
 			ui.Effect(func() { list.RowHeight(theme.JumpRow * theme.Ratio()) })
 		}, func() {
-			ui.Text(locales.CommonNotFound()).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(theme.XL), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+			kit.None(locales.CommonNotFound)
 		})
 	})
 }

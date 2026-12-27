@@ -46,13 +46,8 @@ func (p Problem) Blocking() bool { return p == Missing }
 
 // Gate 是挡在前面的一整页：一句话说清，一个按钮，fix 是按下去做的事。
 func Gate(fix func()) {
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM), s.Padding(theme.XL)).Children(func() {
-		kit.Icon(kit.SymDownload, theme.IconHero, theme.Tertiary)
-		ui.Text(locales.HealthMissing).Style(theme.Title, s.Margin(theme.MD, 0, 0, 0)).Role(ui.RoleHeading)
-		ui.Text(locales.HealthMissingDetail).Style(theme.Body, s.TextColor(theme.Secondary))
-		ui.Row().Style(s.Gap(theme.SM), s.Margin(theme.MD, 0, 0, 0)).Children(func() {
-			kit.Button(locales.HealthDownload(), kit.Prominent, fix).AutoFocus()
-		})
+	kit.Blank(kit.SymDownload, locales.HealthMissing(), locales.HealthMissingDetail(), func() {
+		kit.Button(locales.HealthDownload(), kit.Prominent, fix).AutoFocus()
 	}).Role(ui.RoleAlert)
 }
 

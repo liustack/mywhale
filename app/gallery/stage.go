@@ -389,7 +389,7 @@ func (sit *sitting) stillOf(l *leaf, still *ui.Bitmap, look ...s.Attr) {
 func (sit *sitting) card(i int, missing bool) {
 	name := filepath.Base(sit.paths[i])
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Column().Style(s.Background(theme.Raised), s.Radius(theme.RadiusPanel), s.Shadow(theme.Float)).Children(func() {
+		kit.Raise(ui.Column(), theme.Float).Children(func() {
 			if missing {
 				kit.Blank(kit.SymLost, locales.FilesCantFind(name), locales.FilesCantFindDetail(), nil)
 				return

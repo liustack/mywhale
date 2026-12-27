@@ -309,7 +309,7 @@ func (sit *sitting) findBar(l *leaf, f Finder) {
 			}
 		}
 		l.step = step
-		kit.FindBar(kit.Finding{
+		kit.Raise(kit.FindBar(kit.Finding{
 			Label: locales.GalleryFindInFile(), Query: query, Step: step,
 			Place: func() (at, of int) { n := found.Get(); return n[0], n[1] },
 			Done: func() {
@@ -317,8 +317,8 @@ func (sit *sitting) findBar(l *leaf, f Finder) {
 				l.finding.Set(false)
 				sit.root.Focus()
 			},
-		}).OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.SM), s.Right(theme.SM), s.Width(theme.Pt(theme.FindWide)), s.MaxWidth(s.Percent(theme.SheetShare)),
-			s.Padding(theme.SM), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.Shadow(theme.Float))
+		}), theme.Float).OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.SM), s.Right(theme.SM), s.Width(theme.Pt(theme.FindWide)), s.MaxWidth(s.Percent(theme.SheetShare)),
+			s.Padding(theme.SM))
 	})
 }
 

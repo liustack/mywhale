@@ -191,7 +191,7 @@ func (p *soundPage) View(h Here) {
 	})
 	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(p.path), "."))
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.SoundCard), s.Gap(theme.SM), s.Padding(theme.SheetPad), s.Background(theme.Leaf), s.Radius(theme.RadiusPanel), s.Shadow(theme.PaperLift)).Children(func() {
+		kit.Raise(ui.Column(), theme.Float).Style(s.Width(s.Fill), s.MaxWidth(theme.SoundCard), s.Gap(theme.SM), s.Padding(theme.SheetPad)).Children(func() {
 			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 				kit.Icon(kit.SymWave, theme.IconHead, theme.Secondary)
 				ui.Text(filepath.Base(p.path)).Style(theme.Body, s.FontWeight(s.Semibold), s.SingleLine(true)).TruncateMiddle()
@@ -342,8 +342,7 @@ func (sit *sitting) playPause() bool {
 // filmBar is the bar a video plays on, along the foot of its picture, which
 // comes and goes with the stage's controls.
 func (sit *sitting) filmBar(p Player) {
-	ui.Box().Style(s.Position(s.Absolute), s.Left(theme.SM), s.Right(theme.SM), s.Bottom(theme.SM), s.Padding(theme.XS, theme.SM), s.Radius(theme.RadiusPanel),
-		s.Background(theme.Raised), s.Shadow(theme.Float), ui.LiveOpacity(sit.shown)).
+	kit.Raise(ui.Box(), theme.Float).Style(s.Position(s.Absolute), s.Left(theme.SM), s.Right(theme.SM), s.Bottom(theme.SM), s.Padding(theme.XS, theme.SM), ui.LiveOpacity(sit.shown)).
 		IgnoreInput(func() bool { return sit.shown.Target() == 0 }).Children(func() {
 		playbar(p, Here{Back: func() { sit.root.Focus() }}, theme.Label, theme.Secondary)
 	})

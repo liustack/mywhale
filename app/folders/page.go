@@ -106,14 +106,7 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 			}
 			return locales.FoldersNoneDetail()
 		})
-		ui.Show(over, func() {
-			ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(-theme.LG), s.Bottom(-theme.LG), s.Left(-theme.LG), s.Right(-theme.LG), s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), kit.Arrive).Children(func() {
-				kit.Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-					kit.Icon(kit.SymFolder, theme.IconRow, theme.Accent)
-					ui.Text(locales.FoldersDrop()).Style(theme.Headline)
-				})
-			})
-		})
+		ui.Show(over, func() { kit.DropHint(kit.SymFolder, locales.FoldersDrop, theme.LG) })
 	})
 }
 
