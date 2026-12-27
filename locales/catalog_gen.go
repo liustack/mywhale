@@ -20622,7 +20622,7 @@ func (msgs Messages) ErrorWhaleNameless() string {
 // ErrorMainWhale says "“{name}” can’t be deleted."
 // in the language the app shows.
 //
-// Deleting the whale that takes anything. name is that whale.
+// Deleting the whale that is there from the start. name is that whale.
 func ErrorMainWhale(name string) string {
 	return Catalog.Say("errorMainWhale", map[string]any{"name": name})
 }
@@ -20630,7 +20630,7 @@ func ErrorMainWhale(name string) string {
 // ErrorMainWhale says "“{name}” can’t be deleted."
 // in the language of msgs.
 //
-// Deleting the whale that takes anything. name is that whale.
+// Deleting the whale that is there from the start. name is that whale.
 func (msgs Messages) ErrorMainWhale(name string) string {
 	return Catalog.Format(msgs.locale, "errorMainWhale", map[string]any{"name": name})
 }
@@ -21631,7 +21631,7 @@ func (msgs Messages) OneThingWaitJoining() string {
 // in the language the app shows.
 //
 // The name of the whale that is there when the app is opened for the first
-// time. It takes on anything.
+// time. It looks after the user.
 func OneThingFirstName() string {
 	return Catalog.Say("oneThingFirstName", nil)
 }
@@ -21640,9 +21640,31 @@ func OneThingFirstName() string {
 // in the language of msgs.
 //
 // The name of the whale that is there when the app is opened for the first
-// time. It takes on anything.
+// time. It looks after the user.
 func (msgs Messages) OneThingFirstName() string {
 	return Catalog.Format(msgs.locale, "oneThingFirstName", nil)
+}
+
+// OneThingFirstGoal says "My everyday things don’t slip, and anything with no place yet finds one"
+// in the language the app shows.
+//
+// The goal of the whale that is there from the start, as the user would
+// write it: what is to stay true, and my is the user. They can change it.
+// Under its name in an empty chat, and in the group Goal in the right
+// column, two lines at most.
+func OneThingFirstGoal() string {
+	return Catalog.Say("oneThingFirstGoal", nil)
+}
+
+// OneThingFirstGoal says "My everyday things don’t slip, and anything with no place yet finds one"
+// in the language of msgs.
+//
+// The goal of the whale that is there from the start, as the user would
+// write it: what is to stay true, and my is the user. They can change it.
+// Under its name in an empty chat, and in the group Goal in the right
+// column, two lines at most.
+func (msgs Messages) OneThingFirstGoal() string {
+	return Catalog.Format(msgs.locale, "oneThingFirstGoal", nil)
 }
 
 // OneThingAsk says "What’s on your mind?"
@@ -22080,7 +22102,7 @@ func (msgs Messages) OneThingAtWork() string {
 // OneThingMainStays says "“{name}” can’t be archived."
 // in the language the app shows.
 //
-// Archiving the whale that takes anything. name is that whale.
+// Archiving the whale that is there from the start. name is that whale.
 func OneThingMainStays(name string) string {
 	return Catalog.Say("oneThingMainStays", map[string]any{"name": name})
 }
@@ -22088,7 +22110,7 @@ func OneThingMainStays(name string) string {
 // OneThingMainStays says "“{name}” can’t be archived."
 // in the language of msgs.
 //
-// Archiving the whale that takes anything. name is that whale.
+// Archiving the whale that is there from the start. name is that whale.
 func (msgs Messages) OneThingMainStays(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingMainStays", map[string]any{"name": name})
 }

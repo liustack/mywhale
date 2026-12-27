@@ -7285,7 +7285,7 @@
   },
   "errorMainWhale": "“{name}” can’t be deleted.",
   "@errorMainWhale": {
-    "description": "Deleting the whale that takes anything. name is that whale.",
+    "description": "Deleting the whale that is there from the start. name is that whale.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -7568,7 +7568,11 @@
   },
   "oneThingFirstName": "Little Whale",
   "@oneThingFirstName": {
-    "description": "The name of the whale that is there when the app is opened for the first time. It takes on anything."
+    "description": "The name of the whale that is there when the app is opened for the first time. It looks after the user."
+  },
+  "oneThingFirstGoal": "My everyday things don’t slip, and anything with no place yet finds one",
+  "@oneThingFirstGoal": {
+    "description": "The goal of the whale that is there from the start, as the user would write it: what is to stay true, and my is the user. They can change it. Under its name in an empty chat, and in the group Goal in the right column, two lines at most."
   },
   "oneThingAsk": "What’s on your mind?",
   "@oneThingAsk": {
@@ -7746,7 +7750,7 @@
   },
   "oneThingMainStays": "“{name}” can’t be archived.",
   "@oneThingMainStays": {
-    "description": "Archiving the whale that takes anything. name is that whale.",
+    "description": "Archiving the whale that is there from the start. name is that whale.",
     "placeholders": {
       "name": {
         "type": "String"

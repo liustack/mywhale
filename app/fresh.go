@@ -57,7 +57,7 @@ func (w *Window) canWrite() bool {
 func (w *Window) ask(t *chat.Thread) {
 	w.opening(locales.OneThingAsk, func() {
 		ui.Text(locales.OneThingAsk).Style(theme.Title, s.TextAlign(s.Center), s.MaxWidth(theme.Pt(theme.Column))).Role(ui.RoleHeading)
-		examples(t, whales.Starters(""))
+		examples(t, whales.Starters())
 	})
 }
 

@@ -116,7 +116,7 @@ func (h *house) build(up db.Upgrade) error {
 		return err
 	}
 	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
-	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
+	conf.FirstWhale, conf.FirstGoal = locales.OneThingFirstName(), locales.OneThingFirstGoal() // 头一次打开就有一头，名字和目标都有了
 	if h.pages != nil {
 		v, err := h.pages(h.ctx, h.log)
 		if err != nil {
