@@ -22,7 +22,7 @@ func (d *Desk) Panel(rs *ui.Signal[[]Routine], whale int64, show func(id int64))
 		}
 		return out
 	}
-	kit.SectionWith(locales.RoutineHeading(), lines, func(r Routine) int64 { return r.ID }, func(n int) string { return locales.TaskAll(n) },
+	kit.SectionWith(locales.RoutineHeading(), lines, func(r Routine) int64 { return r.ID }, func(n int) string { return locales.RoutineAll(n) },
 		kit.SectionMore{Add: func() { d.New(whale) }, AddName: locales.RoutineAdd(), Empty: locales.RoutineEmpty()}, func(r Routine) {
 			now := func() Routine { return find(rs.Get(), r.ID) }
 			off := func() bool { return now().Paused }

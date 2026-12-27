@@ -4546,7 +4546,7 @@
   },
   "taskAll": "{count, plural, one {Show All #} other {Show All #}}",
   "@taskAll": {
-    "description": "Button that unfolds a list of threads or routines.",
+    "description": "Button that unfolds the threads of a whale.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -5296,6 +5296,15 @@
   "routineEmpty": "New Automation…",
   "@routineEmpty": {
     "description": "In place of the list when there are none. Opens the dialog."
+  },
+  "routineAll": "{count, plural, one {Show All #} other {Show All #}}",
+  "@routineAll": {
+    "description": "Button that unfolds the automations of a whale.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "routineLabel": "{title}, {when}",
   "@routineLabel": {

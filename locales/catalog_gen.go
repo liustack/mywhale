@@ -13068,7 +13068,7 @@ func (msgs Messages) TaskGroupOver() string {
 // TaskAll says "{count, plural, one {Show All #} other {Show All #}}"
 // in the language the app shows.
 //
-// Button that unfolds a list of threads or routines.
+// Button that unfolds the threads of a whale.
 func TaskAll(count int) string {
 	return Catalog.Say("taskAll", map[string]any{"count": count})
 }
@@ -13076,7 +13076,7 @@ func TaskAll(count int) string {
 // TaskAll says "{count, plural, one {Show All #} other {Show All #}}"
 // in the language of msgs.
 //
-// Button that unfolds a list of threads or routines.
+// Button that unfolds the threads of a whale.
 func (msgs Messages) TaskAll(count int) string {
 	return Catalog.Format(msgs.locale, "taskAll", map[string]any{"count": count})
 }
@@ -15101,6 +15101,22 @@ func RoutineEmpty() string {
 // In place of the list when there are none. Opens the dialog.
 func (msgs Messages) RoutineEmpty() string {
 	return Catalog.Format(msgs.locale, "routineEmpty", nil)
+}
+
+// RoutineAll says "{count, plural, one {Show All #} other {Show All #}}"
+// in the language the app shows.
+//
+// Button that unfolds the automations of a whale.
+func RoutineAll(count int) string {
+	return Catalog.Say("routineAll", map[string]any{"count": count})
+}
+
+// RoutineAll says "{count, plural, one {Show All #} other {Show All #}}"
+// in the language of msgs.
+//
+// Button that unfolds the automations of a whale.
+func (msgs Messages) RoutineAll(count int) string {
+	return Catalog.Format(msgs.locale, "routineAll", map[string]any{"count": count})
 }
 
 // RoutineLabel says "{title}, {when}"

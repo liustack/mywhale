@@ -127,7 +127,7 @@ func TestInspectorKeepsOpenWorkInSight(t *testing.T) {
 	if _, ok := d.starts("给旧截图统一裁边，"); ok {
 		t.Error("更早完了的也露着")
 	}
-	d.tap(t, "全部 2 个")
+	d.tap(t, "全部 2 条")
 	if _, ok := d.starts("给旧截图统一裁边，"); !ok {
 		t.Error("点了全部还是没有")
 	}
