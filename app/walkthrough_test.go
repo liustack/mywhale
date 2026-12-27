@@ -62,8 +62,8 @@ func TestTheBrowserPageGetsToThePoint(t *testing.T) {
 	}
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
-	if d = connectorsIn(t, prefsSetup{still: true, h: 1600, world: w}); d.says("第一次用") != 1 || d.says("Node.js") != 1 {
-		t.Errorf("还没用过，应当说要先有什么：%q", d.Texts())
+	if d = connectorsIn(t, prefsSetup{still: true, h: 1600, world: w}); d.says("第一次用") != 0 || d.says("Node.js") != 0 {
+		t.Errorf("还没用过，什么都不用先装，也不用等下载：%q", d.Texts())
 	}
 }
 
