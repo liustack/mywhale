@@ -63,8 +63,10 @@ func (w *Window) ask(t *chat.Thread) {
 
 // opening 是还没有话的一页，东西摆在正中，给工具栏和输入区让开。窗口小、字大，放不下就能滚。
 func (w *Window) opening(name func() string, fill func()) {
-	ui.ScrollView().Label(name).ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, w.foot.Peek() }).
-		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+	page := ui.ScrollView().Label(name).ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, w.foot.Peek() }).
+		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	ui.Effect(func() { page.ScrollbarInsets(s.Pad(theme.BarHeight, 0, w.foot.Get(), 0)) })
+	page.Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MinHeight(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Dynamic(func() s.Attr {
 			return s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, w.foot.Get(), theme.LG)
 		})).Children(fill)

@@ -147,6 +147,12 @@ const (
 // EdgeFade 是滚动边缘淡出去的那一段有多长，再往外全实。
 const EdgeFade float32 = 16
 
+// ScrollerLane 是右边留给滚动条的那一道：指针停在上面、滑块长粗时整条轨道的宽。淡出不画进这一道。
+var ScrollerLane = func() float32 {
+	bar := ui.MacScrollbar(false)
+	return bar.TrackWidth + bar.HoverWidth - bar.ThumbWidth
+}()
+
 // 尺寸。
 const (
 	WindowWidth     float32 = 1240

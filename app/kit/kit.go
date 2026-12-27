@@ -195,12 +195,13 @@ func Sheen(b ui.Element, held *ui.Signal[bool], on func() bool) {
 }
 
 // Edge 盖在滚动内容的边上，solid 那么高全实，再往里淡出去：内容滚到工具栏和输入区底下时不见硬线。
+// 淡出的那一截让开右边的滚动条。全实的那一段底下没有轨道：滚动的那一层用 ScrollbarInsets 让到它外面。
 func Edge(solid func() float32, bottom bool) ui.Element {
-	return EdgeOn(solid, bottom, func() s.Color { return theme.Canvas })
+	return EdgeOn(solid, bottom, func() s.Color { return theme.Canvas }, theme.ScrollerLane)
 }
 
-// EdgeOn 是 Edge，底下不是对话那张纸的时候，paper 说是什么底。
-func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element {
+// EdgeOn 是 Edge，底下不是对话那张纸的时候，paper 说是什么底。lane 是淡出要让开的右边那一道，底下没有滚动条就是 0。
+func EdgeOn(solid func() float32, bottom bool, paper func() s.Color, lane float32) ui.Element {
 	e := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(func() s.Length { return s.Px(solid() + theme.EdgeFade) }))
 	if bottom {
 		e.Style(s.Bottom(0))
@@ -209,7 +210,7 @@ func EdgeOn(solid func() float32, bottom bool, paper func() s.Color) ui.Element 
 	}
 	return e.PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 		full := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: max(r.H-theme.EdgeFade, 0)}
-		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W, H: r.H - full.H}
+		fade := ui.Rect{X: r.X, Y: r.Y + full.H, W: r.W - lane, H: r.H - full.H}
 		ground := ui.Untrack(paper)
 		from, to := ground, ground.Alpha(0)
 		if bottom {

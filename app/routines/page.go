@@ -46,7 +46,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 	}
 	ui.ScrollView().ScrollPadding(func() (float32, float32) { return top(), 0 }).Label(locales.RoutineHeading).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 		return s.Padding(top()+theme.SM, theme.PanelInset, theme.LG, theme.PanelInset)
-	})).Children(func() {
+	})).ScrollbarInsets(s.Pad(top(), 0, 0, 0)).Children(func() {
 		kit.Panel(func() {
 			kit.Still(theme.Row, func() {
 				ui.Text(func() string { return now().When }).Style(theme.Body, theme.Figures, s.MaxLines(2), s.Grow(1), s.MinWidth(0))

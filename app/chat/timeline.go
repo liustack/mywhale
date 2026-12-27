@@ -79,6 +79,7 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 		}).FollowEnd().EstimatedRowHeight(96).Label(locales.ChatLabel)
 		t.list.AlwaysBounce()                                                                                 // 话少时也拉得动，和「信息」一样
 		t.list.ScrollPadding(func() (float32, float32) { return headroom + top(), v.Foot.Peek() + theme.SM }) // 用键盘走到哪，都不藏在栏底下
+		ui.Effect(func() { t.list.ScrollbarInsets(s.Pad(theme.BarHeight+top(), 0, v.Foot.Get(), 0)) })        // 轨道在工具栏下面起，输入区上面止
 		t.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Dynamic(func() s.Attr {
 			return s.Padding(headroom+top(), v.inset(), v.Foot.Get()+theme.LG, v.inset())
 		}))
