@@ -556,16 +556,16 @@ type row[T any] struct {
 }
 
 // Section 是右栏里的一组：标题，底下一组行。空的就整组不出现，超过 few 行先收着，
-// 点「全部」就地摊开，那一行让给下一条，标题右边出现「收起」。all 是「全部」那一行的说法。
+// 标题右端一颗「全部」就地摊开，摊开了同一颗写「收起」。all 是「全部」的说法。
 func Section[T any](title string, items func() []T, key func(T) int64, all func(n int) string, fn func(T)) {
 	SectionWith(title, items, key, all, SectionMore{}, fn)
 }
 
 // SectionMore 是 Section 可有可无的几样。
 type SectionMore struct {
-	// All 是点了「全部」去哪，nil 就地摊开。
+	// All 是点了「全部」去哪。有它的时候「全部」是最后一行，带箭头，nil 就地摊开。
 	All func()
-	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。
+	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。一条都没有时加号不出现，那一组只有 Empty 那一行。
 	Add     func()
 	AddName string
 	// Empty 是一条都没有时留的那一行，点了也是 Add。空着就整组不出现。
@@ -582,10 +582,6 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 	if some == nil {
 		some = func() int { return few }
 	}
-	unfold := more.All
-	if unfold == nil {
-		unfold = func() { open.Set(true) }
-	}
 	shown := ui.NewMemoFunc(func() []row[T] {
 		list := items()
 		if !open.Get() {
@@ -597,11 +593,23 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 		}
 		return out
 	}, nil)
+	folds := func() bool { return n() > some() }
 	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
 		BlockWith(title, "", func() {
-			ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button(locales.CommonLess(), Quiet, func() { open.Set(false) }) })
+			if more.All == nil {
+				ui.Show(folds, func() {
+					Turning(func() string {
+						if open.Get() {
+							return locales.CommonLess()
+						}
+						return all(n())
+					}, func() { open.Set(!open.Peek()) }).Expanded(open)
+				})
+			}
 			if more.Add != nil {
-				QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
+				ui.Show(func() bool { return n() > 0 }, func() {
+					QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
+				})
 			}
 		}, func() {
 			ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
@@ -610,13 +618,15 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 			ui.Show(func() bool { return n() == 0 }, func() {
 				AddLine(more.Empty, more.Add)
 			})
-			ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
-				said := func() string { return all(n()) }
-				Line("", theme.Row, unfold, func() {
-					ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
-					Arrow()
-				}).Label(said)
-			})
+			if more.All != nil {
+				ui.Show(folds, func() {
+					said := func() string { return all(n()) }
+					Line("", theme.Row, more.All, func() {
+						ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
+						Arrow()
+					}).Label(said)
+				})
+			}
 		})
 	})
 }
