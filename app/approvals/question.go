@@ -181,16 +181,16 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 	}
 	switch {
 	case q.Answered():
-		outcome("", fresh, q.Ask, said(q.Picked, q.Reply), func() {})
+		kit.Outcome("", fresh, q.Ask, said(q.Picked, q.Reply), func() {})
 		return
 	case q.Lapsed:
-		outcome("clock.badge.xmark.fill", fresh, locales.QuestionGone(), q.Ask, func() {})
+		kit.Outcome("clock.badge.xmark.fill", fresh, locales.QuestionGone(), q.Ask, func() {})
 		return
 	}
 	ui.DynamicOn(func() bool { return rs.Held(q.ID) }, func(held bool) {
 		if held {
 			a := rs.held.Peek()[q.ID]
-			outcome("", true, q.Ask, said(a.picked, a.own), func() { kit.Button(locales.CommonUndo(), kit.Quiet, func() { rs.Undo(q.ID) }) })
+			kit.Outcome("", true, q.Ask, said(a.picked, a.own), func() { kit.Button(locales.CommonUndo(), kit.Quiet, func() { rs.Undo(q.ID) }) })
 			return
 		}
 		kit.Card(func() { asking(q, rs) }).Role(ui.RoleGroup).Label(locales.QuestionLabel(q.Ask))

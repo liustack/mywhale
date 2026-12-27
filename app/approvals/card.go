@@ -131,7 +131,7 @@ func Back(until, now time.Time) string {
 func AwayCard(id int64, what string, until, now time.Time, desk Desk) {
 	back := Back(until, now)
 	ui.Column().Style(s.Width(s.Fill)).Role(ui.RoleGroup).Label(locales.ApprovalPutOffLabel(what, back)).Children(func() {
-		outcome("clock", false, back, what, func() {
+		kit.Outcome("clock", false, back, what, func() {
 			kit.Button(locales.ApprovalTakeUp(), kit.Quiet, func() { kit.Tell(locales.CommonFailed(), desk.TakeUp(id)) })
 		})
 	})
@@ -194,7 +194,7 @@ func settled(r Request, desk Desk, fresh bool) {
 			icon, word = "power", locales.RoutinePaused()
 		}
 	}
-	outcome(icon, fresh, word, what, func() {
+	kit.Outcome(icon, fresh, word, what, func() {
 		again := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
 		switch {
 		case r.Again && r.Loses: // 点了照样是批准，一样是红字
@@ -202,20 +202,6 @@ func settled(r Request, desk Desk, fresh bool) {
 		case r.Again:
 			kit.Button(locales.ApprovalAgain(), kit.Quiet, again)
 		}
-	})
-}
-
-// outcome 是办完一件事剩下的一行。icon 空着就是一个勾。
-func outcome(icon string, fresh bool, word, what string, more func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.HeightLarge))).Children(func() {
-		if icon == "" {
-			kit.Tick(theme.IconRow, theme.Secondary, fresh)
-		} else {
-			kit.Icon(icon, theme.IconRow, theme.Secondary)
-		}
-		ui.Text(word).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Shrink(0), s.MaxWidth(s.Percent(theme.WordShare)))
-		ui.Text(what).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
-		more()
 	})
 }
 

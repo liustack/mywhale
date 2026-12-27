@@ -8,6 +8,24 @@ import (
 	"github.com/liustack/mywhale/tools"
 )
 
+// A suggestion makes nothing, and the whale is told so.
+func TestRoutinePropose(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	c := tools.Caller{WhaleID: 1}
+	e.ok(s, "routine_propose", args{"title": "News", "prompt": "Sum up the news", "cron": "0 9 * * 1-5", "not_like": []int{3}},
+		"ProposeRoutine", c, tools.RoutineProposal{Title: "News", Prompt: "Sum up the news", Trigger: tools.Trigger{Cron: "0 9 * * 1-5"}, NotLike: []int64{3}},
+		"The user has a card to take it or leave it. Nothing is set up yet, so do not say it is. You are told what they chose with a later message. Do not wait for it.")
+	e.ok(s, "routine_propose", args{"title": "Rent", "remind": "Pay the rent", "cron": "0 9 1 * *"},
+		"ProposeRoutine", c, tools.RoutineProposal{Title: "Rent", Remind: "Pay the rent", Trigger: tools.Trigger{Cron: "0 9 1 * *"}},
+		"The user has a card to take it or leave it. Nothing is set up yet, so do not say it is. You are told what they chose with a later message. Do not wait for it.")
+	e.rejects(s,
+		bad{"routine_propose", args{"title": "t", "prompt": "p"}, "exactly one of cron and watch_folder"},
+		bad{"routine_propose", args{"title": "t", "cron": "0 9 * * *"}, "exactly one of prompt and remind"},
+		bad{"routine_propose", args{"title": "t", "remind": "r", "watch_folder": "/in"}, "files looked at when they come"},
+	)
+}
+
 // The fake time zone has the name CST, which is not an IANA name, so these
 // results show it as it is.
 func TestRoutineCreate(t *testing.T) {

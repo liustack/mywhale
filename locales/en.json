@@ -3208,6 +3208,28 @@
       }
     }
   },
+  "stepRoutineOffer": "Suggest an automation",
+  "@stepRoutineOffer": {
+    "description": "A routine the user can take or leave."
+  },
+  "stepRoutineOfferNow": "Suggesting an automation {what}",
+  "@stepRoutineOfferNow": {
+    "description": "what is the title.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRoutineOfferDid": "{count, plural, one {Suggested # automation} other {Suggested # automations}}",
+  "@stepRoutineOfferDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepRoutines": "Check its automations",
   "@stepRoutines": {
     "description": "Its routines."
@@ -5469,6 +5491,40 @@
   "routineReminder": "Reminder",
   "@routineReminder": {
     "description": "What a routine is called that only tells the user something: heading over its words, and label of the field."
+  },
+  "offerTitle": "Make this an automation? {title}",
+  "@offerTitle": {
+    "description": "Title of a small card in the chat: the whale suggests that something the user keeps doing or asking for becomes an automation. Nothing is set up until the user takes it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "offerDecline": "No Thanks",
+  "@offerDecline": {
+    "description": "Button on that card: it is not suggested again."
+  },
+  "offerTake": "Set Up…",
+  "@offerTake": {
+    "description": "Button on that card: opens the form for a new automation, filled in."
+  },
+  "offerTaken": "Set up",
+  "@offerTaken": {
+    "description": "What is left of that card once the user took it, in front of its title."
+  },
+  "offerDeclined": "Turned down",
+  "@offerDeclined": {
+    "description": "What is left of that card once the user said no, in front of its title."
+  },
+  "offerLine": "Suggests an automation: {title}",
+  "@offerLine": {
+    "description": "Newest line of a whale in the sidebar.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "routineMost": "Limit per run",
   "@routineMost": {

@@ -9685,6 +9685,54 @@ func (msgs Messages) StepRoutineNewDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepRoutineNewDid", map[string]any{"count": count})
 }
 
+// StepRoutineOffer says "Suggest an automation"
+// in the language the app shows.
+//
+// A routine the user can take or leave.
+func StepRoutineOffer() string {
+	return Catalog.Say("stepRoutineOffer", nil)
+}
+
+// StepRoutineOffer says "Suggest an automation"
+// in the language of msgs.
+//
+// A routine the user can take or leave.
+func (msgs Messages) StepRoutineOffer() string {
+	return Catalog.Format(msgs.locale, "stepRoutineOffer", nil)
+}
+
+// StepRoutineOfferNow says "Suggesting an automation {what}"
+// in the language the app shows.
+//
+// what is the title.
+func StepRoutineOfferNow(what string) string {
+	return Catalog.Say("stepRoutineOfferNow", map[string]any{"what": what})
+}
+
+// StepRoutineOfferNow says "Suggesting an automation {what}"
+// in the language of msgs.
+//
+// what is the title.
+func (msgs Messages) StepRoutineOfferNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepRoutineOfferNow", map[string]any{"what": what})
+}
+
+// StepRoutineOfferDid says "{count, plural, one {Suggested # automation} other {Suggested # automations}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepRoutineOfferDid(count int) string {
+	return Catalog.Say("stepRoutineOfferDid", map[string]any{"count": count})
+}
+
+// StepRoutineOfferDid says "{count, plural, one {Suggested # automation} other {Suggested # automations}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepRoutineOfferDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepRoutineOfferDid", map[string]any{"count": count})
+}
+
 // StepRoutines says "Check its automations"
 // in the language the app shows.
 //
@@ -15553,6 +15601,106 @@ func RoutineReminder() string {
 // its words, and label of the field.
 func (msgs Messages) RoutineReminder() string {
 	return Catalog.Format(msgs.locale, "routineReminder", nil)
+}
+
+// OfferTitle says "Make this an automation? {title}"
+// in the language the app shows.
+//
+// Title of a small card in the chat: the whale suggests that something the
+// user keeps doing or asking for becomes an automation. Nothing is set up
+// until the user takes it.
+func OfferTitle(title string) string {
+	return Catalog.Say("offerTitle", map[string]any{"title": title})
+}
+
+// OfferTitle says "Make this an automation? {title}"
+// in the language of msgs.
+//
+// Title of a small card in the chat: the whale suggests that something the
+// user keeps doing or asking for becomes an automation. Nothing is set up
+// until the user takes it.
+func (msgs Messages) OfferTitle(title string) string {
+	return Catalog.Format(msgs.locale, "offerTitle", map[string]any{"title": title})
+}
+
+// OfferDecline says "No Thanks"
+// in the language the app shows.
+//
+// Button on that card: it is not suggested again.
+func OfferDecline() string {
+	return Catalog.Say("offerDecline", nil)
+}
+
+// OfferDecline says "No Thanks"
+// in the language of msgs.
+//
+// Button on that card: it is not suggested again.
+func (msgs Messages) OfferDecline() string {
+	return Catalog.Format(msgs.locale, "offerDecline", nil)
+}
+
+// OfferTake says "Set Up…"
+// in the language the app shows.
+//
+// Button on that card: opens the form for a new automation, filled in.
+func OfferTake() string {
+	return Catalog.Say("offerTake", nil)
+}
+
+// OfferTake says "Set Up…"
+// in the language of msgs.
+//
+// Button on that card: opens the form for a new automation, filled in.
+func (msgs Messages) OfferTake() string {
+	return Catalog.Format(msgs.locale, "offerTake", nil)
+}
+
+// OfferTaken says "Set up"
+// in the language the app shows.
+//
+// What is left of that card once the user took it, in front of its title.
+func OfferTaken() string {
+	return Catalog.Say("offerTaken", nil)
+}
+
+// OfferTaken says "Set up"
+// in the language of msgs.
+//
+// What is left of that card once the user took it, in front of its title.
+func (msgs Messages) OfferTaken() string {
+	return Catalog.Format(msgs.locale, "offerTaken", nil)
+}
+
+// OfferDeclined says "Turned down"
+// in the language the app shows.
+//
+// What is left of that card once the user said no, in front of its title.
+func OfferDeclined() string {
+	return Catalog.Say("offerDeclined", nil)
+}
+
+// OfferDeclined says "Turned down"
+// in the language of msgs.
+//
+// What is left of that card once the user said no, in front of its title.
+func (msgs Messages) OfferDeclined() string {
+	return Catalog.Format(msgs.locale, "offerDeclined", nil)
+}
+
+// OfferLine says "Suggests an automation: {title}"
+// in the language the app shows.
+//
+// Newest line of a whale in the sidebar.
+func OfferLine(title string) string {
+	return Catalog.Say("offerLine", map[string]any{"title": title})
+}
+
+// OfferLine says "Suggests an automation: {title}"
+// in the language of msgs.
+//
+// Newest line of a whale in the sidebar.
+func (msgs Messages) OfferLine(title string) string {
+	return Catalog.Format(msgs.locale, "offerLine", map[string]any{"title": title})
 }
 
 // RoutineMost says "Limit per run"

@@ -311,6 +311,8 @@ func (t *talk) project() []chat.Entry {
 			e.Kind, e.Task = chat.Task, m.Task.ID
 		case whale.KindRoutine:
 			t.l.ranBy(&e, *m.Run)
+		case whale.KindOffer:
+			e.Kind, e.Offer = chat.Offer, t.l.offer(*m.Offer)
 		case whale.KindHandoff:
 			e.Kind, e.Handover = chat.Handoff, handover(*m.Handoff)
 		case whale.KindFile:

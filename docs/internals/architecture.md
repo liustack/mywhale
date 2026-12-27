@@ -66,7 +66,7 @@ flowchart TB
 | 记忆和每一次改动 | `memory` | 引擎。鲸鱼只能用工具提请求，来由由 `memory` 判 |
 | 任务、证据、阶段 | `task` | 引擎 |
 | 待审批、待回答，推迟到什么时候 | `approval` | 引擎。决定只来自用户 |
-| 自动化、每次运行 | `routine` | 引擎 |
+| 自动化、每次运行，鲸鱼建议过哪些 | `routine` | 引擎。建议收不收只来自用户 |
 | 花费流水 | `spend` | 引擎 |
 | 产物 | `artifact` | 引擎 |
 | 每一轮改了用户文件夹里的哪些文件，原件在哪，放没放回 | `putback`，原件是盘上的文件 | 引擎。放回和撤销只来自用户 |
@@ -438,6 +438,14 @@ stateDiagram-v2
 
 **提醒**只存一句话。到点在对话里出一条并发通知，在 `schedule.begin` 里查上限和建任务之前分流，所以不调模型、不花钱、到上限也照提醒。先写对话那条再记做完，中断了下次补说也不会成两条。错过的打开后补一条，写明原时间和次数。鲸鱼在用户下一句话里才知道（`engine_news`，只带最后一次，附当前时间）。
 
+**鲸鱼建议设成自动化**（`routine_propose`，`engine/offer.go`）。用户没开口，是它自己看出来的事，就走这条，不走 `routine_create`。
+
+- 建议是对话里的一条（`KindOffer`），不是审批：不算「待处理」，不通知，什么都没有停下来等。引擎的闹钟不看建议。
+- 只在用户在跟前的对话回合里能提，整理、支线、别的鲸鱼来问的都不收。一头鲸鱼同时只有一条没定的。
+- 收下走 `Engine.TakeOffer`，带着用户在表里改过的样子，自动化和「收下了」在同一个事务里写。直接建的（`CreateRoutine`）不碰建议。
+- 不用了的记在 `routine` 里。标题一样的，或者话和时间都一样的，直接不收。换个说法的查不出来，所以它再提别的时，要把不用了的编号报一遍（`not_like`，最近 20 条），说明看过、不是同一件，漏了就把那几条给它看。
+- 收没收下，附在用户下一句话里告诉它（`engine_news`）。
+
 **文件夹触发。**
 
 - 应用开着时每 15 秒看一次，不看子文件夹。连着两次一样才算变完，免得拿到半个文件。自己产出的变化不会让它没完没了地跑。
@@ -725,6 +733,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 任务 | `engine/work.go` `engine/tasks.go`，谁占着文件夹、副本、改了几个文件在 `engine/desk.go`，证据核对、副本和文件清单在 `task` |
 | 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go`，卡片上那一行和单子在 `app/tasks/putback.go` |
 | 定时 | `engine/schedule.go` `engine/routines.go` `engine/giveup.go`，哪刻该跑在 `routine` |
+| 鲸鱼建议设成自动化 | `routine/offer.go` `engine/offer.go` `tools/routine.go`，卡片 `app/routines/offer.go` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |

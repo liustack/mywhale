@@ -23,6 +23,7 @@ const (
 	Approval Kind = "approval"
 	Question Kind = "question"
 	Task     Kind = "task"
+	Offer    Kind = "offer" // 鲸鱼建议设成自动化的一件事
 	Handoff  Kind = "handoff"
 	File     Kind = "file"
 	Notice   Kind = "notice"
@@ -122,6 +123,7 @@ type Entry struct {
 	Question *approvals.Question
 	Task     int64         // 哪个后台任务。卡片和它收尾的那句提示都有
 	Run      *routines.Run // 是例行任务做的这一次
+	Offer    *routines.Offer
 	Handover *Handover
 	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
 	Notice   NoticeKind

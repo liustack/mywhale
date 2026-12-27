@@ -49,6 +49,8 @@ type Backend interface {
 	UpdateRoutine(ctx context.Context, c Caller, r RoutineChange) (Routine, error)
 	DeleteRoutine(ctx context.Context, c Caller, id int64) error
 	RunRoutine(ctx context.Context, c Caller, id int64) error
+	// ProposeRoutine shows the user a routine to take or leave. It makes none.
+	ProposeRoutine(ctx context.Context, c Caller, p RoutineProposal) error
 
 	// ListWhales returns every whale, the caller included.
 	ListWhales(ctx context.Context, c Caller) ([]Whale, error)
@@ -316,6 +318,14 @@ type Routine struct {
 	Paused   bool
 	Finished bool      // paused as it did what it was for
 	Next     time.Time // zero when nothing is scheduled
+}
+
+// RoutineProposal is a routine a whale suggests. Exactly one of Prompt and
+// Remind is set, and Trigger comes again.
+type RoutineProposal struct {
+	Title, Prompt, Remind string
+	Trigger               Trigger
+	NotLike               []int64 // turned down before, and something else
 }
 
 // RoutineChange changes the fields that are not nil.

@@ -116,6 +116,19 @@ var Migrations = []db.Migration{
 		`ALTER TABLE routines ADD COLUMN until_ms INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE routines ADD COLUMN finished INTEGER NOT NULL DEFAULT 0`,
 	}},
+	// See Offer. spec is a Spec as JSON.
+	{ID: "routine/0006-offers", Stmts: []string{
+		`CREATE TABLE routine_offers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			whale_id INTEGER NOT NULL,
+			spec TEXT NOT NULL,
+			outside INTEGER NOT NULL,
+			status TEXT NOT NULL,
+			routine_id INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX routine_offers_whale ON routine_offers (whale_id, status)`,
+	}},
 }
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -303,40 +316,45 @@ func (s *Store) Create(ctx context.Context, whaleID, messageID int64, spec Spec,
 	if err := s.validate(spec, Trigger{}); err != nil {
 		return Routine{}, err
 	}
+	var out Routine
+	err := s.write(ctx, func(tx *sql.Tx) (err error) {
+		out, err = s.create(ctx, tx, whaleID, messageID, spec, there)
+		return err
+	})
+	return out, err
+}
+
+// create adds a routine whose spec is valid.
+func (s *Store) create(ctx context.Context, tx *sql.Tx, whaleID, messageID int64, spec Spec, there Files) (Routine, error) {
 	seen, err := there.encode()
 	if err != nil {
 		return Routine{}, err
 	}
-	var out Routine
-	err = s.write(ctx, func(tx *sql.Tx) error {
-		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM routines WHERE whale_id = ?`, whaleID).Scan(&n); err != nil {
-			return err
-		}
-		if n >= maxPerWhale {
-			return ErrTooMany
-		}
-		now := s.now().UnixMilli()
-		res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM routines WHERE whale_id = ?`, whaleID).Scan(&n); err != nil {
+		return Routine{}, err
+	}
+	if n >= maxPerWhale {
+		return Routine{}, ErrTooMany
+	}
+	now := s.now().UnixMilli()
+	res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
 			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen,
 			remind, once, until_ms)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
-			whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
-			spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
-			spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen,
-			spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until))
-		if err != nil {
-			return err
-		}
-		id, err := res.LastInsertId()
-		if err != nil {
-			return err
-		}
-		r, err := getRoutine(ctx, tx, id)
-		out = r.Routine
-		return err
-	})
-	return out, err
+		whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
+		spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
+		spec.TokenCap, spec.StaleAfter.Milliseconds(), now, now, now, seen,
+		spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until))
+	if err != nil {
+		return Routine{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return Routine{}, err
+	}
+	r, err := getRoutine(ctx, tx, id)
+	return r.Routine, err
 }
 
 // Update replaces the editable part of a routine. A new schedule or zone
@@ -396,11 +414,14 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	})
 }
 
-// DeleteWhale removes a whale's routines and their runs, as part of the
+// DeleteWhale removes a whale's routines, their runs and its offers, as part of the
 // transaction that deletes the whale.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM routine_runs
 		WHERE routine_id IN (SELECT id FROM routines WHERE whale_id = ?)`, whaleID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM routine_offers WHERE whale_id = ?`, whaleID); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM routines WHERE whale_id = ?`, whaleID)

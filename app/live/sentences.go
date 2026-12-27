@@ -286,6 +286,8 @@ func (l *Live) lastLine(m engine.Message) string {
 		return l.runCard(*m.Run)
 	case m.Task != nil:
 		return m.Task.Title
+	case m.Offer != nil:
+		return locales.OfferLine(m.Offer.Title)
 	case m.Handoff != nil && !m.Handoff.IsAnswer:
 		return m.Handoff.Text
 	case m.Handoff != nil && m.Handoff.Status == engine.HandoffFailed:

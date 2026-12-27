@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -120,6 +121,64 @@ func TestLaterIsNotADecision(t *testing.T) {
 		if q := v.all()[len(v.all())-2].Question; q == nil || !slices.Equal(q.Picked, []int{0}) || q.Reply != "" {
 			t.Errorf("答完的卡片是 %+v", q)
 		}
+	})
+}
+
+// 鲸鱼建议设成自动化的，是对话里的一张卡，不进「待处理」。收下照你改过的存，不用了就收成一行。
+func TestASuggestedAutomationIsACard(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		suggest := func(title string) (o routines.Offer) {
+			t.Helper()
+			r.Dsh.Play(id, func(turn *enginetest.Turn) {
+				if answer, refused := turn.Ours("routine_propose", map[string]any{"title": title, "prompt": title + "，一句话说完", "cron": "0 8 * * *"}); refused {
+					t.Errorf("没让它提：%s", answer)
+				}
+				turn.Say("好。")
+			})
+			r.send(id, title)
+			for _, e := range v.all() {
+				if e.Kind == chat.Offer {
+					o = *e.Offer
+				}
+			}
+			return o
+		}
+		status := func(offer int64) (out routines.OfferStatus) {
+			for _, e := range v.all() {
+				if e.Offer != nil && e.Offer.ID == offer {
+					out = e.Offer.Status
+				}
+			}
+			return out
+		}
+		o := suggest("早上的新闻")
+		if o.Status != routines.OfferOpen || o.Whale != id || !strings.HasPrefix(o.When, "每天 08:00") || o.Spec.Title != "早上的新闻" || o.Spec.Trigger.Cron != "0 8 * * *" {
+			t.Fatalf("卡片是 %+v", o)
+		}
+		if n := len(r.sv.Pending.Items()); n != 0 {
+			t.Errorf("待处理有 %d 件", n)
+		}
+		if k := r.sv.Whales.Whales()[0]; k.Waiting != 0 || k.State == whales.Waiting {
+			t.Errorf("列表里是 %+v", k)
+		}
+		s := o.Spec
+		s.Trigger.Cron = "30 7 * * *"
+		made, err := r.sv.Routines.Take(o.ID, s)
+		r.must(err)
+		if !strings.HasPrefix(made.When, "每天 07:30") || status(o.ID) != routines.OfferTaken || len(r.sv.Routines.Routines(id)) != 1 {
+			t.Errorf("设成了 %+v，建议是 %q", made, status(o.ID))
+		}
+		if err := r.sv.Routines.Decline(o.ID); err == nil || err.Error() != "已经定过了" {
+			t.Errorf("收下以后又说不用：%v", err)
+		}
+		o = suggest("晚上的总结")
+		r.must(r.sv.Routines.Decline(o.ID))
+		if status(o.ID) != routines.OfferDeclined || len(r.sv.Routines.Routines(id)) != 1 {
+			t.Errorf("说了不用以后建议是 %q", status(o.ID))
+		}
+		v.same(r, id)
 	})
 }
 

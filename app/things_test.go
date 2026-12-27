@@ -156,6 +156,20 @@ func things() []thing {
 			d.world.Propose()
 			return d
 		}},
+		{name: "建议设成自动化", file: "offer", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			d.world.Suggest(fake.Tokyo, weekly)
+			return d
+		}},
+		{name: "以后再说", file: "later", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			for _, r := range d.world.Services().Pending.Items() {
+				if r.Request != nil {
+					d.world.Services().Desk.Later(r.Request.ID)
+				}
+			}
+			return d
+		}},
 		{name: "自动化停用了", file: "given-up", own: 1, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Builds)
 			d.world.GiveUp()
