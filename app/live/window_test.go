@@ -440,7 +440,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	})
 }
 
-// 从没开过浏览器的库里，在连接器窗口里挑一头就开了。操作电脑也是，都只开给挑的那一头。
+// 从没开过浏览器的库里，在连接器窗口里挑一头就开了。只开给挑的那一头。
 // 右栏那一行照实说浏览器连不上。
 func TestTheBrowserOpensFromItsPage(t *testing.T) {
 	window(t, func(d *desk) {
@@ -469,18 +469,10 @@ func TestTheBrowserOpensFromItsPage(t *testing.T) {
 		}
 		w.Advance(time.Second)
 		give()
-		row := slices.IndexFunc(w.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleListItem && a.Name == "操作电脑" })
-		if row < 0 {
-			d.T.Fatalf("左边没有操作电脑：%q", w.Texts())
+		if !d.sv.Connectors.Browser(id).On {
+			d.T.Errorf("挑了小鲸以后，浏览器 %+v", d.sv.Connectors.Browser(id))
 		}
-		b := w.AccessAll()[row].Bounds
-		w.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
-		w.Advance(time.Second)
-		give()
-		if !d.sv.Connectors.Browser(id).On || !d.sv.Computer.Computer(id).On {
-			d.T.Errorf("挑了小鲸以后，浏览器 %+v，操作电脑 %+v", d.sv.Connectors.Browser(id), d.sv.Computer.Computer(id))
-		}
-		if d.sv.Connectors.Browser(other).On || d.sv.Computer.Computer(other).On {
+		if d.sv.Connectors.Browser(other).On {
 			d.T.Error("另一头也开了")
 		}
 		d.pass(time.Second)

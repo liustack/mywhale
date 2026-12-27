@@ -70,13 +70,46 @@ func (sit *sitting) hide() {
 // in has it: the way back and the file's name at the left, what else can be
 // done with it at the right, a button each.
 func (sit *sitting) head() {
-	at := func() int { return sit.at.Peek() }
 	kit.PageHead(kit.PageTop{Lead: sit.v.o.Lead, File: true, Name: func() string { return filepath.Base(sit.paths[sit.at.Get()]) }, About: sit.about, Back: sit.leave,
+		Says: func() {
+			ui.DynamicOn(sit.headed, func(p Headed) {
+				if p != nil {
+					p.Says()
+				}
+			})
+			if sign := sit.v.o.Talk.Sign; sign != nil {
+				sign()
+			}
+		},
 		Tools: func() {
-			kit.ToolButton(kit.SymOpen, locales.FilesOpen(), func() { sit.open(at()) })
-			kit.ToolButton(kit.SymFolder, locales.FilesReveal(), func() { sit.reveal(at()) })
-			kit.ToolButton(kit.SymCopyPath, locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
+			type top struct {
+				whole bool
+				page  Headed // nil until it is read
+			}
+			ui.DynamicOn(func() top { return top{sit.whole(), sit.headed()} }, func(of top) {
+				if !of.whole {
+					sit.tools()
+					return
+				}
+				if of.page != nil {
+					of.page.Tools()
+				}
+				kit.FillTool(sit.fill.Get, sit.v.ToggleFill)
+			})
 		}})
+}
+
+// headed is the page of the file that shows, if it has a head of its own.
+func (sit *sitting) headed() Headed {
+	p, _ := sit.v.ours().(Headed)
+	return p
+}
+
+func (sit *sitting) tools() {
+	at := func() int { return sit.at.Peek() }
+	kit.ToolButton(kit.SymOpen, locales.FilesOpen(), func() { sit.open(at()) })
+	kit.ToolButton(kit.SymFolder, locales.FilesReveal(), func() { sit.reveal(at()) })
+	kit.ToolButton(kit.SymCopyPath, locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })
 }
 
 // about is how large the file that shows is, and when it last changed.
@@ -99,7 +132,7 @@ func (sit *sitting) about() string {
 // file, the arrows left and right turn the files as anywhere on the page.
 func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
-		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(theme.GalleryStrip)).Scrollbars(false)
+		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip)).Scrollbars(false)
 	list.Children(func() {
 		ui.Row().Style(s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			for i := range sit.paths {
@@ -132,11 +165,11 @@ func (sit *sitting) cell(i int) {
 // thumbTile is the square of a file in the strip, every one the same size. As
 // Photos has it, the picture
 // fills the square and is cut to it, a document from the top of its first
-// page. In light mode a faint edge keeps white paper and white pictures apart
-// from the white column.
+// page. A faint edge keeps white paper apart from the white page in light mode,
+// and a dark picture from the dark one.
 func (sit *sitting) thumbTile(i int) {
 	box := s.Of(s.Size(theme.GalleryThumb), s.Shrink(0), s.Radius(theme.RadiusRow), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center))
-	top := sit.kinds[i].Paper || sit.kinds[i].Sheet
+	top := sit.kinds[i].Paper || sit.kinds[i].Sheet || sit.kinds[i].Whole
 	pic := sit.thumbOf(i)
 	ui.Box().PassThrough(true).AccessHidden(true).Style(box, s.Dynamic(func() s.Attr {
 		p := pic.Get()

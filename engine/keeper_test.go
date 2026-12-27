@@ -16,10 +16,10 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
-// opens lets a whale control the computer, which takes a restart of dsh.
-func opens(w *enginetest.World, id int64) {
+// opens lets whales control the computer, which takes a restart of dsh.
+func opens(w *enginetest.World) {
 	w.T.Helper()
-	w.Must(w.SetComputer(ctx, id, true))
+	w.Must(w.SetComputer(ctx, true))
 }
 
 // controls says whether dsh was set up for a whale to control the computer.
@@ -294,7 +294,7 @@ func TestATurnOfDshItselfIsNotCutOffByASettingsChange(t *testing.T) {
 		w.Say(id, "嗨")
 		w.Dsh.Begin(id, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("跑完了") })
 		w.Settle()
-		opens(w, id)
+		opens(w)
 		w.Sleep(5 * time.Minute)
 		lines(t, w, id, "user sent: 嗨", "whale done: ok", "whale done: 跑完了")
 		if starts := w.Dsh.Starts(); !controls(starts[len(starts)-1], id) {
@@ -308,7 +308,7 @@ func TestASettingsChangeWhileDshComesUp(t *testing.T) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Crash()
 		w.Sleep(1500 * time.Millisecond) // it is coming up
-		opens(w, id)
+		opens(w)
 		w.Sleep(time.Minute)
 		if starts := w.Dsh.Starts(); !controls(starts[len(starts)-1], id) {
 			t.Error("the setting did not take")
@@ -411,7 +411,7 @@ func TestASettingsChangeWaitsForWhalesAtWork(t *testing.T) {
 		w.Say(id, "干活")
 		w.Say(other, "嗨")
 		before := len(w.Dsh.Starts())
-		opens(w, other)
+		opens(w)
 		w.Sleep(time.Minute)
 		if len(w.Dsh.Starts()) != before {
 			t.Fatal("restarted while a whale was at work")
@@ -441,7 +441,7 @@ func TestACommandLeftRunningCountsAsWork(t *testing.T) {
 		w.Dsh.Play(id, func(t *enginetest.Turn) { end = t.Job("make all"); t.Say("在编") })
 		w.Say(id, "编译")
 		before := len(w.Dsh.Starts())
-		opens(w, other)
+		opens(w)
 		w.Sleep(time.Hour)
 		if len(w.Dsh.Starts()) != before {
 			t.Fatal("restarted and killed the command")

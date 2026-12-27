@@ -17,9 +17,12 @@ import (
 type jump struct {
 	open  *ui.Signal[bool]
 	query *ui.Signal[string]
+	scope *ui.Signal[scope] // 打了字才管用，关了面板就清掉
 }
 
-func newJump() *jump { return &jump{open: ui.NewSignal(false), query: ui.NewSignal("")} }
+func newJump() *jump {
+	return &jump{open: ui.NewSignal(false), query: ui.NewSignal(""), scope: ui.NewSignal(scope{})}
+}
 
 // spot 是一个能去的地方，或者一组的标题。whale 不为 0 时画头像。
 type spot struct {
@@ -40,18 +43,25 @@ const (
 )
 
 // spots 是搜到的，分几组：鲸鱼，文件和后台任务，说过的话，技能和记忆，命令。空的组不出现。
-func (w *Window) spots(q string) []spot {
+// 筛了就只剩找到的东西，鲸鱼、命令、连接器是去处，不列。只要一种时，组的标题就是那一种。
+func (w *Window) spots(q string, c scope) []spot {
 	q = strings.ToLower(strings.TrimSpace(q))
+	if q == "" {
+		c = scope{}
+	}
 	has := func(ss ...string) bool { return q == "" || strings.Contains(strings.ToLower(strings.Join(ss, " ")), q) }
 	var out []spot
 	group := func(title string, in []spot) {
+		if c.kind != findAny {
+			title = c.kind.word()
+		}
 		if len(in) > 0 {
 			out = append(append(out, spot{id: "head-" + title, title: title, head: true}), in...)
 		}
 	}
 	var pod []spot
 	for _, k := range w.Roster.Everyone() {
-		if has(k.Name, k.Duty) {
+		if !c.on() && has(k.Name, k.Duty) {
 			detail := w.Roster.Under(k)
 			if k.Archived {
 				detail = locales.SidebarArchived()
@@ -61,9 +71,12 @@ func (w *Window) spots(q string) []spot {
 	}
 	group(locales.JumpGroupWhales(), pod)
 	if q != "" {
-		group(locales.JumpGroupWork(), w.things(q))
-		group(locales.JumpGroupSaid(), w.said(q))
-		group(locales.JumpGroupKnown(), w.known(q))
+		group(locales.JumpGroupWork(), w.things(q, c))
+		group(locales.JumpGroupSaid(), w.said(q, c))
+		group(locales.JumpGroupKnown(), w.known(q, c))
+	}
+	if c.on() {
+		return out
 	}
 	var cmds []spot
 	for _, g := range w.Commands() {
@@ -83,14 +96,18 @@ func (w *Window) spots(q string) []spot {
 }
 
 // said 是说过的话里提到 q 的。同一头鲸鱼说过好几遍一样的，只列最近的一条，写上另有几处。
-func (w *Window) said(q string) []spot {
+func (w *Window) said(q string, c scope) []spot {
+	if !c.takes(findSaid) {
+		return nil
+	}
 	type once struct {
 		whale int64
 		text  string
 	}
 	at, more := map[once]int{}, map[int]int{}
 	var hits []chat.Hit
-	for _, h := range w.sv.Conversations.Search(q, jumpReach) {
+	since, until := c.bounds(w.sv.Now())
+	for _, h := range w.sv.Conversations.Search(chat.Quest{Text: q, Whale: c.whale, Since: since, Until: until}, jumpReach) {
 		k := once{h.Whale, h.Text}
 		if i, ok := at[k]; ok {
 			more[i]++
@@ -100,7 +117,7 @@ func (w *Window) said(q string) []spot {
 		hits = append(hits, h)
 	}
 	var out []spot
-	for i, h := range hits[:min(len(hits), jumpHits)] {
+	for i, h := range hits[:min(len(hits), c.most(jumpHits))] {
 		detail := w.Roster.Find(h.Whale).Name + " · " + kit.When(h.At, w.sv.Now())
 		if n := more[i]; n > 0 {
 			detail = locales.JumpMorePlaces(detail, n)
@@ -148,11 +165,12 @@ func (w *Window) jumpDialog() {
 	ui.Watch(j.open.Get, func(on, _ bool) {
 		if !on {
 			j.query.Set("")
+			j.scope.Set(scope{})
 		}
 	})
 	kit.Drop(j.open, theme.JumpWidth, func(panel ui.Element) {
 		panel.Label(locales.JumpLabel())
-		found := ui.NewMemoFunc(func() []spot { return w.spots(j.query.Get()) }, nil)
+		found := ui.NewMemoFunc(func() []spot { return w.spots(j.query.Get(), j.scope.Get()) }, nil)
 		pick := ui.NewSignal("")
 		first := func() string {
 			if f := found.Peek(); len(f) > 0 {
@@ -160,7 +178,11 @@ func (w *Window) jumpDialog() {
 			}
 			return ""
 		}
-		ui.Watch(j.query.Get, func(string, string) { pick.Set(first()) })
+		type asked struct {
+			q string
+			c scope
+		}
+		ui.Watch(func() asked { return asked{j.query.Get(), j.scope.Get()} }, func(_, _ asked) { pick.Set(first()) })
 		at := func() int {
 			for i, sp := range found.Peek() {
 				if sp.id == pick.Peek() {
@@ -174,6 +196,7 @@ func (w *Window) jumpDialog() {
 			w.c.Post(sp.do) // 等焦点回到原处再做，不然新开的输入框会被抢走焦点
 		}
 		var list *ui.ListElement[spot, string]
+		var field ui.Element
 		move := func(step int) {
 			f := found.Peek()
 			if len(f) == 0 {
@@ -192,7 +215,7 @@ func (w *Window) jumpDialog() {
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.LG), s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(func() {
 			kit.Icon(kit.SymSearch, theme.IconRow, theme.Secondary)
-			ui.TextInput(j.query).Placeholder(locales.SidebarSearch()).OnTextKey(func(k ui.TextKey) bool {
+			field = ui.TextInput(j.query).Placeholder(locales.SidebarSearch()).OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyDown:
 					move(1)
@@ -207,6 +230,9 @@ func (w *Window) jumpDialog() {
 				}
 				return true
 			}).Label(locales.JumpLabel()).AutoFocus().FocusRing(false).Style(s.Grow(1), s.Height(s.Fill), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0), theme.Body, s.PlaceholderColor(theme.Secondary))
+		})
+		ui.Show(func() bool { return strings.TrimSpace(j.query.Get()) != "" }, func() {
+			w.scopes(j.scope, func() { w.c.Post(func() { field.Focus() }) }) // 接着打字
 		})
 		ui.Box().Style(s.Width(s.Fill), s.Height(theme.Line), s.Background(theme.Separator), s.Shrink(0))
 		ui.Show(func() bool { return len(found.Get()) > 0 }, func() {

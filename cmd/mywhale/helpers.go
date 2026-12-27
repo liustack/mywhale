@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/whale/workdir"
 )
 
@@ -15,30 +16,49 @@ const helperName = "mywhale"
 // helpers 是放着那个命令的文件夹：应用包里的 Contents/Helpers，没有打包的就找 make helpers
 // 编在仓库里的那份。都没有就是空的。不在主程序旁边找，主程序自己也叫这个名字，鲸鱼一跑
 // 就又开一个应用。
-func helpers() string {
+func helpers() string { return helpersFor(whereabouts()) }
+
+func whereabouts() (exe, source string) {
 	exe, err := os.Executable()
 	if err != nil {
 		exe = ""
 	}
-	_, source, _, _ := runtime.Caller(0)
-	return helpersFor(exe, source)
+	_, source, _, _ = runtime.Caller(0)
+	return exe, source
 }
 
-// helpersFor 里的 source 是这个文件编译时在哪。发布的版本里不是一条完整的路径，就不看。
 func helpersFor(exe, source string) string {
-	var dirs []string
+	for _, dir := range helperDirs(exe, source) {
+		if at, err := os.Stat(filepath.Join(dir, helperName)); err == nil && at.Mode().IsRegular() && at.Mode()&0o111 != 0 {
+			return dir
+		}
+	}
+	return ""
+}
+
+// operator 是操作电脑的那个小程序，和上面的命令放在一起，没打包的由 make computer 编。没有就是空的。
+func operator() string { return operatorFor(whereabouts()) }
+
+func operatorFor(exe, source string) string {
+	for _, dir := range helperDirs(exe, source) {
+		app := filepath.Join(dir, computer.Bundle)
+		if at, err := os.Stat(app); err == nil && at.IsDir() {
+			return app
+		}
+	}
+	return ""
+}
+
+// helperDirs 是可能放着它们的文件夹，先看应用包里。source 是这个文件编译时在哪。发布的版本里
+// 不是一条完整的路径，就不看。
+func helperDirs(exe, source string) (dirs []string) {
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		dirs = append(dirs, filepath.Join(filepath.Dir(real), "..", "Helpers"))
 	}
 	if filepath.IsAbs(source) {
 		dirs = append(dirs, filepath.Join(filepath.Dir(source), "..", "..", "build", "helpers"))
 	}
-	for _, dir := range dirs {
-		if at, err := os.Stat(filepath.Join(dir, helperName)); err == nil && at.Mode().IsRegular() && at.Mode()&0o111 != 0 {
-			return dir
-		}
-	}
-	return ""
+	return dirs
 }
 
 // first 把一个文件夹放到 PATH 最前面。

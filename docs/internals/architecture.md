@@ -25,7 +25,7 @@ flowchart TB
       Conv["每头鲸鱼一个协程，每条支线一个协程"]
       Keeper["keeper 管 dsh 进程，schedule 定时，notifications 通知"]
     end
-    Biz["业务包，互不引用<br/>whale memory task routine approval<br/>spend artifact page skill connector"]
+    Biz["业务包，互不引用<br/>whale memory task routine approval<br/>spend artifact putback page skill connector"]
     DB[("一个 SQLite 文件")]
     Tools["tools：给鲸鱼用的工具<br/>本机 HTTP 上的两个 MCP 服务"]
     Relay["connector.Relay：外部工具的中转"]
@@ -69,6 +69,7 @@ flowchart TB
 | 自动化、每次运行 | `routine` | 引擎 |
 | 花费流水 | `spend` | 引擎 |
 | 产物 | `artifact` | 引擎 |
+| 每一轮改了用户文件夹里的哪些文件，原件在哪，放没放回 | `putback`，原件是盘上的文件 | 引擎。放回和撤销只来自用户 |
 | 每个网页最近一次查看的结论和卡片小图 | `page` | 引擎。只对那一版文件算数 |
 | 技能、草稿、开给谁 | `skill` | 引擎。磁盘上的只是副本 |
 | 连接器怎么连、有哪些工具、各工具的档位、开给谁 | `connector`，密钥在钥匙串 | 引擎 |
@@ -82,6 +83,7 @@ flowchart TB
   mywhale.db                数据库
   backups/                  升级数据库之前的备份
   updates/                  下载好的新版和更新记录
+  originals.noindex/        支线改过、删掉的文件原来的样子，留 30 天。聚焦搜索和时间机器都跳过它
   window.json               窗口大小、停在哪头鲸鱼、滚到哪
   mywhale.log               日志
 
@@ -102,6 +104,7 @@ flowchart TB
 - 这两处和包着它们的文件夹不能交给鲸鱼，里面的东西也当不了附件（`Engine.Private`）。鲸鱼工作目录和支线副本里的东西除外。
 - 副本不放在 `whales/` 下面：从那里开的会话会读到所有鲸鱼的 briefing。
 - 随话带的文件抄一份进 `inbox/` 再上传给 dsh。超过 20 MB（`engine.UploadLimit`）的不上传，只在话前面写明抄好的那份在哪。文件夹不抄也不传，说的就是原来那个。带上不等于交出去，鲸鱼要改里面的东西还是得开一条支线，没给它加过的先用 `folder_request` 问你。
+- 对着一个文件说的话（`chat.Attachment.InPlace`），那个文件也不抄：话前面写明用户正看着它、它在哪、要改就改这一份。是图片的另外上传，鲸鱼看得到画面。引擎认它靠路径：不在 `inbox/` 里的就是没抄的。
 - 登录用 DeepSeek Harness 那份凭据（`~/.dsh/.credentials.yaml`）：配置直接指到它的真实文件，不软链接，不复制，不读内容。
 
 ## 入口
@@ -373,6 +376,8 @@ stateDiagram-v2
 - 同一条只出现一次，组内取它在各结果里的最好名次（倒数名次，k 为 60），不相加。理由见 [decisions.md](decisions.md)。
 - 对话里那一步只显示 `query`。
 
+**⌘K 的筛选**（`app/scope.go`）只决定哪些算数，不改次序。说过的话交给引擎限（`SearchQuery` 的 `WhaleID`、`Since`、`Until`），先限再取够条数，旧的不会被新的挤没。别的几样由界面从列表里挑。每一样看自己的日子，从这台电脑的零点算起：话是说的那天，产物是交的那天，支线是做着的那几天有一天碰上就算，自动化是上一次该做的那天（`Routine.Ran`），技能是最后改的那天，记忆是记下的那天。没有日子的（还没做过的自动化），限了时间就不出来。限了鲸鱼，技能只列给了它的。
+
 点界面搜到的话停在那一条上。支线里说的，主对话停在它的卡片，右栏打开经过（`app/window.go` 的 `showHit`）。界面按时间排要把命中全取回来，过滤条件靠索引 `messages_search` 不读正文。
 
 ## 支线
@@ -391,7 +396,20 @@ stateDiagram-v2
 
 **叫醒时出岔子。** 停下的和中断的不能叫醒，中断的由用户在卡片上让它接着做。文件夹不见了，不叫醒，让鲸鱼去问用户，不猜也不去找。用户在支线那一页说话时也一样，引擎回 `ErrTaskFolderGone` 或 `ErrTaskCopyGone`，界面照实说。副本不见了，不叫醒，也不重开。睡着时文件夹里有改动，第一句前面列出改了哪些（`ChangedText`）。dsh 丢了会话，照旧从我们的记录开新会话：交代、后续、它说过的话。做到一半应用退出，照旧标成中断，不算做完。
 
-**改了几个文件。** 开工时引擎记下文件夹里每个文件的大小和修改时间（跳过 `.git`，最多 2 万个、3 秒），不再干活时再记一次，差几个写进 `Task.Changed`。文件太多数不清记 -1。文件夹在开工时不见了，支线停下标成中断，原因是 `NoticeFolderGone`，不猜它去哪了。
+**改了几个文件。** 开工时引擎记下文件夹里每个文件的大小和修改时间（跳过 `.git`，最多 2 万个、3 秒），不再干活时再记一次，差几个写进 `Task.Changed`。文件太多数不清记 -1。文件夹在开工时不见了，支线停下标成中断，原因是 `NoticeFolderGone`，不猜它去哪了。原件记得下来时，这一轮结束后换成 `putback` 数出来的准数。
+
+**放回原样。** 支线动文件夹之前，`putback` 用 APFS 的 `clonefile` 把整个文件夹原样抄一份到 `originals.noindex/`，只记账，不占内容的空间，抄好了才开工（`engine/putback.go` 的 `keepOriginals`，接在 `atDesk` 最后）。副本里干活的也一样，抄的是副本。
+
+1. 开工前：先记下每个文件的样子（大小、修改时间、权限、inode、ctime），再抄。整个抄不了就拆开抄，抄不了的那几样记下为什么：在另一块盘上、只在云端、读不了、盘快满了、文件太多（50 万个或看了 30 秒）。记不下来不拦着支线干活，卡片上说这一轮放不回去。
+2. 干活时：每个工具做完记一个时刻（`Mark`）。最后一个时刻以后才变的，算是用户改的。
+3. 不干活了：再看一遍，和抄的那份比内容，改过、删掉的留下原件，其余的在后台删掉。这一步做完才让出文件夹，后来的那件改的不会算到它头上。`.git` 算一整样，里面的提交不动，整个被删掉时能放回。`.DS_Store` 不管。
+4. 放回：引擎先占住文件夹，有别的支线在里面干活就不动，说是谁。每一样都是和原件原子地换个位置，没有哪一刻两样都不在。换之前和换完各核对一次，和单子上说的不一样就换回来，留在原处并说出名字。支线结束以后又变过的，用户没点名就不动。
+5. 撤销就是同一次交换再做一遍，所以不用另抄一份。用户点名盖掉的那份改动也在里面，撤销就回来。
+6. 换到一半应用没了，下次按原件的 inode 认出停在哪一步，接着做完或退回。
+
+一轮里中断过又接着做的，每一段各抄一份，放回时从最近的往前放。原件从那一轮结束起留 30 天（`engine.OriginalsFor`），删掉鲸鱼时一起删。启动时、每轮收尾后和每天各清一次。这份账和原件都不给鲸鱼看，也不给它工具。放回和撤销以后，鲸鱼下一回合被告知哪些文件变回去了（`PutBackText`）。
+
+在同一个文件夹里，支线干活的同时用户自己改的，分不出是谁改的，一起列在单子上，由用户挑。
 
 **证据怎么算。**
 
@@ -534,11 +552,27 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 
 ## 操作电脑
 
-dsh 自带的能力，默认关，按鲸鱼开，要 macOS 14 以上（`engine/computer.go`）。
+默认关，打开一次所有鲸鱼都能用，可以单独关掉某一头，要 macOS 14 以上（`engine/computer.go`）。鲸鱼靠自己写的代码操作，执行的是 dsh 自带的 `cua_run_code`。
 
-- 动手的是 `DSH Computer Use.app`，辅助功能和屏幕录制权限要给它。应用查不到给没给，没给时失败只说给鲸鱼。
-- 头一次动某个应用前 dsh 会问（走提问卡片，一直等）。答应后在那个应用里的单步不再问。
-- 鲸鱼靠自己写的代码操作。
+**动手的是我们自己签名的小程序 `MyWhale Computer Use.app`**，系统的授权给它，不给 MyWhale，所以鲸鱼的命令行拿不到这两样权限。
+
+```mermaid
+flowchart LR
+  page["app/computer 那一页"] --> engine
+  engine -->|问权限、去申请、查应用| helper["MyWhale Computer Use"]
+  dsh -->|"按 helperPath 起它，点击、打字、看屏幕"| helper
+  helper --> mac["macOS 的授权"]
+```
+
+- **源码不在仓里。** `cmd/computer/build.sh` 从装好的 dsh 里取 Swift 源码（MIT），版本和校验值都对上才编，再打 `mywhale.patch`：改名字和标识，真的向系统申请，分清全给了、只给了几个应用、没给。
+- **放在应用包外面。** 每次打开应用时 `computer.Install` 核对签名，和应用里带的不一样就换上，放在数据目录的 `computer/`。放在应用包里的话系统会把授权算给 MyWhale，更新换包还会挪动正在跑的它。
+- **交给 dsh。** 补丁里 `cua-macos` 那行写明 `helperPath`（`dsh/config.go`）。小程序记着它是给哪一版 dsh 编的，对不上时 `Start` 返回 `ErrOtherOperator`，引擎把操作电脑收起来，别的照常，界面写「暂时用不了」。小程序不在也一样。两种情况都不换回 dsh 自带的那个。
+- **每种授权有几种样子：** 还没问、没给、只给了几个应用、全给了、查不到。只有那一页开着，或者那张去允许的卡片还在时才定时问系统（缺东西时 2 秒一次，齐了 10 秒一次），每次都另起一个进程，因为录屏权限只有新起的进程看得到。录屏刚给上时让 dsh 手上的那个小程序重开（`Renew`），不用重开 MyWhale。
+- **每个系统版本怎么点**只写在 `app/computer/ways.go`。系统改了那一页，在那里加一行。
+- **头一次动某个应用前 dsh 会问**，卡片一直等。可以只答应这一次，也可以以后都不问。答应后在那个应用里的单步不再问。dsh 自己另有一条介绍这项功能的提示，在 `dsh` 包里直接收掉。
+- **谁也不许动的应用**（钥匙串、密码应用、系统设置、终端、MyWhale 自己）在 `computer/apps.go`。dsh 的提问里只有应用的名字，没有标识，所以先让小程序按名字查出标识，同名的里面有一个在名单上就替用户回答不行，对话里写一句，也告诉鲸鱼不是用户拒绝的。查不出来就照常问用户。
+- **做到一半被系统挡住。** 用户只给了几个应用时，从小程序的报错里认出是哪个应用，写进对话，鲸鱼可以接着做别的。授权被收回时停下这一回合或这件支线，写明缺哪一样。
+- 一头动电脑时别的鲸鱼不排队，也没有「正在操作」的提示，还没做。
 
 ## 文件的画面
 
@@ -572,7 +606,7 @@ dsh 自带的能力，默认关，按鲸鱼开，要 macOS 14 以上（`engine/c
 
 **同时只开一页**（`page/view/turns.go`），内存里最多一个网页进程。用户点开时正在看的那次让位重排。因此没轮到的记下来，用户关掉后 `Engine.LookAtMissed` 补看。
 
-**给用户开的那页**（`Viewer.Run`，在主窗口里）：每秒问一次还在不在，2 秒不答算卡死，`Close` 直接杀进程。网页视图只从 `enter` 建（`TestOneWayIn` 守着）。界面一半在 `app/pages`，在 `cmd/mywhale/desk.go` 接上。之前没看成而用户看到画出来的，关掉后自动再看一次（`Engine.LookAgain`），结论仍按上表判。
+**给用户开的那页**（`Viewer.Run`，在主窗口里）：每秒问一次还在不在，2 秒不答算卡死，`Close` 直接杀进程。网页视图只从 `enter` 建（`TestOneWayIn` 守着）。界面一半在 `app/pages`，在 `cmd/mywhale/desk.go` 接上。画廊里的网页也由它跑（`Viewer.Kind`），同时还是只有一页。之前没看成而用户看到画出来的，关掉后自动再看一次（`Engine.LookAgain`），结论仍按上表判。
 
 **线程。** 开窗和截图占主线程，所以每次看在自己的协程里做，调用方带期限等。应用退出时 `Engine.Close` 先放手，谁也不等网页。
 
@@ -656,6 +690,8 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 六类：要你拿主意（含鲸鱼说做成了、卡住了、没守住），支线做完，支线没做成，自动化跑完，花费到上限停下，提醒到点（或等的文件过时没来）。也能让某一头鲸鱼不发。
 
 - 设置里只有三个静音开关（`NotificationSwitches`）：要你拿主意、支线做完、自动化跑完。没做成、到上限、提醒都归第一个，关掉自动化跑完不会把失败一起关掉。
+- 支线做完、自动化跑完的通知上有一颗按钮，按了就关掉那个开关（`Notification.Off` 说是哪个，空的就没有按钮）。归在要你拿主意底下的几类都没有：一颗按钮会把审批、没做成、到上限、提醒一起关掉。
+- 按那颗按钮不唤出窗口，当场就关，正凑着的那几条也不发。应用没开着时系统会叫起它，等窗口出来、引擎动起来之前关掉（`cmd/mywhale` 的 `desk.hush`）。
 - 窗口在最前且正看着那头鲸鱼就不发。
 - 自动化连着没做成只说头一次和停用那次。会自己好的（断网、太频繁、服务器出错）不说。
 - 同类 3 秒内凑成一条，每类一分钟最多一条。凑的时候办完的不再说。
@@ -685,10 +721,12 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 起停 dsh、加鲸鱼、重启 | `engine/keeper.go`，下面是 `dsh/client.go` `dsh/config.go` `dsh/process.go` |
 | 整理、压缩、换会话 | `engine/tidy.go` |
 | 支线 | `engine/work.go` `engine/tasks.go`，谁占着文件夹、副本、改了几个文件在 `engine/desk.go`，证据核对、副本和文件清单在 `task` |
+| 放回原样 | `putback`：抄和比在 `store.go`，换位置在 `trade.go`，抄不抄得了在 `clone.go`。接到支线上在 `engine/putback.go`，卡片上那一行和单子在 `app/tasks/putback.go` |
 | 定时 | `engine/schedule.go` `engine/routines.go` `engine/giveup.go`，哪刻该跑在 `routine` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
+| 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |

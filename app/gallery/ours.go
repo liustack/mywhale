@@ -37,17 +37,26 @@ type Page interface {
 // Here is what the stage does for a page of ours.
 type Here struct {
 	Open, Reveal func()
-	// Web opens a web page in the app's own viewer of it, nil where there
-	// is none: the gallery runs no web page.
-	Web func()
+	// Showing reports whether the page is the one that shows and lies at
+	// rest, as what reads it follows: a web page runs only then.
+	Showing func() bool
 	// Back gives the keyboard back to the stage, as a field the page
 	// opened closes.
 	Back func()
 }
 
+// A Headed page has a head of its own: what it says beside the file's name, and
+// the buttons there in place of the stage's.
+type Headed interface {
+	Page
+	Says()
+	Tools()
+}
+
 // A Sourced page shows its source too, as Command-/ asks.
 type Sourced interface {
 	Page
+	HasSource() bool
 	ShowsSource() bool
 	ToggleSource()
 }
@@ -172,6 +181,8 @@ func (m *markdownPage) View(h Here) {
 
 func (m *markdownPage) ShowsSource() bool { return m.showing != nil && m.showing.Get() }
 
+func (m *markdownPage) HasSource() bool { return true }
+
 func (m *markdownPage) Keep() any { return m.ShowsSource() }
 
 func (m *markdownPage) Restore(v any) {
@@ -214,8 +225,8 @@ func pictureAt(dir, url string, px int) (ui.ImageSource, error) {
 	return ui.NewBitmap(img), nil
 }
 
-// Text and code, read only, with the numbers of the lines.
-func readText(p string) (Page, error) {
+// ReadText reads text and code, which show read only, with the numbers of the lines.
+func ReadText(p string) (Page, error) {
 	t, cut, err := text(p, theme.TextMost)
 	if err != nil {
 		return nil, err
@@ -516,7 +527,7 @@ func readUnknown(p string) (Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	u := &unknownPage{name: filepath.Base(p), size: info.Size(), at: info.ModTime(), folder: info.IsDir(), web: isWeb(p)}
+	u := &unknownPage{name: filepath.Base(p), size: info.Size(), at: info.ModTime(), folder: info.IsDir()}
 	u.kind, u.icon = described(p, iconPixels)
 	return u, nil
 }
@@ -531,7 +542,6 @@ type unknownPage struct {
 	at         time.Time
 	folder     bool
 	icon       image.Image
-	web        bool // a web page, which opens in the app's viewer of it
 }
 
 func (u *unknownPage) View(h Here) {
@@ -552,16 +562,7 @@ func (u *unknownPage) View(h Here) {
 			ui.Row().Style(s.Gap(theme.SM), s.Padding(theme.SM, 0, 0)).Children(func() {
 				kit.Button(locales.FilesOpen(), kit.Plain, h.Open)
 				kit.Button(locales.FilesReveal(), kit.Plain, h.Reveal)
-				if u.web && h.Web != nil {
-					kit.Button(locales.GalleryViewPage(), kit.Prominent, h.Web)
-				}
 			})
 		})
 	})
-}
-
-// isWeb reports whether a file is a web page.
-func isWeb(p string) bool {
-	ext := strings.ToLower(filepath.Ext(p))
-	return ext == ".html" || ext == ".htm"
 }

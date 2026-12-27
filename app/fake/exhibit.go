@@ -55,12 +55,12 @@ func (w *World) Exhibit() {
 		}
 	}
 	var out []artifacts.File
-	for _, name := range []string{"对比图-浅色.png", "photo.heic", report, "film.mov", "行程说明.docx", "对比图-深色.png", "预算.xlsx", "生词表.csv", "发布会.pptx", "上一版.png", "五天行程.md"} {
+	for _, name := range []string{"对比图-浅色.png", "photo.heic", report, "film.mov", "行程说明.docx", "对比图-深色.png", "预算.xlsx", "生词表.csv", "发布会.pptx", "上一版.png", lantern, "五天行程.md"} {
 		path := papers + "/" + name
 		if w.size(path) == 0 {
 			continue
 		}
-		out = append(out, artifacts.File{ID: int64(881 + len(out)), Name: name, Path: w.at(path), Size: w.size(path),
+		out = append(out, artifacts.File{ID: int64(881 + len(out)), Whale: Main, Name: name, Path: w.at(path), Size: w.size(path),
 			At: w.now().Add(-time.Duration(len(out)) * time.Minute), Group: artifacts.Today, Modified: w.made(path)})
 	}
 	w.mu.Lock()

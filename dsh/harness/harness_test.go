@@ -183,6 +183,7 @@ func deaf(t *testing.T, srv *dshtest.Server, names ...string) *fixture {
 	root := t.TempDir()
 	h := harness.New(harness.Config{
 		Dir: filepath.Join(root, "dsh"), CredentialsFile: filepath.Join(root, "login.yaml"), Model: "deepseek-flash", Launcher: srv,
+		Helper: &dsh.Helper{Path: filepath.Join(root, "Helper.app", "Contents", "MacOS", "helper"), Harness: dshtest.Version},
 	})
 	t.Cleanup(func() { h.Close(context.Background()) })
 	return &fixture{t: t, srv: srv, h: h, setup: setupFor(t, names...)}

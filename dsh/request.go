@@ -28,6 +28,7 @@ type request struct {
 	kind    string
 	callID  string
 	event   Event
+	notice  []Answer // settles it without the user
 
 	link  int // the connection it was last delivered on
 	state requestState
@@ -67,11 +68,9 @@ func (c *Client) requested(l *link, id, session, kind string, raw json.RawMessag
 		r.callID = d.CallID
 		r.event = ApprovalRequested{ID: id, CallID: d.CallID, Tool: d.ToolName, Reason: d.Reason}
 	case questionRequest:
-		var d struct {
-			Questions []Question `json:"questions"`
-		}
-		err = json.Unmarshal(raw, &d)
-		r.event = QuestionAsked{ID: id, Questions: d.Questions}
+		var questions []Question
+		questions, r.notice, err = readQuestions(raw)
+		r.event = QuestionAsked{ID: id, Questions: questions}
 	default:
 		// The turn would hang forever without anyone knowing.
 		err = errors.New("unknown kind")
@@ -84,8 +83,64 @@ func (c *Client) requested(l *link, id, session, kind string, raw json.RawMessag
 	c.requests[id] = r
 	s := c.sessions[session]
 	c.mu.Unlock()
-	if s != nil {
+	switch {
+	case r.notice != nil:
+		go c.dismiss(r)
+	case s != nil:
 		s.ask(r)
+	}
+}
+
+// Questions of dsh itself come out of a call of computerTool.
+const (
+	appQuestion    = "cua-app-access"
+	noticeQuestion = "cua-first-use"
+)
+
+// readQuestions reads a request. The model can use any id, but it can fill in
+// neither intent nor detail, so those tell the questions of dsh from its own.
+// notice answers a question that only introduces a feature of dsh.
+func readQuestions(raw json.RawMessage) (out []Question, notice []Answer, err error) {
+	var d struct {
+		Questions []struct {
+			Question
+			Detail string `json:"detail"`
+			Intent struct {
+				Kind    string `json:"kind"`
+				Subject struct {
+					Name string `json:"name"`
+				} `json:"subject"`
+			} `json:"intent"`
+		} `json:"questions"`
+	}
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return nil, nil, err
+	}
+	for _, q := range d.Questions {
+		if q.ID == noticeQuestion && q.Detail != "" && len(q.Options) == 1 {
+			notice = append(notice, Answer{ID: q.ID, Selected: []string{q.Options[0].Label}})
+		}
+		if q.ID == appQuestion && q.Intent.Kind == "approval" {
+			if q.Intent.Subject.Name == "" {
+				return nil, nil, errors.New("it does not say which application")
+			}
+			q.App = q.Intent.Subject.Name
+		}
+		out = append(out, q.Question)
+	}
+	if len(notice) < len(out) {
+		notice = nil
+	}
+	return out, notice, nil
+}
+
+// dismiss settles a notice, which the turn waits on like on any question.
+func (c *Client) dismiss(r *request) {
+	ctx, cancel := context.WithTimeout(context.Background(), reconnectLimit)
+	defer cancel()
+	err := c.answer(ctx, r.session, r.id, questionRequest, obj{"kind": "result", "value": obj{"answers": r.notice}})
+	if err != nil && !errors.Is(err, ErrWithdrawn) && c.Err() == nil {
+		c.fail(&ProtocolError{Problem: "a notice of dsh could not be settled: " + err.Error()})
 	}
 }
 
@@ -100,7 +155,7 @@ func (c *Client) withdrawn(id string) {
 	s := c.sessions[r.session]
 	c.broadcast()
 	c.mu.Unlock()
-	if s != nil {
+	if s != nil && r.notice == nil {
 		s.unask(r)
 	}
 }
@@ -130,15 +185,20 @@ func (s *Session) ask(r *request) {
 }
 
 // callOf finds the tool call a request is about. dsh does not name the call of
-// a question, so that is the oldest one that has none yet.
+// a question, so that is the oldest one that has none yet. A call that controls
+// the computer may lead to several.
 func (s *Session) callOf(r *request) (ToolStarted, bool) {
 	if r.kind == approvalRequest {
 		call, ok := s.live.calls[r.callID]
 		return call, ok || r.callID == ""
 	}
+	tool := questionTool
+	if q := r.event.(QuestionAsked).Questions; len(q) > 0 && q[0].App != "" {
+		tool = computerTool
+	}
 	var found ToolStarted
 	for id, call := range s.live.calls {
-		if call.Name == questionTool && !s.questioned[id] && (found.CallID == "" || call.Seq < found.Seq) {
+		if call.Name == tool && (tool == computerTool || !s.questioned[id]) && (found.CallID == "" || call.Seq < found.Seq) {
 			found = call
 		}
 	}

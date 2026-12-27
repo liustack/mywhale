@@ -44,6 +44,8 @@ type Attachment struct {
 	Size   int64       // 文件夹不算多大，是 0
 	Shape  files.Shape // how large what is in it is, for the room its picture takes
 	Folder bool
+	// InPlace 是说话时正看着的那个文件。它也不抄，鲸鱼要改就改 Path 那一份。只在发出去的路上用。
+	InPlace bool
 }
 
 // look 是看它要用的。
@@ -209,6 +211,14 @@ type Conversations interface {
 	SaveDraft(whale int64, text string)
 	// Private 报告一个路径是不是应用自己的东西，那些不能当附件。鲸鱼做出来的不算。
 	Private(path string) bool
-	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
-	Search(query string, n int) []Hit
+	// Search 找说过的话，新的在前，最多 n 条。
+	Search(q Quest, n int) []Hit
+}
+
+// Quest 是要找什么话。除了 Text，空着的就不限。
+type Quest struct {
+	Text  string
+	Whale int64
+	Since time.Time // 从这一刻起，这一刻也算
+	Until time.Time // 到这一刻止，这一刻不算
 }

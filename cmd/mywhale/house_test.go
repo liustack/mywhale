@@ -18,6 +18,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/cmd/mywhale/demo"
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -58,7 +59,7 @@ func until(t *testing.T, what string, ok func() bool) {
 
 func planned(t *testing.T, data folder, dsh engine.Harness) plan {
 	return plan{
-		data: data, harness: func(folder) engine.Harness { return dsh }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
+		data: data, harness: func(folder, *computer.Helper) engine.Harness { return dsh }, secrets: &enginetest.Keys{}, launch: &update.Launch{}, now: time.Now,
 		log:  func(err error) { t.Logf("引擎说：%v", err) },
 		open: func(url string) error { t.Errorf("打开了 %s", url); return nil },
 	}
@@ -344,5 +345,26 @@ func TestAHouseWhoseEngineDidNotStartIsClosed(t *testing.T) {
 	}
 	if err := h.engine.Start(t.Context()); !errors.Is(err, engine.ErrClosed) {
 		t.Errorf("引擎没关：%v", err)
+	}
+}
+
+// 操作电脑的小程序不在，或者是坏的，别的照常，那一页说暂时用不了。
+func TestWithoutTheProgramThatControlsTheComputer(t *testing.T) {
+	broken := filepath.Join(t.TempDir(), computer.Bundle)
+	if err := os.MkdirAll(broken, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{"", broken} {
+		data := folder(filepath.Join(t.TempDir(), "data"))
+		p := planned(t, data, demo.New())
+		p.operator = at
+		h, sv := moved(t, p)
+		says(t, sv, whaleOf(t, sv).ID, "你好")
+		if u := sv.Computer.Computer(); u.Usable || u.On {
+			t.Errorf("小程序在 %q，页上是 %+v", at, u)
+		}
+		if err := h.close(); err != nil {
+			t.Error(err)
+		}
 	}
 }

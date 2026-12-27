@@ -108,10 +108,7 @@ func prefs(t testing.TB, o prefsSetup) *drawer {
 // mount 把一个窗口开起来，不真的显示。
 func (d *drawer) mount(t testing.TB, o prefsSetup, view func(), w, h float32) {
 	t.Helper()
-	d.Tester = ui.NewTesterWith(view, w, h, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
-	d.SetLocale(cmp.Or(o.lang, "zh-CN"))
-	d.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
-	d.SetScale(2)
+	d.Tester = enter(view, w, h, o.lang, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.Advance(time.Second)
 	t.Cleanup(func() {
 		for _, at := range d.DisposedMemos() {

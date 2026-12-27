@@ -235,6 +235,9 @@ type Note struct {
 	// Pointed are the folders and large files that come with the message by
 	// their paths.
 	Pointed []Attachment
+	// Looking are the files the user had open as they wrote the message, where
+	// they are.
+	Looking []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -318,6 +321,14 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		if folder {
 			b.WriteString("\nA folder that is attached is there to be read. To change anything in it, start a long task there. If task_start refuses the folder, ask for it with folder_request.")
+		}
+		add("%s", b.String())
+	}
+	if len(n.Looking) > 0 {
+		var b strings.Builder
+		b.WriteString("The user is looking at this as they write the message below, which is about it unless it says otherwise. It is no copy, so read it where it is, and make what they ask for in that same file:")
+		for _, a := range n.Looking {
+			fmt.Fprintf(&b, "\n- file: %s", pathText(a.Path))
 		}
 		add("%s", b.String())
 	}
@@ -576,6 +587,8 @@ func whyText(n Notice) string {
 		return "It was not finished: " + problemText(n.Problem) + "."
 	case NoticeUnapproved:
 		return "It did something the user had not agreed to, and was stopped: " + n.Detail
+	case NoticeNoPermission:
+		return "macOS did not let it go on controlling the computer. The user has to allow that again before it goes on."
 	case NoticeFolderGone:
 		return "The folder it works in is not there any more: " + pathText(n.Detail) + ". Ask the user where it is now, and do not guess."
 	case NoticeOverLimit:
@@ -722,6 +735,25 @@ func ChangedText(paths []string, complete, atRest bool) string {
 	return b.String() + "\n" + noteClose + "\n\n"
 }
 
+// PutBackText tells the whale that the user put files back that its long task had
+// changed. What the task reported of them does not hold any more. paths are files,
+// and folders with files of them.
+func PutBackText(id int64, title string, paths []string, files int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "- The user put back what your long task #%d, %q, had changed in the folder: %d files are as they were before it. What it reported of them no longer holds. Do not change them again unless the user asks. Put back:", id, oneLine(title), files)
+	for _, path := range paths[:min(len(paths), maxChanged)] {
+		b.WriteString("\n  - " + pathText(path))
+	}
+	if more := len(paths) - maxChanged; more > 0 {
+		fmt.Fprintf(&b, "\n  - and %d more", more)
+	}
+	return b.String()
+}
+
+func putBackUndoneText(id int64, title string, files int) string {
+	return fmt.Sprintf("- The user undid that: %d files are again as your long task #%d, %q, had left them.", files, id, oneLine(title))
+}
+
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.
 func WhaleMadeText(id int64, name string) string {
 	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for them to say to it is in its input box, and it begins once they send that.", oneLine(name), id)
@@ -771,6 +803,12 @@ Your last turn was cut off by an error on the way to the model. The user asked t
 func ApprovedLateText(tool, args string) string {
 	return noteOpen + "\nYou asked the user for approval, and the app was cut off before they answered. They have now approved it. Make the very same call again, with exactly these arguments, and it will go through without asking. Anything different is asked about again.\nTool: " +
 		oneLine(tool) + "\nArguments:\n" + quoted(args) + "\n" + noteClose
+}
+
+// OffLimitsText tells the whale who kept it from an application. dsh tells it that
+// the user did.
+func OffLimitsText(app string) string {
+	return noteOpen + "\nIt was mywhale, not the user, that refused you the application " + strconv.Quote(oneLine(app)) + ". No whale operates password managers, the keychain, System Settings, terminals, or mywhale itself. Do not ask the user to allow it and do not go around it. Say that they have to do that part themselves, and go on with the rest.\n" + noteClose
 }
 
 func quoted(s string) string {

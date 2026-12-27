@@ -40,6 +40,9 @@ type turn struct {
 	// forwards got where they were to go in this turn. Their lines come after
 	// the reply, which says why.
 	forwards []handoffRow
+	// About controlling the computer: questions of dsh about an application that is
+	// being looked up, and those the user is told not to have allowed.
+	lookups, leftOut []string
 }
 
 func (t *turn) hears(text string) {
@@ -359,6 +362,9 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 	}
 	c.endReply(t, whale.StateDone)
 	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: toolLine(toolData{Tool: k.tool, Args: k.raw})})
+	if k.tool == computerTool {
+		c.operated(t, false, "", false)
+	}
 }
 
 func (c *conversation) toolEnded(t *turn, w ToolEnded) {
@@ -376,9 +382,13 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 		return
 	}
 	k.done, k.failed = true, w.Failed
+	c.worked()
 	c.endTool(k, w, whale.StateDone)
 	if !slices.ContainsFunc(t.order, func(k *call) bool { return !k.done }) {
 		t.calling = true // with what the tools gave back
+	}
+	if k.tool == computerTool && !t.hidden {
+		c.operated(t, true, w.Output, w.Failed)
 	}
 }
 

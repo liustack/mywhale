@@ -56,6 +56,17 @@ func (e *VersionError) Error() string {
 	return fmt.Sprintf("dsh %q is not supported, tested versions: %s", e.Got, strings.Join(e.Supported, ", "))
 }
 
+// HelperError means the program that controls the computer was built from
+// another dsh. They change what they say to each other from version to version.
+type HelperError struct {
+	Harness string // the helper is made for this one
+	Got     string
+}
+
+func (e *HelperError) Error() string {
+	return fmt.Sprintf("the helper that controls the computer is made for dsh %q, this is %q", e.Harness, e.Got)
+}
+
 // PartsError means dsh runs without some of its parts. It only warns about
 // that on standard error.
 type PartsError struct{ Warnings []string }

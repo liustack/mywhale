@@ -30,7 +30,7 @@ const (
 	SymArchive     = "archivebox"             // 归档。也是一个压缩包
 	SymUnarchive   = "tray.and.arrow.up"      // 取消归档
 	SymStop        = "stop"                   // 停下
-	SymUndo        = "arrow.uturn.backward"   // 改上一句
+	SymUndo        = "arrow.uturn.backward"   // 改上一句，放回原样
 	SymPin         = "pin"                    // 置顶
 	SymUnpin       = "pin.slash"              // 取消置顶
 	SymPinned      = "pin.fill"               // 置顶了
@@ -74,6 +74,7 @@ const (
 	SymMore     = "ellipsis"                                // 收起来的几行
 	SymBrowser  = "globe"                                   // 鲸鱼的浏览器，网页
 	SymComputer = "cursorarrow.click"                       // 操作电脑
+	SymScreen   = "display"                                 // 屏幕上的东西
 	SymRemote   = "point.3.connected.trianglepath.dotted"   // 接进来的网址
 )
 
@@ -85,6 +86,7 @@ const (
 	SymMovedOn  = "arrow.forward.circle"          // 接着做了
 	SymAsks     = "hand.raised"                   // 会先问你
 	SymUnasked  = "hand.raised.slash"             // 不会先问你
+	SymNever    = "lock"                          // 怎么都不行
 	SymSignedIn = "person.badge.key"              // 登录着
 	SymHelper   = "person.badge.shield.checkmark" // 要你准许的帮手
 	SymProfile  = "macwindow.on.rectangle"        // 自己的一份
@@ -111,6 +113,8 @@ const (
 	SymSound     = "speaker.wave.2"                     // 有声音
 	SymMuted     = "speaker.slash"                      // 静音
 	SymWave      = "waveform"                           // 一段声音
+	SymFill      = "arrow.up.left.and.arrow.down.right" // 铺满窗口
+	SymUnfill    = "arrow.down.right.and.arrow.up.left" // 收回右栏
 )
 
 // FileIcon 是一个文件的图标，按扩展名。画文件的地方都用它，同一个文件到哪都是同一个图标。

@@ -68,7 +68,7 @@ func (sit *sitting) stage() {
 		// The page's own ground, which hides what is under it.
 		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light))
 		sit.head()
-		ui.Show(sit.strip.Get, func() { sit.scrubber() })
+		ui.Show(func() bool { return sit.strip.Get() && !sit.fill.Get() }, func() { sit.scrubber() })
 		floor := ui.Box().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Overflow(s.Clip),
 			s.Bottom(func() s.Length { return s.Px(sit.foot()) })).
 			OnScroll(sit.scroll).OnPinch(sit.pinch).
@@ -97,18 +97,44 @@ func (sit *sitting) stage() {
 			sit.infoPanel()
 		})
 		sit.overview(look)
+		sit.talks()
 	})
 	sit.watchDisk()
 	ui.AfterFrame(sit.soon)
 }
 
 // foot is how far the stage ends above the bottom of the page: the strip's
-// height, while it shows.
+// height, while it shows, and that of the field to talk in under it.
 func (sit *sitting) foot() float32 {
-	if sit.strip.Get() {
-		return theme.GalleryStrip
+	if sit.fill.Get() {
+		return 0
 	}
-	return 0
+	if sit.strip.Get() {
+		return theme.GalleryStrip + sit.v.talk.Get()
+	}
+	return sit.v.talk.Get()
+}
+
+// under is how high the field to talk in is, under the strip and the overview.
+func (sit *sitting) under() s.Length {
+	if sit.fill.Get() {
+		return s.Px(0)
+	}
+	return s.Px(sit.v.talk.Get())
+}
+
+// talks is the field to talk to a whale in about the file that shows, at the
+// very bottom.
+func (sit *sitting) talks() {
+	foot := sit.v.o.Talk.Foot
+	if foot == nil {
+		return
+	}
+	ui.Show(func() bool { return !sit.fill.Get() }, func() {
+		kit.PageFoot(sit.v.talk, func() {
+			ui.DynamicOn(sit.at.Get, func(at int) { foot(sit.paths[at], func() { sit.root.Focus() }) })
+		})
+	})
 }
 
 // area is how large the stage is: the page, but for the head above it and
@@ -147,6 +173,10 @@ func (sit *sitting) frame() ui.Rect {
 // picture, fitted in the frame. A picture's is known as it is measured,
 // before anything of it comes, and stays as its still comes and sharpens.
 func (sit *sitting) box(l *leaf) ui.Rect {
+	if l.kind.Whole {
+		size := sit.area()
+		return ui.Rect{W: size.Width, H: size.Height}
+	}
 	f := sit.frame()
 	if l.kind.Read != nil || l.kind.Live != nil && l.kind.Measure == nil {
 		return f
@@ -275,15 +305,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.card(i, false)
 		case w.drawn != nil:
 			sit.sheet(l, func() {
-				h := Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }}
-				if web := sit.v.o.Web; web != nil {
-					h.Web = func() {
-						path := sit.paths[i]
-						sit.leave()
-						web(path)
-					}
-				}
-				w.drawn.View(h)
+				w.drawn.View(Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }, Showing: func() bool { return sit.rests(i) }})
 			})
 		case w.live != nil:
 			sit.sheet(l, func() {
@@ -342,8 +364,8 @@ func (sit *sitting) clicked(i int) {
 }
 
 // sheet lays what shows a file on its sheet, lifted a little off the stage,
-// when the kind has one. In light mode a faint edge keeps white paper apart
-// from the white stage. A picture on the stage itself gets the same edge.
+// when the kind has one. A faint edge keeps white paper apart from the
+// white stage. A picture on the stage itself gets the same edge.
 func (sit *sitting) sheet(l *leaf, fn func()) {
 	paper, ok := sit.papers(l)
 	if !ok {

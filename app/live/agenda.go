@@ -46,7 +46,7 @@ func (l *Live) routine(r engine.Routine) routines.Routine {
 	}
 	out.When = routines.Called(out.Spec, out.When)
 	if r.Last != nil {
-		out.Last = ranLine(*r.Last)
+		out.Last, out.Ran = ranLine(*r.Last), r.Last.DueAt
 		switch r.Last.Status {
 		case routine.StatusFailed, routine.StatusInterrupted, routine.StatusOverCap, routine.StatusSkippedExpired, routine.StatusSkippedOverlap:
 			out.LastOK = false

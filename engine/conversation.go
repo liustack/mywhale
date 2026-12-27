@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -818,8 +819,8 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		p.Text = m.Body
-		p.Attachments, n.Pointed = byPath(m.Attachments)
-		c.outsideNews = len(n.Pointed) > 0
+		p.Attachments, n.Pointed, n.Looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
+		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0
 		n.Correction = m.Replaces != 0
 	}
 	all, last, err := c.e.memories.ChangesSince(ctx, c.whale, before.told)
@@ -897,16 +898,31 @@ const UploadLimit = 20 << 20
 // is, and the whale is told of it.
 const FolderMIME = "inode/directory"
 
-// byPath tells what is uploaded from what the whale is told the path of.
-func byPath(all []Attachment) (upload, pointed []Attachment) {
+// InboxDir is the folder of a whale in which copies of the files that the user
+// attaches lie.
+const InboxDir = "inbox"
+
+// byPath tells what is uploaded from what the whale is told the path of. A file
+// that was not copied into inbox is one the user is looking at: the whale is told
+// where it is, and gets to see it too if it is a picture.
+func byPath(all []Attachment, inbox string) (upload, pointed, looking []Attachment) {
 	for _, a := range all {
-		if a.MIME == FolderMIME || a.Size > UploadLimit {
+		small := a.Size <= UploadLimit
+		switch {
+		case a.MIME == FolderMIME:
 			pointed = append(pointed, a)
-		} else {
+		case filepath.Dir(a.Path) != inbox:
+			looking = append(looking, a)
+			if small && strings.HasPrefix(a.MIME, "image/") {
+				upload = append(upload, a)
+			}
+		case small:
 			upload = append(upload, a)
+		default:
+			pointed = append(pointed, a)
 		}
 	}
-	return upload, pointed
+	return upload, pointed, looking
 }
 
 // openItems reads what a whale has unfinished from the records.

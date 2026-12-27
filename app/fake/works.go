@@ -195,6 +195,7 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 		{ID: TaskStuck, Whale: Tokyo, Title: "把 Tokyo Metro 和 JR East 2027 春季时刻表整站下载下来，按线路和车站分文件夹存好，再列一张目录", Phase: tasks.Running, Stopping: true, Doing: "停不掉，还在跑：wget",
 			Left: []string{"wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, Spent: 240000, Guessed: 90000, Limit: 3000000, Started: ago(100 * time.Minute)},
 		{ID: TaskReadme, Whale: Main, Title: "把 README 译成英文", Phase: tasks.Verified, Spent: 420000, Limit: 2000000, Started: ago(88 * time.Minute), Ended: ago(30 * time.Minute), Summary: "186 行都译了，数字都来自测试报告", Folder: "/Users/me/项目/MyWhale", Changed: 2,
+			Rounds:   []tasks.Round{{Number: 1, Files: 2, Bytes: 14_000, Ended: ago(30 * time.Minute), Until: ago(30*time.Minute).AddDate(0, 0, 30), Commits: true}},
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "README.en.md", Path: w.at(papers + "/README.en.md"), Verified: true}, {Kind: "command", Title: "make docs-check", Detail: "42 个链接都打得开，用时 41 秒", Verified: true}}},
 		{ID: TaskClaimed, Whale: Practice, Title: "把这周说错的句子整理成一本", Phase: tasks.Claimed, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "41 句，按原因分成 5 类",
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "错句本.md", Path: w.at(moved + "/错句本.md"), Detail: "没找到这个文件", Verified: false}}},
@@ -205,6 +206,7 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 		{ID: TaskLost, Whale: Accounts, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Spent: 30000, Limit: 1000000, Started: ago(69 * time.Minute), Ended: ago(51 * time.Minute), Summary: "应用关过一次，做到一半断了"},
 		{ID: TaskStopped, Whale: Main, Title: "给旧截图统一裁边", Phase: tasks.Stopped, Spent: 70000, Guessed: 20000, Started: ago(26 * time.Hour), Ended: ago(25 * time.Hour), Summary: "你让它停了", Did: did},
 	}
+	w.plans[TaskReadme] = []tasks.Change{{Path: "README.en.md", Kind: tasks.FileMade, Files: 1}, {Path: "README.md", Kind: tasks.FileChanged, Files: 1, Since: true}}
 	in := func(task int64, d time.Duration, e chat.Entry) { e.At = ago(d); w.add(inside+task, e) }
 	in(TaskSurvey, 91*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedWeb, Object: "东京 酒店 自助洗衣 安静", Took: 2 * time.Second}, {Do: chat.DeedOpen, Object: "https://example.com/tokyo-hotels", Took: time.Second}}}})
 	in(TaskSurvey, 85*time.Minute, chat.Entry{Kind: chat.Progress, Text: "在找浅草和上野的酒店"})

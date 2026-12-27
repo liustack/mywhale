@@ -9,73 +9,115 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// permissions 是两种权限在系统设置里叫什么，要它做什么。
-var permissions = map[Permission]struct{ name, why func() string }{
-	Accessibility:   {locales.ComputerAccessibility, locales.ComputerAccessibilityWhy},
-	ScreenRecording: {locales.ComputerScreen, locales.ComputerScreenWhy},
+// rows 是要你允许的两样，各叫什么，要它做什么。
+var rows = []struct {
+	permission Permission
+	icon       string
+	name, why  func() string
+}{
+	{Control, kit.SymComputer, locales.ComputerControl, locales.ComputerControlWhy},
+	{Screen, kit.SymScreen, locales.ComputerScreen, locales.ComputerScreenWhy},
 }
 
-// Page 是连接器窗口里的操作电脑：谁能用它，开了会怎样，权限给谁。
+// Page 是连接器窗口里的操作电脑：一个开关，开了以后还差哪两样，和打开之前要知道的事。
+// 谁能用收在「更多」里，单独关掉过哪一头，一打开就摊开着。
 func Page(sw Switch, pod func() []whales.Whale) {
 	beat := kit.NewBeat()
 	beat.Follow(sw.Watch)
-	of := func(whale int64) Use { beat.Heed(); return sw.Computer(whale) }
-	// 事实对每头鲸鱼都一样，拿头一头的看。
-	any := func() Use {
-		if all := pod(); len(all) > 0 {
-			return of(all[0].ID)
-		}
-		return Use{}
+	use := func() Use { beat.Heed(); return sw.Computer() }
+	access := whales.Access{
+		All: pod, Everyone: func() bool { return use().On }, SetEveryone: sw.Set,
+		On: func(whale int64) bool { return use().Has(whale) }, Set: sw.LetWhale,
 	}
 	kit.Leaf(ui.NewScrollState(), locales.SettingsComputer(), func() {
-		ui.Show(func() bool { return !any().Supported }, func() {
-			kit.Group("", "", func() {
-				kit.Fact(kit.SymTrouble, locales.ComputerTooOld(), locales.ComputerTooOldMore(ui.Untrack(any).Needs), nil)
-			})
-		})
-		pending := func() []string { return whales.Names(pod(), func(id int64) bool { return of(id).Pending }) }
-		ui.Show(func() bool { return len(pending()) > 0 }, func() {
-			kit.Group("", "", func() {
-				kit.Still(theme.Row, func() {
-					ui.Text(func() string { return kit.Named(locales.AccessNextTalk, kit.List(pending()...)) }).Style(theme.Body, s.MinWidth(0))
+		ui.DynamicOn(func() [2]bool { u := use(); return [2]bool{u.Supported, u.Usable} }, func([2]bool) {
+			switch u := ui.Untrack(use); {
+			case !u.Supported:
+				kit.Group("", "", func() {
+					kit.Fact(kit.SymTrouble, locales.ComputerTooOld(), locales.ComputerTooOldMore(u.Needs), nil)
 				})
-			})
+			case !u.Usable:
+				kit.Group("", "", func() {
+					kit.Fact(kit.SymTrouble, locales.ComputerUnusable(), locales.ComputerUnusableMore(), nil)
+				})
+			default:
+				switches(sw, use, access)
+				ui.Show(func() bool { return use().On }, func() { rights(sw, use) })
+			}
 		})
-		kit.Group("", "", whales.Access{
-			All: pod, On: func(id int64) bool { return of(id).On }, Set: sw.Set,
-			Locked: func() bool { return !any().Supported },
-		}.Row)
-		ui.DynamicOn(func() [2]string { u := any(); return [2]string{u.Helper, u.Needs} }, func([2]string) {
-			u := ui.Untrack(any)
-			kit.Group(locales.OnceOnHeading(), "", func() { facts(u) })
-			if u.Supported {
-				rights(sw, u)
+		kit.Group(locales.OnceOnHeading(), "", facts)
+		ui.Show(func() bool { u := use(); return u.Open() && u.On }, func() {
+			kit.Unfold(ui.NewSignal(!ui.Untrack(access.Usual)), locales.CommonMore(), func() { kit.Group("", "", access.Row) })
+		})
+	})
+}
+
+func switches(sw Switch, use func() Use, access whales.Access) {
+	kit.Group("", "", func() {
+		kit.Setting(locales.ComputerSwitch(), func() string {
+			switch u := use(); {
+			case u.Pending:
+				return kit.NextTalk()
+			case u.On && !access.Usual():
+				return access.Words()
+			}
+			return locales.ComputerSwitchMore()
+		}, func() { kit.Switch(func() bool { return use().On }, locales.ComputerSwitch(), sw.Set) })
+	})
+}
+
+// rights 是要你允许的两样。给了一样，那一行自己变成「好了」，不用回来点什么。
+func rights(sw Switch, use func() Use) {
+	kit.NewBeat().Follow(sw.Look) // 画着这一组的时候才去问系统
+	ui.DynamicOn(func() string {
+		if u := use(); u.Control == All || u.Control == Looking { // 给过了就不用再吓人
+			return ""
+		}
+		return Before(ui.Untrack(use).System)
+	}, func(before string) {
+		kit.Group(locales.ComputerRights(), before, func() {
+			for _, r := range rows {
+				right(sw, r.permission, r.icon, r.name(), r.why(), func() Grant { return use().grant(r.permission) }, func() string { return How(ui.Untrack(use).System, r.permission) })
+			}
+		})
+	})
+}
+
+func right(sw Switch, p Permission, icon, name, why string, now func() Grant, how func() string) {
+	kit.Entry(theme.RowTall, func() { kit.Icon(icon, theme.IconRow, theme.Label) }, func() {
+		kit.Two(func() { ui.Text(name).Style(theme.Body) }, func() {
+			ui.Text(func() string {
+				switch now() {
+				case Some:
+					return locales.ComputerSome()
+				case Unknown:
+					return locales.ComputerUnknown()
+				}
+				return why
+			}).Style(theme.Note, s.LineHeight(theme.LeadPassage))
+		})
+		ui.DynamicOn(now, func(g Grant) {
+			switch g {
+			case Looking:
+				kit.Mark{Text: locales.ComputerLooking(), Busy: true}.Show()
+			case All:
+				ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
+					kit.Icon(kit.SymApprove, theme.IconNote, theme.Secondary)
+					ui.Text(locales.ComputerAllowed()).Style(theme.Note, theme.OneLine)
+				})
+			default:
+				kit.Button(locales.ComputerAllow(), kit.Plain, func() {
+					kit.Away(locales.CommonNotOpened(), func() error { return sw.Allow(p, how()) })
+				}).Label(locales.ComputerAllowNamed(name))
 			}
 		})
 	})
 }
 
 // facts 是打开之前要知道的几件事，后果最重的排第一。
-func facts(u Use) {
-	if u.RunsCode {
-		kit.Fact(kit.SymUnasked, locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
-	}
-	if u.AsksPerApp {
-		kit.Fact(kit.SymQuestion, locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
-	}
+func facts() {
+	kit.Fact(kit.SymUnasked, locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
+	kit.Fact(kit.SymQuestion, locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
 	kit.Fact(kit.SymComputer, locales.ComputerSees(), locales.ComputerSeesMore(), nil)
-}
-
-// rights 是系统权限。给的是另一个程序，给没给这里查不到，都照实说。
-func rights(sw Switch, u Use) {
-	kit.Group(locales.ComputerRights(), locales.ComputerRightsDetail(), func() {
-		kit.Fact(kit.SymHelper, locales.ComputerHelper(u.Helper), locales.ComputerHelperMore(), nil)
-		for _, p := range u.Permissions {
-			kit.Rule(theme.Lead)
-			kit.Entry(theme.RowTall, func() {}, func() {
-				kit.Two(func() { ui.Text(permissions[p].name()).Style(theme.Body) }, func() { ui.Text(permissions[p].why()).Style(theme.Note) })
-				kit.Button(locales.CommonOpenSettings(), kit.Plain, func() { kit.Tell(locales.CommonNotOpened(), sw.OpenSettings(p)) }).Label(locales.ComputerOpenNamed(permissions[p].name()))
-			})
-		}
-	})
+	kit.Fact(kit.SymNever, locales.ComputerNever(), locales.ComputerNeverMore(), nil)
 }

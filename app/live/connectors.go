@@ -1,6 +1,7 @@
 package live
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
+	helper "github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -254,35 +256,54 @@ type control struct{ l *Live }
 
 func (c control) Watch(fn func()) (stop func()) { return c.l.extras.control.watch(fn) }
 
-func (c control) Computer(whaleID int64) computer.Use {
-	if u := c.l.extras.control.of(whaleID); len(u) > 0 {
+// Look 听着的时候引擎隔一会儿就去问系统，变了从事件里回来。
+func (c control) Look(fn func()) (stop func()) {
+	quiet := c.Watch(fn)
+	ctx, leave := context.WithCancel(c.l.ctx)
+	go c.l.eng.WatchComputer(ctx)
+	return func() { leave(); quiet() }
+}
+
+func (c control) Computer() computer.Use {
+	if u := c.l.extras.control.of(0); len(u) > 0 {
 		return u[0]
 	}
 	return computer.Use{}
 }
 
-func (l *Live) readControl(whaleID int64) ([]computer.Use, error) {
-	u, err := l.eng.Computer(l.ctx, whaleID)
+func (l *Live) readControl(int64) ([]computer.Use, error) {
+	u, err := l.eng.Computer(l.ctx)
 	if err != nil {
-		return nil, gone(err)
+		return nil, err
 	}
-	out := computer.Use{
-		On: u.On, Pending: u.Pending, Supported: u.Supported, Needs: u.Needs, Helper: strings.TrimSuffix(u.Helper, ".app"), AsksPerApp: u.AsksPerApp, RunsCode: u.RunsCode,
-	}
-	for _, p := range u.Permissions {
-		out.Permissions = append(out.Permissions, computer.Permission(p))
-	}
-	return []computer.Use{out}, nil
+	return []computer.Use{{
+		On: u.On, Except: u.Except, Pending: u.Pending, Supported: u.Supported, Needs: u.Needs, System: u.System, Usable: u.Usable,
+		Control: grants[u.Control], Screen: grants[u.Screen],
+	}}, nil
 }
 
-func (c control) Set(whaleID int64, on bool) error {
-	return c.l.using(func() error { return c.l.eng.SetComputer(c.l.ctx, whaleID, on) })
+var grants = map[engine.Grant]computer.Grant{
+	engine.GrantUnasked: computer.Looking, engine.GrantUnknown: computer.Unknown,
+	engine.GrantNone: computer.None, engine.GrantSome: computer.Some, engine.GrantAll: computer.All,
 }
 
-// panes 是系统设置里的那两页。
-var panes = map[computer.Permission]string{
-	computer.Accessibility:   "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-	computer.ScreenRecording: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+func (c control) Set(on bool) error {
+	return c.l.using(func() error { return c.l.eng.SetComputer(c.l.ctx, on) })
 }
 
-func (c control) OpenSettings(p computer.Permission) error { return c.l.Open(panes[p]) }
+func (c control) LetWhale(whaleID int64, may bool) error {
+	return c.l.using(func() error { return c.l.eng.LetOperate(c.l.ctx, whaleID, may) })
+}
+
+// asked 是界面上的两样在系统里各叫什么。
+var asked = map[computer.Permission]helper.Permission{computer.Control: helper.Accessibility, computer.Screen: helper.ScreenRecording}
+
+// Allow 打开的是助手自己带的那张卡片，字由这里给。
+func (c control) Allow(p computer.Permission, how string) error {
+	return c.l.using(func() error {
+		return c.l.eng.AskComputer(c.l.ctx, asked[p], helper.Guide{
+			Instruction: how, Back: locales.ComputerGuideBack(), Finder: locales.FilesReveal(),
+			Moved: locales.ComputerGuideMoved(computer.Helper), Shut: locales.ComputerGuideShut(),
+		})
+	})
+}

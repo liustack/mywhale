@@ -238,6 +238,8 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		d.skills, d.plugs = true, true
 	case engine.SkillsChanged:
 		d.skills = true
+	case engine.ComputerChanged:
+		l.check("computer", l.extras.control.refresh(anyone))
 	case engine.ConnectorsChanged:
 		d.plugs = true
 	case engine.MemoriesChanged:

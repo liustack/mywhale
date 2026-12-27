@@ -359,7 +359,7 @@ func TestRoutines(t *testing.T) {
 		r.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("晴") })
 		r.must(b.RunNow(made.ID))
 		r.Sleep(time.Minute)
-		if got := b.Routines(id)[0]; !got.LastOK || got.Last != "它说做完了：晴" {
+		if got := b.Routines(id)[0]; !got.LastOK || got.Last != "它说做完了：晴" || got.Ran.IsZero() || !all[0].Ran.IsZero() {
 			t.Errorf("跑完是 %+v", got)
 		}
 		runs, err := b.Runs(made.ID)

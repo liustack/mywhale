@@ -3,6 +3,7 @@ package engine_test
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -202,12 +203,13 @@ func TestAFileFromTheUserIsOutsideContent(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("memory_write", remember("听文件的", "看看", nil)) })
-		_, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "看看", Attachments: []engine.Attachment{{Path: "/tmp/a.pdf", Name: "a.pdf", MIME: "application/pdf"}}})
+		kept := filepath.Join(inbox(w, id), "a.pdf")
+		_, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "看看", Attachments: []engine.Attachment{{Path: kept, Name: "a.pdf", MIME: "application/pdf"}}})
 		w.Must(err)
 		if m := memories(t, w, id)[0]; m.Origin != memory.External {
 			t.Errorf("saved as %s", m.Origin)
 		}
-		if p := w.Dsh.Chat(id)[0]; len(p.Attachments) != 1 || p.Attachments[0].Path != "/tmp/a.pdf" {
+		if p := w.Dsh.Chat(id)[0]; len(p.Attachments) != 1 || p.Attachments[0].Path != kept {
 			t.Errorf("dsh got the attachments %+v", p.Attachments)
 		}
 	})

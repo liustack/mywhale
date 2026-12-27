@@ -37,7 +37,8 @@ type Routine struct {
 	Next   time.Time // 没有下一次就是零值：停着，盯着文件夹，或者只做一次的已经做过
 	Last   string    // 上一次的结果，一句话
 	LastOK bool
-	Over   bool // 上一次是花到上限停下的
+	Ran    time.Time // 上一次是什么时候，没做过是零值
+	Over   bool      // 上一次是花到上限停下的
 	Paused bool
 	Spec   Spec
 	Entry  int64 // 你在哪一句话里要的，0 是自己建的

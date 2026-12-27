@@ -90,6 +90,7 @@ type Question struct {
 	Ask     string
 	Options []Option
 	Multi   bool // 能选好几个
+	Closed  bool // 只能从这几个里选，不能自己写
 	// Picked 是你选的第几个，从小到大，没选是空的。Reply 是你自己写的回答。能选好几个的，两样可以都有。
 	Picked []int
 	Reply  string

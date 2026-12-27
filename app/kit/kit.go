@@ -65,7 +65,7 @@ type Large struct{}
 
 func (Large) Button[V ui.StringValue](label V, k Kind, do func()) ui.Element {
 	if k == Quiet {
-		panic("kit: 小窗口底下那一排没有 Quiet，不往下走的那颗用 Plain")
+		panic("kit: the foot of a sheet has no Quiet button, use Plain")
 	}
 	return large.button(label, k, do)
 }
@@ -127,6 +127,29 @@ func ToolButton(symbol, label string, do func()) ui.Element {
 		s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
 		Children(func() { Icon(symbol, theme.IconBar, theme.Label) })
+}
+
+// Face 是按钮的一张脸：图标和名字。
+type Face struct {
+	Symbol string
+	Label  func() string
+}
+
+// FlipTool 是按一下就翻过来的 ToolButton，off 是没按下时的脸，on 是按下以后的。按钮一直是那一颗，焦点和鼠标都不丢。
+func FlipTool(down func() bool, off, on Face, do func()) ui.Element {
+	now := func() Face {
+		if down() {
+			return on
+		}
+		return off
+	}
+	label := func() string { return now().Label() }
+	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
+	b.Children(func() {
+		Swap(func() string { return now().Symbol }, []string{off.Symbol, on.Symbol}, theme.Tool, func(symbol string) { Icon(symbol, theme.IconBar, theme.Label) })
+	})
+	return b
 }
 
 // Recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。

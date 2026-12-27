@@ -44,6 +44,9 @@ type work struct {
 	holds     bool                   // it changes folder, and nobody else may, see writers
 	queued    int64                  // the task it waits for, as that one changes folder
 	looked    bool                   // what is in its folder was noted as it began, see lookAround
+	keeping   func()                 // stops the copy of its folder that is being made, see keepOriginals
+	kept      bool                   // that was made
+	round     int                    // how often it was woken
 	toldPages map[string]pageVersion // the faulty pages it heard of, see toFix
 	title     string
 	brief     string
@@ -128,7 +131,7 @@ func newWork(e *Engine, k task.Task) *conversation {
 		c.work.folder = k.WorkDir
 	}
 	c.work.copy, c.work.branch = k.Copy, k.Branch
-	c.work.run = k.Run()
+	c.work.run, c.work.round = k.Run(), k.Round
 	if k.Round == 0 {
 		// Nor does a later round answer the request the task began with.
 		c.work.handoff = k.Origin.HandoffID
@@ -301,8 +304,9 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 		if err != nil {
 			return p, nil, err
 		}
-		var pointed []Attachment
-		p.Attachments, pointed = byPath(m.Attachments)
+		var pointed, looking []Attachment
+		p.Attachments, pointed, looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
+		pointed = append(pointed, looking...) // a task is told the path of a file the user is looking at like any other
 		if !o.wake {
 			p.Text = TaskUserText(m.Body, pointed)
 		}
@@ -448,7 +452,7 @@ func (c *conversation) publishWork() {
 	}
 	if k.atWork() {
 		s.wait = c.waitsFor()
-		if k.queued != 0 {
+		if k.queued > 0 { // else for the moment it takes to put files back
 			s.wait = Wait{For: WaitFolder, Task: k.queued}
 		}
 	}
@@ -995,7 +999,9 @@ func (c *conversation) wakeFor(followUp string, message, limit, heard int64) err
 		err = c.e.tasks.SetTokenLimit(ctx, k.id, used.Sum()+limit)
 	}
 	if err == nil {
-		_, err = c.e.tasks.Wake(ctx, k.id, followUp, message)
+		var woken task.Task
+		woken, err = c.e.tasks.Wake(ctx, k.id, followUp, message)
+		k.round = woken.Round
 	}
 	if err != nil {
 		c.dismissWork()

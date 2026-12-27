@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/whale"
 )
@@ -94,7 +95,10 @@ type Ask struct {
 	Unseen bool
 	// Loss is what approving it takes away for good. An empty one says nothing
 	// about it, least of all that it is harmless.
-	Loss    Loss
+	Loss Loss
+	// App is the application a question is about, when dsh asks whether the whale
+	// may operate it. It has no Text then, and its Choices are AppOnce and so on.
+	App     string
 	Choices []Choice
 	Multi   bool     // takes several answers
 	Answers []string // choices, and what the user wrote instead or as well
@@ -132,6 +136,10 @@ const (
 	NoticeFolderGone  NoticeKind = "folder_gone"  // the folder a long task works in is not there, Detail
 	NoticeMatter      NoticeKind = "matter"       // the whale wrote what it is called and looks after, see Matter
 	NoticeReachedKept NoticeKind = "reached_kept" // the goal is reached, and the whale was not archived: Detail is a BusyWith
+	// About controlling the computer. Detail is the name of the application.
+	NoticeNoPermission NoticeKind = "no_permission" // macOS does not let it go on, see Needs, and it was stopped
+	NoticeAppLeftOut   NoticeKind = "app_left_out"  // the user picked applications, and not this one
+	NoticeOffLimits    NoticeKind = "off_limits"    // no whale may operate it
 )
 
 // Notice is what the application itself put into the conversation.
@@ -146,6 +154,8 @@ type Notice struct {
 	Memory  *MemoryChange `json:"memory,omitempty"`
 	Over    *Spending     `json:"over,omitempty"`
 	Matter  *Matter       `json:"matter,omitempty"`
+	// Needs are the permissions of macOS that are missing.
+	Needs []computer.Permission `json:"needs,omitempty"`
 }
 
 // MemoryChange is one memory the whale wrote or changed.
@@ -271,6 +281,7 @@ type askDetail struct {
 	Header  string   `json:"header,omitempty"`
 	Choices []Choice `json:"choices,omitempty"`
 	Multi   bool     `json:"multi,omitempty"`
+	App     string   `json:"app,omitempty"`
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
@@ -304,7 +315,10 @@ func viewAsk(r approval.Request) (Ask, error) {
 	if err := json.Unmarshal(r.Detail, &d); err != nil {
 		return a, err
 	}
-	a.Choices, a.Multi = d.Choices, d.Multi
+	a.Choices, a.Multi, a.App = d.Choices, d.Multi, d.App
+	if a.App != "" {
+		a.Text = ""
+	}
 	if r.Answer != "" {
 		if err := json.Unmarshal([]byte(r.Answer), &a.Answers); err != nil {
 			return a, err

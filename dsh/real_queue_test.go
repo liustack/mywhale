@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -101,8 +102,9 @@ func TestRealFailureLeavesTheQueue(t *testing.T) {
 }
 
 // What becomes of a prompt when dsh is killed before the model has read it.
-// dsh says yes to it at once and writes it down up to 200 ms later. Until then
-// it is lost without a word, and its request id is as good as new. After that
+// dsh says yes to it at once and writes it down up to 200 ms later, together
+// with all else since the first thing it had not written down. Until then it
+// is lost without a word, and its request id is as good as new. After that
 // it waits in the queue of the next process, which does nothing about it before
 // the next prompt, and says yes to the same one again without doing anything.
 func TestRealQueueAfterACrash(t *testing.T) {
@@ -123,12 +125,23 @@ func TestRealQueueAfterACrash(t *testing.T) {
 			s := realSession(t, client)
 			sendReal(t, s, "a", false)
 			first := <-calls
+			// What came with a is written down first, or b goes along with it
+			// at any moment. And nothing slow stands between b and the kill.
+			time.Sleep(2 * dshtest.WriteLag)
+			pid := findDSH(t, r.cfg.DataDir)
+			if pid == 0 {
+				t.Fatal("dsh is not running")
+			}
+			sent := time.Now()
 			sendReal(t, s, "b", c.steer)
 			if queued, err := s.Queued(realContext(t)); err != nil || !slices.Equal(queued, []string{"b"}) {
 				t.Fatalf("queued = %q, %v, want b", queued, err)
 			}
 			time.Sleep(c.after)
-			killDSH(t, r.cfg.DataDir)
+			syscall.Kill(pid, syscall.SIGKILL)
+			if took := time.Since(sent); !c.kept && took >= dshtest.WriteLag {
+				t.Fatalf("dsh was killed %v after b was sent, late enough to have written it down: this computer is too busy to tell", took)
+			}
 			<-client.Done()
 			close(first.done)
 

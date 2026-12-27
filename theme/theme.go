@@ -456,6 +456,7 @@ const (
 	AreaTall    float32 = 200
 	SecretName  float32 = 148 // 密钥那几格里，名称占多宽
 	TidyHeight  float32 = 420 // 整理记录最高到哪，再长就滚
+	BackHeight  float32 = 300 // 放回原样的单子最高到哪，再长就滚
 )
 
 // 技能和连接器的窗口：左边一列，右边是选中的那一个。能拉大，最小还放得下填表的小窗口。
@@ -524,13 +525,13 @@ var (
 // 画廊：推进来的一页，盖住中栏和右栏，左边一列缩略图，右边一个一个看文件。
 //
 // 底是应用自己的底 Canvas。PDF、Word、PowerPoint 的页是白纸，深色模式也是，只带一层很轻的影子，
-// 没有纸边。图片、视频、网页不套卡片，不加影子。
+// 和一道很淡的边。图片、视频、网页不套卡片，不加影子。
 var (
 	Stage     = Canvas
 	Paper     = pair("#ffffff", "#ffffff")
 	PaperLift = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
-	// PaperEdge 是浅色里纸和图片的一道发丝边，白纸、白底的图放在白底上才不会化开。深色里没有。
-	PaperEdge = s.LightDark(s.RGBA(0, 0, 0, 0.07), s.Transparent)
+	// PaperEdge 是画面四周的一道发丝边：浅色里的白纸、白底的图，深色里的暗图，放在应用的底上才不会化开。
+	PaperEdge = ink(0.07, 0.12)
 	// Tile 是缩略图那一格还没有画面、或只有访达的图标时垫的底，和访达的图标视图一样浅。
 	Tile = ink(0.04, 0.06)
 )

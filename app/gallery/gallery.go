@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -27,13 +28,12 @@ type Options struct {
 	Forward func(event uintptr) bool
 	// Open opens a file in its default app, Reveal shows it in Finder.
 	Open, Reveal func(path string) error
-	// Web opens a web page in the app's viewer of it, as the gallery
-	// closes; nil where the app has none.
-	Web func(path string)
 	// Lead is how much room the head of the page leaves at its left, for
 	// what the window has there: the traffic lights, as the sidebar is
 	// folded. Nil leaves a little.
-	Lead  func() float32
+	Lead func() float32
+	// Talk is how one talks to a whale about the file that shows.
+	Talk  kit.PageTalk
 	Trial Trial
 }
 
@@ -42,10 +42,11 @@ type Options struct {
 type Viewer struct {
 	o    Options
 	now  *ui.Signal[*sitting]
-	box  ui.Element         // the box View lays it out in, always there
-	size ui.Reader[ui.Size] // the box's
-	dark *ui.Signal[bool]   // the squares under a see-through picture are dark, from one time to the next
-	kept map[string]any     // where one was in each file, as long as the app runs (Keeper)
+	box  ui.Element          // the box View lays it out in, always there
+	size ui.Reader[ui.Size]  // the box's
+	dark *ui.Signal[bool]    // the squares under a see-through picture are dark, from one time to the next
+	kept map[string]any      // where one was in each file, as long as the app runs (Keeper)
+	talk *ui.Signal[float32] // how high the field to talk in is, under the strip
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -56,7 +57,7 @@ func NewViewer(o Options) *Viewer {
 	if o.Lead == nil {
 		o.Lead = func() float32 { return theme.SM }
 	}
-	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}}
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}, talk: ui.NewSignal[float32](0)}
 }
 
 // Showing reports whether the gallery is open, as what reads it follows.
@@ -194,7 +195,7 @@ func (v *Viewer) ours() Page {
 
 // CanSource reports whether the file that shows shows its source too, and
 // Source whether it does now; ToggleSource turns between them (Command-/).
-func (v *Viewer) CanSource() bool { _, ok := v.ours().(Sourced); return ok }
+func (v *Viewer) CanSource() bool { p, ok := v.ours().(Sourced); return ok && p.HasSource() }
 
 func (v *Viewer) Source() bool {
 	p, ok := v.ours().(Sourced)
@@ -209,13 +210,21 @@ func (v *Viewer) ToggleSource() {
 
 // CanSearch reports whether the file that shows finds within itself, and
 // Search has it start to (Command-F).
-func (v *Viewer) CanSearch() bool {
-	_, ok := v.ours().(Searched)
-	return ok || v.finder() != nil
+func (v *Viewer) CanSearch() bool { return v.searched() != nil || v.finder() != nil }
+
+// searched is the page of ours that finds within itself now: one with a
+// source only while that shows.
+func (v *Viewer) searched() Searched {
+	page := v.ours()
+	if s, ok := page.(Sourced); ok && !s.ShowsSource() {
+		return nil
+	}
+	p, _ := page.(Searched)
+	return p
 }
 
 func (v *Viewer) Search() bool {
-	if p, ok := ui.Untrack(v.ours).(Searched); ok {
+	if p := ui.Untrack(v.searched); p != nil {
 		p.Search()
 		return true
 	}
@@ -258,6 +267,23 @@ func (v *Viewer) finder() *leaf {
 	return l
 }
 
+// CanFill reports whether the file that shows is one that can take all of the
+// window (Kind.Whole), and Fills whether it does. ToggleFill turns it.
+func (v *Viewer) CanFill() bool {
+	sit := v.now.Get()
+	return sit != nil && sit.at != nil && !sit.leaving.Get() && sit.whole()
+}
+
+func (v *Viewer) Fills() bool { return v.CanFill() && v.now.Get().fill.Get() }
+
+func (v *Viewer) ToggleFill() {
+	if ui.Untrack(v.CanFill) {
+		sit := v.now.Peek()
+		sit.fill.Set(!sit.fill.Peek())
+		sit.root.Focus()
+	}
+}
+
 // CanWrap reports whether the file that shows has lines that wrap, Wraps
 // whether they do now; ToggleWrap turns them.
 func (v *Viewer) CanWrap() bool { _, ok := v.ours().(Wrapped); return ok }
@@ -295,6 +321,7 @@ type sitting struct {
 	grower       int              // which
 	leaving      *ui.Signal[bool]
 	missing      *ui.Signal[bool] // the file that shows is not on the disk
+	fill         *ui.Signal[bool] // it has all of the window
 	// shown is how far the controls on the stage show, strip whether the
 	// column of thumbnails does.
 	shown *ui.Animated
@@ -377,7 +404,7 @@ func (sit *sitting) begin() {
 	sit.c = ui.Current()
 	sit.at, sit.grower = ui.NewSignal(sit.start), sit.start
 	sit.leaving, sit.growing, sit.missing = ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(false)
-	sit.strip = ui.NewSignal(true)
+	sit.strip, sit.fill = ui.NewSignal(true), ui.NewSignal(false)
 	sit.over = ui.NewSignal(0)
 	sit.rest, sit.pageRest = func() {}, func() {}
 	sit.pageAt = ui.NewSignal([2]int{})
@@ -440,11 +467,24 @@ func (sit *sitting) go_(to int) {
 			sit.way = -1
 		}
 		sit.at.Set(to)
+		if !sit.kinds[to].Whole {
+			sit.fill.Set(false)
+		}
 		sit.near1()
 		sit.c.Announce(locales.GalleryTurned(filepath.Base(sit.paths[to]), to+1, len(sit.paths)))
 		sit.trace("turn to %d", to)
 	}
 	sit.pos.Animate(float32(to), theme.Slide)
+}
+
+// whole reports whether the file that shows has all of the stage, as what
+// reads it follows.
+func (sit *sitting) whole() bool { return sit.kinds[sit.at.Get()].Whole }
+
+// rests reports whether the file i shows and the pages are at rest on it, as
+// what reads it follows.
+func (sit *sitting) rests(i int) bool {
+	return sit.at.Get() == i && !sit.leaving.Get() && sit.pos.Settled() && abs(sit.pos.Get()-float32(i)) < 0.01
 }
 
 // near1 has the files near the one that shows ready, and lets go of those
@@ -574,6 +614,7 @@ func (sit *sitting) read(l *leaf, page Page, err error) {
 		l.failed.Set(err)
 	default:
 		l.writing.Set(false)
+		sit.keepDown(l) // it changed as it showed: one stays where one was in it
 		sit.back(l, page)
 		l.drawn.Set(page)
 	}
@@ -801,6 +842,8 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		switch {
 		case sit.grid.Peek(): // the overview goes first, back to the file that shows
 			sit.grid.Set(false)
+		case k.Key == ui.KeyEscape && sit.fill.Peek():
+			sit.fill.Set(false)
 		case k.Key == ui.KeyEnter:
 			return false
 		case !k.Repeat: // the Space that opened it may still be down
@@ -825,6 +868,10 @@ func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
 	g := &sit.g
 	if sit.leaving.Peek() {
 		return true
+	}
+	if ui.Untrack(sit.whole) && (ev.Phase == ui.ScrollBegan || !ev.Precise || !g.on && !g.flings) {
+		*g = gesture{} // a web page's own, but for the rest of the push that turned to it
+		return false
 	}
 	if !ev.Precise {
 		return sit.wheel(ev)

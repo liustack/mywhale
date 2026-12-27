@@ -46,6 +46,8 @@ type World struct {
 	drafts   map[int64]string
 	replies  map[int64]*reply
 	tasks    []tasks.Task
+	plans    map[int64][]tasks.Change // 后台任务改过、还没放回的文件
+	put      map[int64][]tasks.Change // 放回了的
 	memories map[int64][]memories.Memory
 	forgot   map[int64]forgotten
 	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
@@ -116,9 +118,9 @@ func Nobody(now func() time.Time) *World {
 		talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
-		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: map[int64]computer.Use{}},
+		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}},
 		limits: spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}, muted: map[notices.Kind]bool{},
-		watchers: map[int]func(){}, listen: map[int]listener{},
+		watchers: map[int]func(){}, listen: map[int]listener{}, plans: map[int64][]tasks.Change{}, put: map[int64][]tasks.Change{},
 	}
 }
 
@@ -616,7 +618,7 @@ func (t talks) SaveDraft(whale int64, text string) {
 	t.w.drafts[whale] = text
 }
 
-func (t talks) Search(query string, n int) []chat.Hit {
+func (t talks) Search(q chat.Quest, n int) []chat.Hit {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
 	var out []chat.Hit
@@ -633,9 +635,15 @@ func (t talks) Search(query string, n int) []chat.Hit {
 				h.Card = t.w.talks[k.Whale][i].ID
 			}
 		}
+		if q.Whale != 0 && h.Whale != q.Whale {
+			continue
+		}
 		for _, e := range es {
+			if e.At.Before(q.Since) || !q.Until.IsZero() && !e.At.Before(q.Until) {
+				continue
+			}
 			text := strings.Join(strings.Fields(plain(e.Text)), " ")
-			if i := strings.Index(strings.ToLower(text), strings.ToLower(query)); i >= 0 {
+			if i := strings.Index(strings.ToLower(text), strings.ToLower(q.Text)); i >= 0 {
 				h.Entry, h.Text, h.At = e.ID, text, e.At
 				out = append(out, h)
 			}

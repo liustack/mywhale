@@ -182,6 +182,20 @@ func TestOneWordForAThread(t *testing.T) {
 	}
 }
 
+// 用户没装过、也没听说过的零件不上界面。底下的程序写全名 DeepSeek Harness。
+func TestNoPartsAreNamed(t *testing.T) {
+	words := regexp.MustCompile(`(?i)\b(dsh|node|nodejs)\b`)
+	known := []string{"browserNeeds"} // 浏览器还真的要用户自己装
+	for _, tag := range append(others(t), source) {
+		says, _ := catalog(t, tag)
+		for _, key := range slices.Sorted(maps.Keys(says)) {
+			if w := words.FindString(says[key]); w != "" && !slices.Contains(known, key) {
+				t.Errorf("%s 的 %s 说「%s」：%q", tag, key, w, says[key])
+			}
+		}
+	}
+}
+
 // 只做过一次的一步不写「1 time」：英文的单数那一支不带数。
 func TestOneStepIsNotCounted(t *testing.T) {
 	says, _ := catalog(t, source)

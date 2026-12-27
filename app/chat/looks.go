@@ -127,7 +127,7 @@ func tile(p *files.Spot, alone bool, under func() string, all func() []files.Fil
 			}
 			area.Children(func() {
 				if edge {
-					f.Paint(s.BorderWidth(0, 0, theme.Hairline, 0))
+					f.Paint(s.Radius(theme.RadiusCard, theme.RadiusCard, 0, 0))
 				} else {
 					f.Paint(s.Radius(theme.RadiusSmall))
 				}
