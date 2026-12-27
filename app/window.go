@@ -643,7 +643,8 @@ func (w *Window) sidebar() {
 			}
 			w.tray()
 		})
-		ui.Text(locales.SidebarGoals).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Shrink(0))
+		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样
+		ui.Text(locales.SidebarRecents).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
 		whales.List(w.Roster, w.at, w.actions())
 	})
 }

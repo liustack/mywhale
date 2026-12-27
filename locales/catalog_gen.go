@@ -1867,20 +1867,22 @@ func (msgs Messages) SidebarWhales() string {
 	return Catalog.Format(msgs.locale, "sidebarWhales", nil)
 }
 
-// SidebarGoals says "Goals"
+// SidebarRecents says "Recents"
 // in the language the app shows.
 //
-// Small heading in the sidebar over the list of whales.
-func SidebarGoals() string {
-	return Catalog.Say("sidebarGoals", nil)
+// Small heading in the sidebar over the list of whales, the one used last
+// first.
+func SidebarRecents() string {
+	return Catalog.Say("sidebarRecents", nil)
 }
 
-// SidebarGoals says "Goals"
+// SidebarRecents says "Recents"
 // in the language of msgs.
 //
-// Small heading in the sidebar over the list of whales.
-func (msgs Messages) SidebarGoals() string {
-	return Catalog.Format(msgs.locale, "sidebarGoals", nil)
+// Small heading in the sidebar over the list of whales, the one used last
+// first.
+func (msgs Messages) SidebarRecents() string {
+	return Catalog.Format(msgs.locale, "sidebarRecents", nil)
 }
 
 // SidebarArchived says "Archived"

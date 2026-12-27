@@ -584,9 +584,9 @@
   "@sidebarWhales": {
     "description": "VoiceOver name of the list in the sidebar."
   },
-  "sidebarGoals": "Goals",
-  "@sidebarGoals": {
-    "description": "Small heading in the sidebar over the list of whales."
+  "sidebarRecents": "Recents",
+  "@sidebarRecents": {
+    "description": "Small heading in the sidebar over the list of whales, the one used last first."
   },
   "sidebarArchived": "Archived",
   "@sidebarArchived": {

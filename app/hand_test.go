@@ -35,13 +35,7 @@ func TestInspectorPutsWhatMattersFirst(t *testing.T) {
 	// middle 是第一组标题的中线该在哪。标题那一行高 SectionRow，字在里面居中。
 	middle := func(want float32) {
 		t.Helper()
-		var a ui.AccessInfo // 左栏上也有一个「目标」，右栏的是靠右的那个
-		for _, b := range d.AccessAll() {
-			if b.Role == ui.RoleHeading && b.Name == "目标" && b.Bounds.X > a.Bounds.X {
-				a = b
-			}
-		}
-		if abs(a.Bounds.Y+a.Bounds.H/2-want) > 0.5 {
+		if a, ok := d.AccessByRole(ui.RoleHeading, "目标"); !ok || abs(a.Bounds.Y+a.Bounds.H/2-want) > 0.5 {
 			t.Errorf("第一组的标题在 %v 到 %v，中线应当在 %v", a.Bounds.Y, a.Bounds.Y+a.Bounds.H, want)
 		}
 	}
@@ -60,8 +54,7 @@ func TestAWhaleHasAGoal(t *testing.T) {
 	}
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	texts := d.Texts() // 左栏上的「目标」在小窗口前面，只看小窗口里的
-	if i := slices.Index(texts, "编辑「小鲸」"); i < 0 || slices.Contains(texts[i:], "目标") {
+	if !d.HasText("编辑「小鲸」") || slices.Contains(d.Texts(), "目标") {
 		t.Errorf("编辑小鲸的窗口里是 %q", d.Texts())
 	}
 	d, id := taken(t, setup{h: 1600, w: theme.WindowWidth})
