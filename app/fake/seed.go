@@ -64,6 +64,7 @@ func (w *World) seed(history int) {
 	w.seedShelves(ago)
 	w.seedRoutines(now, ago)
 	w.seedExtras(ago)
+	w.trace()
 }
 
 // enlist 放进这几头鲸鱼，挨个定长相。

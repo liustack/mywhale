@@ -656,6 +656,39 @@
   "@windowDropRefusedDetail": {
     "description": "Below that title."
   },
+  "quickLabel": "Quick Message",
+  "@quickLabel": {
+    "description": "Name of the small panel that the global shortcut brings up over any app, for writing to a whale without opening the main window. VoiceOver reads it, and it is the name of the shortcut in the settings (generalSummon)."
+  },
+  "quickHint": "What do you need?",
+  "@quickHint": {
+    "description": "Placeholder of the one line in the small panel. The whale it goes to is shown in front of it."
+  },
+  "quickTo": "To {name}",
+  "@quickTo": {
+    "description": "VoiceOver name of the button in front of the line in the small panel that shows which whale the message goes to. Pressing it lists the whales.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSwitch": "Send to another whale",
+  "@quickSwitch": {
+    "description": "Tooltip of that button, followed by its shortcut, and VoiceOver name of the list it opens."
+  },
+  "quickFind": "Find a whale",
+  "@quickFind": {
+    "description": "Placeholder of the line in the small panel while you choose another whale."
+  },
+  "quickNobody": "There’s no whale to write to yet",
+  "@quickNobody": {
+    "description": "Line in the small panel when nothing can be sent because there are no whales. A button that opens the main window (quickOpen) is beside it."
+  },
+  "quickOpen": "Open MyWhale",
+  "@quickOpen": {
+    "description": "Button in the small panel, beside a line that says why the message can’t be sent. It opens the main window."
+  },
   "linkRefused": "Nothing was added",
   "@linkRefused": {
     "description": "Title of the message shown when files sent from Finder’s menu, or by a mywhale:// link, are not put into the message box. One of the linkRefused… lines is below it."
@@ -1358,9 +1391,9 @@
   "@generalSizeLargest": {
     "description": "One of five text sizes, in a narrow segmented control."
   },
-  "generalSummon": "Show MyWhale",
+  "generalSummon": "Quick Message",
   "@generalSummon": {
-    "description": "Row with the keyboard shortcut that brings the window up from anywhere."
+    "description": "Row with the keyboard shortcut that brings the small panel (quickLabel) up from anywhere. The same words as quickLabel."
   },
   "generalLogin": "Open at login",
   "@generalLogin": {
@@ -1441,6 +1474,32 @@
   "noticesIsOffRoutineDone": "Finished automations won’t notify you",
   "@noticesIsOffRoutineDone": {
     "description": "Message in the window after that button, with an Undo button next to it."
+  },
+  "noticesApproveWrite": "Approve New File {name}",
+  "@noticesApproveWrite": {
+    "description": "Button on a system notification: approves writing one new document. Next to it is Deny. name is the file name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesApproveWhale": "Approve New Whale “{name}”",
+  "@noticesApproveWhale": {
+    "description": "Button on a system notification: approves a whale that was proposed. Next to it is Deny.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesNotTaken": "Your click on the notification didn’t count",
+  "@noticesNotTaken": {
+    "description": "Message in the window after a button of a system notification did nothing. The reason follows, and a button that shows the card."
+  },
+  "noticesLook": "Take a Look",
+  "@noticesLook": {
+    "description": "Button next to that message. It goes to the card."
   },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
@@ -5646,6 +5705,177 @@
   "@taskHint": {
     "description": "Placeholder of the input at the bottom of a task's own page."
   },
+  "taskFromSaid": "You said: {text}",
+  "@taskFromSaid": {
+    "description": "At the top of a thread's own page: what it came from, a message of the user. A click goes back to it.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromFiles": "You gave it {names}",
+  "@taskFromFiles": {
+    "description": "At the top of a thread's own page: what it came from, files the user handed over without a word. names is a list of file names.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromRun": "Automation: {name}",
+  "@taskFromRun": {
+    "description": "At the top of a thread's own page: the automation whose run started it. A click goes back to that run.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromForward": "Forwarded from {name}: {text}",
+  "@taskFromForward": {
+    "description": "At the top of a thread's own page: what the user said to another whale, called name, which passed it on here.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFromWhale": "Passed on by {name}: {text}",
+  "@taskFromWhale": {
+    "description": "At the top of a thread's own page: what another whale, called name, asked for.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "taskTop": "Where it came from and what it did",
+  "@taskTop": {
+    "description": "VoiceOver reads this for the few lines at the top of a thread's own page."
+  },
+  "taskEarlier": "{count, plural, one {# earlier step} other {# earlier steps}}",
+  "@taskEarlier": {
+    "description": "At the top of a long-running thread's page, above its last three steps. A click shows the others.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskPull": "PR #{number}",
+  "@taskPull": {
+    "description": "A pull request that a thread opened, on its card when it is done.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "taskPullOpen": "Open when it finished",
+  "@taskPullOpen": {
+    "description": "How a pull request stood when the thread last looked. The app does not ask again, so it may have changed since."
+  },
+  "taskPullDraft": "A draft when it finished",
+  "@taskPullDraft": {
+    "description": "How a pull request stood when the thread last looked."
+  },
+  "taskPullClosed": "Closed when it finished",
+  "@taskPullClosed": {
+    "description": "How a pull request stood when the thread last looked: closed and not merged."
+  },
+  "taskPullMerged": "Merged",
+  "@taskPullMerged": {
+    "description": "A pull request that is merged."
+  },
+  "taskPullMerging": "Told to merge",
+  "@taskPullMerging": {
+    "description": "The thread gave the command to merge the pull request, and did not look at what came of it. It may still wait in a queue."
+  },
+  "taskCommits": "{count, plural, one {# commit} other {# commits}}",
+  "@taskCommits": {
+    "description": "How many git commits a thread made, on its card when it is done.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsGood": "Passed",
+  "@taskTestsGood": {
+    "description": "At the end of the line with the last run of the tests: all of them passed."
+  },
+  "taskTestsBad": "Failed",
+  "@taskTestsBad": {
+    "description": "At the end of the line with the last run of the tests: it did not pass."
+  },
+  "taskTestsPassed": "{count, plural, one {# passed} other {# passed}}",
+  "@taskTestsPassed": {
+    "description": "How many tests passed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsFailed": "{count, plural, one {# failed} other {# failed}}",
+  "@taskTestsFailed": {
+    "description": "How many tests failed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsSkipped": "{count, plural, one {# skipped} other {# skipped}}",
+  "@taskTestsSkipped": {
+    "description": "How many tests were skipped.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsPackages": "{count, plural, one {# package passed} other {# packages passed}}",
+  "@taskTestsPackages": {
+    "description": "How many packages passed their tests. For Go, which counts by package.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsPackagesFailed": "{count, plural, one {# package failed} other {# packages failed}}",
+  "@taskTestsPackagesFailed": {
+    "description": "How many packages failed their tests.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskTestsBroke": "It gave no results",
+  "@taskTestsBroke": {
+    "description": "The last run of the tests went wrong before any test was counted."
+  },
+  "taskTestsStale": "files changed after that",
+  "@taskTestsStale": {
+    "description": "Added to the result of the tests: the thread changed files after this run, so it may not hold any more."
+  },
+  "taskClaimedTests": "Says it’s done, but the tests failed",
+  "@taskClaimedTests": {
+    "description": "Headline on the card of a thread that says it is done while its last run of the tests failed."
+  },
+  "taskWhyTestsFailed": "The tests failed",
+  "@taskWhyTestsFailed": {
+    "description": "Why a piece of proof did not count: the last run of the tests in this thread failed."
+  },
   "putBackOpen": "Put Back…",
   "@putBackOpen": {
     "description": "Button on the card of a thread that ended. Opens the list of files it changed in the user's folder, to put them back as they were."
@@ -8511,6 +8741,18 @@
   "errorAskGone": "This is no longer there.",
   "@errorAskGone": {
     "description": "Approving or denying."
+  },
+  "errorAskOver": "It isn’t waiting for this anymore.",
+  "@errorAskOver": {
+    "description": "Why a button of an old notification did nothing: the request lapsed."
+  },
+  "errorLookFirst": "Decide this one on its card.",
+  "@errorLookFirst": {
+    "description": "Why a button of a notification did nothing: things changed, and the user has to see the card first."
+  },
+  "errorScreenLocked": "The screen was locked.",
+  "@errorScreenLocked": {
+    "description": "Why a button of a notification did nothing: anybody could have clicked it."
   },
   "errorNoAnswer": "Write an answer first.",
   "@errorNoAnswer": {

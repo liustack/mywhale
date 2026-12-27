@@ -35,6 +35,24 @@ func TestTourTasks(t *testing.T) {
 		}},
 		{"asking", fake.Builds, fake.TaskAsking, nil},
 		{"checked", fake.Main, fake.TaskReadme, nil},
+		{"code", fake.Main, fake.TaskReadme, func(k *tasks.Task) {
+			k.Phase, k.Summary = tasks.Claimed, "英文版写好了，链接检查也加进了测试"
+			k.Evidence = []tasks.Evidence{
+				{Kind: tasks.Pull, Title: "PR #12", Detail: "liustack/mywhale", State: "做完时是草稿", URL: "https://github.com/liustack/mywhale/pull/12", Verified: true},
+				{Kind: tasks.Tests, Title: "go test ./docs/...", Detail: "1 个包没过，6 个包过了，之后又改过文件", State: "没过"},
+				{Kind: tasks.Tests, Title: "npm test", Detail: "48 项过了，跳过 2 项", State: "过了", Verified: true},
+				{Kind: tasks.Commits, Title: "3 个提交", Detail: "docs: add the English README、test: check the links、docs: fix three numbers", State: "4f1c2ab", Verified: true},
+			}
+		}},
+		{"from-run", fake.Builds, fake.TaskSpent, func(k *tasks.Task) {
+			k.From = tasks.From{Kind: tasks.FromRun, Whale: fake.Builds, At: k.Started, Text: "每月 1 号归类构建日志"}
+		}},
+		{"from-forward", fake.Accounts, fake.TaskFailed, func(k *tasks.Task) {
+			k.From = tasks.From{Kind: tasks.FromForward, Whale: fake.Main, At: k.Started, Name: "小鲸", Text: "12 月的账对一下，对不上的列出来，别自己改数，拿不准的先问我"}
+		}},
+		{"from-files", fake.Accounts, fake.TaskFailed, func(k *tasks.Task) {
+			k.From = tasks.From{Kind: tasks.FromSaid, Whale: fake.Accounts, At: k.Started, Files: "12 月对账单.pdf、发票.zip"}
+		}},
 		{"claimed", fake.Practice, fake.TaskClaimed, nil},
 		{"failed", fake.Accounts, fake.TaskFailed, nil},
 		{"interrupted", fake.Builds, fake.TaskSpent, nil},
@@ -57,6 +75,12 @@ func TestTourTasks(t *testing.T) {
 			k, _ := world.Services().Tasks.Task(p.task)
 			d.opens(t, k)
 			d.shoot(t, "2-page-"+p.name+tag)
+			if p.name == "running" {
+				d.tap(t, "更早的 1 步")
+				d.tap(t, "在看第 14 家，")
+				d.Advance(settle)
+				d.shoot(t, "2-page-running-open"+tag)
+			}
 		}
 	}
 }

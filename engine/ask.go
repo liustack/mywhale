@@ -16,6 +16,8 @@ import (
 const (
 	askApproval = approval.KindApproval
 	askQuestion = approval.KindQuestion
+	// questionTool is the one dsh asks the user with.
+	questionTool = "ask_user_question"
 )
 
 // ask is one pending card and the call of dsh that waits for it. It waits for
@@ -107,7 +109,7 @@ func (c *conversation) openQuestions(w QuestionAsked) {
 		if err != nil {
 			panic(err) // only strings
 		}
-		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: "ask_user_question", Summary: q.Text, Detail: detail, CallID: w.CallID}
+		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: questionTool, Summary: q.Text, Detail: detail, CallID: w.CallID}
 		if q.App != "" {
 			n.Tool, n.Summary = computerTool, q.App
 		}
@@ -255,9 +257,16 @@ func (c *conversation) dropQuestions(g *questions, as AskStatus) {
 	}
 }
 
+// objection says why a request, as it is now, is not to be decided. Nil lets it
+// be decided.
+type objection func(approval.Request) error
+
+// onCard has none, for a decision on the card itself, where the user sees it all.
+func onCard(approval.Request) error { return nil }
+
 // onAsk runs f on the goroutine of the chat or the long task a
-// request belongs to.
-func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r approval.Request) error) error {
+// request belongs to, unless there is an objection.
+func (e *Engine) onAsk(ctx context.Context, id int64, object objection, f func(c *conversation, r approval.Request) error) error {
 	r, err := e.approvals.Get(ctx, id)
 	if err != nil {
 		return err
@@ -267,6 +276,9 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 		// Read again: it may have been decided while this waited its turn.
 		r, err := e.approvals.Get(e.ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := object(r); err != nil {
 			return err
 		}
 		return f(c, r)
@@ -284,9 +296,11 @@ func (e *Engine) onAsk(ctx context.Context, id int64, f func(c *conversation, r 
 // Approve lets the whale do what it asked for, this once. A request that
 // lapsed because dsh went away can be approved too: the whale is told to ask
 // again, and passes if it asks for the very same thing.
-func (e *Engine) Approve(ctx context.Context, id int64) error {
+func (e *Engine) Approve(ctx context.Context, id int64) error { return e.approve(ctx, id, onCard) }
+
+func (e *Engine) approve(ctx context.Context, id int64, object objection) error {
 	var reached int64
-	err := e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	err := e.onAsk(ctx, id, object, func(c *conversation, r approval.Request) error {
 		if r.Standing {
 			if r.Tool == AskReached {
 				reached = r.WhaleID
@@ -344,8 +358,10 @@ func (c *conversation) cardChanged(r approval.Request) {
 
 // Deny refuses an approval, or leaves a question unanswered. Questions the
 // whale asked in one go are dismissed together.
-func (e *Engine) Deny(ctx context.Context, id int64) error {
-	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+func (e *Engine) Deny(ctx context.Context, id int64) error { return e.deny(ctx, id, onCard) }
+
+func (e *Engine) deny(ctx context.Context, id int64, object objection) error {
+	return e.onAsk(ctx, id, object, func(c *conversation, r approval.Request) error {
 		if r.Standing {
 			return c.turnDown(r)
 		}
@@ -371,8 +387,12 @@ var ErrOneAnswer = errors.New("engine: this question takes one answer")
 // One with Ask.Multi takes several. The whale goes on once all it asked in one
 // go is answered.
 func (e *Engine) Answer(ctx context.Context, id int64, answers ...string) error {
+	return e.answer(ctx, id, onCard, answers...)
+}
+
+func (e *Engine) answer(ctx context.Context, id int64, object objection, answers ...string) error {
 	answers = slices.DeleteFunc(slices.Clone(answers), func(s string) bool { return s == "" })
-	return e.onAsk(ctx, id, func(c *conversation, r approval.Request) error {
+	return e.onAsk(ctx, id, object, func(c *conversation, r approval.Request) error {
 		if len(answers) > 1 {
 			if view, err := viewAsk(r); err != nil {
 				return err
