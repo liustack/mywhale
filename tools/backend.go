@@ -343,6 +343,9 @@ type Ask struct {
 	WhaleID  int64
 	Message  string
 	MemoryID int64 // the memory it is done for, 0 for none
+	// Forward passes on words of the user, as Message: the other whale answers
+	// them in its own chat, and no reply comes back.
+	Forward bool
 }
 
 // Proposal is a whale the user is asked to create.

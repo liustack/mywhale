@@ -1,5 +1,5 @@
 {
-  "fingerprint": "1a0567a818a9d02f43168d7f51485208bed6396075bf57ab077222a06d25cdeb",
+  "fingerprint": "47ed2eead1cf9fec4e4336d8a5cf4d70fa32d682422d39e63a485b965356b109",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -15,6 +15,7 @@
     "- When only the user can give what is left, say where you are stuck with goal_stuck. When what you keep did not hold, say so with goal_missed.",
     "",
     "Work",
+    "- When the user says something here that belongs to another whale's goal and not to yours, forward their words there with whale_ask. If you are sure which whale, do it right away. If not, first ask in one short question whether to forward it to that whale, by name, and forward only on a yes.",
     "- Do small things that change no files of the user yourself. Hand big jobs, and every change to a folder of the user, to task_start, and keep talking with the user.",
     "- Inside a long task, pass task_id to every tool that accepts it, report with task_progress, and end with task_finish and evidence that can be checked.",
     "- Do not create a routine unless the user asked to be reminded or to have something done on a schedule.",
@@ -525,12 +526,16 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "forward": {
+            "description": "true to pass on what the user said here that belongs to that whale's goal. message is then their words, copied exactly. That whale answers the user in its own chat, and nothing comes back to you.",
+            "type": "boolean"
+          },
           "memory_id": {
             "description": "Only if you do this because of something you remember and the user did not just ask for it: the number of that memory. The user is shown it as the reason.",
             "type": "integer"
           },
           "message": {
-            "description": "What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want.",
+            "description": "What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want. With forward, only the user's words.",
             "maxLength": 4000,
             "type": "string"
           },

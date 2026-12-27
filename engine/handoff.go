@@ -74,6 +74,9 @@ type Handoff struct {
 	AskedIn  int64         `json:"asked_in"`          // the message in the chat of From
 	GivenIn  int64         `json:"given_in"`          // the message in the chat of To
 	IsAnswer bool          `json:"is_answer,omitempty"`
+	// Forward is words of the user passed on as they are. To answers the user
+	// in its own chat, and only a failure comes back to From.
+	Forward bool `json:"forward,omitempty"`
 }
 
 // HandoffSide is one of the two whales, by the name it had at the time.
@@ -206,13 +209,18 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 	} else if !left {
 		return refuse("The limit on what may be spent today with nobody watching is used up. Tell the user to ask whale #%d themselves.", to.ID)
 	}
+	if a.Forward {
+		if err := e.forwardable(ctx, at, c.WhaleID, a.Message); err != nil {
+			return err
+		}
+	}
 	origin, err := e.origin(ctx, at, a.MemoryID)
 	if err != nil {
 		return err
 	}
 	h := handoffRow{
 		Handoff: Handoff{
-			From: HandoffSide{from.ID, from.Name}, To: HandoffSide{to.ID, to.Name}, TaskID: at.task, Status: HandoffOpen, Text: a.Message,
+			From: HandoffSide{from.ID, from.Name}, To: HandoffSide{to.ID, to.Name}, TaskID: at.task, Status: HandoffOpen, Text: a.Message, Forward: a.Forward,
 			Origin: Origin{MessageID: origin.MessageID, MemoryID: origin.MemoryID, HandoffID: origin.HandoffID},
 		},
 		parent: at.handoff, root: at.root, depth: 1, outside: at.outside,
@@ -245,6 +253,23 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		})
 		return nil
 	})
+}
+
+// forwardable refuses to forward what is not words the user said of late in
+// the chat, by the same rule as for a change of the goal.
+func (e *Engine) forwardable(ctx context.Context, at live, whaleID int64, words string) error {
+	switch {
+	case at.task != 0:
+		return refuse("This is a long task. Only in the chat can you forward what the user said.")
+	case at.handoff != 0:
+		return refuse("This comes from another whale and not from the user, so there is nothing of theirs to forward. Use whale_ask without forward.")
+	}
+	if ok, err := e.asked(ctx, whaleID, words); err != nil {
+		return err
+	} else if !ok {
+		return refuse("None of the last messages of the user has these words in it, so nothing was forwarded. Copy their words exactly.")
+	}
+	return nil
 }
 
 // checkHandoff refuses what would go round, and fills in the depth.
@@ -284,7 +309,10 @@ func (e *Engine) checkHandoff(ctx context.Context, h *handoffRow) error {
 		return err
 	}
 	for _, o := range open {
-		if o.To.ID == h.To.ID && o.Text == h.Text {
+		if o.To.ID == h.To.ID && o.Text == h.Text && o.Forward == h.Forward {
+			if h.Forward {
+				return refuse("Whale #%d has this already, do not send it again.", h.To.ID)
+			}
 			return refuse("Whale #%d is at this already. Its reply will come to you, do not send it again.", h.To.ID)
 		}
 	}
@@ -352,8 +380,12 @@ func (c *conversation) takeRequest(h handoffRow) {
 		c.e.failHandoff(h.ID, noAnswer{HandoffTurnedAway, ""})
 		return
 	}
+	text := HandoffText(h.From.Name, h.Text)
+	if h.Forward {
+		text = ForwardText(h.From.Name, h.Text)
+	}
 	c.outbox = append(c.outbox, outgoing{
-		request: fmt.Sprintf("handoff-%d", h.ID), text: HandoffText(h.From.Name, h.Text), alone: true, unwatched: true,
+		request: fmt.Sprintf("handoff-%d", h.ID), text: text, alone: true, unwatched: true,
 		cause: cause{message: h.Origin.MessageID, handoff: h.ID, root: h.root, outside: h.outside},
 	})
 	c.next()
@@ -365,9 +397,21 @@ func (c *conversation) served(id int64, answer string, why noAnswer) {
 		c.e.failHandoff(id, why)
 		return
 	}
-	_, open, err := c.e.store.changeHandoff(c.e.ctx, id, func(h *Handoff) { h.Answer, h.Results = answer, nil })
+	h, open, err := c.e.store.changeHandoff(c.e.ctx, id, func(h *Handoff) { h.Answer, h.Results = answer, nil })
 	c.check(err)
-	if open {
+	switch {
+	case !open:
+	case h.Forward:
+		// The user has the answer in this chat, and what it set going
+		// tells them here too.
+		c.e.endHandoff(id, func(h *Handoff) {
+			if strings.TrimSpace(h.Answer) == "" {
+				h.fail(noAnswer{HandoffNothingSaid, ""})
+			} else {
+				h.Status = HandoffDone
+			}
+		})
+	default:
 		c.settleRequest(id)
 	}
 }
@@ -433,7 +477,7 @@ func (e *Engine) failHandoff(id int64, why noAnswer) {
 }
 
 // endHandoff ends a request that is open, shows that in both chats, and gives
-// the one who asked its answer.
+// the one who asked its answer. Of a forward it gets only a failure.
 func (e *Engine) endHandoff(id int64, end func(h *Handoff)) {
 	h, ended, err := e.store.changeHandoff(e.ctx, id, end)
 	if err != nil {
@@ -444,16 +488,22 @@ func (e *Engine) endHandoff(id int64, end func(h *Handoff)) {
 		return
 	}
 	e.showCards(h.Handoff)
+	if h.Forward && h.Status == HandoffDone {
+		return
+	}
 	if main := e.of(who{whale: h.From.ID}); main != nil {
 		main.post(func() { main.takeAnswer(h) })
 	}
 }
 
 // takeAnswer is the chat of the one who asked getting the answer. A long task
-// that asked goes on with it.
+// that asked goes on with it. A forward has its one line already, which shows
+// that it failed.
 func (c *conversation) takeAnswer(h handoffRow) {
 	h.IsAnswer = true
-	c.showHandoff(h, answerBody(h.Handoff))
+	if !h.Forward {
+		c.showHandoff(h, answerBody(h.Handoff))
+	}
 	text := AnswerText(h.Handoff)
 	if h.TaskID != 0 {
 		if w := c.e.worker(h.TaskID); w != nil && w.post(func() { w.answered(h, text) }) {
@@ -537,7 +587,9 @@ func (e *Engine) reconcileHandoffs(ctx context.Context) error {
 		e.showCards(h.Handoff)
 		main := e.byWhale[h.From.ID]
 		h.IsAnswer = true
-		main.showHandoff(h, answerBody(h.Handoff))
+		if !h.Forward {
+			main.showHandoff(h, answerBody(h.Handoff))
+		}
 		if err := e.store.addNews(ctx, h.From.ID, AnswerText(h.Handoff), h.outside); err != nil {
 			return err
 		}
