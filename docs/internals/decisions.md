@@ -321,9 +321,9 @@ read_when:
 
 **重议。** mygo 的缺口补不上（提补丁、写原生模块都不行）。
 
-### 用自己发布的 mygo，通用的修补分批提给上游
+### 用自己发布的 mygo，只把 bug 修复提给上游
 
-**定（2026-12-26，用户定）。** 我们给 mygo 打的补丁放在 `github.com/liustack/mygo` 的 `mywhale-patches` 分支，`go.mod` 用 `replace` 指着那上面的一个提交，克隆下来就能编，GitHub 上的检查也跑得了。跟 MyWhale 无关、谁都用得上的修补（滚动、编辑文字、画字和图标这类），分批提成小的 pull request 给 egoist/mygo，合进上游的就从我们这份里去掉。
+**定（2026-12-26，用户定）。** 我们给 mygo 打的补丁放在 `github.com/liustack/mygo` 的 `mywhale-patches` 分支，`go.mod` 用 `replace` 指着那上面的一个提交，克隆下来就能编，GitHub 上的检查也跑得了。给上游只提 bug 修复，一个 bug 一个小的 pull request，带能复现的测试，合进上游的就从我们这份里去掉。新功能和我们要的便利一律留在自己这份里（2026-12-27 用户定，那天撤回了一个功能的 PR）。上游有更新就合并（merge）进 `mywhale-patches`，不变基，钉住的提交不能丢。眼下先不提新的 PR。
 
 **为什么。** 原来指着隔壁目录 `../mygo`，别人拿到源码编不出来。上游已经比我们的底子多走了两百多个提交，拖得越久越难合回去。
 
