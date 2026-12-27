@@ -105,6 +105,9 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 		if t.News.Peek() > 0 && end {
 			t.News.Set(0)
 		}
+		if l := t.seek; l != nil && ui.Untrack(l.mark.Count) > 0 {
+			l.seeking.Set(false)
+		}
 		t.at = Spot{}
 		if ls := t.lines.Peek(); !end && first < len(ls) {
 			t.at = Spot{ls[first].id, t.list.Bounds().Y + headroom + ui.Untrack(top) - ls[first].el.Bounds().Y}
@@ -167,7 +170,7 @@ func (v *Stage) row(t *Thread, l *line) {
 		})).Children(func() {
 			ui.Show(func() bool { return apart(l.prev.Get(), l) }, func() { v.dateline(l) })
 			v.entry(t, l)
-		})
+		}).HighlightText(l.mark)
 	})
 }
 

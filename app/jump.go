@@ -106,7 +106,7 @@ func (w *Window) said(q string) []spot {
 			detail = locales.JumpMorePlaces(detail, n)
 		}
 		out = append(out, spot{id: "said-" + kit.Count1(int(h.Entry)) + "-" + kit.Count1(int(h.Whale)), title: around(h.Text, q), whale: h.Whale, said: true,
-			detail: detail, do: func() { w.showHit(h) }})
+			detail: detail, do: func() { w.showHit(h, q) }})
 	}
 	return out
 }

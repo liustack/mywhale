@@ -303,17 +303,18 @@ func (w *Window) show(whale, entry int64) {
 	}
 }
 
-// showHit 去搜到的那一条。它在一个后台任务的那段对话里的，主对话停在后台任务的卡片，右栏打开那段对话停在这一条。
-func (w *Window) showHit(h chat.Hit) {
+// showHit 去搜到的那一条里写着 words 的地方。它在一个后台任务的那段对话里的，主对话停在后台任务的卡片，右栏打开那段对话停在这一条。
+func (w *Window) showHit(h chat.Hit, words string) {
 	if h.Task == 0 {
-		w.show(h.Whale, h.Entry)
+		w.show(h.Whale, 0)
+		w.c.Post(func() { w.threadOf(h.Whale).RevealWords(h.Entry, words) })
 		return
 	}
 	w.show(h.Whale, h.Card)
 	w.turn(leaf{kind: workLeaf, id: h.Task})
 	w.c.Post(func() { // 等那一页画出来
 		if t := w.leaf.talk; t != nil {
-			t.Reveal(h.Entry)
+			t.RevealWords(h.Entry, words)
 		}
 	})
 }

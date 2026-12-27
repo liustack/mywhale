@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/theme"
 )
 
 // 第二轮的能力，从窗口走到假的 dsh 再回来。
@@ -427,6 +428,47 @@ func TestWindowSearchGoesInsideATask(t *testing.T) {
 					d.shows(word)
 					d.grouped("任务：整理发票，它说做完了")
 				}
+			})
+		})
+	}
+}
+
+// Cmd+K 搜到后台任务经过里的话，右栏停在写着那几个字的地方。一条话在窄栏里常常比一屏高，
+// 停在这一条上不够。
+func TestWindowSearchLandsOnTheLine(t *testing.T) {
+	const word = "灯塔那张发票少了抬头。"
+	more := strings.Repeat("还有很多话要说，一段接一段。\n\n", 60)
+	for name, c := range map[string]struct {
+		said   string
+		before func(d *desk)
+	}{
+		"at the start of a long message": {word + "\n\n" + more, func(*desk) {}},
+		"at the end of a long message":   {more + word, func(*desk) {}},
+		"with the right column closed":   {more + word, func(d *desk) { d.ui.Key(ui.Cmd|ui.Alt, ui.KeyI); d.pass(time.Second) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			window(t, func(d *desk) {
+				d.hands(d.main(), "整理发票", func(t *enginetest.Turn) {
+					t.Say(c.said)
+					for i := range 30 {
+						t.Use("bash", `{"command":"ls"}`, "好")
+						t.Say(fmt.Sprintf("第 %d 张看过了。", i+1))
+					}
+					t.Done("整理好了")
+				})
+				d.pass(time.Minute)
+				c.before(d)
+				d.ui.Key(ui.Cmd, ui.KeyK)
+				d.ui.Type("灯塔")
+				d.enter()
+				d.pass(time.Second)
+				for _, a := range d.ui.AccessAll() {
+					b := a.Bounds
+					if strings.HasSuffix(a.Name, word) && b.H > 0 && b.H < 40 && b.X >= theme.WindowWidth-theme.InspectorWidth && b.Y >= theme.BarHeight && b.Y+b.H <= theme.WindowHeight {
+						return
+					}
+				}
+				t.Error("应当看得到搜到的那一行")
 			})
 		})
 	}
