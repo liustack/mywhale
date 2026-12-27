@@ -878,7 +878,7 @@ func (w *Window) corner(left, right *panel) {
 	}
 }
 
-// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。它只是标题，点它什么都不做。
+// capsule 是工具栏正中的胶囊：头像、名字、它此刻在做什么。它是标题，有等你的事时点它过去。
 // most 是它最宽到哪。
 func (w *Window) capsule(most func() float32) {
 	shape := func() ui.Element {
@@ -916,10 +916,25 @@ func (w *Window) capsule(most func() float32) {
 					})
 				})
 			case at.whale:
-				shape().Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(who)
+				shape().Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(func() {
+					who()
+					// 有等你的事，整颗胶囊才点得动。没有的时候它和标题栏一样，按住拖得动窗口。
+					ui.Show(func() bool { return w.need(k().ID) != "" }, func() {
+						ui.ButtonBase().Label(func() string { return w.need(k().ID) }).OnClick(w.toWaiting).
+							Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRound),
+								s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
+					})
+				})
 			} // 空白页上还没有谁
 		})
 	})
+}
+
+// toWaiting 去胶囊那句话说的那件事。后台任务里的事，在对话里它那张卡片上定，去卡片那里。
+func (w *Window) toWaiting() {
+	if it, ok := w.oldest(w.whale.Peek()); ok {
+		w.show(it.Whale, it.Entry)
+	}
 }
 
 // doing 是胶囊里名字后面那句，和左栏写的是同一句。闲着又没事找你的，就只有名字。

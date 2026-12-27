@@ -900,7 +900,8 @@ func TestCapsuleSitsInTheMiddle(t *testing.T) {
 					}
 				}
 				for _, a := range rest {
-					if a.Bounds.X < capsule.X+capsule.W && a.Bounds.X+a.Bounds.W > capsule.X {
+					own := a.Bounds.X >= capsule.X && a.Bounds.X+a.Bounds.W <= capsule.X+capsule.W // 胶囊自己那颗去看等你的事
+					if !own && a.Bounds.X < capsule.X+capsule.W && a.Bounds.X+a.Bounds.W > capsule.X {
 						t.Errorf("「%s」%v 压着胶囊 %v", a.Name, a.Bounds, capsule)
 					}
 				}
