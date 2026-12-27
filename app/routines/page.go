@@ -137,7 +137,9 @@ func what(sp Spec) string {
 	return locales.RoutinePrompt()
 }
 
-func fact(name, now func() string, more func()) { kit.Pair(name, now, theme.Body, theme.FormLabel, more) }
+func fact(name, now func() string, more func()) {
+	kit.Pair(name, now, theme.Body, theme.FormLabel, more)
+}
 
 // next 是下一次什么时候，没有下一次就说为什么。
 func next(r Routine, now time.Time) string {
