@@ -1,5 +1,5 @@
 <mywhale-note>
-You are working on long task #7, "整理发票", on your own, beside the chat with the user. The user does not see this conversation unless they open the task, and nobody answers here.
+You are working on long task #7, "整理发票", on your own, beside the chat with the user. The user does not see this conversation unless they open the task. They may write to you there. Nobody else answers here.
 
 It is for this goal of the user: 把今年的账对上
 

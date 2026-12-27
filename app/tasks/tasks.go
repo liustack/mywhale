@@ -79,6 +79,14 @@ type Task struct {
 	// Requests 和 Questions 是它这会儿等着你定的事，和「待处理」里的是同一批。
 	Requests  []approvals.Request
 	Questions []approvals.Question
+
+	// Folder 是它改的你的文件夹，完整路径，空的是它在自己的文件夹里做。Copy 是那个文件夹的副本，
+	// 另一个任务正改着原处时它在这里做，Branch 是副本上的分支。没开副本的这两样都空着。
+	Folder, Copy, Branch string
+	// Changed 是最近这一轮在文件夹里改了几个文件，-1 是数不清或者没有文件夹。
+	Changed int
+	// Behind 是它排在哪个任务后面等那个文件夹，写那个任务的名字。不在排队就空着。
+	Behind string
 }
 
 // Files 是证据里的文件。

@@ -13,7 +13,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// 右栏平常是这头鲸鱼的详情。点开一个后台任务里的对话、一件例行任务或者全部产物，
+// 右栏平常是这头鲸鱼的详情。点开一件例行任务或者全部产物，
 // 就在详情上面推进来一页，关掉它又是详情。原来右栏收着的，关掉以后还收着。
 // 这一页和详情一样宽，右栏开着的时候推进来，对话不用再挪一次。
 
@@ -21,7 +21,6 @@ type leafKind uint8
 
 const (
 	noLeaf    leafKind = iota
-	workLeaf           // 一个后台任务里的对话
 	choreLeaf          // 一件例行任务
 	filesLeaf          // 全部产物
 	bookLeaf           // 它记住的
@@ -43,7 +42,6 @@ type sheaf struct {
 	in    *ui.Animated     // 推进来多少
 	el    ui.Element
 	kept  map[int64]leaf // 每头鲸鱼那边开着的一页，切走再回来还在
-	talk  *chat.Thread   // 画着的是一个后台任务里的对话，就是它
 }
 
 func newSheaf() sheaf {
@@ -118,15 +116,13 @@ func (w *Window) column() {
 	right := w.sides[1]
 	none := func() bool { return w.leaf.drawn.Get() == (leaf{}) }
 	covered := func() bool { return !none() && w.leaf.in.Get() > 0.998 }
-	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.width)).Hidden(covered).Children(w.inspector)
+	ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Right(0), s.Width(right.width)).Hidden(covered).AccessHidden(w.pushed).Children(w.inspector)
 	el := ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Width(right.width), s.Background(theme.Canvas), s.X(func() float32 {
 		return right.whole((1 - w.leaf.in.Get()) * right.width())
-	})).Hidden(none)
+	})).Hidden(none).AccessHidden(w.pushed)
 	el.Children(func() {
 		ui.DynamicOn(w.leaf.drawn.Get, func(l leaf) {
 			switch l.kind {
-			case workLeaf:
-				w.workPage(l.id)
 			case choreLeaf:
 				w.chorePage(l.id)
 			case filesLeaf:
@@ -145,11 +141,8 @@ func (w *Window) lid(title func() string, shut string, act func()) {
 	kit.Edge(func() float32 { return theme.BarHeight }, false)
 	esc, l, lead := " "+ui.ShortcutText(0, ui.KeyEscape), w.leaf.drawn.Peek(), theme.PanelInset+theme.MD
 	back := l.back
-	switch { // 名字和底下的字一条线：底下是组的从组里的字起，是对话的从话起
-	case back:
+	if back { // 名字和底下的字一条线：底下是组的从组里的字起
 		lead = theme.PanelInset - theme.SM
-	case l.kind == workLeaf:
-		lead = theme.PanelInset
 	}
 	end := theme.SM
 	if back { // 右端是一颗带底的按钮，或者什么都没有，和底下的组齐
@@ -175,24 +168,6 @@ func (w *Window) lid(title func() string, shut string, act func()) {
 		if !back {
 			kit.IconButton("xmark", shut, func() { w.shut() }).Tooltip(shut + esc)
 		}
-	})
-}
-
-// workPage 是一个后台任务里的对话，只能看。
-func (w *Window) workPage(task int64) {
-	k, _ := w.sv.Tasks.Task(task)
-	t, stop := chat.NewThread(chat.Inside{Conversations: w.sv.Conversations, Task: task}, w.whale.Peek(), w.c.Post)
-	w.leaf.talk = t
-	ui.OnCleanup(func() {
-		stop()
-		if w.leaf.talk == t { // 换成另一件时，新的那段可能先画上了
-			w.leaf.talk = nil
-		}
-	})
-	v := w.stage.Beside(theme.PanelInset)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.LeafTaskChat(k.Title)).Children(func() {
-		ui.Show(t.Empty, func() { kit.Blank(kit.Task, locales.LeafTaskEmpty(), "", nil) }, func() { chat.Timeline(t, v, func() float32 { return 0 }) })
-		w.lid(func() string { return k.Title }, locales.LeafCloseTask(), nil)
 	})
 }
 

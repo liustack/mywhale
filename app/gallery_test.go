@@ -14,11 +14,8 @@ import (
 	"github.com/liustack/mywhale/app/gallery"
 )
 
-// blankKind 让画廊里每个文件都是一张白图，不碰系统的视图。网页照系统的来，是一张卡片。
-func blankKind(path string) gallery.Kind {
-	if strings.HasSuffix(path, ".html") {
-		return gallery.System(path)
-	}
+// blankKind 让画廊里每个文件都是一张白图，不碰系统的视图。
+func blankKind(string) gallery.Kind {
 	return gallery.Kind{Name: "blank", Measure: func(string) (gallery.Measure, error) {
 		return gallery.Measure{W: 300, H: 200, Pixels: 300}, nil
 	}, Still: func(string, int) (image.Image, error) {
@@ -177,49 +174,63 @@ func TestTheGalleryZoomsWithTheTextKeys(t *testing.T) {
 	}
 }
 
-// 画廊里翻得到交过的网页，它是一张卡片。点「查看网页」关上画廊，进网页的查看页，交它的那头鲸鱼也一起带过去：
-// 没人看过的这一版，看完了应用会再看一次。
-func TestTheGalleryTurnsToAWebPage(t *testing.T) {
+// 画廊里网页和别的文件在同一排里，翻到就在那里跑，翻走就停。交它的那头鲸鱼也带着：没人看过的这一版，
+// 你看完了应用会再看一次。
+func TestTheGalleryRunsAWebPage(t *testing.T) {
 	v := atLantern(t, setup{gallery: true}, func(string) files.Page { return files.Page{} })
 	if err := v.Click("快速查看 五天行程.md"); err != nil {
 		t.Fatal(err)
 	}
 	v.Advance(settle)
-	if !v.inGallery() {
-		t.Fatal("点了文件，画廊没开")
+	if len(v.ran) != 0 {
+		t.Fatal("还没翻到，网页就跑了")
 	}
-	at := func() string { return ui.Untrack(v.win.Gallery.Path) }
-	for range 20 {
-		if strings.HasSuffix(at(), lantern) || !ui.Untrack(func() bool { return v.win.Gallery.CanTurn(1) }) {
-			break
-		}
-		v.press(0, ui.KeyRight)
+	on, off := ui.KeyRight, ui.KeyLeft
+	if !ui.Untrack(func() bool { return v.win.Gallery.CanTurn(1) }) {
+		on, off = off, on
 	}
-	for range 20 {
-		if strings.HasSuffix(at(), lantern) || !ui.Untrack(func() bool { return v.win.Gallery.CanTurn(-1) }) {
-			break
-		}
-		v.press(0, ui.KeyLeft)
+	v.press(0, on)
+	v.waitFor(t, "网页跑起来", func() bool { return len(v.ran) == 1 })
+	if !v.inGallery() || !strings.HasSuffix(ui.Untrack(v.win.Gallery.Path), lantern) || !strings.HasSuffix(v.last().path, lantern) {
+		t.Fatalf("翻到网页：画廊开着 %v，停在 %s", v.inGallery(), ui.Untrack(v.win.Gallery.Path))
 	}
-	if !strings.HasSuffix(at(), lantern) {
-		t.Fatalf("画廊里翻不到 %s，停在 %s", lantern, at())
+	web := v.draws(t)
+	v.shoot(t, "gallery-web")
+	if v.WebViewAt(ui.Point{X: 620, Y: 400}) != ui.NativeWebView(web) {
+		t.Error("网页收不到按在它上面的")
 	}
-	for end := time.Now().Add(5 * time.Second); !v.HasText("查看网页") && time.Now().Before(end); {
-		time.Sleep(5 * time.Millisecond) // 画廊在旁边读文件
-		v.Advance(settle)
-	}
-	if err := v.Click("查看网页"); err != nil {
-		t.Fatal(err)
-	}
+	first := v.last()
+	v.press(0, off)
 	v.Advance(settle)
-	if v.inGallery() || len(v.ran) != 1 || !strings.HasSuffix(v.last().path, lantern) {
-		t.Fatalf("点了查看网页：画廊开着 %v，跑起来的网页 %d 个", v.inGallery(), len(v.ran))
+	if first.closed != 1 || strings.HasSuffix(ui.Untrack(v.win.Gallery.Path), lantern) {
+		t.Errorf("翻走了，网页关了 %d 次", first.closed)
+	}
+	if len(v.seer.again) != 1 || !strings.HasSuffix(v.seer.again[0], lantern) {
+		t.Errorf("看完没人看过的网页，应用再看的是 %q", v.seer.again)
+	}
+	v.press(0, on)
+	v.Advance(settle)
+	if len(v.ran) != 2 {
+		t.Fatalf("翻回来，网页跑了 %d 次", len(v.ran))
 	}
 	v.draws(t)
 	v.press(0, ui.KeyEscape)
 	v.Advance(settle)
-	if len(v.seer.again) != 1 || !strings.HasSuffix(v.seer.again[0], lantern) {
-		t.Errorf("看完没人看过的网页，应用再看的是 %q", v.seer.again)
+	if v.inGallery() || v.last().closed != 1 {
+		t.Errorf("Esc 以后画廊开着 %v，网页关了 %d 次", v.inGallery(), v.last().closed)
+	}
+	v.tidy(t)
+}
+
+// waitFor 等画廊在旁边读完文件。
+func (d *desk) waitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); !ok(); {
+		if time.Now().After(end) {
+			t.Fatalf("等不到%s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+		d.Advance(settle)
 	}
 }
 
@@ -238,5 +249,35 @@ func TestTheWindowShutsTheGallery(t *testing.T) {
 		if d.inGallery() || kept != keys {
 			t.Errorf("按键收窗口 %v：画廊还开着 %v，窗口留着 %v", keys, d.inGallery(), kept)
 		}
+	}
+}
+
+// 画廊推进来盖住的中栏和右栏，读屏不念，和任务那一页一样。左栏照旧念。
+func TestTheGalleryHidesWhatItCoversFromVoiceOver(t *testing.T) {
+	world, _ := owned(t)
+	d := open(t, setup{world: world, gallery: true, saved: app.Saved{Whale: fake.Release}})
+	covered := func() (out []string) {
+		for _, a := range d.AccessAll() {
+			if strings.HasSuffix(a.Name, "说说这个文件") { // 画廊自己底下的输入框，不是盖住的
+				continue
+			}
+			if strings.HasPrefix(a.Name, "跟") && a.Role == ui.RoleTextField || a.Name == "关于这头鲸鱼" {
+				out = append(out, a.Name)
+			}
+		}
+		return out
+	}
+	if len(covered()) < 2 {
+		t.Fatalf("画廊没开的时候就念不到输入框和右栏：%q", covered())
+	}
+	d.press(ui.Cmd, ui.KeyY)
+	if !d.inGallery() {
+		t.Fatal("Cmd+Y 没有打开画廊")
+	}
+	if got := covered(); len(got) > 0 {
+		t.Errorf("画廊开着，读屏还念得到盖住的 %q", got)
+	}
+	if _, ok := d.AccessNamed("新目标"); !ok {
+		t.Error("画廊开着，左栏读屏念不到了")
 	}
 }

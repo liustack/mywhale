@@ -19,6 +19,7 @@ const (
 	User     Kind = "user"
 	Whale    Kind = "whale"
 	Tool     Kind = "tool"
+	Progress Kind = "progress" // 任务报的一句进度，在 Text 里
 	Approval Kind = "approval"
 	Question Kind = "question"
 	Task     Kind = "task"
@@ -43,6 +44,8 @@ type Attachment struct {
 	Size   int64       // 文件夹不算多大，是 0
 	Shape  files.Shape // how large what is in it is, for the room its picture takes
 	Folder bool
+	// InPlace 是说话时正看着的那个文件。它也不抄，鲸鱼要改就改 Path 那一份。只在发出去的路上用。
+	InPlace bool
 }
 
 // look 是看它要用的。
@@ -182,10 +185,13 @@ type Conversations interface {
 	// Watch 给最近的 n 条和这会儿忙不忙，并把这之后的变化按发生的顺序交给 fn，
 	// 可能来自任何协程。两样一次拿到，中间不会漏掉或重复一段。
 	Watch(whale int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
-	// Inside 看一个后台任务自己的那段对话：它说的、做的、问你的。给法和 Watch 一样，
-	// 没人往里打字，所以只能看。InsideEntries 往前翻。
+	// Inside 看一个任务自己的那段经过：它说的、做的、问你的，你跟它说的。给法和 Watch 一样，
+	// InsideEntries 往前翻。
 	Inside(task int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
 	InsideEntries(task, before int64, n int) []Entry
+	// TellInside 把话交给一个任务，记在它自己的经过里。在做的当场听到，做完的被叫醒接着做，
+	// 断了的接着做，停了的不收。和 Send 一样交出去就返回。
+	TellInside(task int64, d Draft) error
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
 	Retry(whale, entry int64) error
@@ -204,6 +210,14 @@ type Conversations interface {
 	SaveDraft(whale int64, text string)
 	// Private 报告一个路径是不是应用自己的东西，那些不能当附件。鲸鱼做出来的不算。
 	Private(path string) bool
-	// Search 在所有对话里找提到 query 的，新的在前，最多 n 条。
-	Search(query string, n int) []Hit
+	// Search 找说过的话，新的在前，最多 n 条。
+	Search(q Quest, n int) []Hit
+}
+
+// Quest 是要找什么话。除了 Text，空着的就不限。
+type Quest struct {
+	Text  string
+	Whale int64
+	Since time.Time // 从这一刻起，这一刻也算
+	Until time.Time // 到这一刻止，这一刻不算
 }

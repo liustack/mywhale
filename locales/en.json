@@ -755,6 +755,76 @@
   "@jumpGroupCommands": {
     "description": "Heading over results: menu commands."
   },
+  "jumpByKind": "Kind",
+  "@jumpByKind": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to one kind."
+  },
+  "jumpByWhale": "Which whale",
+  "@jumpByWhale": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to one whale."
+  },
+  "jumpByTime": "Date",
+  "@jumpByTime": {
+    "description": "VoiceOver name of the pop-up under the search field that keeps the results to a time."
+  },
+  "jumpKindAny": "Any Kind",
+  "@jumpKindAny": {
+    "description": "In that pop-up: everything."
+  },
+  "jumpKindFiles": "Artifacts",
+  "@jumpKindFiles": {
+    "description": "In that pop-up, and heading over the results: files whales made."
+  },
+  "jumpKindThreads": "Threads",
+  "@jumpKindThreads": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindRoutines": "Automations",
+  "@jumpKindRoutines": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindSkills": "Skills",
+  "@jumpKindSkills": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpKindMemories": "Memories",
+  "@jumpKindMemories": {
+    "description": "In that pop-up, and heading over the results."
+  },
+  "jumpWhaleAny": "Any Whale",
+  "@jumpWhaleAny": {
+    "description": "In the pop-up for whales: all of them."
+  },
+  "jumpTimeAny": "Any Time",
+  "@jumpTimeAny": {
+    "description": "In the pop-up for dates: no limit."
+  },
+  "jumpTimeToday": "Today",
+  "@jumpTimeToday": {
+    "description": "In the pop-up for dates."
+  },
+  "jumpTimeDays": "Past {count, plural, one {# Day} other {# Days}}",
+  "@jumpTimeDays": {
+    "description": "In the pop-up for dates: today and the days before it.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpTimeBefore": "Over {count, plural, one {# Day} other {# Days}} Ago",
+  "@jumpTimeBefore": {
+    "description": "In the pop-up for dates: older than that.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpClear": "Clear",
+  "@jumpClear": {
+    "description": "Button next to those pop-ups that sets all three back to any."
+  },
   "jumpMorePlaces": "{detail} · {count, plural, one {# more} other {# more}}",
   "@jumpMorePlaces": {
     "description": "Under a result that has more places than the one shown.",
@@ -779,10 +849,6 @@
   "leafTaskEmpty": "It hasn’t started yet",
   "@leafTaskEmpty": {
     "description": "On the page of a task that has done nothing so far."
-  },
-  "leafCloseTask": "Close Task",
-  "@leafCloseTask": {
-    "description": "Tooltip of the close button."
   },
   "leafCloseRoutine": "Close Automation",
   "@leafCloseRoutine": {
@@ -1351,6 +1417,22 @@
   "noticesOpenSystem": "Open System Settings",
   "@noticesOpenSystem": {
     "description": "Button."
+  },
+  "noticesOffTaskDone": "Mute Finished Threads",
+  "@noticesOffTaskDone": {
+    "description": "Button on a system notification that says a thread is done. It turns off that kind. Ones that failed still notify."
+  },
+  "noticesOffRoutineDone": "Mute Finished Automations",
+  "@noticesOffRoutineDone": {
+    "description": "Button on a system notification that says an automation is done. It turns off that kind. Ones that failed still notify."
+  },
+  "noticesIsOffTaskDone": "Finished threads won’t notify you",
+  "@noticesIsOffTaskDone": {
+    "description": "Message in the window after that button, with an Undo button next to it."
+  },
+  "noticesIsOffRoutineDone": "Finished automations won’t notify you",
+  "@noticesIsOffRoutineDone": {
+    "description": "Message in the window after that button, with an Undo button next to it."
   },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
@@ -4458,10 +4540,6 @@
   "@taskStopping": {
     "description": "State of a task."
   },
-  "taskStop": "Stop Task",
-  "@taskStop": {
-    "description": "Tooltip of the stop button."
-  },
   "taskStopAgain": "Stop Again",
   "@taskStopAgain": {
     "description": "Tooltip of the stop button after stopping failed."
@@ -4490,14 +4568,6 @@
   "taskDidBefore": "Done before it stopped",
   "@taskDidBefore": {
     "description": "Heading over the steps of a stopped task."
-  },
-  "taskSeeInside": "See How It Went",
-  "@taskSeeInside": {
-    "description": "Row that opens the page of a task."
-  },
-  "taskSeeProgress": "See Progress",
-  "@taskSeeProgress": {
-    "description": "Row in the card of a background task that isn’t over. Opens what the whale has done so far. taskSeeInside is the same row once the task is over."
   },
   "taskNotResumed": "Couldn’t continue",
   "@taskNotResumed": {
@@ -4718,6 +4788,37 @@
         "type": "String"
       }
     }
+  },
+  "taskBehind": "Waiting behind “{title}”",
+  "@taskBehind": {
+    "description": "Status of a task that waits for another task, named, to be done with the same folder.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskChanged": "{count, plural, one {Changed # file} other {Changed # files}}",
+  "@taskChanged": {
+    "description": "Added to the status of a task that is done: how many files its last round changed in the folder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskInCopy": "Working in a copy, on branch {branch}",
+  "@taskInCopy": {
+    "description": "Under the name of a task on its own page, when it works in a git copy of the folder because another task was changing the folder.",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "taskHint": "Message this thread",
+  "@taskHint": {
+    "description": "Placeholder of the input at the bottom of a task's own page."
   },
   "outcomeChecked": "“{title}” is done and checked: {summary}",
   "@outcomeChecked": {
@@ -7138,6 +7239,22 @@
   "@errorTaskOver": {
     "description": "Any action on a task."
   },
+  "errorTaskFolderGone": "This thread’s folder is gone. Tell the whale in the chat where it went.",
+  "@errorTaskFolderGone": {
+    "description": "Shown when the user writes to a done task whose folder was moved or deleted."
+  },
+  "errorTaskCopyGone": "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat.",
+  "@errorTaskCopyGone": {
+    "description": "Shown when the user writes to a done task whose git copy of the folder was deleted."
+  },
+  "errorTooManyTasks": "Too many threads are running. Try again when one is done.",
+  "@errorTooManyTasks": {
+    "description": "Shown when the user writes to a done task while the whale already runs as many tasks as it can."
+  },
+  "errorTaskEnding": "This thread is just finishing. Try again in a moment.",
+  "@errorTaskEnding": {
+    "description": "Shown when the user writes to a task in the moment it closes."
+  },
   "errorOverLimit": "It’s at the limit. Raise the limit, then continue.",
   "@errorOverLimit": {
     "description": "Continuing a task."
@@ -7725,9 +7842,48 @@
   "@galleryInfoLength": {
     "description": "In the viewer's info about a video: how long it plays."
   },
-  "galleryViewPage": "View Page",
-  "@galleryViewPage": {
-    "description": "Button on the viewer's card of a web page: opens it in the app's own page viewer."
+  "filesSource": "View Source",
+  "@filesSource": {
+    "description": "Button and menu item while a web page is open: shows the HTML it is written in, read only."
+  },
+  "filesShowPage": "View Page",
+  "@filesShowPage": {
+    "description": "Button and menu item while the source of a web page shows: goes back to the page itself."
+  },
+  "filesFill": "Fill Window",
+  "@filesFill": {
+    "description": "Button and menu item while a web page is open: the page takes all of the app's window, not of the display."
+  },
+  "filesUnfill": "Restore Size",
+  "@filesUnfill": {
+    "description": "Button and menu item while a web page fills the window: the sidebar and the rest come back. Escape does it too."
+  },
+  "filesTalk": "Ask {name} about this file",
+  "@filesTalk": {
+    "description": "Placeholder of the message field under a file that is open. name is the whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAnswering": "{name} is answering",
+  "@filesAnswering": {
+    "description": "Small button beside the name of an open file, after the user asked about it there: the whale is at work on it. It leads to the chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAnswered": "{name} answered",
+  "@filesAnswered": {
+    "description": "The same small button once the whale has answered. It leads to the chat, where the answer is.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "menuOverview": "Contact Sheet",
   "@menuOverview": {

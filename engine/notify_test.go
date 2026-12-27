@@ -173,6 +173,42 @@ func TestWhatOneSwitchMutes(t *testing.T) {
 	})
 }
 
+// What is done can be turned off on the notification itself. What waits for the
+// user cannot: a stray click there would hide approvals, failures, limits and
+// reminders at once.
+func TestWhatCanBeTurnedOffOnTheNotification(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		check := func(kind, off engine.NotificationKind) {
+			t.Helper()
+			w.Sleep(10 * time.Second)
+			if ns := w.Notifications(); len(ns) != 1 || ns[0].Kind != kind || ns[0].Off != off {
+				t.Errorf("notifications: %+v, want one of %s that turns off %q", ns, kind, off)
+			}
+			w.Sleep(time.Hour)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(engine.Question{ID: "q", Text: "哪个"}) })
+		w.Say(id, "选")
+		check(engine.NotifyNeedsYou, "")
+		w.Must(w.Stop(ctx, id))
+		w.StartTask(id, "一", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		check(engine.NotifyTaskFailed, "")
+		w.StartTask(id, "二", func(t *enginetest.Turn) { t.Spend(6_000_000, 0, 1, window); t.Pause(time.Hour) })
+		check(engine.NotifyOverLimit, "")
+		makeRoutine(w, id, daily("早报"))
+		w.Sleep(24 * time.Hour)
+		check(engine.NotifyRoutineDone, engine.NotifyRoutineDone)
+		w.StartTask(id, "三", func(t *enginetest.Turn) { t.Done("好") })
+		check(engine.NotifyTaskDone, engine.NotifyTaskDone)
+
+		// It counts at once, also for what is about to be shown.
+		w.StartTask(id, "四", func(t *enginetest.Turn) { t.Done("好") })
+		w.Sleep(time.Second)
+		w.Must(w.Mute(ctx, engine.NotifyTaskDone, true))
+		wantTold(t, w)
+	})
+}
+
 // A run of a routine that failed is told as what failed is, whatever the
 // switch for the runs that went well says.
 func TestARunThatFailsIsNotMutedWithTheOthers(t *testing.T) {

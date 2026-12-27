@@ -229,6 +229,9 @@ type Note struct {
 	// Pointed are the folders and large files that come with the message by
 	// their paths.
 	Pointed []Attachment
+	// Looking are the files the user had open as they wrote the message, where
+	// they are.
+	Looking []Attachment
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -315,6 +318,14 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		add("%s", b.String())
 	}
+	if len(n.Looking) > 0 {
+		var b strings.Builder
+		b.WriteString("The user is looking at this as they write the message below, which is about it unless it says otherwise. It is no copy, so read it where it is, and make what they ask for in that same file:")
+		for _, a := range n.Looking {
+			fmt.Fprintf(&b, "\n- file: %s", pathText(a.Path))
+		}
+		add("%s", b.String())
+	}
 	if n.Correction {
 		add("The user rewrote their last message. The one below takes its place: drop what you were doing for the old one where they differ.")
 	}
@@ -391,7 +402,7 @@ type TaskBrief struct {
 func TaskText(b TaskBrief, loc *time.Location) string {
 	var s strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
-	p("%s\nYou are working on long task #%d, %q, on your own, beside the chat with the user. The user does not see this conversation unless they open the task, and nobody answers here.\n", noteOpen, b.ID, oneLine(b.Title))
+	p("%s\nYou are working on long task #%d, %q, on your own, beside the chat with the user. The user does not see this conversation unless they open the task. They may write to you there. Nobody else answers here.\n", noteOpen, b.ID, oneLine(b.Title))
 	if b.Run != "" {
 		p("%s\n", b.Run)
 	}
@@ -402,7 +413,7 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
 	}
 	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
-	if b.FollowUp != "" {
+	if b.FollowUp != "" || b.FollowWords != "" {
 		p("\nThat was done, and then the task was woken for more of the same job.\n")
 		followUp(p, b, "then")
 	}
@@ -443,7 +454,21 @@ func followUp(p func(string, ...any), b TaskBrief, when string) {
 	if b.FollowWords != "" {
 		p("What the user said %s, word for word:\n%s\n", when, quoted(b.FollowWords))
 	}
-	p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
+	if b.FollowUp != "" {
+		p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
+	}
+}
+
+// TaskUserText is what the user wrote to a task on its page. pointed are
+// files they gave that are not sent along, by where they are.
+func TaskUserText(text string, pointed []Attachment) string {
+	var s strings.Builder
+	fmt.Fprintf(&s, "%s\nThe user opened this task and wrote to you, word for word:\n%s\n", noteOpen, quoted(text))
+	for _, a := range pointed {
+		fmt.Fprintf(&s, "They gave %s, which you can read there.\n", a.Path)
+	}
+	fmt.Fprintf(&s, "Take it into the job and go on. Your answer shows on the task's page.\n%s\n", noteClose)
+	return s.String()
 }
 
 // WakeText is for a task that is done and goes on in the same session, for more

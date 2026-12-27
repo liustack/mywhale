@@ -92,14 +92,14 @@ func TestARoutinePageSaysTheTimeOnce(t *testing.T) {
 	}
 }
 
-// 没做完的后台任务，那个入口说的是「看它做到哪了」，做完了才是「看经过」。
+// 没做完的任务，对话里那一行不说做完了：在做的写在做，等你批准的写等你批准。
 func TestUnfinishedWorkIsNotOver(t *testing.T) {
 	d := calm(t, setup{h: 1600, w: theme.WindowWidth}, fake.Tokyo)
-	if len(d.named(ui.RoleButton, "看它做到哪了")) == 0 {
-		t.Errorf("还在做的那件，按钮是 %q", d.Texts())
+	if len(d.named(ui.RoleButton, survey+"，在做")) == 0 {
+		t.Errorf("还在做的那件，写着 %q", d.Texts())
 	}
 	d = open(t, setup{h: 1600, still: true, saved: app.Saved{Whale: fake.Builds}}) // 停在那里等你批准，也还没完
-	if !slices.Contains(d.Texts(), "看它做到哪了") || slices.Contains(d.Texts(), "看经过") {
+	if len(d.named(ui.RoleButton, "整理上周失败的构建，航海图，等你批准")) == 0 || slices.ContainsFunc(d.Texts(), func(s string) bool { return strings.Contains(s, "整理上周失败的构建，航海图，做完") }) {
 		t.Errorf("等你批准的那件，写着 %q", d.Texts())
 	}
 }

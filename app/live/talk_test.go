@@ -420,6 +420,26 @@ func TestAFolderStaysWhereItIs(t *testing.T) {
 	})
 }
 
+// 对着看的那个文件不抄，说的是它自己在哪，鲸鱼改的才是你正看着的那一份。
+func TestTheFileYouLookAtIsNotCopied(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		path := filepath.Join(t.TempDir(), "灯笼.html")
+		r.must(os.WriteFile(path, []byte("<h1>灯笼</h1>"), 0o600))
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "标题大一点", Attachments: []chat.Attachment{{Name: "灯笼.html", Path: path, Size: 15, InPlace: true}}}))
+		p := r.Dsh.Chat(id)[0]
+		if len(p.Attachments) != 0 || !strings.Contains(p.Text, "\n- file: "+path+"\n") || !strings.HasSuffix(p.Text, "标题大一点") {
+			t.Errorf("交给 dsh 的是 %+v", p)
+		}
+		if es, _ := os.ReadDir(filepath.Join(r.Dir, "whales", fmt.Sprint(id), "inbox")); len(es) != 0 {
+			t.Errorf("抄了 %d 份", len(es))
+		}
+		if got := r.watch(id, 100).all()[0].Attachments; len(got) != 1 || got[0].Path != path || got[0].Name != "灯笼.html" {
+			t.Errorf("对话里带的是 %+v", got)
+		}
+	})
+}
+
 // 太大的也收一份，只是不上传，话里说的是收好的那份在哪。
 func TestALargeFileIsNotUploaded(t *testing.T) {
 	run(t, func(r *rig) {
@@ -453,13 +473,13 @@ func TestSearchPutsTheNewestFirst(t *testing.T) {
 			r.Sleep(time.Second)
 		}
 		var got []string
-		for _, h := range r.sv.Conversations.Search("灯塔 栈桥 码头", 3) {
+		for _, h := range r.sv.Conversations.Search(chat.Quest{Text: "灯塔 栈桥 码头"}, 3) {
 			got = append(got, h.Text)
 		}
 		if want := []string{"灯塔再说", "栈桥再说", "灯塔也先不管"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("搜到 %q，期望 %q", got, want)
 		}
-		all := r.sv.Conversations.Search("灯塔 栈桥 码头", 10)
+		all := r.sv.Conversations.Search(chat.Quest{Text: "灯塔 栈桥 码头"}, 10)
 		if n := len([]rune(all[len(all)-1].Text)); len(all) != 5 || n < 60 || n > 90 {
 			t.Errorf("%d 条，最早那条给了 %d 个字，期望 5 条、80 字左右", len(all), n)
 		}
@@ -478,11 +498,47 @@ func TestSearchFindsWhatIsShown(t *testing.T) {
 		last := v.all()[len(v.all())-2]
 		r.must(r.sv.Conversations.Amend(a, last.ID, chat.Draft{Text: "日报什么时候写"}))
 		var got []string
-		for _, h := range r.sv.Conversations.Search("周报", 10) {
+		for _, h := range r.sv.Conversations.Search(chat.Quest{Text: "周报"}, 10) {
 			got = append(got, h.Text)
 		}
 		if want := []string{"周报翻成英文", "周报发给谁"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("搜到 %q，期望 %q", got, want)
+		}
+	})
+}
+
+// 搜索能只看一头鲸鱼、一段时间。限了以后还按条数给，不是先取够条数再挑，不然新的话会把旧的挤没。
+func TestSearchKeepsToAWhaleAndATime(t *testing.T) {
+	run(t, func(r *rig) {
+		a, b := r.NewWhale("小鲸", ""), r.NewWhale("练口语", "")
+		r.send(a, "周报发给谁")
+		r.Sleep(48 * time.Hour)
+		middle := r.sv.Now()
+		r.send(b, "周报翻成英文")
+		r.Sleep(48 * time.Hour)
+		late := r.sv.Now()
+		for range 3 {
+			r.send(a, "周报又晚了")
+			r.Sleep(time.Second)
+		}
+		for name, c := range map[string]struct {
+			q    chat.Quest
+			want []string
+		}{
+			"一头鲸鱼":   {chat.Quest{Whale: b}, []string{"周报翻成英文"}},
+			"从某天起":   {chat.Quest{Since: middle, Until: late}, []string{"周报翻成英文"}},
+			"某天以前":   {chat.Quest{Until: middle}, []string{"周报发给谁"}},
+			"两样一起":   {chat.Quest{Whale: a, Until: late}, []string{"周报发给谁"}},
+			"那段时间没有": {chat.Quest{Whale: a, Since: middle, Until: late}, nil},
+		} {
+			c.q.Text = "周报"
+			var got []string
+			for _, h := range r.sv.Conversations.Search(c.q, 2) {
+				got = append(got, h.Text)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("%s：搜到 %q，期望 %q", name, got, c.want)
+			}
 		}
 	})
 }

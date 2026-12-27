@@ -40,11 +40,25 @@ func (k NotificationKind) under() NotificationKind {
 	return k
 }
 
+// off gives the switch to offer on a notification of the kind. What waits for
+// the user has none: approvals, failures, limits and reminders share a switch,
+// and one stray click must not hide them all.
+func (k NotificationKind) off() NotificationKind {
+	if on := k.under(); on != NotifyNeedsYou {
+		return on
+	}
+	return ""
+}
+
 // Notification is what the system shows outside the window.
 type Notification struct {
 	Kind  NotificationKind
 	Whale string  // its name, empty when they are of several
 	About []About // the things it stands for, the oldest first
+	// Off is the switch the user can turn off on the notification itself, one
+	// of the NotificationSwitches, or empty when it is to be found in the
+	// settings only.
+	Off NotificationKind
 	// Where a click leads: the message in the chat of the whale, or with
 	// WhaleID 0, as they are of several, to the list.
 	WhaleID   int64
@@ -205,7 +219,7 @@ func (n *notifications) show(kind NotificationKind) {
 		return
 	}
 	out := left[len(left)-1].Notification
-	out.About = nil
+	out.About, out.Off = nil, kind.off()
 	for _, h := range left {
 		about := h.About[0]
 		about.Whale = h.Whale

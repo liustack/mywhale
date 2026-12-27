@@ -25,6 +25,17 @@ func (d *desk) inTalk(words string) bool {
 	return false
 }
 
+// onPage 报告这句话在推进来的那一页上看得见：从左栏右边到窗口右边。
+func (d *desk) onPage(words string) bool {
+	for _, a := range d.AccessAll() {
+		b := a.Bounds
+		if strings.Contains(a.Name, words) && b.W > 0 && b.H > 0 && b.Y > theme.BarHeight && b.Y < theme.WindowHeight && b.X >= theme.SidebarWidth {
+			return true
+		}
+	}
+	return false
+}
+
 // scrollAway 让鲸鱼在后面又说了很多话，要看的东西就翻到上面去了。
 func (d *desk) scrollAway(whale int64) {
 	d.world.Reply(whale, strings.Repeat("先记一笔，回头一起看。\n\n", 60))
@@ -39,7 +50,7 @@ func (d *desk) clickCapsule(t *testing.T) {
 	d.Advance(settle)
 }
 
-// 胶囊里写着的那件事，点它就到眼前：批准和提问都算，后台任务里的到它那张卡片。
+// 胶囊里写着的那件事，点它就到眼前：批准和提问都算，任务里的推进来任务那一页。
 func TestClickingTheCapsuleGoesToWhatWaits(t *testing.T) {
 	var asked, inside bool
 	seen := map[int64]bool{}
@@ -56,7 +67,12 @@ func TestClickingTheCapsuleGoesToWhatWaits(t *testing.T) {
 			t.Fatalf("翻走以后 %q 还在眼前，试不出来", words)
 		}
 		d.clickCapsule(t)
-		if !d.inTalk(words) {
+		if it.In != 0 { // 任务里的事在任务那一页的经过里定
+			k, _ := d.world.Services().Tasks.Task(it.In)
+			if head, _ := d.workHead(); head.Name != k.Title || !d.onPage(words) {
+				t.Errorf("鲸鱼 %d：点了胶囊，没推进来「%s」那一页，或者 %q 不在眼前", it.Whale, k.Title, words)
+			}
+		} else if !d.inTalk(words) {
 			t.Errorf("鲸鱼 %d：点了胶囊，%q 没到眼前（在后台任务里 %v）", it.Whale, words, it.In != 0)
 		}
 		d.Close()

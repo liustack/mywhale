@@ -331,6 +331,83 @@ func (f frozen) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, fu
 
 func (f frozen) Entries(int64, int64, int) []chat.Entry { return nil }
 
+// working 是 frozen，任务还在做。
+type working struct{ frozen }
+
+func (w working) Watch(int64, int, func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
+	return w.all, chat.Busy, func() {}
+}
+
+// 任务报的进度就写在经过里，按先后一句一行，不用点开。最近那句是活的，等你定事和做完了就不再是。
+func TestProgressIsReadWithoutOpeningAnything(t *testing.T) {
+	note := func(id int64, text string) chat.Entry {
+		return chat.Entry{ID: id, Kind: chat.Progress, At: noon, Text: text}
+	}
+	all := []chat.Entry{note(1, "在找酒店"), {ID: 2, Kind: chat.Tool, At: noon, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "a"}}}}, note(3, "在看第 14 家")}
+	asks := chat.Entry{ID: 4, Kind: chat.Approval, At: noon, Request: &approvals.Request{ID: 9, Title: "删掉旧的", Commands: []string{"rm a"}, Verdict: approvals.Pending}}
+	for name, c := range map[string]struct {
+		all  []chat.Entry
+		busy bool
+		live []string
+	}{
+		"在做":  {all, true, []string{"在看第 14 家"}},
+		"在等你": {append(slices.Clone(all), asks), true, nil},
+		"完了":  {all, false, nil},
+	} {
+		world := fake.New(func() time.Time { return noon }, 0)
+		var src chat.Conversations = frozen{world.Services().Conversations, c.all}
+		if c.busy {
+			src = working{src.(frozen)}
+		}
+		k := startOn(t, world, src, fake.Newborn)
+		var live []string
+		y := map[string]float32{}
+		for _, a := range k.AccessAll() {
+			if a.Role == ui.RoleStatus {
+				live = append(live, a.Name)
+			}
+			y[a.Name] = a.Bounds.Y
+		}
+		if !slices.Equal(live, c.live) {
+			t.Errorf("%s：活着的是 %q，应当是 %q", name, live, c.live)
+		}
+		if a, b := y["在找酒店"], y["在看第 14 家"]; a == 0 || b <= a {
+			t.Errorf("%s：两句进度没按先后写着：%q", name, k.Texts())
+		}
+	}
+}
+
+// 停到等你定的那一件上：它后面又来了很多话，也停在它那里。批准和提问都算，定过的不算。
+func TestLandingOnWhatWaits(t *testing.T) {
+	old := chat.Entry{ID: 1, Kind: chat.Approval, At: noon, Request: &approvals.Request{ID: 8, Title: "批过的", Commands: []string{"ls"}, Verdict: approvals.Approved}}
+	for want, e := range map[string]chat.Entry{
+		"删掉旧的": {Kind: chat.Approval, Request: &approvals.Request{ID: 9, Title: "删掉旧的", Commands: []string{"rm a"}, Verdict: approvals.Pending}},
+		"留多久？": {Kind: chat.Question, Question: &approvals.Question{ID: 7, Ask: "留多久？", Options: []approvals.Option{{Title: "一个月"}, {Title: "半年"}}}},
+	} {
+		e.ID, e.At = 30, noon
+		all := []chat.Entry{old}
+		for i := range int64(60) {
+			if i == 28 {
+				all = append(all, e)
+				continue
+			}
+			all = append(all, chat.Entry{ID: i + 2, Kind: chat.Whale, At: noon, Text: "又看了一家"})
+		}
+		world := fake.New(func() time.Time { return noon }, 0)
+		k := startOn(t, world, frozen{world.Services().Conversations, all}, fake.Newborn)
+		if k.HasText(want) {
+			t.Fatalf("还没停过去就看得到「%s」", want)
+		}
+		if !k.thread.Land() {
+			t.Fatalf("没找到「%s」", want)
+		}
+		k.Advance(time.Second)
+		if !k.HasText(want) {
+			t.Errorf("没停在「%s」上：%q", want, k.Texts())
+		}
+	}
+}
+
 // 一串动作说成一句话：没成的不能说成做了，同一个文件不算两个。
 func TestActivitySaysWhatWasReallyDone(t *testing.T) {
 	did := func(do chat.Deed, object string) chat.Step { return chat.Step{Do: do, Object: object} }

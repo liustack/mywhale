@@ -202,6 +202,12 @@ func (l *Live) task(k engine.Task) tasks.Task {
 		Progress: -1, // 引擎说不准做到几成，也不分步
 		Spent:    k.Tokens, Guessed: k.Guessed, Limit: k.TokenLimit, Started: k.StartedAt, Ended: k.EndedAt,
 		Summary: k.Summary, Stopping: k.Stopping, Left: k.Left, Resumes: k.Resumes,
+		Folder: k.Folder, Copy: k.Copy, Branch: k.Branch, Changed: k.Changed,
+	}
+	if k.Wait.For == engine.WaitFolder && k.Wait.Task != 0 {
+		ahead, err := l.eng.Task(l.ctx, k.Wait.Task)
+		l.check("task", err)
+		out.Behind = ahead.Title
 	}
 	if out.Started.IsZero() {
 		out.Started = k.CreatedAt
@@ -239,6 +245,9 @@ func (l *Live) doing(k engine.Task) string {
 		return locales.TaskWontStopWhich(kit.List(k.Left...))
 	case k.Stopping:
 		return locales.TaskStopping()
+	}
+	if k.Wait.For == engine.WaitFolder { // 排在谁后面写在它此刻怎么样了里
+		return ""
 	}
 	if s := waiting(k.WhaleID, k.Wait, l.names()); s != "" {
 		return s
