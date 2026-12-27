@@ -59,6 +59,9 @@ type Notification struct {
 	// of the NotificationSwitches, or empty when it is to be found in the
 	// settings only.
 	Off NotificationKind
+	// Offer is what the user can settle on the notification itself, with Press.
+	// It is about the Ask in About, which is then the only thing there.
+	Offer Offer
 	// Where a click leads: the message in the chat of the whale, or with
 	// WhaleID 0, as they are of several, to the list.
 	WhaleID   int64
@@ -194,6 +197,7 @@ func (n *notifications) show(kind NotificationKind) {
 	}
 	whales := map[int64]bool{}
 	var left []heads
+	offer := OfferNone // of the last one left
 	for _, h := range all {
 		w, err := n.e.whales.Whale(n.e.ctx, h.WhaleID)
 		if errors.Is(err, whale.ErrWhaleNotFound) {
@@ -206,10 +210,13 @@ func (n *notifications) show(kind NotificationKind) {
 		if !w.Notify || n.focus.Load() == h.WhaleID {
 			continue
 		}
+		offer = OfferNone
 		if h.ask != 0 {
-			if r, err := n.e.approvals.Get(n.e.ctx, h.ask); err != nil || r.Status != approval.Pending {
+			r, err := n.e.approvals.Get(n.e.ctx, h.ask)
+			if err != nil || r.Status != approval.Pending {
 				continue
 			}
+			offer = n.e.offer(r)
 		}
 		whales[w.ID] = true
 		h.Whale = w.Name
@@ -227,6 +234,8 @@ func (n *notifications) show(kind NotificationKind) {
 	}
 	if len(left) > 1 {
 		out.MessageID, out.TaskID = 0, 0
+	} else {
+		out.Offer = offer
 	}
 	if len(whales) > 1 {
 		out.WhaleID, out.Whale = 0, ""

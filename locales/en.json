@@ -1434,6 +1434,32 @@
   "@noticesIsOffRoutineDone": {
     "description": "Message in the window after that button, with an Undo button next to it."
   },
+  "noticesApproveWrite": "Approve New File {name}",
+  "@noticesApproveWrite": {
+    "description": "Button on a system notification: approves writing one new document. Next to it is Deny. name is the file name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesApproveWhale": "Approve New Whale “{name}”",
+  "@noticesApproveWhale": {
+    "description": "Button on a system notification: approves a whale that was proposed. Next to it is Deny.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noticesNotTaken": "Your click on the notification didn’t count",
+  "@noticesNotTaken": {
+    "description": "Message in the window after a button of a system notification did nothing. The reason follows, and a button that shows the card."
+  },
+  "noticesLook": "Take a Look",
+  "@noticesLook": {
+    "description": "Button next to that message. It goes to the card."
+  },
   "spendingUnreadable": "Usage can’t be read",
   "@spendingUnreadable": {
     "description": "Shown when the numbers cannot be read. The reason follows below."
@@ -8015,6 +8041,18 @@
   "errorAskGone": "This is no longer there.",
   "@errorAskGone": {
     "description": "Approving or denying."
+  },
+  "errorAskOver": "It isn’t waiting for this anymore.",
+  "@errorAskOver": {
+    "description": "Why a button of an old notification did nothing: the request lapsed."
+  },
+  "errorLookFirst": "Decide this one on its card.",
+  "@errorLookFirst": {
+    "description": "Why a button of a notification did nothing: things changed, and the user has to see the card first."
+  },
+  "errorScreenLocked": "The screen was locked.",
+  "@errorScreenLocked": {
+    "description": "Why a button of a notification did nothing: anybody could have clicked it."
   },
   "errorNoAnswer": "Write an answer first.",
   "@errorNoAnswer": {

@@ -355,6 +355,8 @@ var said = []struct {
 	{whale.ErrBadState, locales.ErrorNoResend},
 	{approval.ErrDecided, locales.ErrorDecided},
 	{approval.ErrNotFound, locales.ErrorAskGone},
+	{engine.ErrAskOver, locales.ErrorAskOver},
+	{engine.ErrLookFirst, locales.ErrorLookFirst},
 	{approval.ErrNoAnswer, locales.ErrorNoAnswer},
 	{approval.ErrReapproved, locales.ErrorReapproved},
 	{memory.ErrOverBudget, locales.ErrorMindFull},

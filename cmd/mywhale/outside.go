@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/engine"
 )
@@ -42,8 +44,8 @@ func (h *herald) Notify(_ context.Context, n engine.Notification) error {
 }
 
 // run 弹到 ctx 结束。头一条弹的时候系统才问用户答不答应，后面的跟着等。
-// 字由 words 写，label 是关掉一类的那颗按钮的字，弹的时候界面是哪种语言就是哪种。系统让不让弹，告诉 blocked。
-func (h *herald) run(ctx context.Context, words func(engine.Notification) (title, text string), label func(off engine.NotificationKind) string, blocked func(bool)) {
+// 字由 words 写，按钮由 buttons 给，弹的时候界面是哪种语言就是哪种。系统让不让弹，告诉 blocked。
+func (h *herald) run(ctx context.Context, words func(engine.Notification) (title, text string), buttons func(engine.Notification) []mygo.NotificationAction, blocked func(bool)) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -56,10 +58,8 @@ func (h *herald) run(ctx context.Context, words func(engine.Notification) (title
 			title, text := words(n)
 			o := mygo.NotificationOptions{
 				ID: at.id(n.Kind), Title: title, Body: text,
-				Group: string(n.Kind), // 同一类的在通知中心叠成一摞
-			}
-			if n.Off != "" { // 不把应用叫到前面来：嫌它吵才按的
-				o.Actions = []mygo.NotificationAction{{ID: offAction + string(n.Off), Title: label(n.Off)}}
+				Group:   string(n.Kind), // 同一类的在通知中心叠成一摞
+				Actions: buttons(n),
 			}
 			err := h.show(ctx, o)
 			switch {
@@ -108,6 +108,19 @@ func parseSpot(id string) (s spot, ok bool) {
 	return s, true
 }
 
+// buttonsOf 是一条通知上的按钮。没有一颗把应用叫到前面来：在通知上办，就是不想离开手上的事。
+func buttonsOf(l *live.Live) func(engine.Notification) []mygo.NotificationAction {
+	return func(n engine.Notification) (out []mygo.NotificationAction) {
+		if n.Off != "" {
+			out = append(out, mygo.NotificationAction{ID: offAction + string(n.Off), Title: notices.Off[notices.Kind(n.Off)]()})
+		}
+		for _, b := range l.Buttons(n) {
+			out = append(out, mygo.NotificationAction{ID: pressID(b.Press), Title: b.Title})
+		}
+		return out
+	}
+}
+
 // offAction 开头的按钮关掉一类通知，后面跟着是哪一类。应用关了再按也认得。
 const offAction = "off/"
 
@@ -119,6 +132,33 @@ func parseOff(id, action string) (notices.Kind, bool) {
 	kind, ok := strings.CutPrefix(action, offAction)
 	k := notices.Kind(kind)
 	return k, ok && notices.Off[k] != nil
+}
+
+// pressAction 开头的按钮办一件事：答一个问题，批准或拒绝。应用关了再按也认得，还算不算数由引擎查。
+const pressAction = "press"
+
+func pressID(p engine.Press) string {
+	return fmt.Sprintf("%s/%s/%d/%d/%d", pressAction, p.Do, p.Ask, p.At.UnixMilli(), p.Choice)
+}
+
+// parsePress 从按下的按钮认出要办什么，at 是那件事在哪。
+func parsePress(id, action string) (at spot, p engine.Press, ok bool) {
+	at, ok = parseSpot(id)
+	parts := strings.Split(action, "/")
+	if !ok || len(parts) != 5 || parts[0] != pressAction {
+		return spot{}, engine.Press{}, false
+	}
+	p.Do = engine.PressKind(parts[1])
+	var nums [3]int64
+	for i := range nums {
+		n, err := strconv.ParseInt(parts[2+i], 10, 64)
+		if err != nil {
+			return spot{}, engine.Press{}, false
+		}
+		nums[i] = n
+	}
+	p.Ask, p.At, p.Choice = nums[0], time.UnixMilli(nums[1]), int(nums[2])
+	return at, p, slices.Contains([]engine.PressKind{engine.PressAnswer, engine.PressApprove, engine.PressDeny}, p.Do)
 }
 
 // vigil 不让电脑闲着睡过去，插着电才管。合上盖子、自己点了睡眠都照样睡。
