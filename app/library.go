@@ -76,7 +76,8 @@ type ConnectorsWindow struct {
 // NewConnectorsWindow 做一个。
 func NewConnectorsWindow(sv Services, text *ui.Signal[float32]) *ConnectorsWindow {
 	v := newLibrary(sv, text, locales.SettingsConnectors)
-	k := connectors.NewSockets(sv.Connectors, v.here, sv.Now, func() { computer.Page(sv.Computer, v.here) })
+	more := ui.NewSignal(false)
+	k := connectors.NewSockets(sv.Connectors, v.here, sv.Now, func() { computer.Page(sv.Computer, v.here, more) })
 	v.body = k.View
 	return &ConnectorsWindow{v, k}
 }

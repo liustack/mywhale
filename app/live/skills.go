@@ -26,7 +26,7 @@ type extras struct {
 
 	plugs   lists[connectors.Connector]
 	sockets lists[connectors.Use] // 按鲸鱼
-	control lists[computer.Use]   // 每头鲸鱼一份
+	control lists[computer.Use]   // 只有一份，在 0 名下
 }
 
 func (x *extras) init(l *Live) {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/fake"
 )
 
@@ -95,9 +96,9 @@ func TestTourLeaves(t *testing.T) {
 		d = at(fake.Release, 0)
 		d.tap(t, "连接器")
 		d.shoot(t, "hand-connectors"+tag)
-		d.flip(t, "操作电脑")
+		d.world.Operate(func(u *computer.Use) { u.On = true })
 		d.Advance(time.Second)
-		d.shoot(t, "hand-computer-waiting"+tag)
+		d.shoot(t, "hand-computer"+tag)
 	})
 }
 

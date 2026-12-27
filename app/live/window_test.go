@@ -440,7 +440,7 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	})
 }
 
-// 从没开过浏览器的库里，在右栏一拨就开了。操作电脑也是，都只开给这一头。
+// 从没开过浏览器的库里，在右栏一拨就开了，只开给这一头。
 func TestTheBrowserOpensFromTheSidePanel(t *testing.T) {
 	window(t, func(d *desk) {
 		id, other := d.main(), d.NewWhale("阿白", "")
@@ -449,21 +449,45 @@ func TestTheBrowserOpensFromTheSidePanel(t *testing.T) {
 		}
 		d.press("连接器")
 		d.pass(time.Second)
-		for _, name := range []string{"浏览器", "操作电脑"} {
-			all := slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch || a.Name != name })
-			if len(all) != 1 {
-				d.T.Fatalf("「%s」的开关有 %d 个：%q", name, len(all), d.ui.Texts())
-			}
-			b := all[0].Bounds
-			d.ui.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
-			d.pass(3 * time.Second)
-		}
-		if !d.sv.Connectors.Browser(id).On || !d.sv.Computer.Computer(id).On {
-			d.T.Errorf("拨开以后，浏览器 %+v，操作电脑 %+v", d.sv.Connectors.Browser(id), d.sv.Computer.Computer(id))
-		}
-		if d.sv.Connectors.Browser(other).On || d.sv.Computer.Computer(other).On {
-			d.T.Error("另一头也开了")
+		d.flip("浏览器")
+		if !d.sv.Connectors.Browser(id).On || d.sv.Connectors.Browser(other).On {
+			d.T.Errorf("拨开以后，这一头 %+v，另一头 %+v", d.sv.Connectors.Browser(id), d.sv.Connectors.Browser(other))
 		}
 		d.shows("连不上：这台电脑没装 Google Chrome")
 	})
+}
+
+// 操作电脑是给所有鲸鱼开的，没开之前右栏里没有开关，开了以后在这里单独关掉一头。
+func TestOneWhaleIsLeftOutFromTheSidePanel(t *testing.T) {
+	window(t, func(d *desk) {
+		id, other := d.main(), d.NewWhale("阿白", "")
+		d.press("连接器")
+		d.pass(time.Second)
+		if n := len(d.switches("操作电脑")); n != 0 {
+			d.T.Errorf("还没打开，右栏里有 %d 个开关", n)
+		}
+		d.shows("还没打开，所有鲸鱼都用不了")
+		d.must(d.sv.Computer.Set(true))
+		d.pass(3 * time.Second)
+		d.flip("操作电脑")
+		if u := d.sv.Computer.Computer(); !u.On || u.Has(id) || !u.Has(other) {
+			d.T.Errorf("在这一头关掉以后 %+v", u)
+		}
+	})
+}
+
+func (d *desk) switches(name string) []ui.AccessInfo {
+	return slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch || a.Name != name })
+}
+
+// flip 拨右栏里的一个开关，等它生效。
+func (d *desk) flip(name string) {
+	d.T.Helper()
+	all := d.switches(name)
+	if len(all) != 1 {
+		d.T.Fatalf("「%s」的开关有 %d 个：%q", name, len(all), d.ui.Texts())
+	}
+	b := all[0].Bounds
+	d.ui.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	d.pass(3 * time.Second)
 }

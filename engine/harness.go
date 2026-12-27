@@ -138,7 +138,8 @@ type Preset struct {
 	Connectors []connector.Row
 	// ConnectorTools are the names of the tools of Connectors it may use.
 	ConnectorTools []string
-	// Computer lets it control the user's computer.
+	// Computer lets it control the user's computer. When the program for it does
+	// not suit dsh, Start gives ErrOtherOperator.
 	Computer bool
 
 	whale int64
@@ -308,7 +309,11 @@ type MissingConnector struct {
 
 // Question is one thing the whale asks the user.
 type Question struct {
-	ID      string
+	ID string
+	// App is set when it is not the model that asks but dsh, whether the whale may
+	// operate the application of that name. The choices are AppOnce, AppDeny and
+	// AppAlways, and there is no Text.
+	App     string
 	Header  string
 	Text    string
 	Choices []Choice

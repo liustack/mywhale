@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/liustack/mywhale/cmd/mywhale/demo"
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -36,7 +37,7 @@ func livesIn(t *testing.T) lived {
 func (l lived) plan(t *testing.T, h engine.Harness, work *folder) plan {
 	p := planned(t, l.data, h)
 	p.shared = l.shared
-	p.harness = func(at folder) engine.Harness { *work = at; return h }
+	p.harness = func(at folder, _ *computer.Helper) engine.Harness { *work = at; return h }
 	return p
 }
 
@@ -142,7 +143,7 @@ func TestWhalesOfAnotherDataFolderStayInIt(t *testing.T) {
 	data := folder(filepath.Join(t.TempDir(), "data"))
 	var work folder
 	p := planned(t, data, nil)
-	p.harness = func(at folder) engine.Harness { work = at; return demo.New() }
+	p.harness = func(at folder, _ *computer.Helper) engine.Harness { work = at; return demo.New() }
 	h, err := open(t.Context(), p)
 	if err != nil {
 		t.Fatal(err)

@@ -27,7 +27,6 @@ type item struct {
 	heavy string // 开了它最重的后果，一直写着，关着的时候也在
 
 	on, busy, bad bool
-	locked        bool // 开关拨不动
 	waits         bool // 在等你
 
 	set  func(on bool) error // 开关，nil 就没有
@@ -165,15 +164,23 @@ func (w *Window) toolsOf(whale int64) func() hand {
 	}
 	rack, sw := w.sv.Connectors, w.sv.Computer
 	at := kit.Follow(rack.Watch, func() now { return now{rack.Connectors(), rack.OfWhale(whale), rack.Browser(whale)} })
-	hands := kit.Follow(sw.Watch, func() computer.Use { return sw.Computer(whale) })
+	hands := kit.Follow(sw.Watch, sw.Computer)
 	return func() hand {
 		got, u := at.Get(), hands.Get()
 		browser := item{id: connectors.BrowserID, name: locales.SettingsBrowser(), heavy: connectors.Heaviest(got.browser), do: func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) },
 			set: func(on bool) error { return rack.SetBrowser(whale, on) }}
-		screen := item{id: connectors.ComputerID, name: locales.SettingsComputer(), heavy: computer.Heaviest(u), on: u.On, locked: !u.Supported,
-			do: func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) }, set: func(on bool) error { return sw.Set(whale, on) }}
-		if u.Pending { // 关掉也要等，换上之前它还动得了
+		screen := item{id: connectors.ComputerID, name: locales.SettingsComputer(), heavy: computer.Heaviest(u), on: u.Open() && u.Has(whale),
+			do: func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) }}
+		if u.Open() && u.On { // 没打开的先去那一页打开，那是给所有鲸鱼的，不能在一头这里悄悄开了
+			screen.set = func(on bool) error { return sw.LetWhale(whale, on) }
+		} else if u.Open() {
+			screen.why = locales.ComputerOffHere()
+		}
+		switch {
+		case u.Pending: // 关掉也要等，换上之前它还动得了
 			screen.why = kit.NextTalk()
+		case screen.on && u.Lacks():
+			screen.why, screen.short, screen.bad = locales.ComputerNotAllowed(), locales.ComputerNotAllowed(), true
 		}
 		var out hand
 		for _, c := range got.all {

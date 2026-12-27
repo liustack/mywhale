@@ -554,6 +554,8 @@ func whyText(n Notice) string {
 		return "It was not finished: " + problemText(n.Problem) + "."
 	case NoticeUnapproved:
 		return "It did something the user had not agreed to, and was stopped: " + n.Detail
+	case NoticeNoPermission:
+		return "macOS did not let it go on controlling the computer. The user has to allow that again before it goes on."
 	case NoticeFolderGone:
 		return "The folder it works in is not there any more: " + pathText(n.Detail) + ". Ask the user where it is now, and do not guess."
 	case NoticeOverLimit:
@@ -749,6 +751,12 @@ Your last turn was cut off by an error on the way to the model. The user asked t
 func ApprovedLateText(tool, args string) string {
 	return noteOpen + "\nYou asked the user for approval, and the app was cut off before they answered. They have now approved it. Make the very same call again, with exactly these arguments, and it will go through without asking. Anything different is asked about again.\nTool: " +
 		oneLine(tool) + "\nArguments:\n" + quoted(args) + "\n" + noteClose
+}
+
+// OffLimitsText tells the whale who kept it from an application. dsh tells it that
+// the user did.
+func OffLimitsText(app string) string {
+	return noteOpen + "\nIt was mywhale, not the user, that refused you the application " + strconv.Quote(oneLine(app)) + ". No whale operates password managers, the keychain, System Settings, terminals, or mywhale itself. Do not ask the user to allow it and do not go around it. Say that they have to do that part themselves, and go on with the rest.\n" + noteClose
 }
 
 func quoted(s string) string {

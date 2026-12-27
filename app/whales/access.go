@@ -86,7 +86,7 @@ func later(waiting func() []string) {
 	})
 }
 
-// Holders 是一行「开着它的」和几个名字，只看：浏览器和操作电脑一头一头在右栏里开。waiting 是拨了还没换上的那几头。
+// Holders 是一行「开着它的」和几个名字，只看：浏览器一头一头在右栏里开。waiting 是拨了还没换上的那几头。
 func Holders(on, waiting func() []string) {
 	kit.Group("", locales.AccessHoldersDetail(), func() {
 		kit.Still(theme.Row, func() {

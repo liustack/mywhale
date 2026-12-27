@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
@@ -97,9 +98,14 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"browser":          in(connectorsIn, 1400, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.ToolsEach()) }),
 		"browser-nochrome": in(connectorsIn, 900, true, (*fake.World).LoseChrome),
 		"computer":         in(connectorsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
-		"computer-old":     in(connectorsIn, 900, true, (*fake.World).AgeSystem, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
-		"folders":          pane(app.PaneFolders, 0, true, nil),
-		"folders-empty":    pane(app.PaneFolders, 0, true, (*fake.World).Bare),
+		"computer-on": in(connectorsIn, 1100, true, func(w *fake.World) {
+			w.Operate(func(u *computer.Use) { u.On, u.Control, u.Screen = true, computer.Some, computer.Unknown })
+		}, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()); d.do(t, locales.CommonMore()) }),
+		"computer-unusable": in(connectorsIn, 900, true, func(w *fake.World) { w.Operate(func(u *computer.Use) { u.Usable = false }) },
+			func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
+		"computer-old":  in(connectorsIn, 900, true, (*fake.World).AgeSystem, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
+		"folders":       pane(app.PaneFolders, 0, true, nil),
+		"folders-empty": pane(app.PaneFolders, 0, true, (*fake.World).Bare),
 		"skill-ask": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			d := open(t, setup{lang: tag})
 			d.command(t, "learn")

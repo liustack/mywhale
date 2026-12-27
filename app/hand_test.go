@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
@@ -229,27 +230,44 @@ func TestTheBuiltInTwoAreAlwaysInHand(t *testing.T) {
 	}
 	sv := w.Services()
 	d.flip(t, "浏览器")
-	d.flip(t, "操作电脑")
-	if !sv.Connectors.Browser(fake.Release).On || !sv.Computer.Computer(fake.Release).On {
-		t.Errorf("拨开以后，浏览器是 %+v，操作电脑是 %+v", sv.Connectors.Browser(fake.Release), sv.Computer.Computer(fake.Release))
+	if !sv.Connectors.Browser(fake.Release).On || sv.Connectors.Browser(fake.Main).On {
+		t.Errorf("拨开以后，浏览器是 %+v，别的鲸鱼是 %+v", sv.Connectors.Browser(fake.Release), sv.Connectors.Browser(fake.Main))
 	}
-	if sv.Connectors.Browser(fake.Main).On || sv.Computer.Computer(fake.Main).On {
-		t.Error("别的鲸鱼也开了")
+	d.tidy(t)
+}
+
+// 操作电脑在它那一页给所有鲸鱼打开，右栏里只能单独关掉这一头。没打开时点那一行就去那一页。
+func TestComputerInHandLeavesOneWhaleOut(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	w.Bare()
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
+	went := int64(0)
+	d.win.Connectors = func(at connectors.At) { went = at.ID }
+	d.tap(t, "连接器")
+	if _, ok := d.AccessByRole(ui.RoleSwitch, "操作电脑"); ok || !d.HasText("还没打开，所有鲸鱼都用不了") {
+		t.Errorf("还没打开，却有开关，或者没说没打开：%q", d.Texts())
+	}
+	if d.tap(t, "操作电脑"); went != connectors.ComputerID {
+		t.Errorf("点了去的是 %d", went)
+	}
+	sv := w.Services()
+	if err := sv.Computer.Set(true); err != nil {
+		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	// 开和关都要等换上，没换上之前照实写。
-	if !d.HasText("下次说话时生效") || !d.HasText(sees) {
-		t.Errorf("操作电脑没写什么时候生效：%q", d.Texts())
+	if !d.HasText("下次说话时生效") {
+		t.Errorf("没写什么时候生效：%q", d.Texts())
 	}
 	d.step(60)
 	d.Advance(time.Second)
-	if d.HasText("下次说话时生效") {
-		t.Errorf("换上了还写着：%q", d.Texts())
+	if d.HasText("下次说话时生效") || !d.HasText("系统设置里还没允许") {
+		t.Errorf("换上了，缺的授权没说：%q", d.Texts())
 	}
 	d.flip(t, "操作电脑")
+	d.step(60)
 	d.Advance(time.Second)
-	if !d.HasText("下次说话时生效") || sv.Computer.Computer(fake.Release).On {
-		t.Error("关掉也要等换上，没写")
+	if u := sv.Computer.Computer(); u.Has(fake.Release) || !u.Has(fake.Main) || d.HasText("系统设置里还没允许") {
+		t.Errorf("关掉这一头以后 %+v，写着 %q", u, d.Texts())
 	}
 	d.tidy(t)
 }
@@ -276,14 +294,19 @@ func TestHandSaysWhatWontAsk(t *testing.T) {
 	}
 }
 
-// 系统太旧，操作电脑拨不动，底下写着要多新。
-func TestTooOldForTheComputer(t *testing.T) {
-	w := fake.New(func() time.Time { return noon }, 0)
-	w.AgeSystem()
-	d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
-	d.tap(t, "连接器")
-	if !d.switchOf(t, "操作电脑").Disabled || !d.HasText("要 macOS 14 或更新的。") {
-		t.Errorf("拨得动，或者没说要多新：%q", d.Texts())
+// 系统太旧，或者动手的那个小程序不在，操作电脑没有开关，底下写着为什么。
+func TestComputerThatCannotBeOpened(t *testing.T) {
+	for want, change := range map[string]func(*fake.World){
+		"要 macOS 14 或更新的。": (*fake.World).AgeSystem,
+		"暂时用不了":            func(w *fake.World) { w.Operate(func(u *computer.Use) { u.Usable = false }) },
+	} {
+		w := fake.New(func() time.Time { return noon }, 0)
+		change(w)
+		d := open(t, setup{saved: app.Saved{Whale: fake.Release}, h: 1100, w: theme.WindowWidth, world: w})
+		d.tap(t, "连接器")
+		if _, ok := d.AccessByRole(ui.RoleSwitch, "操作电脑"); ok || !d.HasText(want) {
+			t.Errorf("还拨得动，或者没说「%s」：%q", want, d.Texts())
+		}
 	}
 }
 

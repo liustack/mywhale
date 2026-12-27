@@ -255,6 +255,9 @@ func asking(q Question, rs *Replies) {
 			})
 		}
 	})
+	if q.Closed {
+		return
+	}
 	// 自己写的那一句是一个看得出能打字的框。框的边往左探出一点，里面的字和选项的字对齐。
 	kit.Entry(theme.Row, func() {}, func() {
 		f := kit.Field(own, locales.QuestionOwn()).OnSubmit(give).Label(locales.QuestionOwn)

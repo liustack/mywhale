@@ -107,14 +107,15 @@ type handWords struct{ title, page, none, what, fresh, shut string }
 
 func (w *Window) handPage(words handWords, create func(), now func() hand, icon string) {
 	type key struct {
-		id   int64
-		name string
+		id       int64
+		name     string
+		switches bool // 有没有开关，没有变成有要重画
 	}
 	list := func(of func() []item) func() []key {
 		return func() []key {
 			var out []key
 			for _, x := range of() {
-				out = append(out, key{x.id, x.name})
+				out = append(out, key{x.id, x.name, x.set != nil})
 			}
 			return out
 		}
@@ -209,7 +210,7 @@ func (w *Window) handRow(now func() item) {
 			return
 		}
 		ui.Row().Style(s.Position(s.Absolute), s.Right(theme.MD), s.Top(0), s.Height(theme.Pt(theme.RowTall)), s.Align(s.Center)).Children(func() {
-			kit.Switch(func() bool { return now().on }, x.name, func(on bool) error { return ui.Untrack(now).set(on) }).Disabled(func() bool { return now().locked })
+			kit.Switch(func() bool { return now().on }, x.name, func(on bool) error { return ui.Untrack(now).set(on) })
 		})
 	})
 }

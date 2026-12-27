@@ -57,6 +57,8 @@ type Config struct {
 	// has taken the time that is right for one page. Without it no page is seen, and
 	// none is evidence.
 	Look func(ctx context.Context, path string) page.Look
+	// Operator is the program that controls the computer. Without it no whale does.
+	Operator Operator
 	// Survey opens a file a whale hands over and says how large the picture or
 	// the page in it is, 0 when that could not be told in time. shows is false
 	// when there is nothing to see of it but its name. Without it nothing is
@@ -176,6 +178,7 @@ type Engine struct {
 	stopTools func() error
 
 	keeper   *keeper
+	desk     *desk
 	schedule *schedule
 	notices  *notifications
 	awake    awakeState
@@ -242,6 +245,7 @@ func New(cfg Config) (*Engine, error) {
 	})
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.closing, e.giveUp = context.WithCancel(context.Background())
+	e.desk = newDesk()
 	e.keeper = newKeeper(e)
 	e.schedule = newSchedule(e)
 	e.notices = newNotifications(e)

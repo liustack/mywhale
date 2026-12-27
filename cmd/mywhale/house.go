@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
@@ -28,8 +29,11 @@ func (f folder) db() string      { return filepath.Join(string(f), "mywhale.db")
 func (f folder) dsh() string     { return filepath.Join(string(f), "dsh") }
 func (f folder) backups() string { return filepath.Join(string(f), "backups") }
 func (f folder) updates() string { return filepath.Join(string(f), "updates") }
-func (f folder) window() string  { return filepath.Join(string(f), "window.json") }
-func (f folder) log() string     { return filepath.Join(string(f), "mywhale.log") }
+
+// computer 是操作电脑的那个小程序放的地方。系统的授权跟着它，所以它不跟着应用包换来换去。
+func (f folder) computer() string { return filepath.Join(string(f), "computer") }
+func (f folder) window() string   { return filepath.Join(string(f), "window.json") }
+func (f folder) log() string      { return filepath.Join(string(f), "mywhale.log") }
 
 // keychain 是这个文件夹的密钥在钥匙串里的名字。密钥按数据库里的行号存，
 // 别处的数据用同一个名字就会盖掉用户真的那几把。
@@ -44,12 +48,14 @@ func (f folder) keychain(home folder) connector.Keychain {
 type plan struct {
 	data   folder
 	shared string // 鲸鱼干活的文件夹建在它下面，空的就放在 data 里
-	// harness 做出底下干活的那个，它的东西放在 work 里。
-	harness func(work folder) engine.Harness
-	secrets connector.Secrets // 连接器的密钥放哪
-	log     func(error)
-	open    func(url string) error
-	again   func() // 关掉应用再打开
+	// harness 做出底下干活的那个，它的东西放在 work 里。hand 是操作电脑的那个小程序，没有就是 nil。
+	harness func(work folder, hand *computer.Helper) engine.Harness
+	// operator 是带来的那个小程序在哪，空的就是没有，操作电脑就用不了。
+	operator string
+	secrets  connector.Secrets // 连接器的密钥放哪
+	log      func(error)
+	open     func(url string) error
+	again    func() // 关掉应用再打开
 	// show 弹一条系统通知，awake 不让电脑闲着睡过去。没有就是 nil。
 	show  func(ctx context.Context, n mygo.NotificationOptions) error
 	awake engine.Awake
@@ -115,7 +121,11 @@ func (h *house) build(up db.Upgrade) error {
 	if err != nil {
 		return err
 	}
-	conf := engine.Config{DB: h.db, Harness: h.harness(work), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
+	hand := h.hand()
+	conf := engine.Config{DB: h.db, Harness: h.harness(work, hand), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
+	if hand != nil { // 一个 nil 的 *computer.Helper 放进去就不是没有了
+		conf.Operator = hand
+	}
 	conf.FirstWhale = locales.OneThingFirstName() // 头一次打开就有一头，不用先起名
 	if h.pages != nil {
 		v, err := h.pages(h.ctx, h.log)
@@ -154,6 +164,20 @@ func (h *house) build(up db.Upgrade) error {
 		go tell.run(h.ctx, h.live.Banner, h.live.NoticesBlocked) // 它可能正等着用户答不答应，关的时候不等它
 	}
 	return nil
+}
+
+// hand 把操作电脑的小程序放好。没放成别的照样能用，界面上说操作电脑暂时用不了。
+func (h *house) hand() *computer.Helper {
+	if h.operator == "" {
+		h.log(errors.New("the program that controls the computer is not here, make computer builds it"))
+		return nil
+	}
+	helper, err := computer.Install(h.ctx, h.operator, h.data.computer())
+	if err != nil {
+		h.log(fmt.Errorf("the program that controls the computer: %w", err))
+		return nil
+	}
+	return helper
 }
 
 // settled 在第一个窗口出来以后叫：新版算是站住了，引擎这才开始动。

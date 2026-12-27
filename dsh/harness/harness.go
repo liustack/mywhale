@@ -48,6 +48,7 @@ type Config struct {
 	Tools []string
 
 	// See the fields of the same names in dsh.Config.
+	Helper   *dsh.Helper
 	Command  []string
 	Env      []string
 	Launcher dsh.Launcher
@@ -122,6 +123,9 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 	if h.uploaded != nil {
 		return &engine.StartError{Problem: engine.LogUploaded, Detail: h.uploaded.Error()}
 	}
+	if h.cfg.Helper == nil && slices.ContainsFunc(setup.Presets, func(p engine.Preset) bool { return p.Computer }) {
+		return fmt.Errorf("%w: there is none", engine.ErrOtherOperator)
+	}
 	cfg, err := h.config(setup)
 	if err != nil {
 		return startError(err)
@@ -141,7 +145,7 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 	}
 	r := &run{
 		h: h, client: client, quit: make(chan struct{}), watched: make(chan struct{}),
-		presets: map[string]engine.Preset{}, sessions: map[string]*session{}, asks: map[string]*session{},
+		presets: map[string]engine.Preset{}, sessions: map[string]*session{}, asks: map[string]*session{}, apps: map[string]bool{},
 	}
 	for _, p := range setup.Presets {
 		r.presets[p.Name] = p
@@ -229,7 +233,7 @@ func (h *Harness) config(setup engine.Setup) (dsh.Config, error) {
 	c := dsh.Config{
 		DataDir: filepath.Join(h.cfg.Dir, "home"), RulesDir: filepath.Join(h.cfg.Dir, "agents"),
 		CredentialsFile: h.cfg.CredentialsFile, Model: h.cfg.Model,
-		Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
+		Helper: h.cfg.Helper, Command: h.cfg.Command, Env: h.cfg.Env, Launcher: h.cfg.Launcher,
 	}
 	for _, p := range setup.Presets {
 		w, err := h.whale(p)
@@ -304,7 +308,10 @@ func startError(err error) error {
 	var version *dsh.VersionError
 	var parts *dsh.PartsError
 	var config *dsh.ConfigError
+	var helper *dsh.HelperError
 	switch {
+	case errors.As(err, &helper):
+		return fmt.Errorf("%w: %w", engine.ErrOtherOperator, err)
 	case errors.Is(err, dsh.ErrNotInstalled):
 		return &engine.StartError{Problem: engine.NotInstalled, Detail: err.Error()}
 	case errors.Is(err, dsh.ErrNotSignedIn), errors.Is(err, dsh.ErrLoginExpired):
@@ -478,6 +485,7 @@ func (h *Harness) Decide(ctx context.Context, askID string, allow bool) error {
 
 // Answer implements engine.Harness.
 func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Answer) error {
+	about := h.aboutApp(askID)
 	return h.settle(askID, func(s *dsh.Session) error {
 		if answers == nil {
 			return s.Decline(ctx, askID)
@@ -485,9 +493,53 @@ func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Ans
 		out := make([]dsh.Answer, len(answers))
 		for i, a := range answers {
 			out[i] = dsh.Answer{ID: a.QuestionID, Selected: a.Choices, Custom: a.Text}
+			if about {
+				out[i].Selected = labelsOf(a.Choices)
+			}
 		}
 		return s.Answer(ctx, askID, out)
 	})
+}
+
+// appChoices are the answers dsh takes when it asks about an application, and what
+// the engine calls them. It also takes "Always deny", which is left out: nothing
+// in mywhale takes that back.
+var appChoices = []struct{ code, label string }{
+	{engine.AppOnce, "Allow for this session"}, {engine.AppAlways, "Always allow"}, {engine.AppDeny, "Deny"},
+}
+
+func labelsOf(codes []string) []string {
+	var out []string
+	for _, code := range codes {
+		for _, c := range appChoices {
+			if c.code == code {
+				out = append(out, c.label)
+			}
+		}
+	}
+	return out
+}
+
+// choicesOf gives those of a question about an application that dsh offers. It
+// leaves "always" out when it could not keep it.
+func choicesOf(q dsh.Question) []engine.Choice {
+	var out []engine.Choice
+	for _, c := range appChoices {
+		if slices.ContainsFunc(q.Options, func(o dsh.Option) bool { return o.Label == c.label }) {
+			out = append(out, engine.Choice{Label: c.code})
+		}
+	}
+	return out
+}
+
+func (h *Harness) aboutApp(askID string) bool {
+	r, err := h.current()
+	if err != nil {
+		return false // settle says so
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.apps[askID]
 }
 
 // settle gives dsh an answer. One that comes after the call was cut off is not
@@ -536,6 +588,7 @@ type run struct {
 	presets  map[string]engine.Preset
 	sessions map[string]*session
 	asks     map[string]*session // that waits for the answer
+	apps     map[string]bool     // the asks that are about an application
 }
 
 func (r *run) preset(name string) (engine.Preset, bool) {

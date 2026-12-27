@@ -7199,68 +7199,506 @@ func (msgs Messages) BrowserToolRequest() string {
 	return Catalog.Format(msgs.locale, "browserToolRequest", nil)
 }
 
-// ComputerAccessibility says "Accessibility"
+// ComputerSwitch says "Let whales use this Mac"
 // in the language the app shows.
 //
-// Name of a permission in System Settings. Must be Apple’s own word.
-func ComputerAccessibility() string {
-	return Catalog.Say("computerAccessibility", nil)
+// Switch at the top of the page. It is for all whales.
+func ComputerSwitch() string {
+	return Catalog.Say("computerSwitch", nil)
 }
 
-// ComputerAccessibility says "Accessibility"
+// ComputerSwitch says "Let whales use this Mac"
 // in the language of msgs.
 //
-// Name of a permission in System Settings. Must be Apple’s own word.
-func (msgs Messages) ComputerAccessibility() string {
-	return Catalog.Format(msgs.locale, "computerAccessibility", nil)
+// Switch at the top of the page. It is for all whales.
+func (msgs Messages) ComputerSwitch() string {
+	return Catalog.Format(msgs.locale, "computerSwitch", nil)
 }
 
-// ComputerAccessibilityWhy says "For clicking and typing"
+// ComputerSwitchMore says "All whales can, and any you make later."
 // in the language the app shows.
 //
-// Below it.
-func ComputerAccessibilityWhy() string {
-	return Catalog.Say("computerAccessibilityWhy", nil)
+// Below that switch.
+func ComputerSwitchMore() string {
+	return Catalog.Say("computerSwitchMore", nil)
 }
 
-// ComputerAccessibilityWhy says "For clicking and typing"
+// ComputerSwitchMore says "All whales can, and any you make later."
 // in the language of msgs.
 //
-// Below it.
-func (msgs Messages) ComputerAccessibilityWhy() string {
-	return Catalog.Format(msgs.locale, "computerAccessibilityWhy", nil)
+// Below that switch.
+func (msgs Messages) ComputerSwitchMore() string {
+	return Catalog.Format(msgs.locale, "computerSwitchMore", nil)
 }
 
-// ComputerScreen says "Screen & System Audio Recording"
+// ComputerUnusable says "Not available for now"
 // in the language the app shows.
 //
-// Name of a permission in System Settings. Must be Apple’s own words.
+// At the top of the page, and in a whale’s connectors.
+func ComputerUnusable() string {
+	return Catalog.Say("computerUnusable", nil)
+}
+
+// ComputerUnusable says "Not available for now"
+// in the language of msgs.
+//
+// At the top of the page, and in a whale’s connectors.
+func (msgs Messages) ComputerUnusable() string {
+	return Catalog.Format(msgs.locale, "computerUnusable", nil)
+}
+
+// ComputerUnusableMore says "The part of MyWhale that does this is missing or doesn’t fit this version. Update MyWhale and look again. Everythin…"
+// in the language the app shows.
+//
+// Below that line.
+func ComputerUnusableMore() string {
+	return Catalog.Say("computerUnusableMore", nil)
+}
+
+// ComputerUnusableMore says "The part of MyWhale that does this is missing or doesn’t fit this version. Update MyWhale and look again. Everythin…"
+// in the language of msgs.
+//
+// Below that line.
+func (msgs Messages) ComputerUnusableMore() string {
+	return Catalog.Format(msgs.locale, "computerUnusableMore", nil)
+}
+
+// ComputerControl says "Click and Type"
+// in the language the app shows.
+//
+// Heading of a line on the page. Below it is what the permission is for.
+func ComputerControl() string {
+	return Catalog.Say("computerControl", nil)
+}
+
+// ComputerControl says "Click and Type"
+// in the language of msgs.
+//
+// Heading of a line on the page. Below it is what the permission is for.
+func (msgs Messages) ComputerControl() string {
+	return Catalog.Format(msgs.locale, "computerControl", nil)
+}
+
+// ComputerControlWhy says "It needs this to do things in your apps."
+// in the language the app shows.
+//
+// Below that line.
+func ComputerControlWhy() string {
+	return Catalog.Say("computerControlWhy", nil)
+}
+
+// ComputerControlWhy says "It needs this to do things in your apps."
+// in the language of msgs.
+//
+// Below that line.
+func (msgs Messages) ComputerControlWhy() string {
+	return Catalog.Format(msgs.locale, "computerControlWhy", nil)
+}
+
+// ComputerScreen says "See the Screen"
+// in the language the app shows.
+//
+// Heading of a line on the page.
 func ComputerScreen() string {
 	return Catalog.Say("computerScreen", nil)
 }
 
-// ComputerScreen says "Screen & System Audio Recording"
+// ComputerScreen says "See the Screen"
 // in the language of msgs.
 //
-// Name of a permission in System Settings. Must be Apple’s own words.
+// Heading of a line on the page.
 func (msgs Messages) ComputerScreen() string {
 	return Catalog.Format(msgs.locale, "computerScreen", nil)
 }
 
-// ComputerScreenWhy says "For seeing the screen"
+// ComputerScreenWhy says "It needs this to see what is where."
 // in the language the app shows.
 //
-// Below it.
+// Below that line.
 func ComputerScreenWhy() string {
 	return Catalog.Say("computerScreenWhy", nil)
 }
 
-// ComputerScreenWhy says "For seeing the screen"
+// ComputerScreenWhy says "It needs this to see what is where."
 // in the language of msgs.
 //
-// Below it.
+// Below that line.
 func (msgs Messages) ComputerScreenWhy() string {
 	return Catalog.Format(msgs.locale, "computerScreenWhy", nil)
+}
+
+// ComputerSome says "You allowed some apps only. It can’t use any other app, or the mouse and keyboard."
+// in the language the app shows.
+//
+// Below “Click and Type”, when the user picked apps in System Settings.
+func ComputerSome() string {
+	return Catalog.Say("computerSome", nil)
+}
+
+// ComputerSome says "You allowed some apps only. It can’t use any other app, or the mouse and keyboard."
+// in the language of msgs.
+//
+// Below “Click and Type”, when the user picked apps in System Settings.
+func (msgs Messages) ComputerSome() string {
+	return Catalog.Format(msgs.locale, "computerSome", nil)
+}
+
+// ComputerUnknown says "MyWhale can’t tell right now whether you’ve allowed this."
+// in the language the app shows.
+//
+// Below either line, when macOS gave no answer.
+func ComputerUnknown() string {
+	return Catalog.Say("computerUnknown", nil)
+}
+
+// ComputerUnknown says "MyWhale can’t tell right now whether you’ve allowed this."
+// in the language of msgs.
+//
+// Below either line, when macOS gave no answer.
+func (msgs Messages) ComputerUnknown() string {
+	return Catalog.Format(msgs.locale, "computerUnknown", nil)
+}
+
+// ComputerLooking says "Checking"
+// in the language the app shows.
+//
+// At the end of either line, before the first answer.
+func ComputerLooking() string {
+	return Catalog.Say("computerLooking", nil)
+}
+
+// ComputerLooking says "Checking"
+// in the language of msgs.
+//
+// At the end of either line, before the first answer.
+func (msgs Messages) ComputerLooking() string {
+	return Catalog.Format(msgs.locale, "computerLooking", nil)
+}
+
+// ComputerAllow says "Allow…"
+// in the language the app shows.
+//
+// Button. It opens System Settings.
+func ComputerAllow() string {
+	return Catalog.Say("computerAllow", nil)
+}
+
+// ComputerAllow says "Allow…"
+// in the language of msgs.
+//
+// Button. It opens System Settings.
+func (msgs Messages) ComputerAllow() string {
+	return Catalog.Format(msgs.locale, "computerAllow", nil)
+}
+
+// ComputerAllowNamed says "Allow: {permission}"
+// in the language the app shows.
+//
+// VoiceOver name of that button.
+func ComputerAllowNamed(permission string) string {
+	return Catalog.Say("computerAllowNamed", map[string]any{"permission": permission})
+}
+
+// ComputerAllowNamed says "Allow: {permission}"
+// in the language of msgs.
+//
+// VoiceOver name of that button.
+func (msgs Messages) ComputerAllowNamed(permission string) string {
+	return Catalog.Format(msgs.locale, "computerAllowNamed", map[string]any{"permission": permission})
+}
+
+// ComputerAllowed says "Ready"
+// in the language the app shows.
+//
+// At the end of a line, in place of the button, once the user has allowed
+// it.
+func ComputerAllowed() string {
+	return Catalog.Say("computerAllowed", nil)
+}
+
+// ComputerAllowed says "Ready"
+// in the language of msgs.
+//
+// At the end of a line, in place of the button, once the user has allowed
+// it.
+func (msgs Messages) ComputerAllowed() string {
+	return Catalog.Format(msgs.locale, "computerAllowed", nil)
+}
+
+// ComputerRed says "macOS will warn you in red that this gives control of the whole Mac. That’s true, and the whale needs it. What hold…"
+// in the language the app shows.
+//
+// Below the two lines, on macOS 27.3 and later, before the user goes to
+// System Settings.
+func ComputerRed() string {
+	return Catalog.Say("computerRed", nil)
+}
+
+// ComputerRed says "macOS will warn you in red that this gives control of the whole Mac. That’s true, and the whale needs it. What hold…"
+// in the language of msgs.
+//
+// Below the two lines, on macOS 27.3 and later, before the user goes to
+// System Settings.
+func (msgs Messages) ComputerRed() string {
+	return Catalog.Format(msgs.locale, "computerRed", nil)
+}
+
+// ComputerGuideOverride says "Click +, pick {app} under Recently Requested, choose Override System Protections, and confirm each line. Not listed? …"
+// in the language the app shows.
+//
+// On a card next to System Settings, on macOS 27.3 and later. The names
+// must be Apple’s own.
+func ComputerGuideOverride(app string) string {
+	return Catalog.Say("computerGuideOverride", map[string]any{"app": app})
+}
+
+// ComputerGuideOverride says "Click +, pick {app} under Recently Requested, choose Override System Protections, and confirm each line. Not listed? …"
+// in the language of msgs.
+//
+// On a card next to System Settings, on macOS 27.3 and later. The names
+// must be Apple’s own.
+func (msgs Messages) ComputerGuideOverride(app string) string {
+	return Catalog.Format(msgs.locale, "computerGuideOverride", map[string]any{"app": app})
+}
+
+// ComputerGuideSwitch says "Turn on the switch next to {app}. Not listed? Drag it in from here."
+// in the language the app shows.
+//
+// On a card next to System Settings.
+func ComputerGuideSwitch(app string) string {
+	return Catalog.Say("computerGuideSwitch", map[string]any{"app": app})
+}
+
+// ComputerGuideSwitch says "Turn on the switch next to {app}. Not listed? Drag it in from here."
+// in the language of msgs.
+//
+// On a card next to System Settings.
+func (msgs Messages) ComputerGuideSwitch(app string) string {
+	return Catalog.Format(msgs.locale, "computerGuideSwitch", map[string]any{"app": app})
+}
+
+// ComputerGuideBack says "Back to MyWhale"
+// in the language the app shows.
+//
+// Button on that card.
+func ComputerGuideBack() string {
+	return Catalog.Say("computerGuideBack", nil)
+}
+
+// ComputerGuideBack says "Back to MyWhale"
+// in the language of msgs.
+//
+// Button on that card.
+func (msgs Messages) ComputerGuideBack() string {
+	return Catalog.Format(msgs.locale, "computerGuideBack", nil)
+}
+
+// ComputerGuideMoved says "{app} isn’t where it was. Quit MyWhale and open it again."
+// in the language the app shows.
+//
+// Error, in place of that card.
+func ComputerGuideMoved(app string) string {
+	return Catalog.Say("computerGuideMoved", map[string]any{"app": app})
+}
+
+// ComputerGuideMoved says "{app} isn’t where it was. Quit MyWhale and open it again."
+// in the language of msgs.
+//
+// Error, in place of that card.
+func (msgs Messages) ComputerGuideMoved(app string) string {
+	return Catalog.Format(msgs.locale, "computerGuideMoved", map[string]any{"app": app})
+}
+
+// ComputerGuideShut says "System Settings didn’t open. Open it yourself and look under Privacy & Security."
+// in the language the app shows.
+//
+// Error.
+func ComputerGuideShut() string {
+	return Catalog.Say("computerGuideShut", nil)
+}
+
+// ComputerGuideShut says "System Settings didn’t open. Open it yourself and look under Privacy & Security."
+// in the language of msgs.
+//
+// Error.
+func (msgs Messages) ComputerGuideShut() string {
+	return Catalog.Format(msgs.locale, "computerGuideShut", nil)
+}
+
+// ComputerNever says "Passwords, System Settings and Terminal are off limits"
+// in the language the app shows.
+//
+// Something to know before turning it on.
+func ComputerNever() string {
+	return Catalog.Say("computerNever", nil)
+}
+
+// ComputerNever says "Passwords, System Settings and Terminal are off limits"
+// in the language of msgs.
+//
+// Something to know before turning it on.
+func (msgs Messages) ComputerNever() string {
+	return Catalog.Format(msgs.locale, "computerNever", nil)
+}
+
+// ComputerNeverMore says "No whale gets into Keychain Access, password managers, System Settings, Terminal or MyWhale itself. It won’t even ask."
+// in the language the app shows.
+//
+// Below that line.
+func ComputerNeverMore() string {
+	return Catalog.Say("computerNeverMore", nil)
+}
+
+// ComputerNeverMore says "No whale gets into Keychain Access, password managers, System Settings, Terminal or MyWhale itself. It won’t even ask."
+// in the language of msgs.
+//
+// Below that line.
+func (msgs Messages) ComputerNeverMore() string {
+	return Catalog.Format(msgs.locale, "computerNeverMore", nil)
+}
+
+// ComputerExceptDetail says "A whale you turn off here leaves your apps alone and works on as before."
+// in the language the app shows.
+//
+// Below a list of whales, each with a switch, under More.
+func ComputerExceptDetail() string {
+	return Catalog.Say("computerExceptDetail", nil)
+}
+
+// ComputerExceptDetail says "A whale you turn off here leaves your apps alone and works on as before."
+// in the language of msgs.
+//
+// Below a list of whales, each with a switch, under More.
+func (msgs Messages) ComputerExceptDetail() string {
+	return Catalog.Format(msgs.locale, "computerExceptDetail", nil)
+}
+
+// ComputerOffHere says "Off for all whales"
+// in the language the app shows.
+//
+// In a whale’s connectors, while computer use is off.
+func ComputerOffHere() string {
+	return Catalog.Say("computerOffHere", nil)
+}
+
+// ComputerOffHere says "Off for all whales"
+// in the language of msgs.
+//
+// In a whale’s connectors, while computer use is off.
+func (msgs Messages) ComputerOffHere() string {
+	return Catalog.Format(msgs.locale, "computerOffHere", nil)
+}
+
+// ComputerNotAllowed says "Not allowed in System Settings yet"
+// in the language the app shows.
+//
+// In a whale’s connectors, when a permission is missing.
+func ComputerNotAllowed() string {
+	return Catalog.Say("computerNotAllowed", nil)
+}
+
+// ComputerNotAllowed says "Not allowed in System Settings yet"
+// in the language of msgs.
+//
+// In a whale’s connectors, when a permission is missing.
+func (msgs Messages) ComputerNotAllowed() string {
+	return Catalog.Format(msgs.locale, "computerNotAllowed", nil)
+}
+
+// ComputerAsk says "Let it use {app}?"
+// in the language the app shows.
+//
+// Question in the chat, before a whale uses an app for the first time.
+func ComputerAsk(app string) string {
+	return Catalog.Say("computerAsk", map[string]any{"app": app})
+}
+
+// ComputerAsk says "Let it use {app}?"
+// in the language of msgs.
+//
+// Question in the chat, before a whale uses an app for the first time.
+func (msgs Messages) ComputerAsk(app string) string {
+	return Catalog.Format(msgs.locale, "computerAsk", map[string]any{"app": app})
+}
+
+// ComputerOnce says "Yes, but ask again later"
+// in the language the app shows.
+//
+// Answer to that question.
+func ComputerOnce() string {
+	return Catalog.Say("computerOnce", nil)
+}
+
+// ComputerOnce says "Yes, but ask again later"
+// in the language of msgs.
+//
+// Answer to that question.
+func (msgs Messages) ComputerOnce() string {
+	return Catalog.Format(msgs.locale, "computerOnce", nil)
+}
+
+// ComputerOnceMore says "For now, it can do anything in there."
+// in the language the app shows.
+//
+// Below that answer.
+func ComputerOnceMore() string {
+	return Catalog.Say("computerOnceMore", nil)
+}
+
+// ComputerOnceMore says "For now, it can do anything in there."
+// in the language of msgs.
+//
+// Below that answer.
+func (msgs Messages) ComputerOnceMore() string {
+	return Catalog.Format(msgs.locale, "computerOnceMore", nil)
+}
+
+// ComputerAlways says "Yes, and don’t ask again"
+// in the language the app shows.
+//
+// Answer to that question.
+func ComputerAlways() string {
+	return Catalog.Say("computerAlways", nil)
+}
+
+// ComputerAlways says "Yes, and don’t ask again"
+// in the language of msgs.
+//
+// Answer to that question.
+func (msgs Messages) ComputerAlways() string {
+	return Catalog.Format(msgs.locale, "computerAlways", nil)
+}
+
+// ComputerAlwaysMore says "It can do anything in there from now on."
+// in the language the app shows.
+//
+// Below that answer.
+func ComputerAlwaysMore() string {
+	return Catalog.Say("computerAlwaysMore", nil)
+}
+
+// ComputerAlwaysMore says "It can do anything in there from now on."
+// in the language of msgs.
+//
+// Below that answer.
+func (msgs Messages) ComputerAlwaysMore() string {
+	return Catalog.Format(msgs.locale, "computerAlwaysMore", nil)
+}
+
+// ComputerDeny says "No"
+// in the language the app shows.
+//
+// Answer to that question.
+func ComputerDeny() string {
+	return Catalog.Say("computerDeny", nil)
+}
+
+// ComputerDeny says "No"
+// in the language of msgs.
+//
+// Answer to that question.
+func (msgs Messages) ComputerDeny() string {
+	return Catalog.Format(msgs.locale, "computerDeny", nil)
 }
 
 // ComputerTooOld says "The macOS on this Mac is too old for this"
@@ -7311,7 +7749,7 @@ func (msgs Messages) ComputerAnything() string {
 	return Catalog.Format(msgs.locale, "computerAnything", nil)
 }
 
-// ComputerAnythingMore says "It can delete, send and order there without asking again. Don’t allow apps like your passwords or your bank."
+// ComputerAnythingMore says "It can delete, send and order there without asking again. Don’t allow apps like your bank."
 // in the language the app shows.
 //
 // Below that line.
@@ -7319,7 +7757,7 @@ func ComputerAnythingMore() string {
 	return Catalog.Say("computerAnythingMore", nil)
 }
 
-// ComputerAnythingMore says "It can delete, send and order there without asking again. Don’t allow apps like your passwords or your bank."
+// ComputerAnythingMore says "It can delete, send and order there without asking again. Don’t allow apps like your bank."
 // in the language of msgs.
 //
 // Below that line.
@@ -7391,7 +7829,7 @@ func (msgs Messages) ComputerSeesMore() string {
 	return Catalog.Format(msgs.locale, "computerSeesMore", nil)
 }
 
-// ComputerRights says "Permissions in System Settings"
+// ComputerRights says "Allow in System Settings"
 // in the language the app shows.
 //
 // Heading.
@@ -7399,60 +7837,12 @@ func ComputerRights() string {
 	return Catalog.Say("computerRights", nil)
 }
 
-// ComputerRights says "Permissions in System Settings"
+// ComputerRights says "Allow in System Settings"
 // in the language of msgs.
 //
 // Heading.
 func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
-}
-
-// ComputerRightsDetail says "MyWhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in t…"
-// in the language the app shows.
-//
-// Below that heading.
-func ComputerRightsDetail() string {
-	return Catalog.Say("computerRightsDetail", nil)
-}
-
-// ComputerRightsDetail says "MyWhale can’t tell whether you’ve allowed these. If you haven’t, the whale can’t do anything and says so in t…"
-// in the language of msgs.
-//
-// Below that heading.
-func (msgs Messages) ComputerRightsDetail() string {
-	return Catalog.Format(msgs.locale, "computerRightsDetail", nil)
-}
-
-// ComputerHelper says "Allow “{app}”, not MyWhale"
-// in the language the app shows.
-//
-// First line. app is the name of another program.
-func ComputerHelper(app string) string {
-	return Catalog.Say("computerHelper", map[string]any{"app": app})
-}
-
-// ComputerHelper says "Allow “{app}”, not MyWhale"
-// in the language of msgs.
-//
-// First line. app is the name of another program.
-func (msgs Messages) ComputerHelper(app string) string {
-	return Catalog.Format(msgs.locale, "computerHelper", map[string]any{"app": app})
-}
-
-// ComputerHelperMore says "That’s its name in System Settings."
-// in the language the app shows.
-//
-// Below that line.
-func ComputerHelperMore() string {
-	return Catalog.Say("computerHelperMore", nil)
-}
-
-// ComputerHelperMore says "That’s its name in System Settings."
-// in the language of msgs.
-//
-// Below that line.
-func (msgs Messages) ComputerHelperMore() string {
-	return Catalog.Format(msgs.locale, "computerHelperMore", nil)
 }
 
 // ComputerWarning says "Sees your screen, clicks and types. If you allow an app, it does anything there without asking."
@@ -7471,38 +7861,6 @@ func ComputerWarning() string {
 // thing about turning it on.
 func (msgs Messages) ComputerWarning() string {
 	return Catalog.Format(msgs.locale, "computerWarning", nil)
-}
-
-// ComputerOpen says "Open"
-// in the language the app shows.
-//
-// Button that opens the right page of System Settings.
-func ComputerOpen() string {
-	return Catalog.Say("computerOpen", nil)
-}
-
-// ComputerOpen says "Open"
-// in the language of msgs.
-//
-// Button that opens the right page of System Settings.
-func (msgs Messages) ComputerOpen() string {
-	return Catalog.Format(msgs.locale, "computerOpen", nil)
-}
-
-// ComputerOpenNamed says "Open {permission}"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func ComputerOpenNamed(permission string) string {
-	return Catalog.Say("computerOpenNamed", map[string]any{"permission": permission})
-}
-
-// ComputerOpenNamed says "Open {permission}"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) ComputerOpenNamed(permission string) string {
-	return Catalog.Format(msgs.locale, "computerOpenNamed", map[string]any{"permission": permission})
 }
 
 // FoldersAdd says "Add Folder…"
@@ -19013,6 +19371,56 @@ func (msgs Messages) NoticeFolderGone(folder string) string {
 	return Catalog.Format(msgs.locale, "noticeFolderGone", map[string]any{"folder": folder})
 }
 
+// NoticeNoPermission says "macOS doesn’t allow this yet: {what}. The whale stopped. Allow it under Computer Use, then ask it to go on."
+// in the language the app shows.
+//
+// Line in a chat. what is one or two of the headings “Click and Type”
+// and “See the Screen”.
+func NoticeNoPermission(what string) string {
+	return Catalog.Say("noticeNoPermission", map[string]any{"what": what})
+}
+
+// NoticeNoPermission says "macOS doesn’t allow this yet: {what}. The whale stopped. Allow it under Computer Use, then ask it to go on."
+// in the language of msgs.
+//
+// Line in a chat. what is one or two of the headings “Click and Type”
+// and “See the Screen”.
+func (msgs Messages) NoticeNoPermission(what string) string {
+	return Catalog.Format(msgs.locale, "noticeNoPermission", map[string]any{"what": what})
+}
+
+// NoticeAppLeftOut says "It couldn’t use {app}: that isn’t one of the apps you picked. Add it in System Settings, under Privacy & Security…"
+// in the language the app shows.
+//
+// Line in a chat. The names must be Apple’s own.
+func NoticeAppLeftOut(app string) string {
+	return Catalog.Say("noticeAppLeftOut", map[string]any{"app": app})
+}
+
+// NoticeAppLeftOut says "It couldn’t use {app}: that isn’t one of the apps you picked. Add it in System Settings, under Privacy & Security…"
+// in the language of msgs.
+//
+// Line in a chat. The names must be Apple’s own.
+func (msgs Messages) NoticeAppLeftOut(app string) string {
+	return Catalog.Format(msgs.locale, "noticeAppLeftOut", map[string]any{"app": app})
+}
+
+// NoticeOffLimits says "It was kept out of {app}. No whale gets into passwords, System Settings or Terminal."
+// in the language the app shows.
+//
+// Line in a chat.
+func NoticeOffLimits(app string) string {
+	return Catalog.Say("noticeOffLimits", map[string]any{"app": app})
+}
+
+// NoticeOffLimits says "It was kept out of {app}. No whale gets into passwords, System Settings or Terminal."
+// in the language of msgs.
+//
+// Line in a chat.
+func (msgs Messages) NoticeOffLimits(app string) string {
+	return Catalog.Format(msgs.locale, "noticeOffLimits", map[string]any{"app": app})
+}
+
 // NoticeTooLong says "This answer hit the length limit and stops here"
 // in the language the app shows.
 //
@@ -20105,6 +20513,22 @@ func ErrorOldSystem() string {
 // Turning computer use on.
 func (msgs Messages) ErrorOldSystem() string {
 	return Catalog.Format(msgs.locale, "errorOldSystem", nil)
+}
+
+// ErrorNoOperator says "Computer use isn’t available for now."
+// in the language the app shows.
+//
+// Error.
+func ErrorNoOperator() string {
+	return Catalog.Say("errorNoOperator", nil)
+}
+
+// ErrorNoOperator says "Computer use isn’t available for now."
+// in the language of msgs.
+//
+// Error.
+func (msgs Messages) ErrorNoOperator() string {
+	return Catalog.Format(msgs.locale, "errorNoOperator", nil)
 }
 
 // ErrorSkillContent says "Something in the form isn’t right, or it’s too long."
