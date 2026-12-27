@@ -327,13 +327,13 @@ func (t *Thread) lastYours() *line {
 	return nil
 }
 
-// fileChip 是随话带的一个文件：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
+// fileChip 是随话带的一个文件，发之前和发之后一个样子：图标、名字、多大。点一下就地看。文件夹是文件夹的图标，没有多大。
 func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 	icon := kit.FileIcon(p.Name)
 	if a.Folder {
 		icon = kit.SymFolder
 	}
-	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.RowHead)), s.Padding(0, theme.MD), s.Radius(theme.RadiusCard), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
+	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.TrayThumb)), s.Padding(0, theme.MD), s.Radius(theme.RadiusRow), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth)).Children(func() {
 		p.Icon(icon)
 		kit.Two(func() { p.Title() }, func() {
 			ui.Show(func() bool { return !a.Folder || p.Missing() }, func() {

@@ -163,7 +163,7 @@ func (t *Thread) tray(peek *files.Peek) {
 		ui.For(t.Files, func(a Attachment) string { return a.Path + a.Name }, func(a Attachment) {
 			p := peek.Spot(a.look())
 			ui.Box().Group().Style(s.Position(s.Relative), kit.Arrive).Children(func() {
-				chip := func() { fileChip(p, a, all).Style(s.Radius(theme.RadiusRow), s.Height(theme.TrayThumb)) }
+				chip := func() { fileChip(p, a, all) }
 				switch f := a.look(); {
 				case a.Folder || !peek.CanLook(f):
 					chip()
