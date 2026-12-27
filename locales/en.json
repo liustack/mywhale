@@ -2707,13 +2707,17 @@
   "@offerSwitch": {
     "description": "Button of that card. It opens the page with the switch."
   },
-  "offerCalendarReady": "Whales can use your calendar now. Ask again",
+  "offerCalendarReady": "Whales can use your calendar now",
   "@offerCalendarReady": {
     "description": "What that card becomes when nothing is missing any more."
   },
-  "offerRemindersReady": "Whales can use your reminders now. Ask again",
+  "offerRemindersReady": "Whales can use your reminders now",
   "@offerRemindersReady": {
     "description": "The same for Reminders."
+  },
+  "offerReadyAgain": "Ask again",
+  "@offerReadyAgain": {
+    "description": "Beside either of the two above, in grey: the whale stopped, so the person has to ask it once more."
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {
