@@ -493,7 +493,7 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 	return on
 }
 
-// Field 是一行的输入框，照系统的样子：细边，聚焦时外面收进来一圈半透明的强调色，3 宽。
+// Field 是一行的输入框：细边，聚焦时那条边变成强调色，外面不加圈。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
 	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),

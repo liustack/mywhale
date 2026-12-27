@@ -101,8 +101,8 @@ func TestUnfinishedWorkIsNotOver(t *testing.T) {
 	}
 }
 
-// 在对话里找用的是全应用那一种搜索框，聚焦时外面有一圈。
-func TestTheFindFieldHasTheSameRing(t *testing.T) {
+// 在对话里找用的是全应用那一种搜索框，聚焦时那条边变成强调色，外面不加圈。
+func TestTheFindFieldHasTheSameEdge(t *testing.T) {
 	d := calm(t, setup{still: true}, fake.Main)
 	d.press(ui.Cmd, ui.KeyF)
 	d.Advance(time.Second)
@@ -116,8 +116,12 @@ func TestTheFindFieldHasTheSameRing(t *testing.T) {
 		t.Fatal("没有搜索框")
 	}
 	img := d.Image()
-	if c := img.RGBAAt(int((f.Bounds.X+f.Bounds.W/2)*2), int((f.Bounds.Y-1)*2)); int(c.B) < int(c.R)+20 {
-		t.Errorf("聚焦了，外面没有一圈强调色，是 %v", c)
+	x := int((f.Bounds.X + f.Bounds.W/2) * 2)
+	if c := img.RGBAAt(x, int(f.Bounds.Y*2)); int(c.B) < int(c.R)+20 {
+		t.Errorf("聚焦了，边没有变成强调色，是 %v", c)
+	}
+	if c := img.RGBAAt(x, int((f.Bounds.Y-1)*2)); int(c.B) >= int(c.R)+20 {
+		t.Errorf("聚焦了，外面还有一圈强调色，是 %v", c)
 	}
 }
 

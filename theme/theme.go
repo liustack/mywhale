@@ -249,7 +249,7 @@ var (
 
 	Sheet = spring(220, 0)    // 小窗口落下来
 	Flip  = spring(420, 0.18) // 开关拨过去。系统的也过头百分之一，不到一个像素，看不出回弹
-	Glow  = spring(280, 0)    // 聚焦的那一圈收进来
+	Glow  = spring(280, 0)    // 输入框聚焦时边变色
 
 	Fade = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 )
