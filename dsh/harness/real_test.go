@@ -151,6 +151,10 @@ func (r refusing) CreateRoutine(context.Context, tools.Caller, tools.RoutineSpec
 	return tools.Routine{}, r.no("CreateRoutine")
 }
 
+func (r refusing) ProposeRoutine(context.Context, tools.Caller, tools.RoutineProposal) error {
+	return r.no("ProposeRoutine")
+}
+
 func (r refusing) ListRoutines(context.Context, tools.Caller) ([]tools.Routine, error) {
 	return nil, r.no("ListRoutines")
 }
