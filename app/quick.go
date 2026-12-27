@@ -234,7 +234,12 @@ func (q *Quick) View() {
 			})
 		})
 		ui.Show(over, func() {
-			ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Dropping))
+			kit.DropHint(kit.SymAttach, func() string {
+				if k := q.whale(); k.ID != 0 {
+					return kit.Named(locales.WindowDrop, k.Name)
+				}
+				return locales.WindowDropNew()
+			}, 0)
 		})
 	})
 	ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
@@ -358,7 +363,7 @@ func (q *Quick) picker() {
 			s.Height(func() s.Length { return s.Px(rows()*theme.JumpRow*theme.Ratio() + theme.QuickPad) }))
 		ui.Effect(func() { list.RowHeight(theme.JumpRow * theme.Ratio()) })
 	}, func() {
-		ui.Text(locales.CommonNotFound()).Style(theme.Body, s.TextColor(theme.Secondary), s.Padding(0, theme.QuickPad, theme.LG, theme.QuickPad), s.TextAlign(s.Center), s.Width(s.Fill)).Role(ui.RoleStatus)
+		kit.None(locales.CommonNotFound())
 	})
 }
 
