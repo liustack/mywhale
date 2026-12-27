@@ -1,6 +1,8 @@
 package connectors
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -11,9 +13,10 @@ import (
 
 const chrome = "https://www.google.com/chrome/"
 
-// browsing 是浏览器那一页：没装 Chrome 怎么办，谁能用它，开了会怎样，它的工具收在「更多」里。连得怎么样和它的工具，建了才有。
+// browsing 是浏览器那一页，和操作电脑那一页一个样子：一个开关，开了以后连得怎么样，和打开之前要知道的事。
+// 谁能用和它的工具收在「更多」里，有哪一样不是默认的样子，一打开就摊开着。
 func (k *Sockets) browsing() {
-	// 事实和没装 Chrome 对每头鲸鱼都一样，拿头一头的看。
+	// 事实对每头鲸鱼都一样，拿头一头的看。
 	of := func() Browser {
 		k.beat.Heed()
 		if all := k.pod(); len(all) > 0 {
@@ -21,27 +24,38 @@ func (k *Sockets) browsing() {
 		}
 		return Browser{}
 	}
+	access := whales.Access{
+		All: k.pod, Everyone: func() bool { c, _ := k.find(k.browser()); return c.Everyone }, SetEveryone: k.rack.SetBrowser,
+		On:  func(whale int64) bool { return k.use(k.browser(), whale).State != Off },
+		Set: func(whale int64, on bool) error { return k.rack.SetForWhale(ui.Untrack(k.browser), whale, on) },
+	}
+	// 从前是一头一头开的，有一头能用就算开着，关了才是真的都关了。
+	on := func() bool {
+		return access.Everyone() || slices.ContainsFunc(k.pod(), func(w whales.Whale) bool { return access.On(w.ID) })
+	}
 	kit.Leaf(ui.NewScrollState(), locales.SettingsBrowser(), func() {
-		ui.DynamicOn(func() bool { return of().NoChrome }, func(missing bool) {
-			if missing {
-				c := ui.Current()
-				kit.Group("", "", func() {
-					kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
-						ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-							kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(ui.Untrack(k.browser)) })
-							kit.Button(locales.BrowserDownload(), kit.Plain, func() { c.OpenURL(chrome) })
-						})
-					})
-				})
-				return
-			}
-			ui.DynamicOn(k.browser, func(id int64) {
-				if id != 0 {
-					k.link(id, func() string { return "" })
+		kit.Group("", "", func() {
+			kit.Setting(locales.BrowserSwitch(), func() string {
+				switch {
+				case len(k.in(k.browser(), Waiting)()) > 0:
+					return kit.NextTalk()
+				case on() && !access.Usual():
+					return access.Words()
 				}
+				return locales.ComputerSwitchMore()
+			}, func() { kit.Switch(on, locales.BrowserSwitch(), k.rack.SetBrowser) })
+		})
+		ui.Show(on, func() {
+			ui.DynamicOn(func() bool { return of().NoChrome }, func(missing bool) {
+				if missing {
+					k.noChrome()
+					return
+				}
+				id := ui.Untrack(k.browser)
+				k.link(id, func() string { return "" })
+				k.notes(id, true)
 			})
 		})
-		ui.DynamicOn(k.browser, func(id int64) { k.notes(id, nil) })
 		ui.Show(func() bool { k.beat.Heed(); return k.rack.OldLogins() }, func() {
 			kit.Group("", "", func() {
 				kit.Fact("person.badge.key", locales.BrowserOld(), locales.BrowserOldMore(), func() {
@@ -49,19 +63,30 @@ func (k *Sockets) browsing() {
 				})
 			})
 		})
-		kit.Group("", "", whales.Access{
-			All: k.pod, On: func(whale int64) bool { k.beat.Heed(); return k.rack.Browser(whale).On },
-			Set: func(whale int64, on bool) error { return k.rack.SetBrowser(whale, on) },
-		}.Row)
 		ui.DynamicOn(func() string { return quoted(of().Unasked) }, func(string) {
 			b := ui.Untrack(of)
 			kit.Group(locales.OnceOnHeading(), "", func() { facts(b) })
 		})
-		ui.DynamicOn(k.browser, func(id int64) {
-			if id != 0 { // 它的工具，试连过才有
-				usual := ui.Untrack(func() bool { return k.usual(id) })
-				kit.Unfold(ui.NewSignal(!usual), locales.CommonMore(), func() { k.tools(id, true) })
-			}
+		ui.Show(on, func() {
+			id := ui.Untrack(k.browser)
+			usual := ui.Untrack(func() bool { return access.Usual() && k.usual(id) })
+			kit.Unfold(ui.NewSignal(!usual), locales.CommonMore(), func() {
+				kit.Group("", "", access.Row)
+				k.tools(id, true)
+			})
+		})
+	})
+}
+
+// noChrome 是哪个浏览器都没装，装好再试。
+func (k *Sockets) noChrome() {
+	c := ui.Current()
+	kit.Group("", "", func() {
+		kit.Fact("exclamationmark.circle", locales.BrowserNoChrome(), locales.BrowserNoChromeMore(), func() {
+			ui.Row().Style(s.Gap(theme.SM)).Children(func() {
+				kit.Button(locales.CommonTryAgain(), kit.Plain, func() { k.retry(ui.Untrack(k.browser)) })
+				kit.Button(locales.BrowserDownload(), kit.Plain, func() { c.OpenURL(chrome) })
+			})
 		})
 	})
 }

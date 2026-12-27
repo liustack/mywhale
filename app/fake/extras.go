@@ -511,11 +511,21 @@ func (w *World) LeaveLogins(there bool) {
 	w.changed()
 }
 
-func (k rack) SetBrowser(whale int64, on bool) error {
+func (k rack) SetBrowser(on bool) error {
 	for _, c := range k.Connectors() {
-		if c.Browser {
-			return k.SetForWhale(c.ID, whale, on)
+		if !c.Browser {
+			continue
 		}
+		if !on {
+			k.w.mu.Lock()
+			for key, has := range k.w.extras.switched {
+				if key[0] == c.ID && has {
+					delete(k.w.extras.switched, key)
+				}
+			}
+			k.w.mu.Unlock()
+		}
+		return k.SetForEveryone(c.ID, on)
 	}
 	if !on {
 		return nil
@@ -523,7 +533,7 @@ func (k rack) SetBrowser(whale int64, on bool) error {
 	k.w.mu.Lock() // 头一次打开才有它
 	k.w.extras.plugs = append(k.w.extras.plugs, browserPlug())
 	k.w.mu.Unlock()
-	if err := k.SetForWhale(browserID, whale, true); err != nil {
+	if err := k.SetForEveryone(browserID, true); err != nil {
 		return err
 	}
 	return k.Try(browserID)
@@ -643,7 +653,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	}
 
 	used := browserPlug()
-	used.Trial, used.Tried = connectors.Works, ago(day)
+	used.Everyone, used.Trial, used.Tried = true, connectors.Works, ago(day)
 	w.extras.plugs = []connectors.Connector{
 		used,
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
@@ -654,7 +664,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},
 	}
-	w.extras.switched = map[[2]int64]bool{{1101, Tokyo}: true, {1103, Accounts}: true, {1104, Main}: true, {1102, Newborn}: false}
+	w.extras.switched = map[[2]int64]bool{{1103, Accounts}: true, {1104, Main}: true, {1102, Newborn}: false}
 	w.seedPrefs(ago)
 	w.extras.sockets = map[[2]int64]connectors.State{{1102, Release}: connectors.Lost, {1102, Builds}: connectors.Partly, {1102, Practice}: connectors.Waiting}
 }

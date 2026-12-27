@@ -406,6 +406,7 @@
   "toolAsk": "先问我",
   "toolAllow": "直接用",
   "browserDetailAsk": "看网页不问你，要在上面动手先问你",
+  "browserSwitch": "让鲸鱼用浏览器",
   "browserUnasked": "{tools}不会先问你",
   "browserUnaskedCount": "{count, plural, other {# 个能改东西的工具不会先问你}}",
   "browserToolsJoin": "{a}{b}",

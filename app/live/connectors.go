@@ -213,9 +213,9 @@ func (k rack) Follow(id, whaleID int64) error {
 	return k.change(func() error { return k.l.eng.ConnectorFollowsEveryone(k.l.ctx, id, whaleID) })
 }
 
-func (k rack) SetBrowser(whaleID int64, on bool) error {
+func (k rack) SetBrowser(on bool) error {
 	return k.change(func() error {
-		_, err := k.l.eng.OpenBrowser(k.l.ctx, whaleID, on)
+		_, err := k.l.eng.SetBrowser(k.l.ctx, on)
 		return err
 	})
 }

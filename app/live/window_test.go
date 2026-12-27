@@ -454,28 +454,22 @@ func TestTheBrowserOpensFromItsPage(t *testing.T) {
 		w := ui.NewTesterWith(plugs.View, theme.LibraryWidth, theme.LibraryHeight, ui.TesterOptions{Now: time.Now()})
 		defer w.Close()
 		w.SetLocale("zh-CN")
-		give := func() {
-			d.T.Helper()
-			at := slices.DeleteFunc(w.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleText || !strings.HasPrefix(a.Name, "谁能用，") })
-			if len(at) != 1 {
-				d.T.Fatalf("没有「谁能用」：%q", w.Texts())
-			}
-			b := at[0].Bounds
-			w.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
-			if err := w.ChooseMenuItem("小鲸"); err != nil {
-				d.T.Fatal(err)
-			}
-			d.Sleep(3 * time.Second)
-			w.Advance(time.Second)
-			d.Settle()
-		}
 		w.Advance(time.Second)
-		give()
-		if !d.sv.Connectors.Browser(id).On {
-			d.T.Errorf("挑了小鲸以后，浏览器 %+v", d.sv.Connectors.Browser(id))
+		a, ok := w.AccessByRole(ui.RoleSwitch, "让鲸鱼用浏览器")
+		if !ok {
+			d.T.Fatalf("没有开关：%q", w.Texts())
 		}
-		if d.sv.Connectors.Browser(other).On {
-			d.T.Error("另一头也开了")
+		w.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
+		d.Sleep(3 * time.Second)
+		w.Advance(time.Second)
+		d.Settle()
+		for _, id := range []int64{id, other} {
+			if !d.sv.Connectors.Browser(id).On {
+				d.T.Errorf("打开以后，浏览器 %+v", d.sv.Connectors.Browser(id))
+			}
+		}
+		if !w.HasText("Google Chrome") {
+			d.T.Errorf("没说缺什么：%q", w.Texts())
 		}
 		d.pass(time.Second)
 		d.shows("「浏览器」连不上")

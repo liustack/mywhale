@@ -144,8 +144,9 @@ type Rack interface {
 	OfWhale(whale int64) []Use
 
 	Browser(whale int64) Browser
-	// SetBrowser 让一头鲸鱼能用浏览器，或者收回。头一次会自己去试连。
-	SetBrowser(whale int64, on bool) error
+	// SetBrowser 让所有鲸鱼能用浏览器，以后新来的也能，或者全都收回。头一次会自己去试连。
+	// 单独不给哪一头用 SetForWhale。
+	SetBrowser(on bool) error
 	// OldLogins 是还留着以前每头鲸鱼各登各的那几份登录，已经没有东西用它们。
 	OldLogins() bool
 	// TrashOldLogins 把它们移到废纸篓。

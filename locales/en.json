@@ -2100,6 +2100,10 @@
   "@browserDetailAsk": {
     "description": "Something to know before turning the browser on."
   },
+  "browserSwitch": "Let whales use the browser",
+  "@browserSwitch": {
+    "description": "Switch at the top of the browser page. It is for all whales."
+  },
   "browserUnasked": "{tools} won’t ask first",
   "@browserUnasked": {
     "description": "Something to know. tools are quoted names or the line below.",

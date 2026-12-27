@@ -18,7 +18,7 @@ func TestSigningInFromTheWindow(t *testing.T) {
 		id := d.main()
 		d.Browser.Put("https://shop.test/account", browsertest.Site{Title: "Shop", Controls: []browsertest.Control{
 			{Ref: "e4", Is: "textbox", Tag: "input", Attrs: map[string]string{"type": "password"}, Words: "Password"}}})
-		d.must(d.sv.Connectors.SetBrowser(id, true))
+		d.must(d.sv.Connectors.SetBrowser(true))
 		d.pass(3 * time.Second)
 		d.Dsh.Play(id, func(turn *enginetest.Turn) {
 			turn.Theirs("browser", "browser_navigate", `{"url":"https://shop.test/account"}`)
@@ -73,7 +73,7 @@ func TestTheCardSaysWhatItWillDoOnThePage(t *testing.T) {
 		run(t, func(r *rig) {
 			id := r.NewWhale("小鲸", "")
 			r.Browser.Put(shop, page)
-			r.must(r.sv.Connectors.SetBrowser(id, true))
+			r.must(r.sv.Connectors.SetBrowser(true))
 			r.Sleep(3 * time.Second)
 			r.Dsh.Play(id, func(turn *enginetest.Turn) {
 				turn.Theirs("browser", "browser_navigate", `{"url":"`+shop+`"}`)

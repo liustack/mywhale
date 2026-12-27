@@ -226,7 +226,7 @@ type stuck struct{ connector.Secrets }
 
 func (stuck) Delete(string) error { return errors.New("locked") }
 
-func TestABrowserForOneWhale(t *testing.T) {
+func TestABrowserForAllWhales(t *testing.T) {
 	run(t, func(r *rig) {
 		id, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
 		b := r.sv.Connectors.Browser(id)
@@ -234,13 +234,13 @@ func TestABrowserForOneWhale(t *testing.T) {
 			t.Errorf("打开之前 %+v", b)
 		}
 		r.Browser.Miss(errors.New(connector.NoChrome))
-		r.must(r.sv.Connectors.SetBrowser(id, true))
+		r.must(r.sv.Connectors.SetBrowser(true))
 		r.Sleep(3 * time.Second)
 		if b = r.sv.Connectors.Browser(id); !b.On || b.State != connectors.Held || !b.NoChrome || b.Why != "这台电脑没装 Google Chrome 或 Microsoft Edge" {
 			t.Errorf("没装 Chrome %+v", b)
 		}
-		if b = r.sv.Connectors.Browser(other); b.On {
-			t.Errorf("另一头也开了 %+v", b)
+		if b = r.sv.Connectors.Browser(other); !b.On {
+			t.Errorf("另一头没有 %+v", b)
 		}
 		r.Browser.Miss(nil) // 装上了
 		r.must(r.sv.Connectors.Try(r.sv.Connectors.Connectors()[0].ID))
@@ -248,7 +248,7 @@ func TestABrowserForOneWhale(t *testing.T) {
 		if b = r.sv.Connectors.Browser(id); b.NoChrome || b.State == connectors.Held {
 			t.Errorf("装了 Chrome 还说不行 %+v", b)
 		}
-		r.must(r.sv.Connectors.SetBrowser(id, false))
+		r.must(r.sv.Connectors.SetBrowser(false))
 		if r.sv.Connectors.Browser(id).On {
 			t.Error("关了还开着")
 		}

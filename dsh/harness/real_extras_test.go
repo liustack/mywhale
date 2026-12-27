@@ -352,7 +352,7 @@ func TestRealBrowser(t *testing.T) {
 	}))
 	defer page.Close()
 	id := p.whale("小蓝")
-	c, err := p.OpenBrowser(p.ctx, id, true)
+	c, err := p.SetBrowser(p.ctx, true)
 	p.must(err)
 	var plug engine.Connector
 	p.until("the browser answered", func() bool {

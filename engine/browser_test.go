@@ -26,7 +26,7 @@ func surfer(w *enginetest.World) int64 {
 		{Ref: "e7", Is: "button", Tag: "button", Words: "Order now"},
 	}})
 	id := w.NewWhale("小蓝", "")
-	_, err := w.OpenBrowser(ctx, id, true)
+	_, err := w.SetBrowser(ctx, true)
 	w.Must(err)
 	w.Sleep(3 * time.Second)
 	return id

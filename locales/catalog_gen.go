@@ -6679,6 +6679,22 @@ func (msgs Messages) BrowserDetailAsk() string {
 	return Catalog.Format(msgs.locale, "browserDetailAsk", nil)
 }
 
+// BrowserSwitch says "Let whales use the browser"
+// in the language the app shows.
+//
+// Switch at the top of the browser page. It is for all whales.
+func BrowserSwitch() string {
+	return Catalog.Say("browserSwitch", nil)
+}
+
+// BrowserSwitch says "Let whales use the browser"
+// in the language of msgs.
+//
+// Switch at the top of the browser page. It is for all whales.
+func (msgs Messages) BrowserSwitch() string {
+	return Catalog.Format(msgs.locale, "browserSwitch", nil)
+}
+
 // BrowserUnasked says "{tools} won’t ask first"
 // in the language the app shows.
 //

@@ -127,7 +127,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 	if !d.row(t, "浏览器").Selected || !d.HasText("看网页不问你，要在上面动手先问你") {
 		t.Errorf("一打开没停在浏览器：%q", d.Texts())
 	}
-	for _, want := range []string{"自带的", "还没给谁", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
+	for _, want := range []string{"自带的", "让鲸鱼用浏览器", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
 		if !d.HasText(want) {
 			t.Errorf("一个都没接，没写「%s」：%q", want, d.Texts())
 		}
@@ -376,25 +376,54 @@ func TestToolsReadLikeWords(t *testing.T) {
 	}
 }
 
-// 浏览器一头一头开，在它那一页的「谁能用」里挑，菜单里没有「所有鲸鱼」。
-// 那一页没有开关。
+// 浏览器和操作电脑一样，页上一个开关给所有鲸鱼，单独不给哪一头在「更多」里。
 func TestWhoHasTheBrowser(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
-	sv := d.world.Services()
-	if len(slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch })) != 0 {
-		t.Errorf("浏览器那一页有开关：%q", d.Texts())
+	rack := d.world.Services().Connectors
+	if !rack.Browser(fake.Release).On || !rack.Browser(fake.Main).On || d.HasText("谁能用") {
+		t.Errorf("都能用时，谁能用该收着：%q", d.Texts())
 	}
-	d.do(t, "谁能用，"+d.who(t))
-	if items := d.Menu(); slices.Contains(items, "所有鲸鱼，包括以后新建的") || len(items) != len(sv.Whales.Whales()) {
-		t.Errorf("浏览器的菜单是 %q", items)
+	d.do(t, "更多")
+	d.give(t, "1.4 发版") // 拨掉
+	if rack.Browser(fake.Release).On || !rack.Browser(fake.Main).On {
+		t.Errorf("1.4 发版是 %+v，小鲸是 %+v", rack.Browser(fake.Release), rack.Browser(fake.Main))
 	}
-	d.CloseMenu()
-	d.give(t, "1.4 发版")
-	if !sv.Connectors.Browser(fake.Release).On || sv.Connectors.Browser(fake.Main).On {
-		t.Errorf("给了 1.4 发版，浏览器是 %+v，小鲸是 %+v", sv.Connectors.Browser(fake.Release), sv.Connectors.Browser(fake.Main))
+	if d.says("除了「1.4 发版」") == 0 {
+		t.Errorf("开关底下没说少了谁：%q", d.Texts())
 	}
-
+	d.do(t, "让鲸鱼用浏览器")
+	if rack.Browser(fake.Main).On || d.HasText("更多") {
+		t.Errorf("关了还开着：%q", d.Texts())
+	}
+	d.do(t, "让鲸鱼用浏览器")
+	if !rack.Browser(fake.Main).On || rack.Browser(fake.Release).On {
+		t.Error("再打开，单独不给的那一头应当还是没有")
+	}
 	d.tidy(t)
+}
+
+// 从前是一头一头开的，那样的也算开着，写得出是谁。关了就真的都关了。
+func TestABrowserSomeHadAlone(t *testing.T) {
+	w := fake.New(func() time.Time { return noon }, 0)
+	rack := w.Services().Connectors
+	if err := rack.SetBrowser(false); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range rack.Connectors() {
+		if c.Browser {
+			if err := rack.SetForWhale(c.ID, fake.Tokyo, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400, world: w})
+	if !d.HasText("只有「东京之行」") {
+		t.Errorf("没写只有谁能用：%q", d.Texts())
+	}
+	d.do(t, "让鲸鱼用浏览器")
+	if rack.Browser(fake.Tokyo).On {
+		t.Error("关了，那一头还能用")
+	}
 }
 
 // 能改东西的工具改成直接用了，「更多」收着也写在外面。
