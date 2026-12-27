@@ -15,7 +15,7 @@ import (
 
 const survey = "看 20 家酒店，挑出 3 家"
 
-// workHead 是任务那一页的头：名字和返回。那一页画在最上面，头上的名字是工具栏那一排最后一个标题。
+// workHead 是支线那一页的头：名字和返回。那一页画在最上面，头上的名字是工具栏那一排最后一个标题。
 func (d *desk) workHead() (title, back ui.AccessInfo) {
 	for _, a := range d.AccessAll() {
 		switch {
@@ -28,7 +28,7 @@ func (d *desk) workHead() (title, back ui.AccessInfo) {
 	return title, back
 }
 
-// 点对话里那一行，任务自己的那一页推进来，和画廊一样：从左栏右边起盖住中栏和右栏，左栏照旧在，
+// 点对话里那一行，支线自己的那一页推进来，和画廊一样：从左栏右边起盖住中栏和右栏，左栏照旧在，
 // 左上角返回，右上角开关右栏的按钮让开。Esc 退出来，又是目标的对话。
 func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
@@ -42,10 +42,10 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 		t.Errorf("返回在 %v，压在左栏上", back.Bounds)
 	}
 	if left, _ := d.shown(); !left {
-		t.Error("任务那一页开着，左栏没了")
+		t.Error("支线那一页开着，左栏没了")
 	}
-	if _, ok := d.AccessNamed("收起右栏"); ok {
-		t.Error("任务那一页盖着右栏，右上角还有开关右栏的按钮")
+	if _, ok := d.AccessNamed("隐藏右栏"); ok {
+		t.Error("支线那一页盖着右栏，右上角还有开关右栏的按钮")
 	}
 	if !d.HasText("先收了 20 家：上野的 6 家，浅草和藏前的 14 家。浅草那边安静，也便宜一截，先从那边看起。") {
 		t.Error("没有它自己的经过")
@@ -56,7 +56,7 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	d.press(0, ui.KeyEscape)
 	d.Advance(settle)
 	if title, _ := d.workHead(); title.Name == survey {
-		t.Error("Esc 没有退出任务那一页")
+		t.Error("Esc 没有退出支线那一页")
 	}
 	d.tap(t, survey+"，在做")
 	d.Advance(settle)
@@ -65,11 +65,11 @@ func TestATaskOpensAsAPagePushedIn(t *testing.T) {
 	}
 	d.Advance(settle)
 	if title, _ := d.workHead(); title.Name == survey {
-		t.Error("⌘W 没有先退出任务那一页")
+		t.Error("⌘W 没有先退出支线那一页")
 	}
 }
 
-// 在任务那一页说的话交给这个任务，记在它的经过里，不进目标的对话。
+// 在支线那一页说的话交给这条支线，记在它的经过里，不进目标的对话。
 func TestTalkingToATaskOnItsPage(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
 	d.tap(t, survey+"，在做")
@@ -84,11 +84,11 @@ func TestTalkingToATaskOnItsPage(t *testing.T) {
 	d.press(0, ui.KeyEscape)
 	d.Advance(settle)
 	if d.HasText("先看浅草那几家") {
-		t.Error("跟任务说的话跑到了目标的对话里")
+		t.Error("跟支线说的话跑到了目标的对话里")
 	}
 }
 
-// 右栏的任务和对话里那一行写的是同一句，点一下也推进来它自己的那一页。
+// 右栏的支线和对话里那一行写的是同一句，点一下也推进来它自己的那一页。
 func TestTheInspectorListsTasksLikeTheChat(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
 	world.Work(fake.TaskAsking, func(k *tasks.Task) { k.Changed = -1 })
@@ -113,7 +113,7 @@ func TestTheInspectorListsTasksLikeTheChat(t *testing.T) {
 	}
 }
 
-// 任务在等你，它那一页一开就停在等你定的那张卡片上，后面又说了多少话都一样。
+// 支线在等你，它那一页一开就停在等你定的那张卡片上，后面又说了多少话都一样。
 func TestAWaitingTaskOpensAtWhatWaits(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
 	for range 30 {
@@ -135,7 +135,23 @@ func TestAWaitingTaskOpensAtWhatWaits(t *testing.T) {
 	}
 }
 
-// 改过文件夹的任务，它那一页上能放回原样：先看单子，后来又变过的没勾就没动，放完能撤销。
+// 停不掉的那条支线，只有卡片上在转，能再停一次。输入框右端是平常的发送，不再也转一个。
+func TestAStuckThreadSpinsInOnePlace(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
+	k, _ := d.world.Services().Tasks.Task(fake.TaskStuck)
+	d.opens(t, k)
+	if _, ok := d.AccessNamed("再停一次"); !ok {
+		t.Fatalf("没有停不掉的那张卡片：%q", d.Texts())
+	}
+	if n := len(d.named(ui.RoleButton, "正在停")); n != 0 {
+		t.Errorf("输入框右端还转着 %d 个「正在停」", n)
+	}
+	if len(d.named(ui.RoleButton, "发送")) == 0 {
+		t.Error("输入框右端应当是发送")
+	}
+}
+
+// 改过文件夹的支线，它那一页上能放回原样：先看单子，后来又变过的没勾就没动，放完能撤销。
 func TestFilesArePutBackFromItsPage(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		world := fake.New(func() time.Time { return noon }, 0)
@@ -160,7 +176,7 @@ func TestFilesArePutBackFromItsPage(t *testing.T) {
 	}
 }
 
-// 任务那一页顶上那一行带你回它来的那一处：另一头鲸鱼的对话里说它的那句，那一条在画面里。
+// 支线那一页顶上那一行带你回它来的那一处：另一头鲸鱼的对话里说它的那句，那一条在画面里。
 // 最近几步点一下，经过滚到那一步。
 func TestTheTopOfATaskPageLeadsBack(t *testing.T) {
 	world := fake.New(func() time.Time { return noon }, 0)
@@ -189,10 +205,10 @@ func TestTheTopOfATaskPageLeadsBack(t *testing.T) {
 	if at := inView(); len(at) == 0 || at[0] < theme.BarHeight+5*theme.Row {
 		t.Errorf("没滚到那一步，或者被顶上那几行盖着，那句话在 %v，写着 %q", at, d.Texts())
 	}
-	d.tap(t, "小鲸 交来的：酒店要能洗衣服")
+	d.tap(t, "小鲸交来的：酒店要能洗衣服")
 	d.Advance(settle)
 	if title, _ := d.workHead(); title.Name == survey {
-		t.Error("点了来处，任务那一页还盖着")
+		t.Error("点了来处，支线那一页还盖着")
 	}
 	if at := d.named(ui.RoleButton, "小鲸交给东京之行：酒店要能洗衣服，离地铁站走路 8 分钟以内"); len(at) == 0 {
 		t.Errorf("没回到小鲸说它的那一句，写着 %q", d.Texts())

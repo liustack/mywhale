@@ -181,30 +181,30 @@ func (p *Spot) items(m *ui.Menu, el ui.Element, all []File) {
 	if !p.Missing() {
 		if !p.starts() {
 			if k.Ready() || k.runs(p.File) {
-				m.Item(locales.FilesPeek()).Icon(kit.MenuIcon("eye")).OnClick(func() { k.Look(p.File, all, p.from(el)) })
+				m.Item(locales.FilesPeek()).Icon(kit.MenuIcon(kit.SymLook)).OnClick(func() { k.Look(p.File, all, p.from(el)) })
 			}
 			if k.Open != nil {
-				m.Item(locales.FilesOpen()).Icon(kit.MenuIcon("arrow.up.forward.app")).OnClick(func() { k.open(p.File) })
+				m.Item(locales.FilesOpen()).Icon(kit.MenuIcon(kit.SymOpen)).OnClick(func() { k.open(p.File) })
 			}
 			if k.Browse != nil && IsPage(p.Path) {
-				m.Item(locales.FilesBrowse()).Icon(kit.MenuIcon("safari")).OnClick(func() { k.browse(p.File) })
+				m.Item(locales.FilesBrowse()).Icon(kit.MenuIcon(kit.SymBrowse)).OnClick(func() { k.browse(p.File) })
 			}
 		}
 		if k.Reveal != nil {
-			m.Item(locales.FilesReveal()).Icon(kit.MenuIcon("folder")).OnClick(func() { k.check(p.File, func() func(Sight) { return func(Sight) { k.reveal(p.File) } }) })
+			m.Item(locales.FilesReveal()).Icon(kit.MenuIcon(kit.SymFolder)).OnClick(func() { k.check(p.File, func() func(Sight) { return func(Sight) { k.reveal(p.File) } }) })
 		}
 		m.Separator()
-		m.Item(locales.FilesCopy()).Icon(kit.MenuIcon("document.on.document")).OnClick(func() {
+		m.Item(locales.FilesCopy()).Icon(kit.MenuIcon(kit.SymCopy)).OnClick(func() {
 			if data := p.data(); len(data.Items()) > 0 {
 				ui.Current().Clipboard().SetData(data)
 			}
 		})
-		m.Item(locales.FilesCopyPath()).Icon(kit.MenuIcon("link")).OnClick(func() { ui.Current().WriteClipboard(p.Local()) })
+		m.Item(locales.FilesCopyPath()).Icon(kit.MenuIcon(kit.SymCopyPath)).OnClick(func() { ui.Current().WriteClipboard(p.Local()) })
 	}
 	if p.Visit != nil {
 		if !p.Missing() {
 			m.Separator()
 		}
-		m.Item(locales.FilesGoChat()).Icon(kit.MenuIcon("text.bubble")).OnClick(p.Visit)
+		m.Item(locales.FilesGoChat()).Icon(kit.MenuIcon(kit.SymVisit)).OnClick(p.Visit)
 	}
 }

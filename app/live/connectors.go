@@ -55,7 +55,7 @@ func broken(problem string) (why, detail string) {
 
 func plugOf(c engine.Connector) connectors.Connector {
 	out := connectors.Connector{
-		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Trial: connectors.Untried, Tried: c.CheckedAt,
+		ID: c.ID, Browser: c.Builtin == "browser", Everyone: c.Everyone, Off: c.Off, Trial: connectors.Untried, Tried: c.CheckedAt,
 		Definition: connectors.Definition{Name: c.Name, Title: c.Title, Transport: connectors.Transport(c.Transport), Command: c.Command, Args: c.Args, URL: c.URL},
 	}
 	if out.Browser {
@@ -290,7 +290,7 @@ func (l *Live) readControl(int64) ([]computer.Use, error) {
 		return nil, err
 	}
 	return []computer.Use{{
-		On: u.On, Except: u.Except, Pending: u.Pending, Supported: u.Supported, Needs: u.Needs, System: u.System, Usable: u.Usable,
+		On: u.On, Everyone: u.Everyone, Except: u.Except, Only: u.Only, Pending: u.Pending, Supported: u.Supported, Needs: u.Needs, System: u.System, Usable: u.Usable,
 		Control: grants[u.Control], Screen: grants[u.Screen],
 	}}, nil
 }
@@ -302,6 +302,10 @@ var grants = map[engine.Grant]computer.Grant{
 
 func (c control) Set(on bool) error {
 	return c.l.using(func() error { return c.l.eng.SetComputer(c.l.ctx, on) })
+}
+
+func (c control) SetEveryone(everyone bool) error {
+	return c.l.using(func() error { return c.l.eng.SetOperateEveryone(c.l.ctx, everyone) })
 }
 
 func (c control) LetWhale(whaleID int64, may bool) error {

@@ -25,8 +25,9 @@ const (
 // Use 是鲸鱼能不能操作这台电脑。默认关着，开一次所有鲸鱼都能用。
 type Use struct {
 	On bool
-	// Except 是单独关掉的那几头。
-	Except []int64
+	// Everyone 是给所有鲸鱼，以后新来的也有，除了 Except 里的。不是就只给 Only 里点了名的。
+	Everyone     bool
+	Except, Only []int64
 	// Pending 是开关还没生效，要等所有鲸鱼都闲下来换上。
 	Pending bool
 	// Supported 是系统够新，不够新就开不了。Needs 是最低的 macOS 版本，System 是这台电脑的。
@@ -38,7 +39,12 @@ type Use struct {
 }
 
 // Has 报告这一头能不能用。
-func (u Use) Has(whale int64) bool { return u.On && !slices.Contains(u.Except, whale) }
+func (u Use) Has(whale int64) bool {
+	if u.Everyone {
+		return u.On && !slices.Contains(u.Except, whale)
+	}
+	return u.On && slices.Contains(u.Only, whale)
+}
 
 // Open 报告这台电脑上有没有得开。
 func (u Use) Open() bool { return u.Supported && u.Usable }
@@ -59,8 +65,11 @@ type Switch interface {
 	Watch(fn func()) (stop func())
 	// Look 同 Watch，听着的时候还隔一会儿问一次系统，你在系统设置里一允许就知道。
 	Look(fn func()) (stop func())
+	// Set 管开和关，不动给了谁。
 	Set(on bool) error
-	// LetWhale 单独关掉一头，或者再给它。
+	// SetEveryone 给所有鲸鱼，或者改成只给点了名的，不动开和关。
+	SetEveryone(everyone bool) error
+	// LetWhale 单独给一头，或者不给它。
 	LetWhale(whale int64, may bool) error
 	// Allow 打开系统设置里给这种权限的那一页，旁边一张卡片写着 how。
 	Allow(p Permission, how string) error

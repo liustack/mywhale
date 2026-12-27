@@ -17,7 +17,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// folder 是一个改过文件夹的任务：假数据里的板，能让它出错。
+// folder 是一个改过文件夹的支线：假数据里的板，能让它出错。
 type folder struct {
 	tasks.Board
 	world       *fake.World
@@ -45,7 +45,7 @@ func (f *folder) UndoPutBack(id int64, round int) (tasks.PutBackDone, error) {
 
 var ended = tasks.Round{Number: 2, Bytes: 48_000_000, Ended: noon.Add(-time.Hour), Until: noon.Add(-time.Hour).AddDate(0, 0, 30)}
 
-// edited 是改了这几样的一个做完的任务，画出它的卡片。
+// edited 是改了这几样的一个做完的支线，画出它的卡片。
 func edited(t *testing.T, dark bool, tag string, r tasks.Round, changes ...tasks.Change) (*ui.Tester, *folder) {
 	t.Helper()
 	w := fake.New(func() time.Time { return noon }, 0)

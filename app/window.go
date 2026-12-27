@@ -730,7 +730,7 @@ func (w *Window) sidebar() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
 		w.searchBox()
 		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
-			kit.Hinted(w.sideRow("square.and.pencil", locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
+			kit.Hinted(w.sideRow(kit.SymCompose, locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 			w.tray()
 		})
 		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样
@@ -767,7 +767,7 @@ func (w *Window) searchBox() {
 		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.HeightLarge)), s.Margin(theme.XS, 0, theme.MD, 0), s.Padding(0, theme.SM, 0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Shrink(0),
 			s.Radius(theme.RadiusRound), s.Background(theme.Hover), s.Pressed(s.Background(theme.Fill)))
 	kit.Hinted(b, locales.SidebarSearch, ui.Cmd, ui.KeyK).Children(func() {
-		sideGlyph(func() { kit.Icon("magnifyingglass", theme.IconNote, theme.Secondary) })
+		sideGlyph(func() { kit.Icon(kit.SymSearch, theme.IconSide, theme.Secondary) })
 		ui.Text(locales.SidebarSearch).Style(theme.Body, s.TextColor(theme.Secondary))
 	})
 }
@@ -831,7 +831,7 @@ func (w *Window) center() {
 						return theme.MD
 					})).Children(func() { w.trouble(0) })
 				case p.leaving:
-					kit.Blank("trash", locales.WindowDeleting(w.Roster.Peek(p.at).Name), locales.WindowDeletingDetail(), nil)
+					kit.Blank(kit.SymDelete, locales.WindowDeleting(w.Roster.Peek(p.at).Name), locales.WindowDeletingDetail(), nil)
 				default:
 					w.talk(w.threadOf(p.at))
 				}
@@ -1032,7 +1032,7 @@ func (w *Window) folder(left *panel) {
 	ui.Row().Style(s.Position(s.Absolute), s.ZIndex(5), s.Top(0), s.Height(theme.BarHeight), s.Align(s.Center), kit.Recede(), s.Dynamic(func() s.Attr {
 		return s.Left(theme.SM + bar.Get().Left)
 	})).Hidden(w.fills).Children(func() {
-		b := kit.ToolButton("sidebar.left", "", w.toggleLeft).Label(verb).Expanded(left.open)
+		b := kit.ToolButton(kit.SymLeft, "", w.toggleLeft).Label(verb).Expanded(left.open)
 		kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyS)
 	})
 }
@@ -1058,7 +1058,7 @@ func (w *Window) corner(left, right *panel) {
 		})
 		ui.Show(w.hasMore, func() {
 			ui.Row().Style(kit.Recede()).Children(func() {
-				b := kit.ToolButton("info.circle", "", w.toggleRight).Label(verb).Expanded(right.open)
+				b := kit.ToolButton(kit.SymInfo, "", w.toggleRight).Label(verb).Expanded(right.open)
 				kit.Hinted(b, verb, ui.Cmd|ui.Alt, ui.KeyI)
 			})
 		})
@@ -1131,7 +1131,7 @@ func (w *Window) toWaiting() {
 	}
 }
 
-// settleAt 去定一件事的地方。任务里的事在任务那一页的经过里定，推进来那一页。
+// settleAt 去定一件事的地方。支线里的事在支线那一页的经过里定，推进来那一页。
 func (w *Window) settleAt(it pending.Item) {
 	w.show(it.Whale, it.Entry)
 	if it.In != 0 {

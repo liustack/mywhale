@@ -277,14 +277,20 @@ func TestTheBrowserIsForAllWhales(t *testing.T) {
 	})
 }
 
-// Whales had it one by one before. Off takes it from those too.
-func TestTheBrowserIsOffForThoseWhoHadItAlone(t *testing.T) {
+// Who may use it is apart from whether it is on: with nobody named it stays on, and
+// the names are there again after off and on.
+func TestTheBrowserIsForWhalesByName(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		c, err := w.SetBrowser(ctx, true)
 		w.Must(err)
-		w.Must(w.SetConnectorForWhale(ctx, c.ID, id, true))
 		w.Must(w.SetConnectorForEveryone(ctx, c.ID, false))
+		w.Sleep(3 * time.Second)
+		wantPlug(t, "nobody named yet", plug(w, id, c.Name), engine.ConnectorOff)
+		if all, err := w.Connectors(ctx); err != nil || all[0].Off {
+			t.Errorf("nobody named yet: %+v, %v", all, err)
+		}
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, id, true))
 		w.Sleep(3 * time.Second)
 		if s := plug(w, id, c.Name).State; s == engine.ConnectorOff {
 			t.Fatal("it does not have it alone")
@@ -293,6 +299,14 @@ func TestTheBrowserIsOffForThoseWhoHadItAlone(t *testing.T) {
 		w.Must(err)
 		w.Sleep(3 * time.Second)
 		wantPlug(t, "switched off", plug(w, id, c.Name), engine.ConnectorOff)
+		_, err = w.SetBrowser(ctx, true)
+		w.Must(err)
+		other := w.NewWhale("阿白", "")
+		w.Sleep(3 * time.Second)
+		wantPlug(t, "on again, not named", plug(w, other, c.Name), engine.ConnectorOff)
+		if s := plug(w, id, c.Name).State; s == engine.ConnectorOff {
+			t.Error("on again, the one named does not have it")
+		}
 	})
 }
 

@@ -36,7 +36,7 @@ func (d *Desk) Card(o Offer, fresh bool) {
 		kit.Outcome("", fresh, locales.OfferTaken(), o.Spec.Title, func() {})
 		return
 	case OfferDeclined:
-		kit.Outcome("xmark.circle.fill", fresh, locales.OfferDeclined(), o.Spec.Title, func() {})
+		kit.Outcome(kit.SymDenied, fresh, locales.OfferDeclined(), o.Spec.Title, func() {})
 		return
 	}
 	title, words := locales.OfferTitle(o.Spec.Title), o.Spec.Prompt

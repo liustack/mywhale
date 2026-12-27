@@ -64,6 +64,9 @@ func SmallButton[V ui.StringValue](label V, do func()) ui.Element {
 type Large struct{}
 
 func (Large) Button[V ui.StringValue](label V, k Kind, do func()) ui.Element {
+	if k == Quiet {
+		panic("kit: the foot of a sheet has no Quiet button, use Plain")
+	}
 	return large.button(label, k, do)
 }
 
@@ -118,14 +121,15 @@ func Hinted[V ui.StringValue](b ui.Element, label V, mods ui.Modifiers, key ui.K
 	return b.KeyShortcuts(mods, key)
 }
 
-// IconButton 是只有图标的按钮，和常规的按钮一样高。label 是它的名字，读屏和悬停提示都用它。
-func IconButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, do)
-}
-
 // ToolButton 是工具栏上的图标按钮，推进来那一页的头上也是。一样大的框，一样大的符号（IconBar）。
 func ToolButton(symbol, label string, do func()) ui.Element {
-	return iconButton(symbol, label, theme.Tool, theme.IconBar, do)
+	return tool(label, do).Style(s.Size(theme.Tool)).Children(func() { Icon(symbol, theme.IconBar, theme.Label) })
+}
+
+// tool 是工具栏上一颗按钮的底子：平常没有底，鼠标停上去和按着才有。
+func tool[V ui.StringValue](label V, do func()) ui.Element {
+	return ui.ButtonBase().Label(label).OnClick(do).Tooltip(label).Style(s.Height(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
+		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 }
 
 // Face 是按钮的一张脸：图标和名字。
@@ -142,30 +146,22 @@ func FlipTool(down func() bool, off, on Face, do func()) ui.Element {
 		}
 		return off
 	}
-	label := func() string { return now().Label() }
-	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(s.Size(theme.Tool), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
-	b.Children(func() {
+	return tool(func() string { return now().Label() }, do).Style(s.Size(theme.Tool)).Children(func() {
 		Swap(func() string { return now().Symbol }, []string{off.Symbol, on.Symbol}, theme.Tool, func(symbol string) { Icon(symbol, theme.IconBar, theme.Label) })
 	})
-	return b
 }
 
-// IconMenu 是点开一张菜单的 IconButton。
-func IconMenu(symbol, label string, build func(m *ui.Menu)) ui.Element {
-	return iconButton(symbol, label, theme.HeightRegular, theme.IconPush, nil).Menu(build)
-}
-
-func iconButton(symbol, label string, size float32, grade theme.Icon, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).Tooltip(label)
-	if do != nil {
-		b.OnClick(do)
-	}
-	b.Style(
-		s.Size(size), s.Radius(theme.RadiusRound), s.Shrink(0),
-		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
-	b.Children(func() { Icon(symbol, grade, theme.Label) })
-	return b
+// ToolNews 是推进来那一页的头上写着字的一颗：别处有了什么动静，点它过去。tip 说去哪，busy 是那边还在忙。
+// 只给会自己变的一句话，页上的动作用 ToolButton。
+func ToolNews(symbol, words, tip string, busy bool, do func()) ui.Element {
+	return tool(words, do).Tooltip(tip).Style(s.MinWidth(0), s.Shrink(1), s.Gap(theme.XS), s.Align(s.Center), s.Padding(0, theme.SM)).Children(func() {
+		if busy {
+			Busy(theme.Spinner)
+		} else {
+			Icon(symbol, theme.IconNote, theme.Label)
+		}
+		ui.Text(words).Style(theme.Note, theme.OneLine, s.MinWidth(0), s.MaxWidth(theme.Pt(theme.CapsuleLine)))
+	})
 }
 
 // Recede 让窗口退到后面时，工具栏上的东西跟着淡下去，别的不淡。
@@ -241,9 +237,9 @@ func EdgeOn(solid func() float32, bottom bool, paper func() s.Color, lane float3
 
 // Card 是对话里一件能动手的东西：要你定的，后台任务。鲸鱼的话不装框，所以有框就说明这里能点。
 // 里面不画线：行靠行高和字分开，标题半粗，原因是次要色。另一种内容（差异、命令、原文）放进 Inset。
-// 底下留一截，没有按钮行的卡片最后一行也不贴着边。
+// 按钮行用 Foot，离右边和底边一样远。
 func Card(fn func()) ui.Element {
-	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip), s.PaddingBottom(theme.XS))
+	c := ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip))
 	c.Children(fn)
 	return c
 }
@@ -270,17 +266,17 @@ func Tile(fn func()) ui.Element {
 
 // Entry 是卡片里的一行，至少 height 高。lead 画行首，居中在标题图标那一条线上，字都从 theme.Lead 起。
 func Entry(height float32, lead, fn func()) ui.Element {
-	return ui.Row().Style(entry(height)).Children(entryIn(lead, fn))
+	return ui.Row().Style(line(height)).Children(entryIn(lead, fn))
 }
 
 // EntryButton 是点得动的一行。鼠标停在上面、按下去都不变色，和系统设置里的分组列表一样，底色不会挤到分隔线上。
 func EntryButton(height float32, label string, do func(), lead, fn func()) ui.Element {
-	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(entry(height), s.Justify(s.Start)).Children(entryIn(lead, fn))
+	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Style(line(height)).Children(entryIn(lead, fn))
 }
 
 // EntryCheck 是能勾的一行，点哪里都算。change 在你勾上或去掉以后叫。
 func EntryCheck(height float32, label string, on *ui.Signal[bool], change, fn func()) ui.Element {
-	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(entry(height)).
+	return RingInside(ui.CheckboxBase(on).Label(label).OnChange(change)).Style(line(height)).
 		Children(entryIn(func() { tickBox(on.Get) }, fn))
 }
 
@@ -328,10 +324,6 @@ func RingInside(b ui.Element) ui.Element {
 	})
 }
 
-func entry(height float32) s.Attr {
-	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Center))
-}
-
 func entryIn(lead, fn func()) func() {
 	return func() {
 		ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(lead)
@@ -364,9 +356,9 @@ func Outcome(icon string, fresh bool, word, what string, more func()) {
 	})
 }
 
-// Foot 是卡片的按钮行，靠右。
+// Foot 是卡片的按钮行，靠右，离右边和底边都是 MD，角上看着才匀。
 func Foot(fn func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Height(theme.Pt(theme.RowTall)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
+	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD, theme.MD, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
 }
 
 // Meter 是一条细进度，满了也还是这个颜色，超没超由旁边的字说。
@@ -440,6 +432,7 @@ func Aside(picture func(), title string, fn func()) {
 }
 
 // Choices 是小窗口底下的一排按钮，靠右，按字取宽，都用给你的 big 画。卡片底下的那排是 Foot。
+// 往下走的在最右，不往下走、又不是取消的那颗（「归档」「跳过这一版」）放最左。只有一颗时它是 Prominent，写「完成」。
 func Choices(fn func(big Large)) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(func() { fn(Large{}) })
 }
@@ -455,7 +448,25 @@ func Drop(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 }
 
 func sheet(panel ui.Element, width float32) {
-	panel.Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)), s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(theme.Lift))
+	Raise(panel, theme.Lift).Style(s.Direction(s.Vertical), s.Width(width), s.MaxWidth(s.Percent(94)))
+}
+
+// Raise 是浮起来的面，全应用一种：圆角 16，底是 Raised，一圈细边，一道影子。
+// 影子两档：盖在整个窗口上的小窗口和 ⌘K 用 theme.Lift，浮在内容上的（查找条、简介、播放条）用 theme.Float。
+func Raise(el ui.Element, shadow s.BoxShadow) ui.Element {
+	return el.Style(s.Radius(theme.RadiusPanel), s.Background(theme.Raised), s.BorderWidth(theme.Hairline), s.BorderColor(theme.Separator), s.Shadow(shadow))
+}
+
+// DropHint 是拖着文件经过时，接得住的那一块上面的提示：整块亮一点，中间一颗胶囊写松手会怎样。
+// past 是比放它的那一块每边多出多少。
+func DropHint(icon string, words func() string, past float32) {
+	ui.Column().PassThrough(true).Style(s.Position(s.Absolute), s.Top(-past), s.Bottom(-past), s.Left(-past), s.Right(-past),
+		s.Background(theme.Dropping), s.Align(s.Center), s.Justify(s.Center), Arrive).Children(func() {
+		Glass(ui.Row(), theme.RadiusRound).Style(s.Height(theme.Pt(theme.Toast)), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+			Icon(icon, theme.IconRow, theme.Accent)
+			ui.Text(words).Style(theme.Headline)
+		})
+	})
 }
 
 // Toasts 摆窗口里的提示条。place 说它们排在哪一块，提示条贴着那一块的底，居中，
@@ -540,23 +551,24 @@ func Mirror(get func() bool) *ui.Signal[bool] {
 	return on
 }
 
-// Field 是一行的输入框：细边，聚焦时那条边变成强调色，外面不加圈。
+// Field 是一行的输入框，和常规的按钮一样高一样圆：细边，聚焦时那条边变成强调色，外面不加圈。
 func Field(value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(placeholder)
-	f.Style(s.Height(theme.Pt(theme.FieldHeight)), s.MinHeight(0), s.Radius(theme.RadiusRow), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
+	f.Style(s.Height(theme.Pt(theme.HeightRegular)), s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator), s.Padding(0, theme.SM),
 		theme.Body, s.PlaceholderColor(theme.Secondary), glow())
 	f.FocusRing(false)
 	return f
 }
 
 // ShortcutField 是录快捷键的框，和 Field 是一家。框架的框自己带边，底和圆角从主题里取，所以给它换一份。
+// 它自己定了至少 28 高，外面改不了。只给它一颗常规按钮的地方，居中，上下各露出去一点，那一行还是和别的行一样高。
 func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording func(bool), change func()) {
 	c := ui.Current()
 	ui.Themed(func() *ui.Theme {
 		t := *c.Theme()
-		t.Surface, t.Radius = theme.Well, theme.RadiusRow
+		t.Surface, t.Radius = theme.Well, theme.RadiusControl
 		return &t
-	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Shrink(0)).Children(func() {
+	}).Style(s.Background(s.Transparent), s.Width(theme.Pt(theme.FieldWidth)), s.Height(theme.Pt(theme.HeightRegular)), s.Direction(s.Horizontal), s.Align(s.Center), s.Shrink(0)).Children(func() {
 		rec := ui.ShortcutRecorder(value)
 		rec.OnRecording(recording)
 		rec.OnChange(change)
@@ -578,6 +590,11 @@ func Blank(icon, title, detail string, more func()) ui.Element {
 	})
 }
 
+// None 是一块地方里一条都没有：没搜到，或者还没有记录。一句居中的灰字。整页空着、有下一步的用 Blank。
+func None[V ui.StringValue](words V) ui.Element {
+	return ui.Text(words).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
+}
+
 // Panel 是一组行，右栏、设置都用它。只有一层底。设置里的行间用 Rule 画线，右栏的不画。
 func Panel(fn func()) ui.Element {
 	return ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard), s.Overflow(s.Clip)).Children(fn)
@@ -586,22 +603,17 @@ func Panel(fn func()) ui.Element {
 // few 是右栏一组先亮出几行，再多就收着。
 const few = 3
 
-type row[T any] struct {
-	v     T
-	first bool
-}
-
 // Section 是右栏里的一组：标题，底下一组行。空的就整组不出现，超过 few 行先收着，
-// 点「全部」就地摊开，那一行让给下一条，标题右边出现「收起」。all 是「全部」那一行的说法。
+// 标题右端一颗「全部」就地摊开，摊开了同一颗写「收起」。all 是「全部」的说法。
 func Section[T any](title string, items func() []T, key func(T) int64, all func(n int) string, fn func(T)) {
 	SectionWith(title, items, key, all, SectionMore{}, fn)
 }
 
 // SectionMore 是 Section 可有可无的几样。
 type SectionMore struct {
-	// All 是点了「全部」去哪，nil 就地摊开。
+	// All 是点了「全部」去哪。有它的时候「全部」是最后一行，带箭头，nil 就地摊开。
 	All func()
-	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。
+	// Add 是标题右端那颗加号做什么，AddName 是它叫什么。一条都没有时加号不出现，那一组只有 Empty 那一行。
 	Add     func()
 	AddName string
 	// Empty 是一条都没有时留的那一行，点了也是 Add。空着就整组不出现。
@@ -618,41 +630,45 @@ func SectionWith[T any](title string, items func() []T, key func(T) int64, all f
 	if some == nil {
 		some = func() int { return few }
 	}
-	unfold := more.All
-	if unfold == nil {
-		unfold = func() { open.Set(true) }
+	rows := func(from, to func(n int) int) {
+		ui.For(ui.NewMemoFunc(func() []T { list := items(); return list[from(len(list)):to(len(list))] }, nil), key, func(v T) {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() { fn(v) }) // 组里的行不画线，和访达的预览栏一样靠行高分开
+		})
 	}
-	shown := ui.NewMemoFunc(func() []row[T] {
-		list := items()
-		if !open.Get() {
-			list = list[:min(len(list), some())]
-		}
-		out := make([]row[T], len(list))
-		for i, v := range list {
-			out[i] = row[T]{v, i == 0}
-		}
-		return out
-	}, nil)
+	first := func(n int) int { return min(n, some()) }
+	folds := func() bool { return n() > some() }
 	ui.Show(func() bool { return n() > 0 || more.Empty != "" }, func() {
 		BlockWith(title, "", func() {
-			ui.Show(func() bool { return open.Get() && n() > some() }, func() { Button(locales.CommonLess(), Quiet, func() { open.Set(false) }) })
+			if more.All == nil {
+				ui.Show(folds, func() {
+					Turning(func() string {
+						if open.Get() {
+							return locales.CommonLess()
+						}
+						return all(n())
+					}, func() { open.Set(!open.Peek()) }).Expanded(open)
+				})
+			}
 			if more.Add != nil {
-				QuietIcon("plus", more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
+				ui.Show(func() bool { return n() > 0 }, func() {
+					QuietIcon(SymAdd, more.AddName, more.Add).Style(s.Margin(-theme.SM, -theme.XS, -theme.SM, 0))
+				})
 			}
 		}, func() {
-			ui.For(shown, func(r row[T]) int64 { return key(r.v) }, func(r row[T]) {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() { fn(r.v) }) // 组里的行不画线，和访达的预览栏一样靠行高分开
-			})
+			rows(func(int) int { return 0 }, first)
+			Reveal(open.Get, func() { rows(first, func(n int) int { return n }) })
 			ui.Show(func() bool { return n() == 0 }, func() {
-				AddLine(more.Empty, theme.Row, theme.MD, more.Add)
+				AddLine(more.Empty, more.Add)
 			})
-			ui.Show(func() bool { return !open.Get() && n() > some() }, func() {
-				said := func() string { return all(n()) }
-				Line("", theme.Row, unfold, func() {
-					ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
-					Arrow()
-				}).Label(said)
-			})
+			if more.All != nil {
+				ui.Show(folds, func() {
+					said := func() string { return all(n()) }
+					Line("", theme.Row, more.All, func() {
+						ui.Text(said).Style(theme.Body, theme.OneLine, s.Grow(1))
+						Arrow()
+					}).Label(said)
+				})
+			}
 		})
 	})
 }
@@ -672,22 +688,30 @@ func Line(label string, height float32, do func(), fn func()) ui.Element {
 }
 
 // AddLine 是能新加一样的那一行，「新建技能…」「添加文件夹…」，一组空着时占位的那行也是它：
-// 前面一个加号，字是正文的颜色，看得出能点。height 和同组别的行一样高。from 是同组的字从哪起，
-// 和 Rule 一样：theme.Lead 是行首有图标的，加号排在图标那一列。theme.MD 是没有图标的，加号贴着字的左边。
-func AddLine(label string, height, from float32, do func()) ui.Element {
-	plus := func() { Icon("plus", theme.IconRow, theme.Secondary) }
-	word := func() { ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)) }
-	if from == theme.Lead {
-		return EntryButton(height, label, do, plus, word)
-	}
-	return Line(label, height, do, func() { plus(); word() })
+// 前面一个加号，字是正文的颜色，看得出能点。加号排在图标那一列，字从 theme.Lead 起。
+func AddLine(label string, do func()) ui.Element {
+	return EntryButton(theme.Row, label, do, func() { Icon(SymAdd, theme.IconRow, theme.Secondary) }, func() {
+		ui.Text(label).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
+	})
 }
 
 // Still 是组里点不动的一行。
 func Still(height float32, fn func()) ui.Element { return ui.Row().Style(line(height)).Children(fn) }
 
+// line 是一行的骨架。上下留的跟着字走，常规的控件放进去正好还是一行那么高。
 func line(height float32) s.Attr {
-	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start))
+	return s.Of(s.Width(s.Fill), s.MinHeight(theme.Pt(height)), s.Padding(0, theme.MD), s.PaddingTop(theme.Pt(theme.RowInset)), s.PaddingBottom(theme.Pt(theme.RowInset)),
+		s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start))
+}
+
+// TallWhen 让一行在底下多出一排字时（two）变成两行字的高，平常是一行字的高。
+func TallWhen(two func() bool) s.Attr {
+	return s.MinHeight(func() float32 {
+		if two() {
+			return theme.RowTall * theme.Ratio()
+		}
+		return theme.Row * theme.Ratio()
+	})
 }
 
 // Two 是一行里上下两排字：上面一排正文，下面一排小字。

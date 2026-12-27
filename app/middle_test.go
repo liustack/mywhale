@@ -146,7 +146,7 @@ func (d *desk) capsule(t *testing.T) ui.Rect {
 func (d *desk) inspectorButton(t *testing.T) ui.AccessInfo {
 	t.Helper()
 	for _, a := range d.AccessAll() {
-		if a.Role == ui.RoleButton && (a.Name == "展开右栏" || a.Name == "收起右栏") {
+		if a.Role == ui.RoleButton && (a.Name == "显示右栏" || a.Name == "隐藏右栏") {
 			return a
 		}
 	}

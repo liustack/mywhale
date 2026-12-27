@@ -191,9 +191,9 @@ func (p *soundPage) View(h Here) {
 	})
 	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(p.path), "."))
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.SoundCard), s.Gap(theme.SM), s.Padding(theme.SheetPad), s.Background(theme.Leaf), s.Radius(theme.RadiusPanel), s.Shadow(theme.PaperLift)).Children(func() {
+		kit.Raise(ui.Column(), theme.Float).Style(s.Width(s.Fill), s.MaxWidth(theme.SoundCard), s.Gap(theme.SM), s.Padding(theme.SheetPad)).Children(func() {
 			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				kit.Icon("waveform", theme.IconHead, theme.Secondary)
+				kit.Icon(kit.SymWave, theme.IconHead, theme.Secondary)
 				ui.Text(filepath.Base(p.path)).Style(theme.Body, s.FontWeight(s.Semibold), s.SingleLine(true)).TruncateMiddle()
 			})
 			ui.Text(locales.GallerySoundAbout(kit.Clip(p.length), ext)).Style(theme.Note, s.TextColor(theme.Secondary))
@@ -249,18 +249,18 @@ func playbar(p Player, h Here, ink, soft s.Color) {
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(on.Get, func(playing bool) {
-			icon, label := "play.fill", locales.GalleryPlay()
+			icon, label := kit.SymPlay, locales.GalleryPlay()
 			if playing {
-				icon, label = "pause.fill", locales.GalleryPause()
+				icon, label = kit.SymPause, locales.GalleryPause()
 			}
-			ui.ButtonBase().Label(label).OnClick(func() {
+			ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() {
 				if p.Playing() {
 					p.Pause()
 				} else {
 					p.Play()
 				}
 				on.Set(p.Playing())
-			}).Style(s.Width(theme.Pt(theme.Tool)), s.Height(theme.Pt(theme.Tool)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(theme.Hover))).
+			}).Style(s.Width(theme.Pt(theme.Tool)), s.Height(theme.Pt(theme.Tool)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
 				Children(func() { kit.Icon(icon, theme.IconRow, ink) })
 		})
 		ui.Text(func() string { return kit.Clip(time.Duration(pos.Get() * float64(time.Second))) }).Style(theme.Note, theme.Figures, s.TextColor(soft))
@@ -342,8 +342,7 @@ func (sit *sitting) playPause() bool {
 // filmBar is the bar a video plays on, along the foot of its picture, which
 // comes and goes with the stage's controls.
 func (sit *sitting) filmBar(p Player) {
-	ui.Box().Style(s.Position(s.Absolute), s.Left(theme.SM), s.Right(theme.SM), s.Bottom(theme.SM), s.Padding(theme.XS, theme.SM), s.Radius(theme.RadiusPanel),
-		s.Background(theme.Raised), s.Shadow(theme.Float), ui.LiveOpacity(sit.shown)).
+	kit.Raise(ui.Box(), theme.Float).Style(s.Position(s.Absolute), s.Left(theme.SM), s.Right(theme.SM), s.Bottom(theme.SM), s.Padding(theme.XS, theme.SM), ui.LiveOpacity(sit.shown)).
 		IgnoreInput(func() bool { return sit.shown.Target() == 0 }).Children(func() {
 		playbar(p, Here{Back: func() { sit.root.Focus() }}, theme.Label, theme.Secondary)
 	})

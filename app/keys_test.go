@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -172,20 +173,29 @@ func TestFindInTheConversation(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyF)
 	d.Type("书面答复")
 	d.Advance(time.Second)
-	if !d.HasText("第 1 处，共 10 处") {
-		t.Fatalf("应当数出 10 处并停在最近一处：%q", d.Texts())
+	at := func(n int, why string) {
+		t.Helper()
+		if want := locales.FindPlace(n, 10); !d.HasText(want) {
+			t.Errorf("%s，应当是「%s」：%q", why, want, d.Texts())
+		}
 	}
-	d.press(0, ui.KeyEnter)
-	if !d.HasText("第 2 处，共 10 处") {
-		t.Error("回车应当到更早的一处")
-	}
+	at(10, "一开始停在最近的一处")
 	d.press(ui.Shift, ui.KeyEnter)
-	if !d.HasText("第 1 处，共 10 处") {
-		t.Error("Shift 回车应当回到更近的一处")
-	}
+	at(9, "Shift 回车往旧的找")
+	d.press(0, ui.KeyEnter)
+	at(10, "回车往新的找")
+	d.press(ui.Cmd|ui.Shift, ui.KeyG)
+	at(9, "⇧⌘G 和 Shift 回车一样")
+	d.press(ui.Cmd, ui.KeyG)
+	at(10, "⌘G 和回车一样")
+	d.press(ui.Cmd, ui.KeyG)
+	at(1, "到头了从另一头接着找")
 	d.press(0, ui.KeyEscape)
-	if d.HasText("第 1 处，共 10 处") {
+	if d.HasText("，共 10 处") {
 		t.Error("Esc 应当收起查找")
+	}
+	if d.command(t, "find-next") {
+		t.Error("没在找，「查找下一个」还点得动")
 	}
 	d.Type("接着写")
 	if got := d.world.Services().Conversations.Draft(fake.Main); got != "接着写" {
@@ -282,7 +292,7 @@ func TestInboxByKeyboard(t *testing.T) {
 	sv := d.world.Services()
 	first := sv.Pending.Items()[0]
 	if first.Request == nil || first.In == 0 {
-		t.Fatal("等得最久的应当是任务里的一件审批")
+		t.Fatal("等得最久的应当是支线里的一件审批")
 	}
 	d.press(0, ui.Key1) // 当前那件不是提问，数字键不起作用
 	waits := func() bool {
@@ -301,7 +311,7 @@ func TestInboxByKeyboard(t *testing.T) {
 	}
 	d.press(0, ui.KeySpace)
 	if waits() {
-		t.Error("焦点在「批准」上，空格应当批准它，那个任务还在等")
+		t.Error("焦点在「批准」上，空格应当批准它，那条支线还在等")
 	}
 	for range len(sv.Pending.Items()) {
 		d.press(0, ui.Key1)
@@ -315,6 +325,38 @@ func TestInboxByKeyboard(t *testing.T) {
 	d.press(0, ui.KeyEnter) // 剩下的是被卡住的每月对账，回车去它那里
 	if got := d.title(t); !strings.HasPrefix(got, "每月对账") {
 		t.Errorf("回车应当去被卡住的那头，在 %q", got)
+	}
+}
+
+// 当前那件的一圈只在键盘走到时画，用鼠标的人看不到。读屏一直念得出哪张是当前的。
+func TestInboxRingIsForTheKeyboard(t *testing.T) {
+	d := open(t, setup{still: true, h: 1400, w: theme.WindowWidth})
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	d.Advance(settle)
+	now := func() ui.AccessInfo {
+		for _, a := range d.AccessAll() {
+			if a.Selected && a.Bounds.X > theme.SidebarWidth && a.Bounds.W > 300 {
+				return a
+			}
+		}
+		t.Fatal("没有当前那一张")
+		return ui.AccessInfo{}
+	}
+	first := now().Bounds
+	plain := d.around(first)
+	d.press(0, ui.KeyDown)
+	d.press(0, ui.KeyUp)
+	d.Advance(settle)
+	if now().Bounds != first {
+		t.Fatalf("下去又上来，当前那张在 %v，原来在 %v", now().Bounds, first)
+	}
+	if bytes.Equal(d.around(first), plain) {
+		t.Error("鼠标来的时候就画着一圈，或者键盘走到了也没画")
+	}
+	d.ClickAt(ui.Point{X: first.X + first.W/2, Y: first.Y + 8})
+	d.Advance(settle)
+	if !bytes.Equal(d.around(first), plain) {
+		t.Error("鼠标点过以后那一圈还在")
 	}
 }
 
@@ -534,7 +576,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试", health.NoKit: "再试",
 		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
-		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "去打开",
+		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "打开系统设置…",
 	} {
 		at := fake.Main
 		if p.Alone() { // 只关一头鲸鱼的，在它那里说
@@ -789,11 +831,11 @@ func TestInspectorButtonOpensTheInspector(t *testing.T) {
 		d.poke(center(d.inspectorButton(t).Bounds))
 		d.Advance(time.Second)
 	}
-	if got := d.inspectorButton(t); got.Name != "收起右栏" || got.Bounds.X+got.Bounds.W != theme.WindowWidth-theme.SM {
+	if got := d.inspectorButton(t); got.Name != "隐藏右栏" || got.Bounds.X+got.Bounds.W != theme.WindowWidth-theme.SM {
 		t.Errorf("右栏开着时那颗按钮念成 %q，在 %v，应当贴着窗口右边", got.Name, got.Bounds)
 	}
 	click()
-	if got := d.inspectorButton(t).Name; shown() || got != "展开右栏" {
+	if got := d.inspectorButton(t).Name; shown() || got != "显示右栏" {
 		t.Errorf("点一下应当收起右栏，按钮念成 %q", got)
 	}
 	if !d.inspectorButton(t).Focused {

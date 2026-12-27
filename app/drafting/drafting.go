@@ -103,7 +103,7 @@ func (d *Desk) askForm(panel ui.Element) {
 		d.asking.Set(false)
 	}
 	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
-	kit.Fields(panel, heading, func() {
+	kit.Fields(panel, heading, write, func() {
 		kit.Slot(locales.DraftFrom(), "", func() {
 			kit.PopUp(locales.DraftFrom(), func() string { return turn(from.Get()) }, func(m *ui.Menu) {
 				for _, t := range a.turns {
@@ -261,9 +261,9 @@ func (d *Desk) fixForm(panel ui.Element) {
 		d.fixing.Set(false)
 	}
 	ui.Text(heading).Style(theme.Headline).Role(ui.RoleHeading)
-	kit.Fields(panel, heading, func() {
+	kit.Fields(panel, heading, save, func() {
 		kit.Slot(locales.CommonFieldName(), "", func() {
-			kit.Field(title, locales.DraftNameHint()).Label(locales.CommonFieldName()).AutoFocus().Style(s.Width(s.Fill))
+			kit.Field(title, locales.DraftNameHint()).OnSubmit(save).Label(locales.CommonFieldName()).AutoFocus().Style(s.Width(s.Fill))
 		})
 		kit.Slot(locales.DraftWhenField(), locales.SkillsWhenDetail(), func() {
 			kit.Area(when, locales.DraftWhenHint(), theme.AreaShort).Label(locales.DraftWhenField())
@@ -274,7 +274,6 @@ func (d *Desk) fixForm(panel ui.Element) {
 		big.Button(locales.CommonCancel(), kit.Plain, func() { d.fixing.Set(false) })
 		big.Button(locales.CommonSave(), kit.Prominent, save).Disabled(func() bool { return !full() })
 	})
-	ui.Shortcut(ui.Cmd, ui.KeyEnter, save)
 }
 
 func files(n int) string {

@@ -55,7 +55,7 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingTop(top)).Children(func() {
 		ui.Show(func() bool { return len(ms.Get()) > 0 }, func() {
 			ui.Box().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.PanelInset, theme.MD, theme.PanelInset), s.Shrink(0)).Children(func() {
-				kit.SearchField(query, locales.MemorySearch()).Style(s.Width(s.Fill))
+				kit.SearchField(query, locales.MemorySearch()).AutoFocus().Style(s.Width(s.Fill))
 			})
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
@@ -73,7 +73,7 @@ func Page(whale, at int64, book Book, now func() time.Time, show func(entry int6
 					kit.Blank(kit.Memory, locales.MemoryNone(), locales.MemoryNoneDetail(), nil)
 					return
 				}
-				ui.Text(locales.CommonNotFound).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(theme.XL, theme.PanelInset)).Role(ui.RoleStatus)
+				kit.None(locales.CommonNotFound)
 			})
 		})
 	})
@@ -90,10 +90,7 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 	}
 	a, b := corner(r.first), corner(r.last)
 	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
-		if !r.first {
-			kit.Rule(theme.MD)
-		}
-		kit.Line(m.Text, theme.Row, func() {
+		kit.Opener(m.Text, opened, func() {
 			now := maps.Clone(open.Peek())
 			now[m.ID] = !now[m.ID]
 			open.Set(now)
@@ -104,16 +101,16 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 				}
 				return s.MaxLines(2)
 			}))
-		}).Expanded(opened).ContextMenu(func(menu *ui.Menu) {
+		}).ContextMenu(func(menu *ui.Menu) {
 			if m.Entry != 0 {
-				menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon("text.bubble")).OnClick(func() { show(m.Entry) })
+				menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon(kit.SymVisit)).OnClick(func() { show(m.Entry) })
 			}
 			if !m.Confirmed {
-				menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon("checkmark")).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
+				menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon(kit.SymApprove)).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
 			}
-			menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon("trash")).Danger().OnClick(forget)
+			menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(forget)
 		})
-		ui.Show(opened, func() { origin(m, book, resident, now(), show, forget) })
+		kit.Reveal(opened, func() { origin(m, book, resident, now(), show, forget) })
 	})
 }
 
@@ -140,8 +137,8 @@ func from(m Memory, now time.Time) string {
 
 // origin 是一条记忆的来由和能对它做的事：那句原话、哪天说的，对不对，要不要时时记着。
 func origin(m Memory, book Book, resident func() bool, now time.Time, show func(int64), forget func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Padding(0, theme.MD, theme.MD, theme.MD), kit.Arrive).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 0, theme.SM), s.BorderWidth(0, 0, 0, theme.Hair), s.BorderColor(theme.Separator), s.Gap(theme.Hair)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(kit.Start(theme.Lead))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.Hair)).Children(func() {
 			if m.Source != "" {
 				ui.Text(locales.MemoryQuote(m.Source)).Style(theme.Note, s.TextColor(theme.Label))
 			}

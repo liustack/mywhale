@@ -113,6 +113,11 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 	`DELETE FROM connector_tools WHERE tier = 'ask' AND tool IN (` + quoted(looks) + `) AND connector_id IN (SELECT id FROM connectors WHERE builtin = 'browser')`,
 	`INSERT INTO connector_tools (connector_id, tool, tier) SELECT id, 'browser_drop', 'off' FROM connectors WHERE builtin = 'browser'
 		ON CONFLICT DO UPDATE SET tier = 'off', aside = 0`,
+}}, {ID: "connector/0006-off", Stmts: []string{
+	`ALTER TABLE connectors ADD COLUMN off INTEGER NOT NULL DEFAULT 0`,
+	// Nobody having the browser was how it was switched off. It comes back for all.
+	`UPDATE connectors SET off = 1, everyone = 1 WHERE builtin = 'browser' AND NOT everyone
+		AND NOT EXISTS (SELECT 1 FROM connector_switches WHERE connector_id = connectors.id AND enabled)`,
 }}}
 
 // quoted gives names as SQL takes them in a list.
@@ -155,7 +160,10 @@ type Connector struct {
 	Definition
 	Builtin string // the key of the builtin it was made from
 	// Everyone says whether whales without a switch of their own have it.
-	Everyone  bool
+	Everyone bool
+	// Off says that no whale has it, whoever it is for. That stays as it was. Only
+	// the browser is switched off as a whole.
+	Off       bool
 	Tools     []Tool    // as of the last check
 	CheckedAt time.Time // zero when not checked since the last change
 	Problem   string    // why the last check failed
@@ -314,7 +322,7 @@ func tiersOf(ctx context.Context, q querier, id int64) (map[string]setting, erro
 }
 
 func scan(ctx context.Context, q querier, tail string, args ...any) ([]Connector, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, name, title, builtin, transport, command, args, url, everyone,
+	rows, err := q.QueryContext(ctx, `SELECT id, name, title, builtin, transport, command, args, url, everyone, off,
 		revision, tools, checked_at, problem, created_at, updated_at FROM connectors `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -325,7 +333,7 @@ func scan(ctx context.Context, q querier, tail string, args ...any) ([]Connector
 		var c Connector
 		var args, tools string
 		var checked, created, updated int64
-		if err := rows.Scan(&c.ID, &c.Name, &c.Title, &c.Builtin, &c.Transport, &c.Command, &args, &c.URL, &c.Everyone,
+		if err := rows.Scan(&c.ID, &c.Name, &c.Title, &c.Builtin, &c.Transport, &c.Command, &args, &c.URL, &c.Everyone, &c.Off,
 			&c.revision, &tools, &checked, &c.Problem, &created, &updated); err != nil {
 			return nil, err
 		}
@@ -364,7 +372,7 @@ func scan(ctx context.Context, q querier, tail string, args ...any) ([]Connector
 
 // ofWhale gives those a whale has switched on.
 func ofWhale(ctx context.Context, q querier, whaleID int64) ([]Connector, error) {
-	return scan(ctx, q, `WHERE coalesce(
+	return scan(ctx, q, `WHERE NOT off AND coalesce(
 		(SELECT enabled FROM connector_switches WHERE connector_id = id AND whale_id = ?), everyone) ORDER BY name`, whaleID)
 }
 
@@ -687,6 +695,12 @@ func (s *Store) SetTiers(ctx context.Context, id int64, readOnly bool, tier Tier
 // own, those yet to come too.
 func (s *Store) SetEveryone(ctx context.Context, id int64, on bool) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE connectors SET everyone = ? WHERE id = ?`, on, id)
+	return affectOne(res, err, ErrNotFound)
+}
+
+// SetOff takes a connector from all whales, or gives it back to those it is for.
+func (s *Store) SetOff(ctx context.Context, id int64, off bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE connectors SET off = ? WHERE id = ?`, off, id)
 	return affectOne(res, err, ErrNotFound)
 }
 

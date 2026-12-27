@@ -40,10 +40,10 @@ func Top(task func() Task, now func() time.Time, back func(From), look func(entr
 			earlier := func() []Step { all := steps.Get(); return all[:max(0, len(all)-few)] }
 			ui.Show(func() bool { return len(earlier()) > 0 }, func() {
 				count := func() string { return locales.TaskEarlier(len(earlier())) }
-				kit.EntryButton(theme.Row, "", func() { open.Set(!open.Peek()) }, func() { kit.Chevron(open.Get) }, func() {
-					ui.Text(count).Style(theme.Note, theme.OneLine, s.Grow(1), s.MinWidth(0))
-				}).Label(count).Expanded(open)
-				ui.Show(open, func() {
+				kit.Opener("", open.Get, func() { open.Set(!open.Peek()) }, func() {
+					ui.Text(count).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+				}).Label(count)
+				kit.Reveal(open.Get, func() {
 					ui.ScrollView().Label(count).Style(s.Width(s.Fill), s.MaxHeight(theme.BackHeight), s.MinHeight(0)).Children(func() {
 						list(earlier, now, look)
 					})
@@ -65,12 +65,12 @@ func list(steps func() []Step, now func() time.Time, look func(entry int64)) {
 }
 
 // sources 是每一种来处的图标，和对话里那一处用的一样。
-var sources = map[FromKind]string{FromSaid: "text.bubble", FromRun: kit.Routine, FromForward: kit.HandIn, FromWhale: kit.HandIn}
+var sources = map[FromKind]string{FromSaid: kit.SymVisit, FromRun: kit.Routine, FromForward: kit.HandIn, FromWhale: kit.HandIn}
 
 func origin(f From, now func() time.Time, back func(From)) {
 	words, icon, at := f.words(), sources[f.Kind], kit.When(f.At, now())
 	if f.Kind == FromSaid && f.Text == "" {
-		icon = "paperclip"
+		icon = kit.SymAttach
 	}
 	kit.EntryButton(theme.Row, kit.Say(words, at), func() { back(f) }, func() { kit.Icon(icon, theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(words).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0))
@@ -85,9 +85,9 @@ func (f From) words() string {
 	case f.Kind == FromRun:
 		return locales.TaskFromRun(f.Text)
 	case f.Kind == FromForward:
-		return locales.TaskFromForward(f.Name, f.Text)
+		return kit.Named(func(name string) string { return locales.TaskFromForward(name, f.Text) }, f.Name)
 	case f.Kind == FromWhale:
-		return locales.TaskFromWhale(f.Name, f.Text)
+		return kit.Named(func(name string) string { return locales.TaskFromWhale(name, f.Text) }, f.Name)
 	case f.Text == "":
 		return locales.TaskFromFiles(f.Files)
 	}

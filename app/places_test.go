@@ -25,7 +25,7 @@ func (d *desk) found(t *testing.T, q string) []string {
 	return d.hits()
 }
 
-// 搜索找得到文件、后台任务、例行任务、技能和记忆，每一样点了都到得了地方。
+// 搜索找得到文件、支线、自动化、技能和记忆，每一样点了都到得了地方。
 func TestJumpFindsEverything(t *testing.T) {
 	has := func(rows []string, start string) bool {
 		return slices.ContainsFunc(rows, func(s string) bool { return strings.HasPrefix(s, start) })
@@ -36,14 +36,14 @@ func TestJumpFindsEverything(t *testing.T) {
 		there  func(d *desk) bool
 	}{
 		{"en.md", "README.en.md", func(d *desk) bool { return filepath.Base(looked) == "README.en.md" }},
-		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool { // 推进来任务那一页
+		{"归类", "把一年的构建日志按失败原因归类", func(d *desk) bool { // 推进来支线那一页
 			head, _ := d.workHead()
 			return head.Name == "把一年的构建日志按失败原因归类" && d.HasText("中断了：到上限了")
 		}},
 		{"跑一遍", "跑一遍构建", func(d *desk) bool {
 			return strings.HasPrefix(d.title(t), "夜里的构建") && d.HasText("要它做的")
 		}},
-		{"看完 13", "看完 13 家", func(d *desk) bool { // 任务经过里的话，推进来任务那一页
+		{"看完 13", "看完 13 家", func(d *desk) bool { // 支线经过里的话，推进来支线那一页
 			head, _ := d.workHead()
 			return head.Name == survey && d.HasText("看完 13 家")
 		}},

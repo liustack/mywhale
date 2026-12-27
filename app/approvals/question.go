@@ -184,7 +184,7 @@ func QuestionCard(q Question, rs *Replies, fresh bool) {
 		kit.Outcome("", fresh, q.Ask, said(q.Picked, q.Reply), func() {})
 		return
 	case q.Lapsed:
-		kit.Outcome("clock.badge.xmark.fill", fresh, locales.QuestionGone(), q.Ask, func() {})
+		kit.Outcome(kit.SymLapsed, fresh, locales.QuestionGone(), q.Ask, func() {})
 		return
 	}
 	ui.DynamicOn(func() bool { return rs.Held(q.ID) }, func(held bool) {
@@ -220,7 +220,7 @@ func asking(q Question, rs *Replies) {
 		}
 	}
 	typing := ui.NewSignal(false)
-	kit.Ask("questionmark.bubble", "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
+	kit.Ask(kit.SymQuestion, "question "+strconv.FormatInt(q.ID, 10), q.Ask, nil)
 	if s := q.suggested(); s != "" {
 		suggests(locales.QuestionSuggests(s))
 	}

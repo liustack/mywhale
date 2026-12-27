@@ -291,11 +291,11 @@ func TestBackspaceTakesBackTheLastFile(t *testing.T) {
 	v.DropFiles(ui.Point{X: 300, Y: 20}, dir, t.TempDir())
 	v.Advance(settle)
 	v.press(0, ui.KeyBackspace)
-	if _, ok := v.AccessNamed("去掉 " + filepath.Base(dir)); !ok {
+	if _, ok := v.AccessNamed("移除 " + filepath.Base(dir)); !ok {
 		t.Fatalf("第一样不该没：%q", v.Texts())
 	}
 	v.press(0, ui.KeyBackspace)
-	if _, ok := v.AccessNamed("去掉 " + filepath.Base(dir)); ok {
+	if _, ok := v.AccessNamed("移除 " + filepath.Base(dir)); ok {
 		t.Error("第二下没去掉")
 	}
 }

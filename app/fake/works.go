@@ -141,6 +141,8 @@ func (t talks) Inside(task int64, n int, fn func(chat.Event)) ([]chat.Entry, cha
 	now, _, stop := t.Watch(inside+task, n, fn)
 	k, _ := board(t).Task(task)
 	switch {
+	case k.Stopping && len(k.Left) > 0:
+		return now, chat.Unstopped, stop
 	case k.Stopping:
 		return now, chat.Stopping, stop
 	case !k.Phase.Over():

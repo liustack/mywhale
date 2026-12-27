@@ -94,7 +94,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 			return ""
 		}, func(name string) {
 			if name != "" {
-				ui.Text(name).Style(theme.Note, s.TextColor(theme.Secondary), s.Padding(theme.SM, theme.MD, 0, theme.MD))
+				ui.Text(name).Style(theme.Section, s.Padding(theme.MD, theme.MD, theme.XS, theme.MD)).Role(ui.RoleHeading)
 			}
 		})
 		kit.Line(kit.Say(t.Title, Where(t), Status(t)), theme.RowTall, func() { show(t.ID) }, func() {
@@ -108,6 +108,7 @@ func Panel(ts *ui.Signal[[]Task], now func() time.Time, show func(id int64)) {
 					ui.Text(kit.When(at, now())).Style(theme.Note, theme.Figures, s.Shrink(0))
 				})
 			}, func() { kit.Plainly(Under(t)).Style(theme.OneLine) })
+			kit.Arrow()
 		})
 	})
 }

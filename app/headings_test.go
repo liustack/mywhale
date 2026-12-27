@@ -75,7 +75,7 @@ func faceInk(text string, style s.Attr) inked {
 
 // 分组标题在一列里只有一种样子，换一屏、推进去一页都不变。
 func TestHeadingsLookTheSameEverywhere(t *testing.T) {
-	columns := map[string]int{}
+	columns, names := map[string]int{}, map[string]int{}
 	for _, c := range screens(true) {
 		tt := c.show(t, fake.New(func() time.Time { return noon }, 0))
 		img := tt.Image()
@@ -104,6 +104,7 @@ func TestHeadingsLookTheSameEverywhere(t *testing.T) {
 				column, want = "窗口左边的列表", []string{"Section"}
 			}
 			columns[column]++
+			names[a.Name]++
 			if got := faceOf(a.Name, inkIn(img, a.Bounds, 2)); !slices.Contains(want, got) {
 				t.Errorf("%s，%s：「%s」是 %q（%v），应当是 %q", c.name, cmp.Or(column, "表单和卡片"), a.Name, got, inkIn(img, a.Bounds, 2), want)
 			}
@@ -112,6 +113,11 @@ func TestHeadingsLookTheSameEverywhere(t *testing.T) {
 	for _, want := range []string{"⌘K", "右栏", "右栏推进去那页的标题", "窗口左边的列表", ""} {
 		if columns[want] == 0 {
 			t.Errorf("一个「%s」的标题都没量到", want)
+		}
+	}
+	for _, group := range []string{"等你", "结束了"} { // 支线分的几组，组名也是标题
+		if names[group] == 0 {
+			t.Errorf("支线那组里的「%s」不是标题，或者没画出来", group)
 		}
 	}
 }

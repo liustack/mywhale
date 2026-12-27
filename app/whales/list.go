@@ -169,10 +169,10 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 // shelf 是「已归档」那一行。
 func (r *Roster) shelf(row ui.ListRow) {
 	b := ui.ButtonBase().Label(func() string { return locales.SidebarArchivedCount(len(r.Archived.Get())) }).Expanded(r.Shelf).OnClick(func() { r.Shelf.Set(!r.Shelf.Peek()) }).Group().
-		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.XS), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Justify(s.Start), s.Background(theme.Sidebar), s.Hover(s.Background(theme.Hover)))
+		Style(s.Width(s.Fill), s.Height(theme.Pt(theme.TrayRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SM), s.Radius(theme.RadiusRow), s.Align(s.Center), s.Justify(s.Start), s.Background(theme.Sidebar), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() {
+		ui.Box().Style(s.Width(theme.SideGlyph), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() { kit.Chevron(r.Shelf.Get) })
 		ui.Text(locales.SidebarArchived).Style(theme.Section, theme.OneLine)
-		kit.Chevron(r.Shelf.Get)
 	})
 	row.Element().Style(s.Justify(s.End))
 }
@@ -259,7 +259,7 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over, keys func() bool) {
 				kit.Renamed(ui.Text(name)).Style(theme.Headline, theme.OneLine, s.MinWidth(0), s.TextColor(ink(theme.Label)))
 				ui.DynamicOn(func() [2]bool { return [2]bool{k.Get().Pinned && !k.Get().Main, lit()} }, func(on [2]bool) {
 					if on[0] {
-						kit.Icon("pin.fill", theme.IconTick, ui.Untrack(ink(theme.Tertiary)))
+						kit.Icon(kit.SymPinned, theme.IconTick, ui.Untrack(ink(theme.Tertiary)))
 					}
 				})
 				ui.Spacer()
@@ -308,31 +308,31 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	if ui.Untrack(r.Leaving.Get)[k.ID] {
 		return // 正在删，别的都不用做了
 	}
-	pin, icon := locales.MenuPin(), "pin"
+	pin, icon := locales.MenuPin(), kit.SymPin
 	if k.Pinned {
-		pin, icon = locales.MenuUnpin(), "pin.slash"
+		pin, icon = locales.MenuUnpin(), kit.SymUnpin
 	}
 	if !k.Main && !k.Archived {
 		m.Item(pin).Icon(kit.MenuIcon(icon)).OnClick(func() { kit.Tell(locales.CommonNotChanged(), r.Pod.SetPinned(k.ID, !k.Pinned)) })
 	}
 	can := func(step int) bool { return ui.Untrack(func() bool { return r.CanMove(k.ID, step) }) }
 	if can(-1) {
-		m.Item(locales.MenuMoveUp()).Icon(kit.MenuIcon("arrow.up")).OnClick(func() { r.Move(k.ID, -1) })
+		m.Item(locales.MenuMoveUp()).Icon(kit.MenuIcon(kit.SymUp)).OnClick(func() { r.Move(k.ID, -1) })
 	}
 	if can(1) {
-		m.Item(locales.MenuMoveDown()).Icon(kit.MenuIcon("arrow.down")).OnClick(func() { r.Move(k.ID, 1) })
+		m.Item(locales.MenuMoveDown()).Icon(kit.MenuIcon(kit.SymDown)).OnClick(func() { r.Move(k.ID, 1) })
 	}
-	m.Item(locales.MenuEditWhale()).Icon(kit.MenuIcon("pencil")).OnClick(func() { do.Edit(k) })
+	m.Item(locales.MenuEditWhale()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { do.Edit(k) })
 	if !k.Main {
 		m.Separator()
 		if k.Archived {
-			m.Item(locales.MenuUnarchive()).Icon(kit.MenuIcon("tray.and.arrow.up")).OnClick(func() { do.Unarchive(k) })
+			m.Item(locales.MenuUnarchive()).Icon(kit.MenuIcon(kit.SymUnarchive)).OnClick(func() { do.Unarchive(k) })
 		} else {
 			if k.Doable() {
-				m.Item(locales.MenuArchiveDone()).Icon(kit.MenuIcon("checkmark.circle")).OnClick(func() { do.ArchiveDone(k) })
+				m.Item(locales.MenuArchiveDone()).Icon(kit.MenuIcon(kit.SymFinish)).OnClick(func() { do.ArchiveDone(k) })
 			}
-			m.Item(locales.MenuArchive()).Icon(kit.MenuIcon("archivebox")).OnClick(func() { do.Archive(k) })
+			m.Item(locales.MenuArchive()).Icon(kit.MenuIcon(kit.SymArchive)).OnClick(func() { do.Archive(k) })
 		}
-		m.Item(kit.Named(locales.WhaleDeleteNamed, k.Name)).Icon(kit.MenuIcon("trash")).Danger().OnClick(func() { do.Delete(k) })
+		m.Item(kit.Named(locales.WhaleDeleteNamed, k.Name)).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { do.Delete(k) })
 	}
 }

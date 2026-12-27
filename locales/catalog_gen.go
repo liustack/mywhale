@@ -268,7 +268,7 @@ func (msgs Messages) Tokens(count string) string {
 // LimitReached says "At the limit"
 // in the language the app shows.
 //
-// Beside a task or a run whose usage has reached its limit.
+// Beside a thread or a run whose usage has reached its limit.
 func LimitReached() string {
 	return Catalog.Say("limitReached", nil)
 }
@@ -276,7 +276,7 @@ func LimitReached() string {
 // LimitReached says "At the limit"
 // in the language of msgs.
 //
-// Beside a task or a run whose usage has reached its limit.
+// Beside a thread or a run whose usage has reached its limit.
 func (msgs Messages) LimitReached() string {
 	return Catalog.Format(msgs.locale, "limitReached", nil)
 }
@@ -284,7 +284,7 @@ func (msgs Messages) LimitReached() string {
 // LimitNear90 says "90% of the limit used"
 // in the language the app shows.
 //
-// Beside a task or a run that has used nine tenths of its limit.
+// Beside a thread or a run that has used nine tenths of its limit.
 func LimitNear90() string {
 	return Catalog.Say("limitNear90", nil)
 }
@@ -292,7 +292,7 @@ func LimitNear90() string {
 // LimitNear90 says "90% of the limit used"
 // in the language of msgs.
 //
-// Beside a task or a run that has used nine tenths of its limit.
+// Beside a thread or a run that has used nine tenths of its limit.
 func (msgs Messages) LimitNear90() string {
 	return Catalog.Format(msgs.locale, "limitNear90", nil)
 }
@@ -300,7 +300,7 @@ func (msgs Messages) LimitNear90() string {
 // LimitNear80 says "80% of the limit used"
 // in the language the app shows.
 //
-// Beside a task or a run that has used eight tenths of its limit.
+// Beside a thread or a run that has used eight tenths of its limit.
 func LimitNear80() string {
 	return Catalog.Say("limitNear80", nil)
 }
@@ -308,7 +308,7 @@ func LimitNear80() string {
 // LimitNear80 says "80% of the limit used"
 // in the language of msgs.
 //
-// Beside a task or a run that has used eight tenths of its limit.
+// Beside a thread or a run that has used eight tenths of its limit.
 func (msgs Messages) LimitNear80() string {
 	return Catalog.Format(msgs.locale, "limitNear80", nil)
 }
@@ -489,6 +489,22 @@ func (msgs Messages) CommonTryAgain() string {
 	return Catalog.Format(msgs.locale, "commonTryAgain", nil)
 }
 
+// CommonRemoveNamed says "Remove {name}"
+// in the language the app shows.
+//
+// Button that takes a thing out of a list. The thing itself stays.
+func CommonRemoveNamed(name string) string {
+	return Catalog.Say("commonRemoveNamed", map[string]any{"name": name})
+}
+
+// CommonRemoveNamed says "Remove {name}"
+// in the language of msgs.
+//
+// Button that takes a thing out of a list. The thing itself stays.
+func (msgs Messages) CommonRemoveNamed(name string) string {
+	return Catalog.Format(msgs.locale, "commonRemoveNamed", map[string]any{"name": name})
+}
+
 // CommonUndo says "Undo"
 // in the language the app shows.
 //
@@ -556,7 +572,7 @@ func (msgs Messages) CommonLess() string {
 // CommonDone says "Done"
 // in the language the app shows.
 //
-// Button that closes the search bar.
+// Button that closes something you have read, or the search bar.
 func CommonDone() string {
 	return Catalog.Say("commonDone", nil)
 }
@@ -564,7 +580,7 @@ func CommonDone() string {
 // CommonDone says "Done"
 // in the language of msgs.
 //
-// Button that closes the search bar.
+// Button that closes something you have read, or the search bar.
 func (msgs Messages) CommonDone() string {
 	return Catalog.Format(msgs.locale, "commonDone", nil)
 }
@@ -1657,6 +1673,38 @@ func (msgs Messages) MenuFind() string {
 	return Catalog.Format(msgs.locale, "menuFind", nil)
 }
 
+// MenuFindNext says "Find Next"
+// in the language the app shows.
+//
+// Menu item that goes to the next match of what one finds.
+func MenuFindNext() string {
+	return Catalog.Say("menuFindNext", nil)
+}
+
+// MenuFindNext says "Find Next"
+// in the language of msgs.
+//
+// Menu item that goes to the next match of what one finds.
+func (msgs Messages) MenuFindNext() string {
+	return Catalog.Format(msgs.locale, "menuFindNext", nil)
+}
+
+// MenuFindPrevious says "Find Previous"
+// in the language the app shows.
+//
+// Menu item that goes to the match before of what one finds.
+func MenuFindPrevious() string {
+	return Catalog.Say("menuFindPrevious", nil)
+}
+
+// MenuFindPrevious says "Find Previous"
+// in the language of msgs.
+//
+// Menu item that goes to the match before of what one finds.
+func (msgs Messages) MenuFindPrevious() string {
+	return Catalog.Format(msgs.locale, "menuFindPrevious", nil)
+}
+
 // MenuLatest says "Go to Latest"
 // in the language the app shows.
 //
@@ -2459,7 +2507,7 @@ func (msgs Messages) JumpGroupWhales() string {
 	return Catalog.Format(msgs.locale, "jumpGroupWhales", nil)
 }
 
-// JumpGroupWork says "Artifacts and Tasks"
+// JumpGroupWork says "Artifacts and Threads"
 // in the language the app shows.
 //
 // Heading over results.
@@ -2467,7 +2515,7 @@ func JumpGroupWork() string {
 	return Catalog.Say("jumpGroupWork", nil)
 }
 
-// JumpGroupWork says "Artifacts and Tasks"
+// JumpGroupWork says "Artifacts and Threads"
 // in the language of msgs.
 //
 // Heading over results.
@@ -2785,18 +2833,18 @@ func (msgs Messages) JumpMorePlaces(detail string, count int) string {
 	return Catalog.Format(msgs.locale, "jumpMorePlaces", map[string]any{"detail": detail, "count": count})
 }
 
-// LeafTaskChat says "Inside the task: {title}"
+// LeafTaskChat says "Inside the thread: {title}"
 // in the language the app shows.
 //
-// VoiceOver name of the page that shows how a task went.
+// VoiceOver name of the page that shows how a thread went.
 func LeafTaskChat(title string) string {
 	return Catalog.Say("leafTaskChat", map[string]any{"title": title})
 }
 
-// LeafTaskChat says "Inside the task: {title}"
+// LeafTaskChat says "Inside the thread: {title}"
 // in the language of msgs.
 //
-// VoiceOver name of the page that shows how a task went.
+// VoiceOver name of the page that shows how a thread went.
 func (msgs Messages) LeafTaskChat(title string) string {
 	return Catalog.Format(msgs.locale, "leafTaskChat", map[string]any{"title": title})
 }
@@ -2804,7 +2852,7 @@ func (msgs Messages) LeafTaskChat(title string) string {
 // LeafTaskEmpty says "It hasn’t started yet"
 // in the language the app shows.
 //
-// On the page of a task that has done nothing so far.
+// On the page of a thread that has done nothing so far.
 func LeafTaskEmpty() string {
 	return Catalog.Say("leafTaskEmpty", nil)
 }
@@ -2812,7 +2860,7 @@ func LeafTaskEmpty() string {
 // LeafTaskEmpty says "It hasn’t started yet"
 // in the language of msgs.
 //
-// On the page of a task that has done nothing so far.
+// On the page of a thread that has done nothing so far.
 func (msgs Messages) LeafTaskEmpty() string {
 	return Catalog.Format(msgs.locale, "leafTaskEmpty", nil)
 }
@@ -2959,22 +3007,6 @@ func InspectorJobEmpty() string {
 // In place of the goal of a whale, when it has nothing yet.
 func (msgs Messages) InspectorJobEmpty() string {
 	return Catalog.Format(msgs.locale, "inspectorJobEmpty", nil)
-}
-
-// InspectorJobEdit says "Edit"
-// in the language the app shows.
-//
-// Tooltip on the goal of the whale, in the panel on the right.
-func InspectorJobEdit() string {
-	return Catalog.Say("inspectorJobEdit", nil)
-}
-
-// InspectorJobEdit says "Edit"
-// in the language of msgs.
-//
-// Tooltip on the goal of the whale, in the panel on the right.
-func (msgs Messages) InspectorJobEdit() string {
-	return Catalog.Format(msgs.locale, "inspectorJobEdit", nil)
 }
 
 // GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
@@ -3148,7 +3180,7 @@ func (msgs Messages) HelloSuggestions() string {
 // DoubtFile says "Says it’s done, file not confirmed"
 // in the language the app shows.
 //
-// A line in Pending about a task whose proof failed.
+// A line in Pending about a thread whose proof failed.
 func DoubtFile() string {
 	return Catalog.Say("doubtFile", nil)
 }
@@ -3156,7 +3188,7 @@ func DoubtFile() string {
 // DoubtFile says "Says it’s done, file not confirmed"
 // in the language of msgs.
 //
-// A line in Pending about a task whose proof failed.
+// A line in Pending about a thread whose proof failed.
 func (msgs Messages) DoubtFile() string {
 	return Catalog.Format(msgs.locale, "doubtFile", nil)
 }
@@ -3164,7 +3196,7 @@ func (msgs Messages) DoubtFile() string {
 // DoubtCommand says "Says it’s done, command not confirmed"
 // in the language the app shows.
 //
-// A line in Pending about a task whose proof failed.
+// A line in Pending about a thread whose proof failed.
 func DoubtCommand() string {
 	return Catalog.Say("doubtCommand", nil)
 }
@@ -3172,7 +3204,7 @@ func DoubtCommand() string {
 // DoubtCommand says "Says it’s done, command not confirmed"
 // in the language of msgs.
 //
-// A line in Pending about a task whose proof failed.
+// A line in Pending about a thread whose proof failed.
 func (msgs Messages) DoubtCommand() string {
 	return Catalog.Format(msgs.locale, "doubtCommand", nil)
 }
@@ -3180,7 +3212,7 @@ func (msgs Messages) DoubtCommand() string {
 // DoubtLink says "Says it’s done, link not confirmed"
 // in the language the app shows.
 //
-// A line in Pending about a task whose proof failed.
+// A line in Pending about a thread whose proof failed.
 func DoubtLink() string {
 	return Catalog.Say("doubtLink", nil)
 }
@@ -3188,7 +3220,7 @@ func DoubtLink() string {
 // DoubtLink says "Says it’s done, link not confirmed"
 // in the language of msgs.
 //
-// A line in Pending about a task whose proof failed.
+// A line in Pending about a thread whose proof failed.
 func (msgs Messages) DoubtLink() string {
 	return Catalog.Format(msgs.locale, "doubtLink", nil)
 }
@@ -4635,7 +4667,7 @@ func (msgs Messages) NoticesNeedsYouDetail() string {
 	return Catalog.Format(msgs.locale, "noticesNeedsYouDetail", nil)
 }
 
-// NoticesTaskDone says "A task is done"
+// NoticesTaskDone says "A thread is done"
 // in the language the app shows.
 //
 // Switch.
@@ -4643,7 +4675,7 @@ func NoticesTaskDone() string {
 	return Catalog.Say("noticesTaskDone", nil)
 }
 
-// NoticesTaskDone says "A task is done"
+// NoticesTaskDone says "A thread is done"
 // in the language of msgs.
 //
 // Switch.
@@ -4713,22 +4745,6 @@ func NoticesBlockedDetail() string {
 // Below that line.
 func (msgs Messages) NoticesBlockedDetail() string {
 	return Catalog.Format(msgs.locale, "noticesBlockedDetail", nil)
-}
-
-// NoticesOpenSystem says "Open System Settings"
-// in the language the app shows.
-//
-// Button.
-func NoticesOpenSystem() string {
-	return Catalog.Say("noticesOpenSystem", nil)
-}
-
-// NoticesOpenSystem says "Open System Settings"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) NoticesOpenSystem() string {
-	return Catalog.Format(msgs.locale, "noticesOpenSystem", nil)
 }
 
 // NoticesOffTaskDone says "Mute Finished Threads"
@@ -4867,6 +4883,22 @@ func NoticesLook() string {
 // Button next to that message. It goes to the card.
 func (msgs Messages) NoticesLook() string {
 	return Catalog.Format(msgs.locale, "noticesLook", nil)
+}
+
+// CommonOpenSettings says "Open System Settings…"
+// in the language the app shows.
+//
+// Button that opens the right page of System Settings.
+func CommonOpenSettings() string {
+	return Catalog.Say("commonOpenSettings", nil)
+}
+
+// CommonOpenSettings says "Open System Settings…"
+// in the language of msgs.
+//
+// Button that opens the right page of System Settings.
+func (msgs Messages) CommonOpenSettings() string {
+	return Catalog.Format(msgs.locale, "commonOpenSettings", nil)
 }
 
 // SpendingUnreadable says "Usage can’t be read"
@@ -5052,7 +5084,7 @@ func (msgs Messages) SpendingAtLimit() string {
 // SpendingInChat says "In its chat"
 // in the language the app shows.
 //
-// Under a whale whose usage was not for a task.
+// Under a whale whose usage was not for a thread.
 func SpendingInChat() string {
 	return Catalog.Say("spendingInChat", nil)
 }
@@ -5060,7 +5092,7 @@ func SpendingInChat() string {
 // SpendingInChat says "In its chat"
 // in the language of msgs.
 //
-// Under a whale whose usage was not for a task.
+// Under a whale whose usage was not for a thread.
 func (msgs Messages) SpendingInChat() string {
 	return Catalog.Format(msgs.locale, "spendingInChat", nil)
 }
@@ -5133,7 +5165,7 @@ func (msgs Messages) SpendingLimitDay() string {
 	return Catalog.Format(msgs.locale, "spendingLimitDay", nil)
 }
 
-// SpendingNotEnough says "Based on the past week, not enough for one task"
+// SpendingNotEnough says "Based on the past week, not enough to finish one thread"
 // in the language the app shows.
 //
 // Under the daily limit.
@@ -5141,7 +5173,7 @@ func SpendingNotEnough() string {
 	return Catalog.Say("spendingNotEnough", nil)
 }
 
-// SpendingNotEnough says "Based on the past week, not enough for one task"
+// SpendingNotEnough says "Based on the past week, not enough to finish one thread"
 // in the language of msgs.
 //
 // Under the daily limit.
@@ -5149,7 +5181,7 @@ func (msgs Messages) SpendingNotEnough() string {
 	return Catalog.Format(msgs.locale, "spendingNotEnough", nil)
 }
 
-// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
+// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # thread} other {Based on the past week, enough for abo…"
 // in the language the app shows.
 //
 // Under the daily limit.
@@ -5157,7 +5189,7 @@ func SpendingEnough(count int) string {
 	return Catalog.Say("spendingEnough", map[string]any{"count": count})
 }
 
-// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
+// SpendingEnough says "{count, plural, one {Based on the past week, enough for about # thread} other {Based on the past week, enough for abo…"
 // in the language of msgs.
 //
 // Under the daily limit.
@@ -5168,7 +5200,7 @@ func (msgs Messages) SpendingEnough(count int) string {
 // SpendingPlaceTask says "Working"
 // in the language the app shows.
 //
-// What the usage of a task went to.
+// What the usage of a thread went to.
 func SpendingPlaceTask() string {
 	return Catalog.Say("spendingPlaceTask", nil)
 }
@@ -5176,7 +5208,7 @@ func SpendingPlaceTask() string {
 // SpendingPlaceTask says "Working"
 // in the language of msgs.
 //
-// What the usage of a task went to.
+// What the usage of a thread went to.
 func (msgs Messages) SpendingPlaceTask() string {
 	return Catalog.Format(msgs.locale, "spendingPlaceTask", nil)
 }
@@ -5184,7 +5216,7 @@ func (msgs Messages) SpendingPlaceTask() string {
 // SpendingPlaceTidy says "Tidying up the chat"
 // in the language the app shows.
 //
-// What the usage of a task went to: shortening what the model has read so
+// What the usage of a thread went to: shortening what the model has read so
 // far.
 func SpendingPlaceTidy() string {
 	return Catalog.Say("spendingPlaceTidy", nil)
@@ -5193,7 +5225,7 @@ func SpendingPlaceTidy() string {
 // SpendingPlaceTidy says "Tidying up the chat"
 // in the language of msgs.
 //
-// What the usage of a task went to: shortening what the model has read so
+// What the usage of a thread went to: shortening what the model has read so
 // far.
 func (msgs Messages) SpendingPlaceTidy() string {
 	return Catalog.Format(msgs.locale, "spendingPlaceTidy", nil)
@@ -5507,38 +5539,6 @@ func SkillsFiles() string {
 // Heading over the files of a skill.
 func (msgs Messages) SkillsFiles() string {
 	return Catalog.Format(msgs.locale, "skillsFiles", nil)
-}
-
-// SkillsFileRemove says "Remove"
-// in the language the app shows.
-//
-// Button beside such a file.
-func SkillsFileRemove() string {
-	return Catalog.Say("skillsFileRemove", nil)
-}
-
-// SkillsFileRemove says "Remove"
-// in the language of msgs.
-//
-// Button beside such a file.
-func (msgs Messages) SkillsFileRemove() string {
-	return Catalog.Format(msgs.locale, "skillsFileRemove", nil)
-}
-
-// SkillsFileRemoveNamed says "Remove {name}"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func SkillsFileRemoveNamed(name string) string {
-	return Catalog.Say("skillsFileRemoveNamed", map[string]any{"name": name})
-}
-
-// SkillsFileRemoveNamed says "Remove {name}"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) SkillsFileRemoveNamed(name string) string {
-	return Catalog.Format(msgs.locale, "skillsFileRemoveNamed", map[string]any{"name": name})
 }
 
 // SkillFormNew says "New Skill"
@@ -6495,23 +6495,23 @@ func (msgs Messages) ConnectorFormSecret() string {
 	return Catalog.Format(msgs.locale, "connectorFormSecret", nil)
 }
 
-// ConnectorFormSecretRemove says "Remove"
+// ConnectorFormSecretThis says "This Field"
 // in the language the app shows.
 //
-// Button beside a pair.
-func ConnectorFormSecretRemove() string {
-	return Catalog.Say("connectorFormSecretRemove", nil)
+// Stands for a key that has no name yet, as in Remove This Field.
+func ConnectorFormSecretThis() string {
+	return Catalog.Say("connectorFormSecretThis", nil)
 }
 
-// ConnectorFormSecretRemove says "Remove"
+// ConnectorFormSecretThis says "This Field"
 // in the language of msgs.
 //
-// Button beside a pair.
-func (msgs Messages) ConnectorFormSecretRemove() string {
-	return Catalog.Format(msgs.locale, "connectorFormSecretRemove", nil)
+// Stands for a key that has no name yet, as in Remove This Field.
+func (msgs Messages) ConnectorFormSecretThis() string {
+	return Catalog.Format(msgs.locale, "connectorFormSecretThis", nil)
 }
 
-// ConnectorFormSecretAdd says "Add"
+// ConnectorFormSecretAdd says "Add Key"
 // in the language the app shows.
 //
 // Button under the pairs.
@@ -6519,28 +6519,12 @@ func ConnectorFormSecretAdd() string {
 	return Catalog.Say("connectorFormSecretAdd", nil)
 }
 
-// ConnectorFormSecretAdd says "Add"
+// ConnectorFormSecretAdd says "Add Key"
 // in the language of msgs.
 //
 // Button under the pairs.
 func (msgs Messages) ConnectorFormSecretAdd() string {
 	return Catalog.Format(msgs.locale, "connectorFormSecretAdd", nil)
-}
-
-// ConnectorFormSecretAddLabel says "Add a key"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func ConnectorFormSecretAddLabel() string {
-	return Catalog.Say("connectorFormSecretAddLabel", nil)
-}
-
-// ConnectorFormSecretAddLabel says "Add a key"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) ConnectorFormSecretAddLabel() string {
-	return Catalog.Format(msgs.locale, "connectorFormSecretAddLabel", nil)
 }
 
 // ConnectorFormSeveral says "There’s more than one connector in this. Paste one at a time."
@@ -8157,7 +8141,7 @@ func (msgs Messages) FoldersAdd() string {
 	return Catalog.Format(msgs.locale, "foldersAdd", nil)
 }
 
-// FoldersDetail says "Tasks of the whale a folder was added for can create, change and delete files in it without asking each time. Those o…"
+// FoldersDetail says "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those…"
 // in the language the app shows.
 //
 // Below the list of folders.
@@ -8165,7 +8149,7 @@ func FoldersDetail() string {
 	return Catalog.Say("foldersDetail", nil)
 }
 
-// FoldersDetail says "Tasks of the whale a folder was added for can create, change and delete files in it without asking each time. Those o…"
+// FoldersDetail says "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those…"
 // in the language of msgs.
 //
 // Below the list of folders.
@@ -8251,22 +8235,6 @@ func FoldersList() string {
 // Heading over the folders.
 func (msgs Messages) FoldersList() string {
 	return Catalog.Format(msgs.locale, "foldersList", nil)
-}
-
-// FoldersRemoveNamed says "Remove {name}"
-// in the language the app shows.
-//
-// VoiceOver name of that button.
-func FoldersRemoveNamed(name string) string {
-	return Catalog.Say("foldersRemoveNamed", map[string]any{"name": name})
-}
-
-// FoldersRemoveNamed says "Remove {name}"
-// in the language of msgs.
-//
-// VoiceOver name of that button.
-func (msgs Messages) FoldersRemoveNamed(name string) string {
-	return Catalog.Format(msgs.locale, "foldersRemoveNamed", map[string]any{"name": name})
 }
 
 // FoldersNoneDetail says "For now, whales can only change their own folders. You can also drop a folder here."
@@ -8455,22 +8423,6 @@ func (msgs Messages) ChatFolderHung(name string) string {
 	return Catalog.Format(msgs.locale, "chatFolderHung", map[string]any{"name": name})
 }
 
-// ChatDetach says "Remove {name}"
-// in the language the app shows.
-//
-// VoiceOver name of the button that takes an attached file away.
-func ChatDetach(name string) string {
-	return Catalog.Say("chatDetach", map[string]any{"name": name})
-}
-
-// ChatDetach says "Remove {name}"
-// in the language of msgs.
-//
-// VoiceOver name of the button that takes an attached file away.
-func (msgs Messages) ChatDetach(name string) string {
-	return Catalog.Format(msgs.locale, "chatDetach", map[string]any{"name": name})
-}
-
 // ChatPasted says "Pasted image {number}.png"
 // in the language the app shows.
 //
@@ -8649,22 +8601,6 @@ func ChatUnsent() string {
 // failed.
 func (msgs Messages) ChatUnsent() string {
 	return Catalog.Format(msgs.locale, "chatUnsent", nil)
-}
-
-// ChatRetry says "Try Again"
-// in the language the app shows.
-//
-// Button beside a message that was not sent.
-func ChatRetry() string {
-	return Catalog.Say("chatRetry", nil)
-}
-
-// ChatRetry says "Try Again"
-// in the language of msgs.
-//
-// Button beside a message that was not sent.
-func (msgs Messages) ChatRetry() string {
-	return Catalog.Format(msgs.locale, "chatRetry", nil)
 }
 
 // ChatNotStopped says "Couldn’t stop it"
@@ -9665,23 +9601,23 @@ func (msgs Messages) StepHistoryDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepHistoryDid", map[string]any{"count": count})
 }
 
-// StepTask says "Start a task"
+// StepTask says "Start a thread"
 // in the language the app shows.
 //
-// A task of its own.
+// A thread of its own.
 func StepTask() string {
 	return Catalog.Say("stepTask", nil)
 }
 
-// StepTask says "Start a task"
+// StepTask says "Start a thread"
 // in the language of msgs.
 //
-// A task of its own.
+// A thread of its own.
 func (msgs Messages) StepTask() string {
 	return Catalog.Format(msgs.locale, "stepTask", nil)
 }
 
-// StepTaskNow says "Starting a task {what}"
+// StepTaskNow says "Starting a thread {what}"
 // in the language the app shows.
 //
 // what is the title.
@@ -9689,7 +9625,7 @@ func StepTaskNow(what string) string {
 	return Catalog.Say("stepTaskNow", map[string]any{"what": what})
 }
 
-// StepTaskNow says "Starting a task {what}"
+// StepTaskNow says "Starting a thread {what}"
 // in the language of msgs.
 //
 // what is the title.
@@ -9697,7 +9633,7 @@ func (msgs Messages) StepTaskNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepTaskNow", map[string]any{"what": what})
 }
 
-// StepTaskDid says "{count, plural, one {Started # task} other {Started # tasks}}"
+// StepTaskDid says "{count, plural, one {Started # thread} other {Started # threads}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9705,7 +9641,7 @@ func StepTaskDid(count int) string {
 	return Catalog.Say("stepTaskDid", map[string]any{"count": count})
 }
 
-// StepTaskDid says "{count, plural, one {Started # task} other {Started # tasks}}"
+// StepTaskDid says "{count, plural, one {Started # thread} other {Started # threads}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9713,39 +9649,39 @@ func (msgs Messages) StepTaskDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepTaskDid", map[string]any{"count": count})
 }
 
-// StepWake says "Pick a task back up"
+// StepWake says "Wake a thread"
 // in the language the app shows.
 //
-// A task of its own that was done, for more of the same job.
+// A thread of its own that was done, for more of the same job.
 func StepWake() string {
 	return Catalog.Say("stepWake", nil)
 }
 
-// StepWake says "Pick a task back up"
+// StepWake says "Wake a thread"
 // in the language of msgs.
 //
-// A task of its own that was done, for more of the same job.
+// A thread of its own that was done, for more of the same job.
 func (msgs Messages) StepWake() string {
 	return Catalog.Format(msgs.locale, "stepWake", nil)
 }
 
-// StepWakeNow says "Picking a task back up {what}"
+// StepWakeNow says "Waking a thread {what}"
 // in the language the app shows.
 //
-// what is the number of the task.
+// what is the number of the thread.
 func StepWakeNow(what string) string {
 	return Catalog.Say("stepWakeNow", map[string]any{"what": what})
 }
 
-// StepWakeNow says "Picking a task back up {what}"
+// StepWakeNow says "Waking a thread {what}"
 // in the language of msgs.
 //
-// what is the number of the task.
+// what is the number of the thread.
 func (msgs Messages) StepWakeNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepWakeNow", map[string]any{"what": what})
 }
 
-// StepWakeDid says "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}"
+// StepWakeDid says "{count, plural, one {Woke # thread} other {Woke # threads}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9753,7 +9689,7 @@ func StepWakeDid(count int) string {
 	return Catalog.Say("stepWakeDid", map[string]any{"count": count})
 }
 
-// StepWakeDid says "{count, plural, one {Picked # task back up} other {Picked # tasks back up}}"
+// StepWakeDid says "{count, plural, one {Woke # thread} other {Woke # threads}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9761,23 +9697,23 @@ func (msgs Messages) StepWakeDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepWakeDid", map[string]any{"count": count})
 }
 
-// StepTasks says "Check its tasks"
+// StepTasks says "Check its threads"
 // in the language the app shows.
 //
-// Its tasks.
+// Its threads.
 func StepTasks() string {
 	return Catalog.Say("stepTasks", nil)
 }
 
-// StepTasks says "Check its tasks"
+// StepTasks says "Check its threads"
 // in the language of msgs.
 //
-// Its tasks.
+// Its threads.
 func (msgs Messages) StepTasks() string {
 	return Catalog.Format(msgs.locale, "stepTasks", nil)
 }
 
-// StepTasksNow says "Checking its tasks {what}"
+// StepTasksNow says "Checking its threads {what}"
 // in the language the app shows.
 //
 // what is mostly empty.
@@ -9785,7 +9721,7 @@ func StepTasksNow(what string) string {
 	return Catalog.Say("stepTasksNow", map[string]any{"what": what})
 }
 
-// StepTasksNow says "Checking its tasks {what}"
+// StepTasksNow says "Checking its threads {what}"
 // in the language of msgs.
 //
 // what is mostly empty.
@@ -9793,7 +9729,7 @@ func (msgs Messages) StepTasksNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepTasksNow", map[string]any{"what": what})
 }
 
-// StepTasksDid says "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}"
+// StepTasksDid says "{count, plural, one {Checked its threads once} other {Checked its threads # times}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -9801,7 +9737,7 @@ func StepTasksDid(count int) string {
 	return Catalog.Say("stepTasksDid", map[string]any{"count": count})
 }
 
-// StepTasksDid says "{count, plural, one {Checked its tasks once} other {Checked its tasks # times}}"
+// StepTasksDid says "{count, plural, one {Checked its threads once} other {Checked its threads # times}}"
 // in the language of msgs.
 //
 // Sums up.
@@ -9812,7 +9748,7 @@ func (msgs Messages) StepTasksDid(count int) string {
 // StepProgress says "Report progress"
 // in the language the app shows.
 //
-// On a task.
+// On a thread.
 func StepProgress() string {
 	return Catalog.Say("stepProgress", nil)
 }
@@ -9820,7 +9756,7 @@ func StepProgress() string {
 // StepProgress says "Report progress"
 // in the language of msgs.
 //
-// On a task.
+// On a thread.
 func (msgs Messages) StepProgress() string {
 	return Catalog.Format(msgs.locale, "stepProgress", nil)
 }
@@ -9860,7 +9796,7 @@ func (msgs Messages) StepProgressDid(count int) string {
 // StepFinish says "Wrap up"
 // in the language the app shows.
 //
-// A task.
+// A thread.
 func StepFinish() string {
 	return Catalog.Say("stepFinish", nil)
 }
@@ -9868,7 +9804,7 @@ func StepFinish() string {
 // StepFinish says "Wrap up"
 // in the language of msgs.
 //
-// A task.
+// A thread.
 func (msgs Messages) StepFinish() string {
 	return Catalog.Format(msgs.locale, "stepFinish", nil)
 }
@@ -11741,20 +11677,20 @@ func (msgs Messages) ReachedNothingToCheck() string {
 	return Catalog.Format(msgs.locale, "reachedNothingToCheck", nil)
 }
 
-// ReachedTask says "Task #{id}"
+// ReachedTask says "Thread #{id}"
 // in the language the app shows.
 //
 // Proof on the card where a whale says its goal is done: one of its
-// background tasks, whose title is not known.
+// threads, whose title is not known.
 func ReachedTask(id string) string {
 	return Catalog.Say("reachedTask", map[string]any{"id": id})
 }
 
-// ReachedTask says "Task #{id}"
+// ReachedTask says "Thread #{id}"
 // in the language of msgs.
 //
 // Proof on the card where a whale says its goal is done: one of its
-// background tasks, whose title is not known.
+// threads, whose title is not known.
 func (msgs Messages) ReachedTask(id string) string {
 	return Catalog.Format(msgs.locale, "reachedTask", map[string]any{"id": id})
 }
@@ -11983,7 +11919,7 @@ func (msgs Messages) ReachedWhyAnswering() string {
 	return Catalog.Format(msgs.locale, "reachedWhyAnswering", nil)
 }
 
-// ReachedWhyTask says "a task is running"
+// ReachedWhyTask says "a thread is running"
 // in the language the app shows.
 //
 // Why a whale was not archived.
@@ -11991,7 +11927,7 @@ func ReachedWhyTask() string {
 	return Catalog.Say("reachedWhyTask", nil)
 }
 
-// ReachedWhyTask says "a task is running"
+// ReachedWhyTask says "a thread is running"
 // in the language of msgs.
 //
 // Why a whale was not archived.
@@ -13467,7 +13403,7 @@ func (msgs Messages) ApprovalOwnFolder() string {
 	return Catalog.Format(msgs.locale, "approvalOwnFolder", nil)
 }
 
-// ApprovalTaskFolder says "The folder of this task"
+// ApprovalTaskFolder says "The folder of this thread"
 // in the language the app shows.
 //
 // Where a command runs.
@@ -13475,7 +13411,7 @@ func ApprovalTaskFolder() string {
 	return Catalog.Say("approvalTaskFolder", nil)
 }
 
-// ApprovalTaskFolder says "The folder of this task"
+// ApprovalTaskFolder says "The folder of this thread"
 // in the language of msgs.
 //
 // Where a command runs.
@@ -14059,7 +13995,7 @@ func (msgs Messages) DraftWhyNothing() string {
 	return Catalog.Format(msgs.locale, "draftWhyNothing", nil)
 }
 
-// TaskHeading says "Tasks"
+// TaskHeading says "Threads"
 // in the language the app shows.
 //
 // Heading in the panel on the right.
@@ -14067,7 +14003,7 @@ func TaskHeading() string {
 	return Catalog.Say("taskHeading", nil)
 }
 
-// TaskHeading says "Tasks"
+// TaskHeading says "Threads"
 // in the language of msgs.
 //
 // Heading in the panel on the right.
@@ -14078,8 +14014,8 @@ func (msgs Messages) TaskHeading() string {
 // TaskGroupNeedsYou says "Needs You"
 // in the language the app shows.
 //
-// Group of background tasks in the right column that wait for the user: an
-// approval, an answer, or whether to go on after a stop.
+// Group of threads in the right column that wait for the user: an approval,
+// an answer, or whether to go on after a stop.
 func TaskGroupNeedsYou() string {
 	return Catalog.Say("taskGroupNeedsYou", nil)
 }
@@ -14087,8 +14023,8 @@ func TaskGroupNeedsYou() string {
 // TaskGroupNeedsYou says "Needs You"
 // in the language of msgs.
 //
-// Group of background tasks in the right column that wait for the user: an
-// approval, an answer, or whether to go on after a stop.
+// Group of threads in the right column that wait for the user: an approval,
+// an answer, or whether to go on after a stop.
 func (msgs Messages) TaskGroupNeedsYou() string {
 	return Catalog.Format(msgs.locale, "taskGroupNeedsYou", nil)
 }
@@ -14096,7 +14032,7 @@ func (msgs Messages) TaskGroupNeedsYou() string {
 // TaskGroupWorking says "Working"
 // in the language the app shows.
 //
-// Group of background tasks in the right column that are under way.
+// Group of threads in the right column that are under way.
 func TaskGroupWorking() string {
 	return Catalog.Say("taskGroupWorking", nil)
 }
@@ -14104,7 +14040,7 @@ func TaskGroupWorking() string {
 // TaskGroupWorking says "Working"
 // in the language of msgs.
 //
-// Group of background tasks in the right column that are under way.
+// Group of threads in the right column that are under way.
 func (msgs Messages) TaskGroupWorking() string {
 	return Catalog.Format(msgs.locale, "taskGroupWorking", nil)
 }
@@ -14112,8 +14048,8 @@ func (msgs Messages) TaskGroupWorking() string {
 // TaskGroupOver says "Ended"
 // in the language the app shows.
 //
-// Group of background tasks in the right column that ended: done, failed or
-// stopped. Only the latest shows at first.
+// Group of threads in the right column that ended: done, failed or stopped.
+// Only the latest shows at first.
 func TaskGroupOver() string {
 	return Catalog.Say("taskGroupOver", nil)
 }
@@ -14121,8 +14057,8 @@ func TaskGroupOver() string {
 // TaskGroupOver says "Ended"
 // in the language of msgs.
 //
-// Group of background tasks in the right column that ended: done, failed or
-// stopped. Only the latest shows at first.
+// Group of threads in the right column that ended: done, failed or stopped.
+// Only the latest shows at first.
 func (msgs Messages) TaskGroupOver() string {
 	return Catalog.Format(msgs.locale, "taskGroupOver", nil)
 }
@@ -14130,7 +14066,7 @@ func (msgs Messages) TaskGroupOver() string {
 // TaskAll says "{count, plural, one {Show All #} other {Show All #}}"
 // in the language the app shows.
 //
-// Button that unfolds a list of tasks or routines.
+// Button that unfolds the threads of a whale.
 func TaskAll(count int) string {
 	return Catalog.Say("taskAll", map[string]any{"count": count})
 }
@@ -14138,12 +14074,12 @@ func TaskAll(count int) string {
 // TaskAll says "{count, plural, one {Show All #} other {Show All #}}"
 // in the language of msgs.
 //
-// Button that unfolds a list of tasks or routines.
+// Button that unfolds the threads of a whale.
 func (msgs Messages) TaskAll(count int) string {
 	return Catalog.Format(msgs.locale, "taskAll", map[string]any{"count": count})
 }
 
-// TaskLabel says "Task: {title}, {state}"
+// TaskLabel says "Thread: {title}, {state}"
 // in the language the app shows.
 //
 // VoiceOver name of a card. state is one of the following.
@@ -14151,7 +14087,7 @@ func TaskLabel(title string, state string) string {
 	return Catalog.Say("taskLabel", map[string]any{"title": title, "state": state})
 }
 
-// TaskLabel says "Task: {title}, {state}"
+// TaskLabel says "Thread: {title}, {state}"
 // in the language of msgs.
 //
 // VoiceOver name of a card. state is one of the following.
@@ -14162,7 +14098,7 @@ func (msgs Messages) TaskLabel(title string, state string) string {
 // TaskWorking says "Working"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskWorking() string {
 	return Catalog.Say("taskWorking", nil)
 }
@@ -14170,7 +14106,7 @@ func TaskWorking() string {
 // TaskWorking says "Working"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskWorking() string {
 	return Catalog.Format(msgs.locale, "taskWorking", nil)
 }
@@ -14178,7 +14114,7 @@ func (msgs Messages) TaskWorking() string {
 // TaskNeedsApproval says "Needs approval"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskNeedsApproval() string {
 	return Catalog.Say("taskNeedsApproval", nil)
 }
@@ -14186,7 +14122,7 @@ func TaskNeedsApproval() string {
 // TaskNeedsApproval says "Needs approval"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskNeedsApproval() string {
 	return Catalog.Format(msgs.locale, "taskNeedsApproval", nil)
 }
@@ -14194,7 +14130,7 @@ func (msgs Messages) TaskNeedsApproval() string {
 // TaskNeedsAnswer says "Needs an answer"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskNeedsAnswer() string {
 	return Catalog.Say("taskNeedsAnswer", nil)
 }
@@ -14202,7 +14138,7 @@ func TaskNeedsAnswer() string {
 // TaskNeedsAnswer says "Needs an answer"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskNeedsAnswer() string {
 	return Catalog.Format(msgs.locale, "taskNeedsAnswer", nil)
 }
@@ -14210,7 +14146,7 @@ func (msgs Messages) TaskNeedsAnswer() string {
 // TaskNeedsLook says "Needs a look"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskNeedsLook() string {
 	return Catalog.Say("taskNeedsLook", nil)
 }
@@ -14218,7 +14154,7 @@ func TaskNeedsLook() string {
 // TaskNeedsLook says "Needs a look"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskNeedsLook() string {
 	return Catalog.Format(msgs.locale, "taskNeedsLook", nil)
 }
@@ -14226,7 +14162,7 @@ func (msgs Messages) TaskNeedsLook() string {
 // TaskChecked says "Done and checked"
 // in the language the app shows.
 //
-// State of a task: done, and the app has seen the proof.
+// State of a thread: done, and the app has seen the proof.
 func TaskChecked() string {
 	return Catalog.Say("taskChecked", nil)
 }
@@ -14234,7 +14170,7 @@ func TaskChecked() string {
 // TaskChecked says "Done and checked"
 // in the language of msgs.
 //
-// State of a task: done, and the app has seen the proof.
+// State of a thread: done, and the app has seen the proof.
 func (msgs Messages) TaskChecked() string {
 	return Catalog.Format(msgs.locale, "taskChecked", nil)
 }
@@ -14242,7 +14178,7 @@ func (msgs Messages) TaskChecked() string {
 // TaskClaimed says "Says it’s done"
 // in the language the app shows.
 //
-// State of a task: the whale says so, the app could not check it.
+// State of a thread: the whale says so, the app could not check it.
 func TaskClaimed() string {
 	return Catalog.Say("taskClaimed", nil)
 }
@@ -14250,7 +14186,7 @@ func TaskClaimed() string {
 // TaskClaimed says "Says it’s done"
 // in the language of msgs.
 //
-// State of a task: the whale says so, the app could not check it.
+// State of a thread: the whale says so, the app could not check it.
 func (msgs Messages) TaskClaimed() string {
 	return Catalog.Format(msgs.locale, "taskClaimed", nil)
 }
@@ -14258,7 +14194,7 @@ func (msgs Messages) TaskClaimed() string {
 // TaskUnconfirmed says "Says it’s done, not confirmed"
 // in the language the app shows.
 //
-// State of a task whose whale says it is done, while a file or command it
+// State of a thread whose whale says it is done, while a file or command it
 // named did not check out.
 func TaskUnconfirmed() string {
 	return Catalog.Say("taskUnconfirmed", nil)
@@ -14267,7 +14203,7 @@ func TaskUnconfirmed() string {
 // TaskUnconfirmed says "Says it’s done, not confirmed"
 // in the language of msgs.
 //
-// State of a task whose whale says it is done, while a file or command it
+// State of a thread whose whale says it is done, while a file or command it
 // named did not check out.
 func (msgs Messages) TaskUnconfirmed() string {
 	return Catalog.Format(msgs.locale, "taskUnconfirmed", nil)
@@ -14276,7 +14212,7 @@ func (msgs Messages) TaskUnconfirmed() string {
 // TaskFailed says "Didn’t work out"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskFailed() string {
 	return Catalog.Say("taskFailed", nil)
 }
@@ -14284,7 +14220,7 @@ func TaskFailed() string {
 // TaskFailed says "Didn’t work out"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskFailed() string {
 	return Catalog.Format(msgs.locale, "taskFailed", nil)
 }
@@ -14292,7 +14228,7 @@ func (msgs Messages) TaskFailed() string {
 // TaskCutOff says "Cut off"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskCutOff() string {
 	return Catalog.Say("taskCutOff", nil)
 }
@@ -14300,7 +14236,7 @@ func TaskCutOff() string {
 // TaskCutOff says "Cut off"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskCutOff() string {
 	return Catalog.Format(msgs.locale, "taskCutOff", nil)
 }
@@ -14308,7 +14244,7 @@ func (msgs Messages) TaskCutOff() string {
 // TaskStopped says "Stopped"
 // in the language the app shows.
 //
-// State of a task, and of an answer.
+// State of a thread, and of an answer.
 func TaskStopped() string {
 	return Catalog.Say("taskStopped", nil)
 }
@@ -14316,7 +14252,7 @@ func TaskStopped() string {
 // TaskStopped says "Stopped"
 // in the language of msgs.
 //
-// State of a task, and of an answer.
+// State of a thread, and of an answer.
 func (msgs Messages) TaskStopped() string {
 	return Catalog.Format(msgs.locale, "taskStopped", nil)
 }
@@ -14324,7 +14260,7 @@ func (msgs Messages) TaskStopped() string {
 // TaskStopping says "Stopping"
 // in the language the app shows.
 //
-// State of a task.
+// State of a thread.
 func TaskStopping() string {
 	return Catalog.Say("taskStopping", nil)
 }
@@ -14332,7 +14268,7 @@ func TaskStopping() string {
 // TaskStopping says "Stopping"
 // in the language of msgs.
 //
-// State of a task.
+// State of a thread.
 func (msgs Messages) TaskStopping() string {
 	return Catalog.Format(msgs.locale, "taskStopping", nil)
 }
@@ -14356,7 +14292,7 @@ func (msgs Messages) TaskStopAgain() string {
 // TaskWontStop says "Won’t stop, still running"
 // in the language the app shows.
 //
-// On a task that could not be stopped.
+// On a thread that could not be stopped.
 func TaskWontStop() string {
 	return Catalog.Say("taskWontStop", nil)
 }
@@ -14364,7 +14300,7 @@ func TaskWontStop() string {
 // TaskWontStop says "Won’t stop, still running"
 // in the language of msgs.
 //
-// On a task that could not be stopped.
+// On a thread that could not be stopped.
 func (msgs Messages) TaskWontStop() string {
 	return Catalog.Format(msgs.locale, "taskWontStop", nil)
 }
@@ -14404,7 +14340,7 @@ func (msgs Messages) TaskYouStopped() string {
 // TaskNothingDone says "It was stopped before it started"
 // in the language the app shows.
 //
-// On a task or answer that was stopped.
+// On a thread or answer that was stopped.
 func TaskNothingDone() string {
 	return Catalog.Say("taskNothingDone", nil)
 }
@@ -14412,7 +14348,7 @@ func TaskNothingDone() string {
 // TaskNothingDone says "It was stopped before it started"
 // in the language of msgs.
 //
-// On a task or answer that was stopped.
+// On a thread or answer that was stopped.
 func (msgs Messages) TaskNothingDone() string {
 	return Catalog.Format(msgs.locale, "taskNothingDone", nil)
 }
@@ -14420,7 +14356,7 @@ func (msgs Messages) TaskNothingDone() string {
 // TaskDidBefore says "Done before it stopped"
 // in the language the app shows.
 //
-// Heading over the steps of a stopped task.
+// Heading over the steps of a stopped thread.
 func TaskDidBefore() string {
 	return Catalog.Say("taskDidBefore", nil)
 }
@@ -14428,7 +14364,7 @@ func TaskDidBefore() string {
 // TaskDidBefore says "Done before it stopped"
 // in the language of msgs.
 //
-// Heading over the steps of a stopped task.
+// Heading over the steps of a stopped thread.
 func (msgs Messages) TaskDidBefore() string {
 	return Catalog.Format(msgs.locale, "taskDidBefore", nil)
 }
@@ -14452,7 +14388,7 @@ func (msgs Messages) TaskNotResumed() string {
 // TaskForgot says "It lost its place. If you continue, it goes over everything again first."
 // in the language the app shows.
 //
-// On a task that was cut off.
+// On a thread that was cut off.
 func TaskForgot() string {
 	return Catalog.Say("taskForgot", nil)
 }
@@ -14460,7 +14396,7 @@ func TaskForgot() string {
 // TaskForgot says "It lost its place. If you continue, it goes over everything again first."
 // in the language of msgs.
 //
-// On a task that was cut off.
+// On a thread that was cut off.
 func (msgs Messages) TaskForgot() string {
 	return Catalog.Format(msgs.locale, "taskForgot", nil)
 }
@@ -14484,7 +14420,7 @@ func (msgs Messages) TaskGiveUp() string {
 // TaskContinue says "Continue"
 // in the language the app shows.
 //
-// Button that goes on with a task that was cut off.
+// Button that goes on with a thread that was cut off.
 func TaskContinue() string {
 	return Catalog.Say("taskContinue", nil)
 }
@@ -14492,7 +14428,7 @@ func TaskContinue() string {
 // TaskContinue says "Continue"
 // in the language of msgs.
 //
-// Button that goes on with a task that was cut off.
+// Button that goes on with a thread that was cut off.
 func (msgs Messages) TaskContinue() string {
 	return Catalog.Format(msgs.locale, "taskContinue", nil)
 }
@@ -14500,7 +14436,7 @@ func (msgs Messages) TaskContinue() string {
 // TaskRaise says "Raise Limit"
 // in the language the app shows.
 //
-// Button with a menu, on a task that reached its limit.
+// Button with a menu, on a thread that reached its limit.
 func TaskRaise() string {
 	return Catalog.Say("taskRaise", nil)
 }
@@ -14508,7 +14444,7 @@ func TaskRaise() string {
 // TaskRaise says "Raise Limit"
 // in the language of msgs.
 //
-// Button with a menu, on a task that reached its limit.
+// Button with a menu, on a thread that reached its limit.
 func (msgs Messages) TaskRaise() string {
 	return Catalog.Format(msgs.locale, "taskRaise", nil)
 }
@@ -14596,8 +14532,8 @@ func (msgs Messages) TaskProofBad() string {
 // TaskProofGood says "Checked"
 // in the language the app shows.
 //
-// Right end of a proof line on a task card: the file is there, the command
-// ran.
+// Right end of a proof line on a thread card: the file is there, the
+// command ran.
 func TaskProofGood() string {
 	return Catalog.Say("taskProofGood", nil)
 }
@@ -14605,8 +14541,8 @@ func TaskProofGood() string {
 // TaskProofGood says "Checked"
 // in the language of msgs.
 //
-// Right end of a proof line on a task card: the file is there, the command
-// ran.
+// Right end of a proof line on a thread card: the file is there, the
+// command ran.
 func (msgs Messages) TaskProofGood() string {
 	return Catalog.Format(msgs.locale, "taskProofGood", nil)
 }
@@ -14646,7 +14582,7 @@ func (msgs Messages) TaskProofBadLabel(name string, reason string) string {
 // TaskGiveNew says "Give It a New One…"
 // in the language the app shows.
 //
-// Button on a task that failed for want of a file.
+// Button on a thread that failed for want of a file.
 func TaskGiveNew() string {
 	return Catalog.Say("taskGiveNew", nil)
 }
@@ -14654,7 +14590,7 @@ func TaskGiveNew() string {
 // TaskGiveNew says "Give It a New One…"
 // in the language of msgs.
 //
-// Button on a task that failed for want of a file.
+// Button on a thread that failed for want of a file.
 func (msgs Messages) TaskGiveNew() string {
 	return Catalog.Format(msgs.locale, "taskGiveNew", nil)
 }
@@ -14678,7 +14614,7 @@ func (msgs Messages) TaskGiveNewSay(title string) string {
 // TaskDoAgain says "Do It Again"
 // in the language the app shows.
 //
-// Button on a task that failed.
+// Button on a thread that failed.
 func TaskDoAgain() string {
 	return Catalog.Say("taskDoAgain", nil)
 }
@@ -14686,7 +14622,7 @@ func TaskDoAgain() string {
 // TaskDoAgain says "Do It Again"
 // in the language of msgs.
 //
-// Button on a task that failed.
+// Button on a thread that failed.
 func (msgs Messages) TaskDoAgain() string {
 	return Catalog.Format(msgs.locale, "taskDoAgain", nil)
 }
@@ -14710,7 +14646,7 @@ func (msgs Messages) TaskDoAgainSay(title string) string {
 // TaskRecheck says "Check Again"
 // in the language the app shows.
 //
-// Button on a task that says it’s done without proof.
+// Button on a thread that says it’s done without proof.
 func TaskRecheck() string {
 	return Catalog.Say("taskRecheck", nil)
 }
@@ -14718,7 +14654,7 @@ func TaskRecheck() string {
 // TaskRecheck says "Check Again"
 // in the language of msgs.
 //
-// Button on a task that says it’s done without proof.
+// Button on a thread that says it’s done without proof.
 func (msgs Messages) TaskRecheck() string {
 	return Catalog.Format(msgs.locale, "taskRecheck", nil)
 }
@@ -14760,7 +14696,7 @@ func (msgs Messages) TaskRecheckItem(name string, reason string) string {
 // TaskKeep says "Save as Skill…"
 // in the language the app shows.
 //
-// Button on a task that is done.
+// Button on a thread that is done.
 func TaskKeep() string {
 	return Catalog.Say("taskKeep", nil)
 }
@@ -14768,7 +14704,7 @@ func TaskKeep() string {
 // TaskKeep says "Save as Skill…"
 // in the language of msgs.
 //
-// Button on a task that is done.
+// Button on a thread that is done.
 func (msgs Messages) TaskKeep() string {
 	return Catalog.Format(msgs.locale, "taskKeep", nil)
 }
@@ -14776,7 +14712,7 @@ func (msgs Messages) TaskKeep() string {
 // TaskRepeat says "Make It an Automation…"
 // in the language the app shows.
 //
-// Button on a task that is done.
+// Button on a thread that is done.
 func TaskRepeat() string {
 	return Catalog.Say("taskRepeat", nil)
 }
@@ -14784,7 +14720,7 @@ func TaskRepeat() string {
 // TaskRepeat says "Make It an Automation…"
 // in the language of msgs.
 //
-// Button on a task that is done.
+// Button on a thread that is done.
 func (msgs Messages) TaskRepeat() string {
 	return Catalog.Format(msgs.locale, "taskRepeat", nil)
 }
@@ -15001,18 +14937,18 @@ func (msgs Messages) TaskWhyPageNotSeen() string {
 	return Catalog.Format(msgs.locale, "taskWhyPageNotSeen", nil)
 }
 
-// TaskWhyTaskUnverified says "That task wasn’t checked"
+// TaskWhyTaskUnverified says "That thread wasn’t checked"
 // in the language the app shows.
 //
-// Why a background task given as proof that a goal is done does not count.
+// Why a thread given as proof that a goal is done does not count.
 func TaskWhyTaskUnverified() string {
 	return Catalog.Say("taskWhyTaskUnverified", nil)
 }
 
-// TaskWhyTaskUnverified says "That task wasn’t checked"
+// TaskWhyTaskUnverified says "That thread wasn’t checked"
 // in the language of msgs.
 //
-// Why a background task given as proof that a goal is done does not count.
+// Why a thread given as proof that a goal is done does not count.
 func (msgs Messages) TaskWhyTaskUnverified() string {
 	return Catalog.Format(msgs.locale, "taskWhyTaskUnverified", nil)
 }
@@ -15040,7 +14976,7 @@ func (msgs Messages) TaskWhyOwnCommand() string {
 // TaskNoResult says "It didn’t say how it went"
 // in the language the app shows.
 //
-// In place of the result of a task.
+// In place of the result of a thread.
 func TaskNoResult() string {
 	return Catalog.Say("taskNoResult", nil)
 }
@@ -15048,7 +14984,7 @@ func TaskNoResult() string {
 // TaskNoResult says "It didn’t say how it went"
 // in the language of msgs.
 //
-// In place of the result of a task.
+// In place of the result of a thread.
 func (msgs Messages) TaskNoResult() string {
 	return Catalog.Format(msgs.locale, "taskNoResult", nil)
 }
@@ -15056,7 +14992,7 @@ func (msgs Messages) TaskNoResult() string {
 // TaskClaimedUnchecked says "Says it’s done, {name} not confirmed"
 // in the language the app shows.
 //
-// The one line a finished task folds into, in its card, when something it
+// The one line a finished thread folds into, in its card, when something it
 // says it made did not check out.
 func TaskClaimedUnchecked(name string) string {
 	return Catalog.Say("taskClaimedUnchecked", map[string]any{"name": name})
@@ -15065,7 +15001,7 @@ func TaskClaimedUnchecked(name string) string {
 // TaskClaimedUnchecked says "Says it’s done, {name} not confirmed"
 // in the language of msgs.
 //
-// The one line a finished task folds into, in its card, when something it
+// The one line a finished thread folds into, in its card, when something it
 // says it made did not check out.
 func (msgs Messages) TaskClaimedUnchecked(name string) string {
 	return Catalog.Format(msgs.locale, "taskClaimedUnchecked", map[string]any{"name": name})
@@ -15074,8 +15010,8 @@ func (msgs Messages) TaskClaimedUnchecked(name string) string {
 // TaskBehind says "Waiting behind “{title}”"
 // in the language the app shows.
 //
-// Status of a task that waits for another task, named, to be done with the
-// same folder.
+// Status of a thread that waits for another thread, named, to be done with
+// the same folder.
 func TaskBehind(title string) string {
 	return Catalog.Say("taskBehind", map[string]any{"title": title})
 }
@@ -15083,8 +15019,8 @@ func TaskBehind(title string) string {
 // TaskBehind says "Waiting behind “{title}”"
 // in the language of msgs.
 //
-// Status of a task that waits for another task, named, to be done with the
-// same folder.
+// Status of a thread that waits for another thread, named, to be done with
+// the same folder.
 func (msgs Messages) TaskBehind(title string) string {
 	return Catalog.Format(msgs.locale, "taskBehind", map[string]any{"title": title})
 }
@@ -15092,8 +15028,8 @@ func (msgs Messages) TaskBehind(title string) string {
 // TaskChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
 // in the language the app shows.
 //
-// Added to the status of a task that is done: how many files its last round
-// changed in the folder.
+// Added to the status of a thread that is done: how many files its last
+// round changed in the folder.
 func TaskChanged(count int) string {
 	return Catalog.Say("taskChanged", map[string]any{"count": count})
 }
@@ -15101,8 +15037,8 @@ func TaskChanged(count int) string {
 // TaskChanged says "{count, plural, one {Changed # file} other {Changed # files}}"
 // in the language of msgs.
 //
-// Added to the status of a task that is done: how many files its last round
-// changed in the folder.
+// Added to the status of a thread that is done: how many files its last
+// round changed in the folder.
 func (msgs Messages) TaskChanged(count int) string {
 	return Catalog.Format(msgs.locale, "taskChanged", map[string]any{"count": count})
 }
@@ -15110,8 +15046,8 @@ func (msgs Messages) TaskChanged(count int) string {
 // TaskInCopy says "Working in a copy, on branch {branch}"
 // in the language the app shows.
 //
-// Under the name of a task on its own page, when it works in a git copy of
-// the folder because another task was changing the folder.
+// Under the name of a thread on its own page, when it works in a git copy
+// of the folder because another thread was changing the folder.
 func TaskInCopy(branch string) string {
 	return Catalog.Say("taskInCopy", map[string]any{"branch": branch})
 }
@@ -15119,8 +15055,8 @@ func TaskInCopy(branch string) string {
 // TaskInCopy says "Working in a copy, on branch {branch}"
 // in the language of msgs.
 //
-// Under the name of a task on its own page, when it works in a git copy of
-// the folder because another task was changing the folder.
+// Under the name of a thread on its own page, when it works in a git copy
+// of the folder because another thread was changing the folder.
 func (msgs Messages) TaskInCopy(branch string) string {
 	return Catalog.Format(msgs.locale, "taskInCopy", map[string]any{"branch": branch})
 }
@@ -15128,7 +15064,7 @@ func (msgs Messages) TaskInCopy(branch string) string {
 // TaskHint says "Message this thread"
 // in the language the app shows.
 //
-// Placeholder of the input at the bottom of a task's own page.
+// Placeholder of the input at the bottom of a thread's own page.
 func TaskHint() string {
 	return Catalog.Say("taskHint", nil)
 }
@@ -15136,7 +15072,7 @@ func TaskHint() string {
 // TaskHint says "Message this thread"
 // in the language of msgs.
 //
-// Placeholder of the input at the bottom of a task's own page.
+// Placeholder of the input at the bottom of a thread's own page.
 func (msgs Messages) TaskHint() string {
 	return Catalog.Format(msgs.locale, "taskHint", nil)
 }
@@ -16477,7 +16413,7 @@ func (msgs Messages) InboxToChat(name string) string {
 	return Catalog.Format(msgs.locale, "inboxToChat", map[string]any{"name": name})
 }
 
-// InboxToTask says "Go to the task: {title}"
+// InboxToTask says "Go to the thread: {title}"
 // in the language the app shows.
 //
 // VoiceOver name of the row over a card.
@@ -16485,7 +16421,7 @@ func InboxToTask(title string) string {
 	return Catalog.Say("inboxToTask", map[string]any{"title": title})
 }
 
-// InboxToTask says "Go to the task: {title}"
+// InboxToTask says "Go to the thread: {title}"
 // in the language of msgs.
 //
 // VoiceOver name of the row over a card.
@@ -16509,18 +16445,18 @@ func (msgs Messages) InboxGoChat() string {
 	return Catalog.Format(msgs.locale, "inboxGoChat", nil)
 }
 
-// InboxGoTask says "Open Task"
+// InboxGoTask says "Open Thread"
 // in the language the app shows.
 //
-// The same, when it is about a task.
+// The same, when it is about a thread.
 func InboxGoTask() string {
 	return Catalog.Say("inboxGoTask", nil)
 }
 
-// InboxGoTask says "Open Task"
+// InboxGoTask says "Open Thread"
 // in the language of msgs.
 //
-// The same, when it is about a task.
+// The same, when it is about a thread.
 func (msgs Messages) InboxGoTask() string {
 	return Catalog.Format(msgs.locale, "inboxGoTask", nil)
 }
@@ -16589,6 +16525,22 @@ func RoutineEmpty() string {
 // In place of the list when there are none. Opens the dialog.
 func (msgs Messages) RoutineEmpty() string {
 	return Catalog.Format(msgs.locale, "routineEmpty", nil)
+}
+
+// RoutineAll says "{count, plural, one {Show All #} other {Show All #}}"
+// in the language the app shows.
+//
+// Button that unfolds the automations of a whale.
+func RoutineAll(count int) string {
+	return Catalog.Say("routineAll", map[string]any{"count": count})
+}
+
+// RoutineAll says "{count, plural, one {Show All #} other {Show All #}}"
+// in the language of msgs.
+//
+// Button that unfolds the automations of a whale.
+func (msgs Messages) RoutineAll(count int) string {
+	return Catalog.Format(msgs.locale, "routineAll", map[string]any{"count": count})
 }
 
 // RoutineLabel says "{title}, {when}"
@@ -17253,7 +17205,7 @@ func (msgs Messages) RoutineBadNext(why string, when string) string {
 	return Catalog.Format(msgs.locale, "routineBadNext", map[string]any{"why": why, "when": when})
 }
 
-// RoutineTooLittle says "Based on the past week, a task takes about {tokens}, so this may not be enough"
+// RoutineTooLittle says "Based on the past week, a thread takes about {tokens}, so this may not be enough"
 // in the language the app shows.
 //
 // Below the limit in the dialog.
@@ -17261,7 +17213,7 @@ func RoutineTooLittle(tokens string) string {
 	return Catalog.Say("routineTooLittle", map[string]any{"tokens": tokens})
 }
 
-// RoutineTooLittle says "Based on the past week, a task takes about {tokens}, so this may not be enough"
+// RoutineTooLittle says "Based on the past week, a thread takes about {tokens}, so this may not be enough"
 // in the language of msgs.
 //
 // Below the limit in the dialog.
@@ -17269,7 +17221,7 @@ func (msgs Messages) RoutineTooLittle(tokens string) string {
 	return Catalog.Format(msgs.locale, "routineTooLittle", map[string]any{"tokens": tokens})
 }
 
-// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
+// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # thread} other {Based on the past week, enough for abo…"
 // in the language the app shows.
 //
 // Below the limit in the dialog.
@@ -17277,7 +17229,7 @@ func RoutineEnough(count int) string {
 	return Catalog.Say("routineEnough", map[string]any{"count": count})
 }
 
-// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # task} other {Based on the past week, enough for about…"
+// RoutineEnough says "{count, plural, one {Based on the past week, enough for about # thread} other {Based on the past week, enough for abo…"
 // in the language of msgs.
 //
 // Below the limit in the dialog.
@@ -18518,7 +18470,7 @@ func (msgs Messages) RunLineCutOff() string {
 // RunChecked says "Done and checked: {summary}"
 // in the language the app shows.
 //
-// What came of a run or a task whose name stands beside it. summary is in
+// What came of a run or a thread whose name stands beside it. summary is in
 // the whale’s own words.
 func RunChecked(summary string) string {
 	return Catalog.Say("runChecked", map[string]any{"summary": summary})
@@ -18527,7 +18479,7 @@ func RunChecked(summary string) string {
 // RunChecked says "Done and checked: {summary}"
 // in the language of msgs.
 //
-// What came of a run or a task whose name stands beside it. summary is in
+// What came of a run or a thread whose name stands beside it. summary is in
 // the whale’s own words.
 func (msgs Messages) RunChecked(summary string) string {
 	return Catalog.Format(msgs.locale, "runChecked", map[string]any{"summary": summary})
@@ -18536,7 +18488,7 @@ func (msgs Messages) RunChecked(summary string) string {
 // RunClaimed says "It says it’s done: {summary}"
 // in the language the app shows.
 //
-// What came of a run or a task whose name stands beside it, when the app
+// What came of a run or a thread whose name stands beside it, when the app
 // could not check it. summary is in the whale’s own words.
 func RunClaimed(summary string) string {
 	return Catalog.Say("runClaimed", map[string]any{"summary": summary})
@@ -18545,7 +18497,7 @@ func RunClaimed(summary string) string {
 // RunClaimed says "It says it’s done: {summary}"
 // in the language of msgs.
 //
-// What came of a run or a task whose name stands beside it, when the app
+// What came of a run or a thread whose name stands beside it, when the app
 // could not check it. summary is in the whale’s own words.
 func (msgs Messages) RunClaimed(summary string) string {
 	return Catalog.Format(msgs.locale, "runClaimed", map[string]any{"summary": summary})
@@ -18554,7 +18506,7 @@ func (msgs Messages) RunClaimed(summary string) string {
 // RunFailedWhy says "Didn’t work out: {summary}"
 // in the language the app shows.
 //
-// What came of a run or a task whose name stands beside it. summary is in
+// What came of a run or a thread whose name stands beside it. summary is in
 // the whale’s own words.
 func RunFailedWhy(summary string) string {
 	return Catalog.Say("runFailedWhy", map[string]any{"summary": summary})
@@ -18563,7 +18515,7 @@ func RunFailedWhy(summary string) string {
 // RunFailedWhy says "Didn’t work out: {summary}"
 // in the language of msgs.
 //
-// What came of a run or a task whose name stands beside it. summary is in
+// What came of a run or a thread whose name stands beside it. summary is in
 // the whale’s own words.
 func (msgs Messages) RunFailedWhy(summary string) string {
 	return Catalog.Format(msgs.locale, "runFailedWhy", map[string]any{"summary": summary})
@@ -19223,22 +19175,6 @@ func GalleryThumbnails() string {
 // screen readers say it.
 func (msgs Messages) GalleryThumbnails() string {
 	return Catalog.Format(msgs.locale, "galleryThumbnails", nil)
-}
-
-// GalleryCount says "{at} of {count}"
-// in the language the app shows.
-//
-// Which file of how many the viewer shows, beside its thumbnails.
-func GalleryCount(at int, count int) string {
-	return Catalog.Say("galleryCount", map[string]any{"at": at, "count": count})
-}
-
-// GalleryCount says "{at} of {count}"
-// in the language of msgs.
-//
-// Which file of how many the viewer shows, beside its thumbnails.
-func (msgs Messages) GalleryCount(at int, count int) string {
-	return Catalog.Format(msgs.locale, "galleryCount", map[string]any{"at": at, "count": count})
 }
 
 // GalleryAbout says "{size} · {time}"
@@ -20075,22 +20011,6 @@ func CleanupNone() string {
 // In the empty dialog.
 func (msgs Messages) CleanupNone() string {
 	return Catalog.Format(msgs.locale, "cleanupNone", nil)
-}
-
-// CleanupClose says "Close"
-// in the language the app shows.
-//
-// Button.
-func CleanupClose() string {
-	return Catalog.Say("cleanupClose", nil)
-}
-
-// CleanupClose says "Close"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) CleanupClose() string {
-	return Catalog.Format(msgs.locale, "cleanupClose", nil)
 }
 
 // CleanupUndo says "Undo This Cleanup"
@@ -21377,22 +21297,6 @@ func (msgs Messages) HealthNoNotices() string {
 	return Catalog.Format(msgs.locale, "healthNoNotices", nil)
 }
 
-// HealthOpen says "Open Settings"
-// in the language the app shows.
-//
-// Button that opens System Settings.
-func HealthOpen() string {
-	return Catalog.Say("healthOpen", nil)
-}
-
-// HealthOpen says "Open Settings"
-// in the language of msgs.
-//
-// Button that opens System Settings.
-func (msgs Messages) HealthOpen() string {
-	return Catalog.Format(msgs.locale, "healthOpen", nil)
-}
-
 // NoticeStopped says "Stopped"
 // in the language the app shows.
 //
@@ -21524,7 +21428,7 @@ func (msgs Messages) NoticeNotStoppedDidLast(steps string) string {
 // NoticeBeforeThat says "Before that: {steps}"
 // in the language the app shows.
 //
-// Below the line that says how a task ended.
+// Below the line that says how a thread ended.
 func NoticeBeforeThat(steps string) string {
 	return Catalog.Say("noticeBeforeThat", map[string]any{"steps": steps})
 }
@@ -21532,7 +21436,7 @@ func NoticeBeforeThat(steps string) string {
 // NoticeBeforeThat says "Before that: {steps}"
 // in the language of msgs.
 //
-// Below the line that says how a task ended.
+// Below the line that says how a thread ended.
 func (msgs Messages) NoticeBeforeThat(steps string) string {
 	return Catalog.Format(msgs.locale, "noticeBeforeThat", map[string]any{"steps": steps})
 }
@@ -21588,7 +21492,7 @@ func (msgs Messages) NoticeCutOffWhich(commands string) string {
 // NoticeQuit says "MyWhale was closed before this was finished. Click Continue to pick up where it left off."
 // in the language the app shows.
 //
-// On a task.
+// On a thread.
 func NoticeQuit() string {
 	return Catalog.Say("noticeQuit", nil)
 }
@@ -21596,7 +21500,7 @@ func NoticeQuit() string {
 // NoticeQuit says "MyWhale was closed before this was finished. Click Continue to pick up where it left off."
 // in the language of msgs.
 //
-// On a task.
+// On a thread.
 func (msgs Messages) NoticeQuit() string {
 	return Catalog.Format(msgs.locale, "noticeQuit", nil)
 }
@@ -21604,7 +21508,7 @@ func (msgs Messages) NoticeQuit() string {
 // NoticeQuitWhich says "MyWhale was closed before this was finished, and these commands stopped with it: {commands}"
 // in the language the app shows.
 //
-// On a task.
+// On a thread.
 func NoticeQuitWhich(commands string) string {
 	return Catalog.Say("noticeQuitWhich", map[string]any{"commands": commands})
 }
@@ -21612,7 +21516,7 @@ func NoticeQuitWhich(commands string) string {
 // NoticeQuitWhich says "MyWhale was closed before this was finished, and these commands stopped with it: {commands}"
 // in the language of msgs.
 //
-// On a task.
+// On a thread.
 func (msgs Messages) NoticeQuitWhich(commands string) string {
 	return Catalog.Format(msgs.locale, "noticeQuitWhich", map[string]any{"commands": commands})
 }
@@ -21761,18 +21665,18 @@ func (msgs Messages) NoticeWatchLoop(title string) string {
 	return Catalog.Format(msgs.locale, "noticeWatchLoop", map[string]any{"title": title})
 }
 
-// NoticeFolderGone says "This task’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}"
+// NoticeFolderGone says "This thread’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}"
 // in the language the app shows.
 //
-// In the chat, about a task.
+// In the chat, about a thread.
 func NoticeFolderGone(folder string) string {
 	return Catalog.Say("noticeFolderGone", map[string]any{"folder": folder})
 }
 
-// NoticeFolderGone says "This task’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}"
+// NoticeFolderGone says "This thread’s folder isn’t there anymore, so it stopped. Tell the whale where the folder is now: {folder}"
 // in the language of msgs.
 //
-// In the chat, about a task.
+// In the chat, about a thread.
 func (msgs Messages) NoticeFolderGone(folder string) string {
 	return Catalog.Format(msgs.locale, "noticeFolderGone", map[string]any{"folder": folder})
 }
@@ -21861,7 +21765,7 @@ func (msgs Messages) NoticeOverDay(used string, limit string, parts string) stri
 	return Catalog.Format(msgs.locale, "noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
+// NoticeOverTask says "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language the app shows.
 //
 // As above.
@@ -21869,7 +21773,7 @@ func NoticeOverTask(used string, limit string, parts string) string {
 	return Catalog.Say("noticeOverTask", map[string]any{"used": used, "limit": limit, "parts": parts})
 }
 
-// NoticeOverTask says "This task reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
+// NoticeOverTask says "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"
 // in the language of msgs.
 //
 // As above.
@@ -22425,18 +22329,18 @@ func (msgs Messages) WaitOthers(names string) string {
 	return Catalog.Format(msgs.locale, "waitOthers", map[string]any{"names": names})
 }
 
-// WaitFolder says "Waiting for another task to finish with this folder"
+// WaitFolder says "Waiting for another thread to finish with this folder"
 // in the language the app shows.
 //
-// On a task that waits its turn to change a folder.
+// On a thread that waits its turn to change a folder.
 func WaitFolder() string {
 	return Catalog.Say("waitFolder", nil)
 }
 
-// WaitFolder says "Waiting for another task to finish with this folder"
+// WaitFolder says "Waiting for another thread to finish with this folder"
 // in the language of msgs.
 //
-// On a task that waits its turn to change a folder.
+// On a thread that waits its turn to change a folder.
 func (msgs Messages) WaitFolder() string {
 	return Catalog.Format(msgs.locale, "waitFolder", nil)
 }
@@ -22492,7 +22396,7 @@ func (msgs Messages) WaitReopen() string {
 // BusyTask says "{name} is working on “{title}”"
 // in the language the app shows.
 //
-// name is a whale, title a task.
+// name is a whale, title a thread.
 func BusyTask(name string, title string) string {
 	return Catalog.Say("busyTask", map[string]any{"name": name, "title": title})
 }
@@ -22500,7 +22404,7 @@ func BusyTask(name string, title string) string {
 // BusyTask says "{name} is working on “{title}”"
 // in the language of msgs.
 //
-// name is a whale, title a task.
+// name is a whale, title a thread.
 func (msgs Messages) BusyTask(name string, title string) string {
 	return Catalog.Format(msgs.locale, "busyTask", map[string]any{"name": name, "title": title})
 }
@@ -22508,7 +22412,7 @@ func (msgs Messages) BusyTask(name string, title string) string {
 // BusyTaskAsking says "“{title}” from {name} is pending"
 // in the language the app shows.
 //
-// name is a whale, title a task.
+// name is a whale, title a thread.
 func BusyTaskAsking(name string, title string) string {
 	return Catalog.Say("busyTaskAsking", map[string]any{"name": name, "title": title})
 }
@@ -22516,7 +22420,7 @@ func BusyTaskAsking(name string, title string) string {
 // BusyTaskAsking says "“{title}” from {name} is pending"
 // in the language of msgs.
 //
-// name is a whale, title a task.
+// name is a whale, title a thread.
 func (msgs Messages) BusyTaskAsking(name string, title string) string {
 	return Catalog.Format(msgs.locale, "busyTaskAsking", map[string]any{"name": name, "title": title})
 }
@@ -22697,7 +22601,7 @@ func (msgs Messages) NotifyNeedsYou(count int) string {
 	return Catalog.Format(msgs.locale, "notifyNeedsYou", map[string]any{"count": count})
 }
 
-// NotifyTaskDone says "{count, plural, one {# task is done} other {# tasks are done}}"
+// NotifyTaskDone says "{count, plural, one {# thread is done} other {# threads are done}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -22705,7 +22609,7 @@ func NotifyTaskDone(count int) string {
 	return Catalog.Say("notifyTaskDone", map[string]any{"count": count})
 }
 
-// NotifyTaskDone says "{count, plural, one {# task is done} other {# tasks are done}}"
+// NotifyTaskDone says "{count, plural, one {# thread is done} other {# threads are done}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -22713,7 +22617,7 @@ func (msgs Messages) NotifyTaskDone(count int) string {
 	return Catalog.Format(msgs.locale, "notifyTaskDone", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# task didn’t work out} other {# tasks didn’t work out}}"
+// NotifyTaskFailed says "{count, plural, one {# thread didn’t work out} other {# threads didn’t work out}}"
 // in the language the app shows.
 //
 // Several of several whales.
@@ -22721,7 +22625,7 @@ func NotifyTaskFailed(count int) string {
 	return Catalog.Say("notifyTaskFailed", map[string]any{"count": count})
 }
 
-// NotifyTaskFailed says "{count, plural, one {# task didn’t work out} other {# tasks didn’t work out}}"
+// NotifyTaskFailed says "{count, plural, one {# thread didn’t work out} other {# threads didn’t work out}}"
 // in the language of msgs.
 //
 // Several of several whales.
@@ -23161,18 +23065,18 @@ func (msgs Messages) ErrorConnectorGone() string {
 	return Catalog.Format(msgs.locale, "errorConnectorGone", nil)
 }
 
-// ErrorTaskOver says "This task has already ended."
+// ErrorTaskOver says "This thread has already ended."
 // in the language the app shows.
 //
-// Any action on a task.
+// Any action on a thread.
 func ErrorTaskOver() string {
 	return Catalog.Say("errorTaskOver", nil)
 }
 
-// ErrorTaskOver says "This task has already ended."
+// ErrorTaskOver says "This thread has already ended."
 // in the language of msgs.
 //
-// Any action on a task.
+// Any action on a thread.
 func (msgs Messages) ErrorTaskOver() string {
 	return Catalog.Format(msgs.locale, "errorTaskOver", nil)
 }
@@ -23180,7 +23084,7 @@ func (msgs Messages) ErrorTaskOver() string {
 // ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
 // in the language the app shows.
 //
-// Shown when the user writes to a done task whose folder was moved or
+// Shown when the user writes to a done thread whose folder was moved or
 // deleted.
 func ErrorTaskFolderGone() string {
 	return Catalog.Say("errorTaskFolderGone", nil)
@@ -23189,7 +23093,7 @@ func ErrorTaskFolderGone() string {
 // ErrorTaskFolderGone says "This thread’s folder is gone. Tell the whale in the chat where it went."
 // in the language of msgs.
 //
-// Shown when the user writes to a done task whose folder was moved or
+// Shown when the user writes to a done thread whose folder was moved or
 // deleted.
 func (msgs Messages) ErrorTaskFolderGone() string {
 	return Catalog.Format(msgs.locale, "errorTaskFolderGone", nil)
@@ -23198,7 +23102,7 @@ func (msgs Messages) ErrorTaskFolderGone() string {
 // ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
 // in the language the app shows.
 //
-// Shown when the user writes to a done task whose git copy of the folder
+// Shown when the user writes to a done thread whose git copy of the folder
 // was deleted.
 func ErrorTaskCopyGone() string {
 	return Catalog.Say("errorTaskCopyGone", nil)
@@ -23207,7 +23111,7 @@ func ErrorTaskCopyGone() string {
 // ErrorTaskCopyGone says "The copy this thread worked in was deleted, so it can’t go on. If there’s more to do, tell the whale in the chat."
 // in the language of msgs.
 //
-// Shown when the user writes to a done task whose git copy of the folder
+// Shown when the user writes to a done thread whose git copy of the folder
 // was deleted.
 func (msgs Messages) ErrorTaskCopyGone() string {
 	return Catalog.Format(msgs.locale, "errorTaskCopyGone", nil)
@@ -23216,8 +23120,8 @@ func (msgs Messages) ErrorTaskCopyGone() string {
 // ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
 // in the language the app shows.
 //
-// Shown when the user writes to a done task while the whale already runs as
-// many tasks as it can.
+// Shown when the user writes to a done thread while the whale already runs
+// as many threads as it can.
 func ErrorTooManyTasks() string {
 	return Catalog.Say("errorTooManyTasks", nil)
 }
@@ -23225,8 +23129,8 @@ func ErrorTooManyTasks() string {
 // ErrorTooManyTasks says "Too many threads are running. Try again when one is done."
 // in the language of msgs.
 //
-// Shown when the user writes to a done task while the whale already runs as
-// many tasks as it can.
+// Shown when the user writes to a done thread while the whale already runs
+// as many threads as it can.
 func (msgs Messages) ErrorTooManyTasks() string {
 	return Catalog.Format(msgs.locale, "errorTooManyTasks", nil)
 }
@@ -23234,7 +23138,7 @@ func (msgs Messages) ErrorTooManyTasks() string {
 // ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
 // in the language the app shows.
 //
-// Shown when the user writes to a task in the moment it closes.
+// Shown when the user writes to a thread in the moment it closes.
 func ErrorTaskEnding() string {
 	return Catalog.Say("errorTaskEnding", nil)
 }
@@ -23242,7 +23146,7 @@ func ErrorTaskEnding() string {
 // ErrorTaskEnding says "This thread is just finishing. Try again in a moment."
 // in the language of msgs.
 //
-// Shown when the user writes to a task in the moment it closes.
+// Shown when the user writes to a thread in the moment it closes.
 func (msgs Messages) ErrorTaskEnding() string {
 	return Catalog.Format(msgs.locale, "errorTaskEnding", nil)
 }
@@ -23250,7 +23154,7 @@ func (msgs Messages) ErrorTaskEnding() string {
 // ErrorOverLimit says "It’s at the limit. Raise the limit, then continue."
 // in the language the app shows.
 //
-// Continuing a task.
+// Continuing a thread.
 func ErrorOverLimit() string {
 	return Catalog.Say("errorOverLimit", nil)
 }
@@ -23258,7 +23162,7 @@ func ErrorOverLimit() string {
 // ErrorOverLimit says "It’s at the limit. Raise the limit, then continue."
 // in the language of msgs.
 //
-// Continuing a task.
+// Continuing a thread.
 func (msgs Messages) ErrorOverLimit() string {
 	return Catalog.Format(msgs.locale, "errorOverLimit", nil)
 }
@@ -23279,18 +23183,18 @@ func (msgs Messages) ErrorLimits() string {
 	return Catalog.Format(msgs.locale, "errorLimits", nil)
 }
 
-// ErrorTaskGone says "This task is gone."
+// ErrorTaskGone says "This thread is gone."
 // in the language the app shows.
 //
-// Any action on a task.
+// Any action on a thread.
 func ErrorTaskGone() string {
 	return Catalog.Say("errorTaskGone", nil)
 }
 
-// ErrorTaskGone says "This task is gone."
+// ErrorTaskGone says "This thread is gone."
 // in the language of msgs.
 //
-// Any action on a task.
+// Any action on a thread.
 func (msgs Messages) ErrorTaskGone() string {
 	return Catalog.Format(msgs.locale, "errorTaskGone", nil)
 }
@@ -23814,7 +23718,7 @@ func (msgs Messages) ErrorForgotten() string {
 // ErrorNoReview says "It isn’t waiting for your review."
 // in the language the app shows.
 //
-// Any action on a task.
+// Any action on a thread.
 func ErrorNoReview() string {
 	return Catalog.Say("errorNoReview", nil)
 }
@@ -23822,7 +23726,7 @@ func ErrorNoReview() string {
 // ErrorNoReview says "It isn’t waiting for your review."
 // in the language of msgs.
 //
-// Any action on a task.
+// Any action on a thread.
 func (msgs Messages) ErrorNoReview() string {
 	return Catalog.Format(msgs.locale, "errorNoReview", nil)
 }
@@ -24227,7 +24131,7 @@ func (msgs Messages) ReadChat() string {
 	return Catalog.Format(msgs.locale, "readChat", nil)
 }
 
-// ReadTaskChat says "what happened in the task"
+// ReadTaskChat says "what happened in the thread"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -24235,7 +24139,7 @@ func ReadTaskChat() string {
 	return Catalog.Say("readTaskChat", nil)
 }
 
-// ReadTaskChat says "what happened in the task"
+// ReadTaskChat says "what happened in the thread"
 // in the language of msgs.
 //
 // Goes into readFailed.
@@ -24275,7 +24179,7 @@ func (msgs Messages) ReadSearch() string {
 	return Catalog.Format(msgs.locale, "readSearch", nil)
 }
 
-// ReadTasks says "the tasks"
+// ReadTasks says "the threads"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -24283,7 +24187,7 @@ func ReadTasks() string {
 	return Catalog.Say("readTasks", nil)
 }
 
-// ReadTasks says "the tasks"
+// ReadTasks says "the threads"
 // in the language of msgs.
 //
 // Goes into readFailed.
@@ -25036,8 +24940,8 @@ func (msgs Messages) OneThingMovedOn() string {
 // OneThingAtWork says "It’s still busy. Wait until it’s done or stop it, then archive it."
 // in the language the app shows.
 //
-// Archiving a whale that is answering, at a background task, or waits for
-// you or for another whale.
+// Archiving a whale that is answering, at a thread, or waits for you or for
+// another whale.
 func OneThingAtWork() string {
 	return Catalog.Say("oneThingAtWork", nil)
 }
@@ -25045,8 +24949,8 @@ func OneThingAtWork() string {
 // OneThingAtWork says "It’s still busy. Wait until it’s done or stop it, then archive it."
 // in the language of msgs.
 //
-// Archiving a whale that is answering, at a background task, or waits for
-// you or for another whale.
+// Archiving a whale that is answering, at a thread, or waits for you or for
+// another whale.
 func (msgs Messages) OneThingAtWork() string {
 	return Catalog.Format(msgs.locale, "oneThingAtWork", nil)
 }
@@ -25099,22 +25003,6 @@ func GalleryFindInFile() string {
 // Placeholder of the field that finds text in the PDF the viewer shows.
 func (msgs Messages) GalleryFindInFile() string {
 	return Catalog.Format(msgs.locale, "galleryFindInFile", nil)
-}
-
-// GalleryNotFound says "Not Found"
-// in the language the app shows.
-//
-// Beside the field that finds text in a PDF, when nothing matched.
-func GalleryNotFound() string {
-	return Catalog.Say("galleryNotFound", nil)
-}
-
-// GalleryNotFound says "Not Found"
-// in the language of msgs.
-//
-// Beside the field that finds text in a PDF, when nothing matched.
-func (msgs Messages) GalleryNotFound() string {
-	return Catalog.Format(msgs.locale, "galleryNotFound", nil)
 }
 
 // GalleryAboutWriting says "{size} · Being Written"
