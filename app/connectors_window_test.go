@@ -126,7 +126,7 @@ func TestTheBuiltInTwoHeadTheConnectors(t *testing.T) {
 	if !d.row(t, "浏览器").Selected || !d.HasText("点什么、填什么，每次先问你") {
 		t.Errorf("一打开没停在浏览器：%q", d.Texts())
 	}
-	for _, want := range []string{"自带的", "还没有", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
+	for _, want := range []string{"自带的", "还没给谁", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
 		if !d.HasText(want) {
 			t.Errorf("一个都没接，没写「%s」：%q", want, d.Texts())
 		}
@@ -307,6 +307,7 @@ func TestAGroupOfToolsHasItsRules(t *testing.T) {
 // 浏览器里跑代码和传文件的那几个，整组怎么改都不动，只能一个个打开。
 func TestTheBrowserKeepsTheHeavyToolsOut(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1600})
+	d.more(t)
 	alone := func(what string, want connectors.Tier) {
 		t.Helper()
 		at := d.tiers(t, "浏览器")
@@ -354,6 +355,7 @@ func TestToolsReadLikeWords(t *testing.T) {
 		t.Error("说明应当在名字上面")
 	}
 	d.pick(t, "浏览器")
+	d.more(t)
 	d.do(t, "逐个设置")
 	for _, text := range d.Texts() {
 		if strings.Contains(text, "browser_") {
@@ -373,21 +375,32 @@ func TestToolsReadLikeWords(t *testing.T) {
 	}
 }
 
-// 浏览器和操作电脑在右栏里一头一头开，这里只写谁开着。操作电脑拨了没换上的照实写。
-func TestTheWindowNamesWhoHasTheBuiltInTwo(t *testing.T) {
+// 浏览器和操作电脑一头一头开，在它们那一页的「谁能用」里挑，菜单里没有「所有鲸鱼」。
+// 窗口里没有开关。拨了没换上的照实写。
+func TestWhoHasTheBuiltInTwo(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	sv := d.world.Services()
-	if !d.HasText("东京之行") || len(slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch })) != 0 {
-		t.Errorf("浏览器那一页写着 %q", d.Texts())
+	if len(slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleSwitch })) != 0 {
+		t.Errorf("浏览器那一页有开关：%q", d.Texts())
 	}
+	d.do(t, "谁能用，"+d.who(t))
+	if items := d.Menu(); slices.Contains(items, "所有鲸鱼，包括以后新建的") || len(items) != len(sv.Whales.Whales()) {
+		t.Errorf("浏览器的菜单是 %q", items)
+	}
+	d.CloseMenu()
+	d.give(t, "1.4 发版")
+	if !sv.Connectors.Browser(fake.Release).On || sv.Connectors.Browser(fake.Main).On {
+		t.Errorf("给了 1.4 发版，浏览器是 %+v，小鲸是 %+v", sv.Connectors.Browser(fake.Release), sv.Connectors.Browser(fake.Main))
+	}
+
 	d.pick(t, "操作电脑")
 	d.after()
-	was := d.HasText("小鲸")
-	if err := sv.Computer.Set(fake.Main, !sv.Computer.Computer(fake.Main).On); err != nil {
-		t.Fatal(err)
+	was := sv.Computer.Computer(fake.Main).On
+	d.give(t, "小鲸")
+	if sv.Computer.Computer(fake.Main).On == was || sv.Computer.Computer(fake.Release).On {
+		t.Errorf("拨了小鲸，操作电脑是 %+v，1.4 发版是 %+v", sv.Computer.Computer(fake.Main), sv.Computer.Computer(fake.Release))
 	}
-	d.Advance(settle)
-	if d.HasText("小鲸") == was || !d.HasText("下次跟小鲸说话时生效") {
+	if !d.HasText("下次跟小鲸说话时生效") {
 		t.Errorf("拨了还没换上，写着 %q", d.Texts())
 	}
 	d.after()
@@ -395,6 +408,45 @@ func TestTheWindowNamesWhoHasTheBuiltInTwo(t *testing.T) {
 		t.Errorf("换上了还写着 %q", d.Texts())
 	}
 	d.tidy(t)
+}
+
+// 能改东西的工具改成直接用了，「更多」收着也写在外面。
+func TestAConnectorSaysWhatWontAsk(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
+	d.pick(t, "待办清单")
+	if d.HasText("不会先问你") {
+		t.Errorf("都会先问，却说不问：%q", d.Texts())
+	}
+	if err := d.gang(t, "能改东西的", "直接用"); err != nil {
+		t.Fatal(err)
+	}
+	d.do(t, "更多")
+	if _, ok := d.starts("能改东西的"); ok || !d.HasText("「create_issue」不会先问你") {
+		t.Errorf("收起「更多」，没说哪个不问：%q", d.Texts())
+	}
+}
+
+// 默认的样子「更多」收着：给了所有鲸鱼，只看不改的直接用，能改东西的先问。
+func TestUsualConnectorTucksItsTools(t *testing.T) {
+	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
+	rack := d.world.Services().Connectors
+	for _, err := range []error{rack.SetForWhale(1102, fake.Newborn, true), rack.SetTool(1102, "delete_issue", connectors.ToolAsk)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.pick(t, "账本")
+	d.pick(t, "待办清单")
+	if _, ok := d.starts("谁能用，"); ok {
+		t.Errorf("默认的样子，谁能用还摊开着：%q", d.Texts())
+	}
+	if _, ok := d.starts("能改东西的"); ok {
+		t.Errorf("默认的样子，工具还摊开着：%q", d.Texts())
+	}
+	d.more(t)
+	if d.who(t) != "所有鲸鱼" || d.said(t, "能改东西的") != "先问我" || d.said(t, "只看不改的") != "直接用" {
+		t.Errorf("打开「更多」是 %q", d.Texts())
+	}
 }
 
 // 权限给谁、最重的后果是什么都说清。系统太旧就说要多新。
@@ -413,8 +465,8 @@ func TestComputerSaysWhoGetsTheRights(t *testing.T) {
 	w.AgeSystem()
 	old := connectorsIn(t, prefsSetup{still: true, h: 1000, world: w})
 	old.pick(t, "操作电脑")
-	if !old.HasText("要 macOS 14 或更新的。") {
-		t.Errorf("系统太旧，没说要多新：%q", old.Texts())
+	if a, ok := old.starts("谁能用，"); !ok || !a.Disabled || !old.HasText("要 macOS 14 或更新的。") {
+		t.Errorf("系统太旧，拨得动，或者没说要多新：%q", old.Texts())
 	}
 }
 
