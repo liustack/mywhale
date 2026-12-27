@@ -214,4 +214,8 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 	in(TaskAsking, 5*time.Hour, chat.Entry{Kind: chat.Whale, Text: "4 次失败里 3 次是同一个原因：磁盘满了。"})
 	in(TaskAsking, 4*time.Hour, chat.Entry{Kind: chat.Approval, Request: &asks})
 	in(TaskReadme, 40*time.Minute, chat.Entry{Kind: chat.Whale, Text: "和测试报告对完了，三处说满的先改好再译。"})
+	in(TaskSpent, 11*time.Hour, chat.Entry{Kind: chat.Whale, Text: "一年的日志有 318 份，先按月份一份份读，读一份记一行原因。"})
+	in(TaskSpent, 10*time.Hour, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{{Do: chat.DeedRead, Object: "2026-01 到 2026-08 的 212 份日志", Took: 41 * time.Minute}, {Do: chat.DeedWrite, Object: "归类.csv", Took: time.Second}}}})
+	in(TaskSpent, 9*time.Hour+10*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读到 8 月底，失败的一共 64 次：磁盘满了 27 次，测试超时 19 次，依赖下不来 11 次，别的 7 次。归类.csv 里一行一次。"})
+	in(TaskLost, 69*time.Minute, chat.Entry{Kind: chat.Whale, Text: "11 月的发票在邮件里有 23 张，账上记了 31 笔，先把对不上的 8 笔列出来。"})
 }
