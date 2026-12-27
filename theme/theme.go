@@ -530,13 +530,14 @@ var (
 	Tile = ink(0.04, 0.06)
 )
 
-// 画廊的地方。左列照系统「预览」的缩略图栏：每格一张缩略图，下面一行名字，选中的那格垫 Parked。
+// 画廊的地方。底下一排缩略图照访达画廊视图底下那一排：每格一张小的方图，不写名字，选中的那格垫 Parked。
+// 访达那一排的高没在本机量，GalleryThumb 是照它的样子估的。
 const (
-	StageMargin   float32 = 24  // 内容四周至少留多少
-	StageGap      float32 = 10  // 页和页之间隔视口宽的百分之几
-	GalleryColumn float32 = 136 // 左列多宽
-	GalleryThumb  float32 = 96  // 缩略图的格子，方的
-	PictureEdge   float32 = 2   // 图片的圆角
+	StageMargin  float32 = 24                         // 内容四周至少留多少
+	StageGap     float32 = 10                         // 页和页之间隔视口宽的百分之几
+	GalleryThumb float32 = 44                         // 缩略图的格子，方的
+	GalleryStrip         = GalleryThumb + 2*XS + 2*SM // 底下那一排多高：格子，选中的垫底，上下的空
+	PictureEdge  float32 = 2                          // 图片的圆角
 )
 
 // 画廊的手势：竖向不超过横向的这么多算横滑（照 mygo 的 swipe.go），松手时按系统滚动的减速率投射落点。

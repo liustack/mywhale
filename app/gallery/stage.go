@@ -55,7 +55,8 @@ func (v *Viewer) View() {
 }
 
 // stage is the page: the head with the way back and the file's name, the
-// column of thumbnails, and the stage right of it, on which the files lie.
+// strip of thumbnails along the bottom, and the stage above it, on which the
+// files lie.
 func (sit *sitting) stage() {
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
 	look := sit.looks()
@@ -66,10 +67,10 @@ func (sit *sitting) stage() {
 	root.Children(func() {
 		// The page's own ground, which hides what is under it.
 		ui.Box().Style(fill, s.Background(look.ground), ui.LiveOpacity(sit.light))
-		sit.head(look)
-		ui.Show(sit.strip.Get, func() { sit.column(look) })
-		floor := ui.Box().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(0), s.Right(0), s.Overflow(s.Clip),
-			s.Left(func() s.Length { return s.Px(sit.lead()) })).
+		sit.head()
+		ui.Show(sit.strip.Get, func() { sit.scrubber() })
+		floor := ui.Box().Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Left(0), s.Right(0), s.Overflow(s.Clip),
+			s.Bottom(func() s.Length { return s.Px(sit.foot()) })).
 			OnScroll(sit.scroll).OnPinch(sit.pinch).
 			OnPointerMove(func(x, y float32) {
 				if p := (ui.Point{X: x, Y: y}); p != sit.pointer { // the window tells it again as what is under it changes
@@ -101,26 +102,26 @@ func (sit *sitting) stage() {
 	ui.AfterFrame(sit.soon)
 }
 
-// lead is how far the stage lies from the left of the page: the column's
-// width, while it shows.
-func (sit *sitting) lead() float32 {
+// foot is how far the stage ends above the bottom of the page: the strip's
+// height, while it shows.
+func (sit *sitting) foot() float32 {
 	if sit.strip.Get() {
-		return theme.GalleryColumn
+		return theme.GalleryStrip
 	}
 	return 0
 }
 
 // area is how large the stage is: the page, but for the head above it and
-// the column at its left.
+// the strip under it.
 func (sit *sitting) area() ui.Size {
 	size := sit.v.size.Get()
-	return ui.Size{Width: max(size.Width-sit.lead(), 1), Height: max(size.Height-theme.BarHeight, 1)}
+	return ui.Size{Width: max(size.Width, 1), Height: max(size.Height-theme.BarHeight-sit.foot(), 1)}
 }
 
 // origin is where the stage's top left is in the window.
 func (sit *sitting) origin() ui.Point {
 	at := sit.v.box.Bounds()
-	return ui.Point{X: at.X + ui.Untrack(sit.lead), Y: at.Y + theme.BarHeight}
+	return ui.Point{X: at.X, Y: at.Y + theme.BarHeight}
 }
 
 // around are the files laid out on the stage: those near the one that shows.

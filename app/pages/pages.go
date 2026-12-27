@@ -14,7 +14,6 @@ import (
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
-	"github.com/liustack/mywhale/theme"
 )
 
 // Looks is what the app knows of the web pages that whales made.
@@ -56,6 +55,9 @@ type Viewer struct {
 	Looks Looks
 	// Web opens an address in the browser.
 	Web func(address string) error
+	// Lead is how much room the head of the page leaves at its left, for the
+	// window's buttons there. Nil leaves SM.
+	Lead func() float32
 
 	now *ui.Signal[*visit]
 	c   *ui.Context
@@ -272,6 +274,3 @@ func (it *visit) notice() string {
 	}
 	return ""
 }
-
-// bar is how high the viewer's own bar is, right below the toolbar.
-func bar() float32 { return theme.Pt(theme.FindBar)() }
