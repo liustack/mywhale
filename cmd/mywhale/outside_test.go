@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/liustack/mywhale/app/live"
 	"github.com/liustack/mywhale/app/notices"
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 )
@@ -111,6 +112,60 @@ func TestAButtonIsReadBack(t *testing.T) {
 		{id, "press/allow/7/1/0"}, {id, "press//7/1/0"}, {id, "approve/7/1/0"}, {id, "press/approve/7/1/0/9"},
 	} {
 		if _, p, ok := parsePress(c.id, c.action); ok {
+			t.Errorf("%q 上的 %q 认成了 %+v", c.id, c.action, p)
+		}
+	}
+}
+
+// 提问的通知上，选项之后是一颗打开输入框的按钮，都不把应用叫到前面来。审批的没有输入框。
+func TestOnlyQuestionsHaveAField(t *testing.T) {
+	buttons := buttonsOf(&live.Live{})
+	ask := engine.Ask{ID: 7, At: time.UnixMilli(1), Text: "哪天", Choices: []engine.Choice{{Label: "一"}, {Label: "二"}, {Label: "三"}}}
+	n := engine.Notification{Offer: engine.OfferAnswers, Reply: true, About: []engine.About{{Ask: &ask}}}
+	as := buttons(n)
+	if len(as) != 4 {
+		t.Fatalf("按钮是 %+v", as)
+	}
+	for i, a := range as {
+		want := mygo.NotificationAction{ID: a.ID, Title: a.Title}
+		if i == 3 {
+			want.Input, want.InputPlaceholder, want.InputButton = true, locales.QuestionOwn(), locales.QuestionAnswer()
+		}
+		if a != want {
+			t.Errorf("第 %d 颗是 %+v，应当是 %+v", i, a, want)
+		}
+	}
+	whale := engine.Ask{ID: 8, At: time.UnixMilli(1), Kind: approval.KindApproval, Tool: engine.AskNewWhale, Args: []byte(`{"name":"阿白","duty":"管账"}`)}
+	as = buttons(engine.Notification{Offer: engine.OfferDecision, About: []engine.About{{Ask: &whale}}})
+	if len(as) != 2 || as[0].Input || as[1].Input {
+		t.Errorf("审批的按钮是 %+v", as)
+	}
+}
+
+// 输入框里写的只算一个提问的回答：别的按钮带着字来不认，回答的按钮没带字来也不认。
+// 空的当没按。
+func TestOnlyAnswersComeWithWords(t *testing.T) {
+	at := spot{whale: 3, task: 5}
+	id := at.id(engine.NotifyNeedsYou)
+	ask := engine.Press{Do: engine.PressReply, Ask: 7, At: time.UnixMilli(1_800_000_000_123)}
+	for typed, want := range map[string]string{"周五": "周五", "  周五，\n早点 \n": "周五，\n早点", "": "", " \n\t": ""} {
+		to, got, ok := parseReply(id, pressID(ask), typed)
+		p := ask
+		p.Text = want
+		if ok != (want != "") || ok && (got != p || to != at) {
+			t.Errorf("%q 读成了 %+v，在 %+v，%v", typed, got, to, ok)
+		}
+	}
+	if _, p, ok := parsePress(id, pressID(ask)); ok {
+		t.Errorf("没带字的回答认成了 %+v", p)
+	}
+	for _, do := range []engine.PressKind{engine.PressApprove, engine.PressDeny, engine.PressAnswer, "allow"} {
+		if _, p, ok := parseReply(id, pressID(engine.Press{Do: do, Ask: 7, At: ask.At}), "批准"); ok {
+			t.Errorf("带着字的 %q 认成了 %+v", do, p)
+		}
+	}
+	for _, c := range []struct{ id, action string }{{"mygo-abc", pressID(ask)}, {id, ""}, {id, "press/reply/7"}, {id, "off/task_done"}} {
+		if _, p, ok := parseReply(c.id, c.action, "周五"); ok {
 			t.Errorf("%q 上的 %q 认成了 %+v", c.id, c.action, p)
 		}
 	}

@@ -15262,7 +15262,9 @@ func (msgs Messages) QuestionWaiting(question string) string {
 // QuestionOwn says "Write your own answer"
 // in the language the app shows.
 //
-// Placeholder below the choices.
+// Placeholder of the field below the choices, and of the one on a
+// notification. Also the button there that opens it, next to those of the
+// choices.
 func QuestionOwn() string {
 	return Catalog.Say("questionOwn", nil)
 }
@@ -15270,7 +15272,9 @@ func QuestionOwn() string {
 // QuestionOwn says "Write your own answer"
 // in the language of msgs.
 //
-// Placeholder below the choices.
+// Placeholder of the field below the choices, and of the one on a
+// notification. Also the button there that opens it, next to those of the
+// choices.
 func (msgs Messages) QuestionOwn() string {
 	return Catalog.Format(msgs.locale, "questionOwn", nil)
 }
@@ -15278,7 +15282,8 @@ func (msgs Messages) QuestionOwn() string {
 // QuestionAnswer says "Answer"
 // in the language the app shows.
 //
-// Button.
+// Button. On a notification it opens a field, and the one that sends what
+// is in it is called the same.
 func QuestionAnswer() string {
 	return Catalog.Say("questionAnswer", nil)
 }
@@ -15286,7 +15291,8 @@ func QuestionAnswer() string {
 // QuestionAnswer says "Answer"
 // in the language of msgs.
 //
-// Button.
+// Button. On a notification it opens a field, and the one that sends what
+// is in it is called the same.
 func (msgs Messages) QuestionAnswer() string {
 	return Catalog.Format(msgs.locale, "questionAnswer", nil)
 }

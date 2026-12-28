@@ -10,13 +10,18 @@ import (
 	"github.com/liustack/mywhale/locales"
 )
 
-// 系统通知上的按钮。哪些事能在通知上办由引擎定，这里写字，写不下就不给按钮。
+// 系统通知上的按钮和输入框。哪些事能在通知上办由引擎定，这里写字，写不下就不给。
 
 // Button 是通知上的一颗按钮，按了把 Press 交给 Live.Press。
 type Button struct {
 	Title string
 	Press engine.Press
+	// Field 是 engine.PressReply 那一颗打开的输入框，写的放进 Press.Text。别的按钮没有。
+	Field Field
 }
+
+// Field 是一个输入框上的字：空着时的提示，和交出去的那颗按钮。
+type Field struct{ Hint, Send string }
 
 // buttonText 是一颗按钮最多多少个字。再长系统会截掉，按的人看不全选的是什么。
 const buttonText = 32
@@ -29,22 +34,26 @@ func (l *Live) Buttons(n engine.Notification) []Button {
 
 // offered 是能当场办的通知上的正文和按钮。正文写全了才有按钮：看不全就不该在这里定。
 func (l *Live) offered(n engine.Notification) (text string, all []Button) {
-	if n.Offer == engine.OfferNone || len(n.About) != 1 || n.About[0].Ask == nil {
+	if n.Offer == engine.OfferNone && !n.Reply || len(n.About) != 1 || n.About[0].Ask == nil {
 		return "", nil
 	}
 	a := *n.About[0].Ask
 	add := func(title string, p engine.Press) {
 		p.Ask, p.At = a.ID, a.At
-		all = append(all, Button{title, p})
+		all = append(all, Button{Title: title, Press: p})
 	}
 	var lines []string
 	switch n.Offer {
-	case engine.OfferAnswers:
+	case engine.OfferNone, engine.OfferAnswers:
 		lines = append(lines, oneLine(a.Text))
 		for i, c := range a.Choices {
-			add(oneLine(c.Label), engine.Press{Do: engine.PressAnswer, Choice: i})
+			if n.Offer == engine.OfferAnswers {
+				add(oneLine(c.Label), engine.Press{Do: engine.PressAnswer, Choice: i})
+			}
 			if c.Detail != "" {
 				lines = append(lines, locales.JoinColon(oneLine(c.Label), oneLine(c.Detail)))
+			} else if n.Offer == engine.OfferNone { // 按钮上没有的，写在这里
+				lines = append(lines, oneLine(c.Label))
 			}
 		}
 	case engine.OfferDecision:
@@ -62,6 +71,14 @@ func (l *Live) offered(n engine.Notification) (text string, all []Button) {
 		}
 		add(yes, engine.Press{Do: engine.PressApprove})
 		add(locales.ApprovalDeny(), engine.Press{Do: engine.PressDeny})
+	}
+	if n.Reply {
+		title := locales.QuestionAnswer()
+		if len(all) > 0 { // 旁边是选项
+			title = locales.QuestionOwn()
+		}
+		add(title, engine.Press{Do: engine.PressReply})
+		all[len(all)-1].Field = Field{Hint: locales.QuestionOwn(), Send: locales.QuestionAnswer()}
 	}
 	text = strings.Join(lines, "\n")
 	if utf8.RuneCountInString(text) > newsText {

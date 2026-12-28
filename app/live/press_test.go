@@ -69,7 +69,8 @@ func TestButtonsSayWhatIsApproved(t *testing.T) {
 	})
 }
 
-// 选项的说明写在正文里，选之前看得到。说不全的一颗按钮都没有，点进来看着卡片选。
+// 选项的说明写在正文里，选之前看得到。能自己写的最后有一颗按钮打开输入框。选项做不成按钮的，
+// 正文一个一行写全，照样能写。说不全的一颗按钮都没有，点进来看着卡片选。
 func TestChoicesAreButtonsWhenAllOfItFits(t *testing.T) {
 	long := strings.Repeat("长", 40)
 	for name, c := range map[string]struct {
@@ -77,10 +78,13 @@ func TestChoicesAreButtonsWhenAllOfItFits(t *testing.T) {
 		text   string
 		titles []string
 	}{
-		"平常的":  {engine.Question{Text: "哪天？", Choices: []engine.Choice{{Label: "周五"}, {Label: "周六", Detail: "贵两百"}}}, "哪天？\n周六：贵两百", []string{"周五", "周六"}},
+		"平常的":  {engine.Question{Text: "哪天？", Choices: []engine.Choice{{Label: "周五"}, {Label: "周六", Detail: "贵两百"}}}, "哪天？\n周六：贵两百", []string{"周五", "周六", "自己写一句"}},
 		"选项太长": {engine.Question{Text: "哪天？", Choices: []engine.Choice{{Label: "周五"}, {Label: long}}}, "哪天？", nil},
 		"说明太长": {engine.Question{Text: "哪天？", Choices: []engine.Choice{{Label: "周五", Detail: strings.Repeat(long, 6)}, {Label: "周六"}}}, "哪天？", nil},
-		"自己写的": {engine.Question{Text: "叫什么？"}, "叫什么？", nil},
+		"自己写的": {engine.Question{Text: "叫什么？"}, "叫什么？", []string{"回答"}},
+		"问得太长": {engine.Question{Text: strings.Repeat(long, 6)}, strings.Repeat(long, 5) + "…", nil},
+		"选项太多": {engine.Question{Text: "哪天？", Choices: []engine.Choice{{Label: "周一"}, {Label: "周二"}, {Label: "周五"}, {Label: "周六", Detail: "贵两百"}}}, "哪天？\n周一\n周二\n周五\n周六：贵两百", []string{"回答"}},
+		"选好几个": {engine.Question{Text: "哪几天？", Multi: true, Choices: []engine.Choice{{Label: "周五"}, {Label: "周六"}}}, "哪几天？\n周五\n周六", []string{"回答"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run(t, func(r *rig) {
@@ -93,7 +97,21 @@ func TestChoicesAreButtonsWhenAllOfItFits(t *testing.T) {
 				if text != c.text || !slices.Equal(titles, c.titles) {
 					t.Errorf("正文 %q，按钮 %q", text, titles)
 				}
-				if len(all) > 0 {
+				for i, b := range all {
+					if last := i == len(all)-1; last != (b.Press.Do == engine.PressReply) || last != (b.Field == live.Field{Hint: "自己写一句", Send: "回答"}) {
+						t.Errorf("第 %d 颗是 %+v", i, b)
+					}
+				}
+				switch len(all) {
+				case 0:
+				case 1:
+					p := all[0].Press
+					p.Text = "周日"
+					r.must(r.live.Press(p))
+					if len(got) != 1 || got[0].Text != "周日" || len(got[0].Choices) != 0 {
+						t.Errorf("鲸鱼得到的是 %+v", got)
+					}
+				default:
 					r.must(r.live.Press(all[1].Press))
 					if len(got) != 1 || !slices.Equal(got[0].Choices, []string{"周六"}) {
 						t.Errorf("鲸鱼得到的是 %+v", got)
