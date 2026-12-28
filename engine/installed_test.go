@@ -37,6 +37,27 @@ func withSkills(t *testing.T, f func(w *enginetest.World, dir string)) {
 	enginetest.Run(t, func(w *enginetest.World) { f(w, dir) }, func(c *engine.Config) { c.Skills = dir })
 }
 
+// ill is what Health says of p for a whale, empty when nothing.
+func ill(w *enginetest.World, whaleID int64, p engine.Problem) string {
+	w.T.Helper()
+	for _, x := range w.Health() {
+		if x.WhaleID == whaleID && x.Problem == p {
+			return x.Detail
+		}
+	}
+	return ""
+}
+
+// lastTold gives what a whale was sent last in its chat.
+func lastTold(w *enginetest.World, id int64) string {
+	w.T.Helper()
+	all := w.Dsh.Chat(id)
+	if len(all) == 0 {
+		w.T.Fatal("the whale was told nothing")
+	}
+	return all[len(all)-1].Text
+}
+
 func installed(t *testing.T, w *enginetest.World, folder string) engine.InstalledSkill {
 	t.Helper()
 	all := w.InstalledSkills()
@@ -90,7 +111,7 @@ func TestInstalledSkillsReachEveryWhale(t *testing.T) {
 		}
 		for _, p := range all {
 			looks = looks || p.Look
-			if len(p.SkillDirs) != 2 {
+			if len(p.SkillDirs) != 1 {
 				t.Errorf("%s reads skills in %v", p.Name, p.SkillDirs)
 			}
 			for _, at := range p.SkillDirs {
@@ -141,7 +162,6 @@ func TestTheFolderOfInstalledSkillsIsOnlyRead(t *testing.T) {
 		was := look()
 		w.Say(id, "在吗")
 		w.Sleep(time.Hour)
-		newSkill(w, weekly("先列要点"), true)
 		w.Must(w.TryAgain(ctx, engine.SkillMissing))
 		w.InstalledSkills()
 		w.Restart()
@@ -159,12 +179,12 @@ func TestAnInstalledSkillThatDoesNotWorkSaysSo(t *testing.T) {
 		w.Say(id, "在吗")
 		install(t, dir, "bad", "没有开头")
 		install(t, dir, "weekly", skillText("weekly", "写周报时用", ""))
+		install(t, dir, "weekly-again", skillText("weekly", "也写周报", ""))
 		install(t, dir, "dropped", skillText("dropped", "说不清", ""))
 		install(t, dir, "ship", skillText("ship", "发版时用", "disable-model-invocation: true\n"))
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = []string{"dropped"} })
-		k := newSkill(w, weekly("先列要点"), true)
 		w.Sleep(time.Minute)
-		for folder, want := range map[string]engine.SkillCause{"bad": engine.SkillBadHead, "weekly": engine.SkillSameName, "ship": ""} {
+		for folder, want := range map[string]engine.SkillCause{"bad": engine.SkillBadHead, "weekly": "", "weekly-again": engine.SkillSameName, "ship": ""} {
 			if got := installed(t, w, folder); got.Cause != want || len(got.Missed) != 0 {
 				t.Errorf("%s: %+v, want %q", folder, got, want)
 			}
@@ -177,10 +197,6 @@ func TestAnInstalledSkillThatDoesNotWorkSaysSo(t *testing.T) {
 		}
 		if got := ill(w, id, engine.SkillMissing); got != "dropped" {
 			t.Errorf("health names %q, want what dsh leaves out and nothing else", got)
-		}
-		// One kept in the app before goes on as it was.
-		if u := use(w, id, k.ID); u.State != engine.SkillInForce {
-			t.Errorf("the one kept in the app: %+v", u)
 		}
 		w.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = nil })
 		w.Must(w.TryAgain(ctx, engine.SkillMissing))

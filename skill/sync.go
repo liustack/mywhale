@@ -46,64 +46,26 @@ type bundle struct {
 	tree map[string]node
 }
 
-func bundles(skills []Skill) []bundle {
-	out := make([]bundle, len(skills))
-	for i, k := range skills {
-		out[i] = bundle{k.Name, k.tree()}
-	}
-	return out
-}
-
 func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
-// tree gives what is to be on disk for a skill, by path in its folder.
-func (c Content) tree() map[string]node {
-	out := map[string]node{skillFile: {data: c.render()}}
-	for _, f := range c.Files {
-		var mode fs.FileMode
-		if bytes.HasPrefix(f.Content, []byte("#!")) {
-			mode = 0o100
-		}
-		out[f.Path] = node{mode, f.Content}
-	}
-	return out
-}
-
-// render gives SKILL.md. A JSON string is a YAML string too, so whatever the
-// user wrote stays a string.
-func (c Content) render() []byte {
-	var b bytes.Buffer
-	field := func(key, value string) { b.WriteString(key + ": " + quote(value) + "\n") }
-	b.WriteString("---\n")
-	field("name", c.Name)
-	field("description", c.Description)
-	b.WriteString("metadata:\n")
-	field("  title", c.Title)
-	b.WriteString("---\n\n" + c.Body + "\n")
-	return b.Bytes()
-}
-
-// folder is the opened folder of a whale's skills. Every path goes through
+// folder is the opened folder of the copy. Every path goes through
 // os.Root, which refuses to leave it, links included.
 type folder struct {
 	*os.Root
 	ours []string
-	// from is what each was made from, for a folder that is a copy, else nil. There
-	// a skill may hold more than was put in it.
+	// from is what each was made from. A skill may hold more than was put in it:
+	// what its scripts left next to themselves.
 	from map[string]string
 }
 
-func openFolder(dir string, isCopy bool) (*folder, error) {
+func openFolder(dir string) (*folder, error) {
 	r, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	f := &folder{Root: r}
-	if isCopy {
-		f.from = map[string]string{}
-		if b, err := r.ReadFile(placed); err == nil && json.Unmarshal(b, &f.from) != nil {
-			f.from = map[string]string{} // all is written again
-		}
+	f := &folder{Root: r, from: map[string]string{}}
+	if b, err := r.ReadFile(placed); err == nil && json.Unmarshal(b, &f.from) != nil {
+		f.from = map[string]string{} // all is written again
 	}
 	b, err := r.ReadFile(manifest)
 	if err == nil {
@@ -176,10 +138,6 @@ func (f *folder) read(name string) (map[string]node, error) {
 	return out, err
 }
 
-func same(have, want map[string]node) bool {
-	return len(have) == len(want) && holds(have, want)
-}
-
 // holds says whether all of want is there, whatever else is.
 func holds(have, want map[string]node) bool {
 	for p, n := range want {
@@ -200,7 +158,7 @@ func (f *folder) compare(skills []bundle) (Plan, error) {
 		if err != nil {
 			return Plan{}, err
 		}
-		if f.from == nil && same(have, k.tree) || f.from != nil && f.from[k.name] == stamp(k.tree) && holds(have, k.tree) {
+		if f.from[k.name] == stamp(k.tree) && holds(have, k.tree) {
 			continue
 		}
 		if have != nil && !slices.Contains(f.ours, k.name) {
@@ -224,64 +182,15 @@ func (f *folder) compare(skills []bundle) (Plan, error) {
 	return p, nil
 }
 
-// check gives the skills as they are to be written.
-func check(skills []Skill) ([]Skill, error) {
-	seen := map[string]bool{}
-	out := slices.Clone(skills)
-	for i := range out {
-		k := &out[i]
-		k.Content = k.clean()
-		if err := k.Check(); err != nil {
-			return nil, err
-		}
-		if seen[k.Name] {
-			return nil, fmt.Errorf("%w: %s", ErrNameTaken, k.Name)
-		}
-		seen[k.Name] = true
-	}
-	return out, nil
-}
-
-// Compare tells what Sync would do to dir, reading what is really there. The
-// folder need not exist yet.
-func Compare(dir string, skills []Skill) (Plan, error) {
-	skills, err := check(skills)
-	if err != nil {
-		return Plan{}, err
-	}
-	f, err := openFolder(dir, false)
-	if errors.Is(err, fs.ErrNotExist) {
-		var p Plan
-		for _, k := range skills {
-			p.Write = append(p.Write, k.Name)
-		}
-		return p, nil
-	}
-	if err != nil {
-		return Plan{}, err
-	}
-	defer f.Close()
-	return f.compare(bundles(skills))
-}
-
-// Sync makes dir hold exactly these skills, and gives what it did. dir belongs
+// place makes dir hold exactly these skills, and gives what it did. dir belongs
 // to this package and must be out of the whale's reach. A skill takes its place
-// in one step, so dsh, which watches the folder, does not see half of one.
-// After a crash the next Sync finishes the work.
-func Sync(dir string, skills []Skill) (Plan, error) {
-	skills, err := check(skills)
-	if err != nil {
-		return Plan{}, err
-	}
-	return place(dir, bundles(skills), false)
-}
-
-// place does the work of Sync and PlaceInstalled.
-func place(dir string, skills []bundle, isCopy bool) (Plan, error) {
+// in one step, so dsh, which watches the folder, does not see half of one. After
+// a crash the next place finishes the work.
+func place(dir string, skills []bundle) (Plan, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Plan{}, err
 	}
-	f, err := openFolder(dir, isCopy)
+	f, err := openFolder(dir)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -308,14 +217,12 @@ func place(dir string, skills []bundle, isCopy bool) (Plan, error) {
 			}
 		}
 	}
-	if f.from != nil {
-		clear(f.from)
-		for _, k := range skills {
-			f.from[k.name] = stamp(k.tree)
-		}
-		if err := f.save(placed, f.from); err != nil {
-			return Plan{}, err
-		}
+	clear(f.from)
+	for _, k := range skills {
+		f.from[k.name] = stamp(k.tree)
+	}
+	if err := f.save(placed, f.from); err != nil {
+		return Plan{}, err
 	}
 	for _, n := range p.Remove {
 		if err := f.RemoveAll(n); err != nil {

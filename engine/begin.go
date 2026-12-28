@@ -100,7 +100,7 @@ func (e *Engine) begin(ctx context.Context, b Beginning) (w whale.Whale, m whale
 	if e.adopt(c) != nil {
 		return w, m, nil // the application is closing, and the next start finds both
 	}
-	e.placeSkills(e.ctx, id)
+	e.placeSkills(id)
 	if err := e.whalesChanged(e.ctx); err != nil {
 		e.log(fmt.Errorf("engine: whale %d: %w", id, err))
 	}

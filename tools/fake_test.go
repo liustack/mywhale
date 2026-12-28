@@ -31,7 +31,6 @@ type fake struct {
 	routines []tools.Routine
 	whales   []tools.Whale
 	self     tools.Self
-	skills   []tools.Skill
 	trashed  []tools.Trashed
 	trash    func(ctx context.Context) error // nil for nothing to wait for
 	pages    []tools.PageLook
@@ -134,10 +133,6 @@ func (f *fake) SayStuck(_ context.Context, c tools.Caller, s tools.Stuck) error 
 
 func (f *fake) ProposeWhale(_ context.Context, c tools.Caller, p tools.Proposal) error {
 	return f.record("ProposeWhale", c, p)
-}
-
-func (f *fake) ListSkills(_ context.Context, c tools.Caller) ([]tools.Skill, error) {
-	return f.skills, f.record("ListSkills", c, nil)
 }
 
 func (f *fake) Present(_ context.Context, c tools.Caller, d tools.Delivery) ([]tools.PageLook, error) {

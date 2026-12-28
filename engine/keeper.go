@@ -621,15 +621,13 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		if err != nil {
 			return Setup{}, err
 		}
-		for _, dir := range []string{e.skillDir(w.ID), e.installedDir()} {
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return Setup{}, err
-			}
+		if err := os.MkdirAll(e.installedDir(), 0o700); err != nil {
+			return Setup{}, err
 		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, KitURL: tools.KitURL(e.toolsURL), ToolsToken: e.token(w.ID),
 			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core, e.cfg.Location), whale: w.ID,
-			SkillDirs: []string{e.skillDir(w.ID), e.installedDir()}, Computer: usable && operates(w.ID),
+			SkillDirs: []string{e.installedDir()}, Computer: usable && operates(w.ID),
 		}
 		if err := e.plugIn(ctx, &p); err != nil {
 			return Setup{}, err

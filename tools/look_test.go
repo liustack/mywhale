@@ -45,7 +45,7 @@ func served(t *testing.T, s *mcp.ClientSession) []string {
 // until somebody has decided so, here and in the package.
 var passes = map[string]args{
 	"memory_search": {"query": "x"}, "history_search": {"query": "x"}, "history_read": {"id": 1},
-	"task_list": {}, "routine_list": {}, "whale_list": {}, "skill_list": {},
+	"task_list": {}, "routine_list": {}, "whale_list": {},
 	"connector_offer": {"which": "calendar"},
 }
 

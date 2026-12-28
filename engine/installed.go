@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -22,8 +21,6 @@ type installed struct {
 	stamp  string // of the folder, before it was read
 	unread string // why it could not be read, empty when it could
 	failed string // why the copy is not as it should be
-	// strange is what somebody else put in the copy.
-	strange []string
 }
 
 // why is why a whale does not have one of them, empty when it should.
@@ -52,7 +49,7 @@ func (e *Engine) installedDir() string { return filepath.Join(e.cfg.Dir, "skills
 
 // takeInstalled reads the folder of installed skills and brings the copy up to it.
 // When the folder cannot be read, the whales keep what they have.
-func (e *Engine) takeInstalled(ctx context.Context) {
+func (e *Engine) takeInstalled() {
 	if e.cfg.Skills == "" {
 		return
 	}
@@ -68,21 +65,12 @@ func (e *Engine) takeInstalled(ctx context.Context) {
 		return
 	}
 	now := installed{stamp: stamp}
-	kept, err := e.skills.List(ctx)
-	var plan skill.Plan
-	if err == nil {
-		var names []string
-		for _, k := range kept {
-			names = append(names, k.Name)
-		}
-		skill.NameClashes(all, names)
-		plan, err = skill.PlaceInstalled(e.installedDir(), all)
-	}
+	plan, err := skill.PlaceInstalled(e.installedDir(), all)
 	if err != nil {
 		e.log(fmt.Errorf("engine: copy the installed skills: %w", err))
 		now.failed = err.Error()
 	}
-	now.all, now.strange = all, plan.Unknown
+	now.all = all
 	e.shelfMu.Lock()
 	defer e.shelfMu.Unlock()
 	e.installed = now

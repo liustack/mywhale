@@ -431,7 +431,7 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	if err := e.adopt(newConversation(e, w.ID)); err != nil {
 		return Whale{}, err
 	}
-	e.placeSkills(ctx, w.ID)
+	e.placeSkills(w.ID)
 	err = e.whalesChanged(ctx)
 	return e.viewWhale(w), err
 }
@@ -529,7 +529,7 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		if err := e.store.write(e.ctx, func(tx *sql.Tx) error {
 			for _, remove := range []func(context.Context, *sql.Tx, int64) error{
 				e.memories.DeleteWhale, e.approvals.DeleteWhale, e.spending.DeleteWhale, e.tasks.DeleteWhale,
-				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.pages.DeleteWhale, e.originals.DeleteWhale, e.skills.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
+				e.routines.DeleteWhale, e.artifacts.DeleteWhale, e.pages.DeleteWhale, e.originals.DeleteWhale, e.connectors.DeleteWhale, e.store.deleteWhale, e.whales.DeleteWhale,
 			} {
 				if err := remove(e.ctx, tx, id); err != nil {
 					return err

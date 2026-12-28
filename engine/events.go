@@ -33,8 +33,8 @@ const (
 	// MemoriesChanged says that memories of WhaleID, or the profile for 0,
 	// are to be read again.
 	MemoriesChanged EventKind = "memories_changed"
-	// SkillsChanged says that the skills, their drafts, or how the whales stand
-	// to them are to be read again.
+	// SkillsChanged says that the installed skills, or how the whales stand to
+	// them, are to be read again.
 	SkillsChanged EventKind = "skills_changed"
 	// ConnectorsChanged is the same for connectors.
 	ConnectorsChanged EventKind = "connectors_changed"

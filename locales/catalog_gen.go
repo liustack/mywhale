@@ -11863,54 +11863,6 @@ func (msgs Messages) StepSkillDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepSkillDid", map[string]any{"count": count})
 }
 
-// StepSkills says "Check its skills"
-// in the language the app shows.
-//
-// Its skills.
-func StepSkills() string {
-	return Catalog.Say("stepSkills", nil)
-}
-
-// StepSkills says "Check its skills"
-// in the language of msgs.
-//
-// Its skills.
-func (msgs Messages) StepSkills() string {
-	return Catalog.Format(msgs.locale, "stepSkills", nil)
-}
-
-// StepSkillsNow says "Checking its skills {what}"
-// in the language the app shows.
-//
-// what is mostly empty.
-func StepSkillsNow(what string) string {
-	return Catalog.Say("stepSkillsNow", map[string]any{"what": what})
-}
-
-// StepSkillsNow says "Checking its skills {what}"
-// in the language of msgs.
-//
-// what is mostly empty.
-func (msgs Messages) StepSkillsNow(what string) string {
-	return Catalog.Format(msgs.locale, "stepSkillsNow", map[string]any{"what": what})
-}
-
-// StepSkillsDid says "{count, plural, one {Checked its skills once} other {Checked its skills # times}}"
-// in the language the app shows.
-//
-// Sums up.
-func StepSkillsDid(count int) string {
-	return Catalog.Say("stepSkillsDid", map[string]any{"count": count})
-}
-
-// StepSkillsDid says "{count, plural, one {Checked its skills once} other {Checked its skills # times}}"
-// in the language of msgs.
-//
-// Sums up.
-func (msgs Messages) StepSkillsDid(count int) string {
-	return Catalog.Format(msgs.locale, "stepSkillsDid", map[string]any{"count": count})
-}
-
 // StepComputer says "Use the computer"
 // in the language the app shows.
 //

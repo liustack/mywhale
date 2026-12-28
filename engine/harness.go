@@ -140,8 +140,8 @@ type Preset struct {
 	Dir        string // where the whale works
 	Resident   string // see SetResident
 
-	// SkillDirs hold the skills of the whale, a folder each: those kept in the app,
-	// and the copy of those installed on this computer. The whale cannot write there.
+	// SkillDirs hold the skills of the whale: the copy of those installed on this
+	// computer, one for all whales. The whale cannot write there.
 	SkillDirs []string
 	// Connectors are its tool servers from outside. One that does not come up is
 	// left out and told of by ConnectorsChecked. dsh asks nobody before it calls a

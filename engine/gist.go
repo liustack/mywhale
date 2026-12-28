@@ -54,7 +54,7 @@ func AskText(a Ask) string {
 // most, as on the line of a call in the chat, and for all others the arguments
 // by name, as nobody knows which of them counts.
 func doesText(a Ask) string {
-	if !viaConnector(a.Tool) && a.Tool != AskSkill {
+	if !viaConnector(a.Tool) {
 		if s := gist(a.Args); s != "" {
 			return cut(noSecrets(s), gistLine)
 		}

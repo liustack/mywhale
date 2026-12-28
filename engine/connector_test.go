@@ -425,8 +425,8 @@ func TestWhatAConnectorKeptGoesWithTheWhale(t *testing.T) {
 		w.Must(w.DeleteWhale(ctx, id))
 		w.Sleep(5 * time.Second)
 		for p, want := range map[string]bool{
-			path("connectors", id): false, path("skills", id): false, path("whales", id): true,
-			path("connectors", other): true, path("skills", other): true,
+			path("connectors", id): false, path("whales", id): true,
+			path("connectors", other): true, path("skills", other): false,
 		} {
 			if _, err := os.Stat(p); (err == nil) != want {
 				t.Errorf("%s: %v, want it there: %t", p, err, want)

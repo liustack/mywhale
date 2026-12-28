@@ -3958,28 +3958,6 @@
       }
     }
   },
-  "stepSkills": "Check its skills",
-  "@stepSkills": {
-    "description": "Its skills."
-  },
-  "stepSkillsNow": "Checking its skills {what}",
-  "@stepSkillsNow": {
-    "description": "what is mostly empty.",
-    "placeholders": {
-      "what": {
-        "type": "String"
-      }
-    }
-  },
-  "stepSkillsDid": "{count, plural, one {Checked its skills once} other {Checked its skills # times}}",
-  "@stepSkillsDid": {
-    "description": "Sums up.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "stepComputer": "Use the computer",
   "@stepComputer": {
     "description": "The apps on this Mac."
