@@ -25,6 +25,9 @@
 //	click:<name>        a click on what is named so, the rightmost of them
 //	clickat:<x>,<y>     a click at a point of the window, in points from its top left
 //	key:<code>          a key going down and up, by its key code (124 the right arrow)
+//	type:<words>        words typed where the keyboard is, each _ of them a space
+//	take:<path>         a file that comes from outside, as one dropped on the Dock's icon
+//	lang:<tag>          the language of the app: start it with MYGO_LOCALE, or it stays chosen
 //	swipe:<x>,<y>,<dx>,<dy>  two fingers on the touchpad going dx, dy over a point
 //	wheel:<x>,<y>,<dy>  a notch of a mouse's wheel, up for a positive dy
 //	pinch:<x>,<y>,<by>  two fingers pinching over a point, growing it by times by
@@ -39,6 +42,7 @@
 //	                    chosen in it, into the results
 //	wait:<seconds>      a while
 //	shot:<name>         a picture of the window alone, <name>.png
+//	film:<name>,<seconds>   pictures one after another, with when each was taken in its name
 //	reel:<name>,<by>    turns the gallery by files, with pictures of it on its way
 //	state               what the gallery shows, into the results
 //	views               the views of the system's in the window, into the results
@@ -303,6 +307,10 @@ func (ck *check) run(steps []string) {
 			name, by, _ := strings.Cut(arg, ",")
 			n, _ := strconv.Atoi(by)
 			ck.reel(name, n)
+		case "film":
+			name, long, _ := strings.Cut(arg, ",")
+			n, _ := strconv.ParseFloat(long, 64)
+			ck.film(name, time.Duration(n*float64(time.Second)))
 		case "wait":
 			n := nums()
 			time.Sleep(time.Duration(n[0] * float64(time.Second)))
@@ -331,6 +339,12 @@ func (ck *check) run(steps []string) {
 		case "key":
 			n := nums()
 			ck.press(uint16(n[0]))
+		case "type":
+			ck.typeIn(strings.ReplaceAll(arg, "_", " "))
+		case "take":
+			ck.win.Update(func() { ck.model.Take([]string{arg}) })
+		case "lang":
+			mygo.App.SetLocale(arg)
 		case "swipe":
 			n := nums()
 			ck.say("swipe over %s", ck.swipe(n[0], n[1], n[2], n[3]))
@@ -539,9 +553,14 @@ func (ck *check) look(name string) {
 func (ck *check) reel(name string, by int) {
 	ck.paint()
 	time.Sleep(time.Second) // as look has it: a page told to paint takes a while
-	start := time.Now()
 	ck.win.Update(func() { ck.model.Gallery.Turn(by) })
-	for i := 0; time.Since(start) < 600*time.Millisecond; i++ {
+	ck.film(name, 600*time.Millisecond)
+}
+
+// film takes pictures one after another for so long, each named by when it was taken.
+func (ck *check) film(name string, long time.Duration) {
+	start := time.Now()
+	for i := 0; time.Since(start) < long; i++ {
 		ck.shoot(fmt.Sprintf("%s-%02d-%03dms", name, i, time.Since(start).Milliseconds()))
 	}
 }
@@ -755,7 +774,7 @@ func uptime() float64 {
 // the keyboard, as the gallery's monitor is for those; mygo's own view
 // takes it from the window.
 func (ck *check) press(code uint16) {
-	chars := map[uint16]string{123: "\uf702", 124: "\uf703", 125: "\uf701", 126: "\uf700", 53: "\x1b", 49: " "}[code]
+	chars := map[uint16]string{123: "\uf702", 124: "\uf703", 125: "\uf701", 126: "\uf700", 53: "\x1b", 49: " ", 36: "\r", 48: "\t", 51: "\x7f", 6: "z"}[code]
 	onMain(func() {
 		win := ck.nswin()
 		n := objc.Send[int](win, sel("windowNumber"))
@@ -770,6 +789,17 @@ func (ck *check) press(code uint16) {
 		}
 	})
 }
+
+// typeIn types words into mygo's view, as an input method hands them to it.
+func (ck *check) typeIn(words string) {
+	onMain(func() {
+		ck.surface().Send(sel("insertText:replacementRange:"), str(words), nowhere)
+	})
+	ck.say("typed %q", words)
+}
+
+// nowhere is no range of a text: what is typed goes where the caret is.
+var nowhere = struct{ At, Long uint }{math.MaxInt64, 0} // NSNotFound
 
 // event is a touchpad's scroll, or a mouse's wheel, at a point of the window.
 func (ck *check) scrollEvent(x, y, dx, dy float64, phase, momentum int64, precise bool) id {
