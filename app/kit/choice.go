@@ -31,16 +31,24 @@ func (ch *Choice) Beside(content func()) {
 	box := ui.Box().Style(fill, s.Position(s.Relative))
 	size := box.Size()
 	box.Children(func() {
+		let := func(x, y float32) {
+			at.Set(ui.Point{X: x, Y: y})
+			held.Set(false)
+		}
 		ui.Column().Style(fill).ObserveInput(func(ev ui.InputEvent) {
-			switch ev.Kind {
-			case ui.InputPointerDown:
+			switch {
+			case ev.Kind == ui.InputKeyDown:
+				ch.Again()
+			case ev.Button != 0: // 右键不改选中的
+			case ev.Kind == ui.InputPointerDown:
 				held.Set(true)
 				ch.Again()
-			case ui.InputPointerUp:
-				at.Set(ui.Point{X: ev.X, Y: ev.Y})
-				held.Set(false)
-			case ui.InputKeyDown:
-				ch.Again()
+			case ev.Kind == ui.InputPointerUp:
+				let(ev.X, ev.Y)
+			}
+		}).OnPointerMove(func(x, y float32) {
+			if held.Peek() { // 在这块外面松开的，看不到松开，回来了才知道
+				let(x, y)
 			}
 		}).Children(content)
 		ui.Show(func() bool { return ch.Chosen() && !held.Get() && !ch.used.Get() && ch.Can() }, func() {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -26,6 +27,35 @@ func (t *Thread) Point(p kit.Pointed) {
 		t.Points.Set(append(slices.Clone(all), p))
 	}
 	t.Focus()
+}
+
+// quoted 是对话里选中的字里鲸鱼说的那些，一条话算一处。你自己的话、卡片上的字和还在写的都不算。
+func (t *Thread) quoted(box ui.Element) (out []kit.Pointed) {
+	parts := box.SelectedTexts()
+	if len(parts) == 0 {
+		return nil
+	}
+	for _, l := range t.lines.Peek() {
+		if l.kind != Whale || !l.done.Peek() {
+			continue
+		}
+		var said []string
+		for _, p := range parts {
+			if text := strings.TrimSpace(string([]rune(p.Text)[p.Start:p.End])); text != "" && within(p.Element.Bounds(), l.el.Bounds()) {
+				said = append(said, text)
+			}
+		}
+		if len(said) > 0 {
+			out = append(out, kit.Pointed{Message: l.id, Raw: strings.Join(said, "\n")})
+		}
+	}
+	return out
+}
+
+// within 报告一段字是不是画在一行里。
+func within(text, row ui.Rect) bool {
+	mid := text.Y + text.H/2
+	return text.H > 0 && mid >= row.Y && mid < row.Y+row.H
 }
 
 // unpoint 去掉一处。

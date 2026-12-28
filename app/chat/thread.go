@@ -97,6 +97,8 @@ type Thread struct {
 	byID  map[int64]*line
 	list  *ui.ListElement[*line, int64]
 	field *ui.TextAreaElement
+	// pick 是对话里选中的那一段，底下没有输入框就是 nil。
+	pick *kit.Choice
 	// typing 是光标在不在输入框里。
 	typing *ui.Signal[bool]
 	whole  bool // 旧消息都取完了
