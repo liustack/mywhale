@@ -97,6 +97,9 @@ type NewWhale struct {
 	Name       string
 	Duty       string
 	ByWhale    bool // the name and the duty are a whale's words and not the user's
+	// DutyOfApp says that the duty is in the words of the application, as that
+	// of the first whale is, and not the user's.
+	DutyOfApp bool
 	Look       Look
 	Seed       string
 	Key        string // of what it is made for, the same one again gives the whale there is
@@ -182,7 +185,7 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 			return err
 		}
 		if err := insertWhale(ctx, tx, Whale{
-			ID: id, Name: name, Duty: n.Duty, NameByUser: !n.ByWhale, DutyByUser: !n.ByWhale && n.Duty != "",
+			ID: id, Name: name, Duty: n.Duty, NameByUser: !n.ByWhale, DutyByUser: !n.ByWhale && !n.DutyOfApp && n.Duty != "",
 			Look: n.Look, Permission: n.Permission, CreatedAt: s.now(),
 		}, key, n.Key); err != nil {
 			return err
