@@ -1,8 +1,7 @@
-# Lint and tests only. Releases are made on a Mac that holds the certificate
-# (docs/internals/release.md), so there is no secret here.
+# Lint and tests only, with no secret. Releases have a workflow of their own
+# (release.yml).
 #
-# Started by hand only for now. go.mod takes mygo from github.com/liustack/mygo,
-# so it builds here. Once a run is green, add
+# Started by hand only for now. Once a run is green, add
 #   push: {branches: [main]}
 #   pull_request:
 name: check
@@ -15,8 +14,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: macos-26
-    timeout-minutes: 60
+    # The machines of macos-26 never took a run. This one also has the SDK the
+    # program that controls the computer is built with.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
