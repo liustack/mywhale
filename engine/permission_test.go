@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -226,6 +228,34 @@ func TestNothingGoesOutWithAnOldPermission(t *testing.T) {
 		}
 		inForce(t, w, id, whale.PermissionReadOnly)
 		w.Logged()
+	})
+}
+
+// The whale's own folder is free to change with the two wider permissions only. One
+// that asks before every change asks there too, in the chat and in long tasks: see
+// also TestAWhaleThatAlwaysAsksPutsNothingInTheTrashUnasked.
+func TestAWhaleThatAlwaysAsksAsksInItsOwnFolderToo(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		r := makeRoutine(w, id, daily("早报"))
+		for p, asks := range map[engine.Permission]bool{whale.PermissionFull: false, whale.PermissionWorkspaceWrite: false, whale.PermissionReadOnly: true} {
+			permit(w, id, p)
+			w.Dsh.PlayLook(id, func(t *enginetest.Turn) {
+				t.Ours("would_do", args{"kind": tools.WouldWrite, "what": filepath.Join(w.Dir, "whales", "1", "draft.md")})
+				t.Say("好")
+			})
+			try(w, r.ID)
+			if held := tried(w, r.ID).Held; len(held) != 1 || held[0].Asks != asks {
+				t.Errorf("%s: a trial that writes there holds %+v, want one that asks: %v", p, held, asks)
+			}
+		}
+		permit(w, id, whale.PermissionReadOnly)
+		var had engine.Permission
+		w.StartTask(id, "写草稿", func(t *enginetest.Turn) { had = t.Permission(); t.Hang() }) // in a folder of its own
+		if had != whale.PermissionReadOnly {
+			t.Errorf("its task works with %s", had)
+		}
+		inForce(t, w, id, whale.PermissionReadOnly)
 	})
 }
 

@@ -8,7 +8,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Permission 是它的支线能改你的哪些文件夹，什么时候先问你。它自己的那个文件夹总能改，不在这里说。
+// Permission 是它的支线能改你的哪些文件夹，什么时候先问你。它自己的那个文件夹不在这里说：
+// 后两档不用问就能改，「都先问」的改那里也先问。
 type Permission string
 
 const (

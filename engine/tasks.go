@@ -526,8 +526,9 @@ func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (s
 }
 
 // canWrite says whether a whale may change what is at a path, given without
-// links: in its own folder, in the folders added for it, or anywhere when it may
-// do everything.
+// links and without asking: in its own folder, in the folders added for it, or
+// anywhere when it may do everything. One that asks before every change may
+// nowhere, not even in its own folder.
 func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool, error) {
 	w, err := e.whales.Whale(ctx, whaleID)
 	if err != nil {
