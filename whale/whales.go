@@ -84,6 +84,7 @@ type Whale struct {
 	Hidden     bool
 	Notify     bool
 	Permission Permission
+	Model      Model // of its own, zero for the one all have
 	Folders    []string
 	Position   int
 	CreatedAt  time.Time
@@ -113,6 +114,7 @@ type WhaleUpdate struct {
 	Pinned     *bool
 	Notify     *bool
 	Permission *Permission
+	Model      *Model
 	Folders    *[]string
 }
 
@@ -217,7 +219,7 @@ func setFolders(ctx context.Context, tx *sql.Tx, whaleID int64, folders []string
 }
 
 const whaleColumns = `id, name, duty, name_by_user, duty_by_user, duty_kind, done_when, counts_by_user, reached_at, reached_by,
-	look_version, look_seed, look_sea, is_primary, pinned, hidden, notify, permission, position, created_at`
+	look_version, look_seed, look_sea, is_primary, pinned, hidden, notify, permission, model, effort, position, created_at`
 
 func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Whale, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+whaleColumns+` FROM whales `+tail, args...)
@@ -230,7 +232,7 @@ func scanWhales(ctx context.Context, q querier, tail string, args ...any) ([]Wha
 		var w Whale
 		var created, reached int64
 		if err := rows.Scan(&w.ID, &w.Name, &w.Duty, &w.NameByUser, &w.DutyByUser, &w.DutyKind, &w.DoneWhen, &w.CountsByUser, &reached, &w.ReachedBy,
-			&w.Look.Version, &w.Look.Seed, &w.Look.Sea, &w.Primary, &w.Pinned, &w.Hidden, &w.Notify, &w.Permission, &w.Position, &created); err != nil {
+			&w.Look.Version, &w.Look.Seed, &w.Look.Sea, &w.Primary, &w.Pinned, &w.Hidden, &w.Notify, &w.Permission, &w.Model.ID, &w.Model.Effort, &w.Position, &created); err != nil {
 			return nil, err
 		}
 		w.CreatedAt = time.UnixMilli(created)
@@ -335,6 +337,9 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 	if u.Permission != nil && !u.Permission.valid() {
 		return ErrBadPermission
 	}
+	if u.Model != nil && !u.Model.Valid() {
+		return ErrBadModel
+	}
 	if u.Look != nil {
 		if err := u.Look.check(); err != nil {
 			return err
@@ -354,6 +359,7 @@ func (s *Store) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error 
 		set(&w.Pinned, u.Pinned)
 		set(&w.Notify, u.Notify)
 		set(&w.Permission, u.Permission)
+		set(&w.Model, u.Model)
 		w.Name = strings.TrimSpace(w.Name)
 		w.NameByUser = w.NameByUser || w.Name != was.Name
 		w.DutyByUser = w.DutyByUser || w.Duty != was.Duty
@@ -398,9 +404,9 @@ func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE whales SET name = ?, name_key = ?, duty = ?, name_by_user = ?, duty_by_user = ?,
 		duty_kind = ?, done_when = ?, counts_by_user = ?, reached_at = ?, reached_by = ?, look_version = ?,
-		look_seed = ?, look_sea = ?, pinned = ?, notify = ?, permission = ? WHERE id = ?`,
+		look_seed = ?, look_sea = ?, pinned = ?, notify = ?, permission = ?, model = ?, effort = ? WHERE id = ?`,
 		name, key, w.Duty, w.NameByUser, w.DutyByUser, w.DutyKind, w.DoneWhen, w.CountsByUser, reached, w.ReachedBy,
-		w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Notify, w.Permission, w.ID)
+		w.Look.Version, w.Look.Seed, w.Look.Sea, w.Pinned, w.Notify, w.Permission, w.Model.ID, w.Model.Effort, w.ID)
 	return err
 }
 

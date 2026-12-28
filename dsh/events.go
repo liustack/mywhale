@@ -97,6 +97,8 @@ type (
 		Total                 int
 		// Window is the model's context size, 0 when dsh has not told yet.
 		Window int
+		// Model is who did it, empty when dsh has not told yet.
+		Model string
 	}
 
 	// ToolStarted carries the complete arguments, as the JSON text the model
@@ -351,9 +353,9 @@ type wireUsage struct {
 	Total      int `json:"totalTokens"` // may be missing
 }
 
-func (u wireUsage) event(at At, window int) UsageReported {
+func (u wireUsage) event(at At, window int, model string) UsageReported {
 	return UsageReported{
-		At: at, Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite, Window: window,
+		At: at, Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite, Window: window, Model: model,
 		Total: cmp.Or(u.Total, u.Input+u.Output+u.CacheRead+u.CacheWrite),
 	}
 }
@@ -391,6 +393,7 @@ type reader struct {
 	running  bool
 	prompts  []string // request ids taken by the open turn
 	window   int
+	model    string
 	calls    map[string]ToolStarted // tool calls without a result
 	jobs     map[string]*runningJob
 	exited0  map[string]bool   // by call id, a command that ended well and whose result is to come
@@ -509,9 +512,14 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 			Content    []wireBlock `json:"content"`
 			IsError    bool        `json:"isError"`
 		} `json:"message"`
-		Interrupted   bool            `json:"interrupted"`
-		Usage         *wireUsage      `json:"usage"`
-		ContextWindow int             `json:"contextWindow"`
+		Interrupted   bool       `json:"interrupted"`
+		Usage         *wireUsage `json:"usage"`
+		ContextWindow int        `json:"contextWindow"`
+		Header        struct {
+			Config struct {
+				Model string `json:"model"`
+			} `json:"config"`
+		} `json:"header"`
 		Reason        json.RawMessage `json:"reason"`
 		ID            string          `json:"id"`
 		Outcome       string          `json:"outcome"`
@@ -545,7 +553,7 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 		return out, nil
 	case "tool/ptc-dispatch-start", "tool/ptc-dispatch":
 		return r.readStep(e, at)
-	case "turn/start", "turn/end", "user/message", "request/context", "assistant/message",
+	case "turn/start", "turn/end", "user/message", "request/header", "request/context", "assistant/message",
 		"tool/call", "tool/result", "approval/asked", "approval/decided",
 		"compaction/start", "compaction/summary", "compaction/end", "command/done", "llm/retry":
 		if err := json.Unmarshal(e.Data, &d); err != nil {
@@ -566,6 +574,8 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 		}
 		r.prompts = append(r.prompts, d.Source.RPCID)
 		return []Event{PromptTaken{At: at, Turn: r.turn, RequestID: d.Source.RPCID, Text: joinText(d.Content, "text")}}, nil
+	case "request/header":
+		r.model = d.Header.Config.Model
 	case "request/context":
 		r.window = d.ContextWindow
 	case "assistant/message":
@@ -575,7 +585,7 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 			Interrupted: d.Interrupted,
 		}}
 		if d.Usage != nil {
-			u := d.Usage.event(at, r.window)
+			u := d.Usage.event(at, r.window, r.model)
 			u.Turn, u.Step = d.Turn, d.Step
 			out = append(out, u)
 		}
@@ -618,7 +628,7 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 		return []Event{CompactionStarted{At: at, ID: d.CompactionID, Manual: d.SourceCommand != ""}}, nil
 	case "compaction/summary":
 		if d.Usage != nil {
-			u := d.Usage.event(at, r.window)
+			u := d.Usage.event(at, r.window, r.model)
 			u.Turn, u.Compaction = r.turn, true
 			return []Event{u}, nil
 		}

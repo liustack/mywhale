@@ -412,7 +412,7 @@ func (s *session) handle(e dsh.Event) {
 	case dsh.UsageReported:
 		s.tell(engine.Used{
 			Input: int64(e.Input + e.CacheRead + e.CacheWrite), Cached: int64(e.CacheRead), Output: int64(e.Output),
-			Context: int64(e.Total), Window: int64(e.Window), Compaction: e.Compaction,
+			Context: int64(e.Total), Window: int64(e.Window), Compaction: e.Compaction, Model: e.Model,
 		})
 		return
 	case dsh.CompactionStarted:
@@ -544,6 +544,8 @@ func problemOf(k dsh.ErrorKind) engine.Problem {
 		return engine.RateLimited
 	case dsh.ServerFailed:
 		return engine.ServerError
+	case dsh.ModelUnavailable:
+		return engine.ModelGone
 	}
 	return engine.ModelError
 }

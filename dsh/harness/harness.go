@@ -19,6 +19,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -43,7 +44,7 @@ type Config struct {
 	Dir string
 	// CredentialsFile is the login of DeepSeek Harness desktop.
 	CredentialsFile string
-	Model           string
+	Model           string // of whales nobody chose one for
 	// Tools are the tools of dsh that whales get. Nil means Tools.
 	Tools []string
 
@@ -498,6 +499,33 @@ func (h *Harness) SetPermission(ctx context.Context, id string, p engine.Permiss
 	return r.fault(s.dsh.SetPermission(ctx, level))
 }
 
+// SetModel implements engine.Harness.
+func (h *Harness) SetModel(ctx context.Context, id string, m engine.ModelChoice) error {
+	r, s, err := h.session(id)
+	if err != nil {
+		return err
+	}
+	return r.fault(s.dsh.SetModel(ctx, cmp.Or(m.ID, h.cfg.Model), m.Effort))
+}
+
+// Models implements engine.Harness.
+func (h *Harness) Models(ctx context.Context) (engine.ModelList, error) {
+	r, err := h.current()
+	if err != nil {
+		return engine.ModelList{}, err
+	}
+	all, err := r.client.Models(ctx)
+	out := engine.ModelList{Default: h.cfg.Model}
+	for _, m := range all {
+		x := engine.Model{ID: m.ID, Name: m.Name, DefaultEffort: m.DefaultEffort}
+		for _, e := range m.Efforts {
+			x.Efforts = append(x.Efforts, engine.Effort(e))
+		}
+		out.Models = append(out.Models, x)
+	}
+	return out, r.fault(err)
+}
+
 // Decide implements engine.Harness.
 func (h *Harness) Decide(ctx context.Context, askID string, allow bool) error {
 	computer := h.aboutComputer(askID)
@@ -614,6 +642,10 @@ func (r *run) fault(err error) error {
 		return engine.ErrGoneMidway
 	case errors.As(err, &tools), errors.As(err, &preset):
 		return &engine.WhaleError{Detail: err.Error()}
+	case errors.Is(err, dsh.ErrModelUnavailable):
+		return fmt.Errorf("%w: %w", engine.ErrNoModel, err)
+	case errors.Is(err, dsh.ErrNoPictures):
+		return fmt.Errorf("%w: %w", engine.ErrNoPictures, err)
 	}
 	return err
 }

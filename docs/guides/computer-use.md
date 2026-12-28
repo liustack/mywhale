@@ -82,4 +82,5 @@ In Connectors, Computer Use, open More and untick that whale in the menu that sa
 | "macOS doesn't allow this yet" in the chat | Someone turned the permission off. Allow it again under Computer Use, then ask the whale to go on |
 | "It couldn't use Notes" in the chat | You picked some apps only. Add this one in System Settings |
 | A row stays at Allow… | Check that MyWhale Computer Use is on in System Settings, and not another program with a similar name |
+| A whale says it can't see the screen | It may run on a model that can't read images, such as DeepSeek-V4-Pro. Choose DeepSeek-V4.1-Flash under Advanced on the right, or in Settings, General |
 | "Not available for now" | Update MyWhale. Everything else keeps working |

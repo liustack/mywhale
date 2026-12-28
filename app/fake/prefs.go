@@ -6,6 +6,7 @@ import (
 
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/tasks"
 )
 
@@ -42,6 +43,26 @@ func (w *World) pref(f func()) {
 	w.changed()
 }
 
+// OfferModels 换掉能选的模型，空的就是 DeepSeek Harness 还没起来过。
+func (w *World) OfferModels(l models.List) { w.pref(func() { w.models = l }) }
+
+type choice struct{ w *World }
+
+func (c choice) List() models.List {
+	c.w.mu.Lock()
+	defer c.w.mu.Unlock()
+	return c.w.models
+}
+
+func (c choice) Choose(to models.Choice) error {
+	c.w.pref(func() { c.w.models.Choice = to })
+	return nil
+}
+
+func (c choice) Refresh() {}
+
+func (c choice) Watch(fn func()) func() { return c.w.watch(fn) }
+
 func (b bell) Blocked() bool {
 	b.w.mu.Lock()
 	defer b.w.mu.Unlock()
@@ -73,6 +94,11 @@ func (b book) UndoTidy(whale, id int64) error {
 
 func (w *World) seedPrefs(ago func(time.Duration) time.Time) {
 	hour, day := time.Hour, 24*time.Hour
+	levels := []models.Effort{{ID: "off", Name: "Off"}, {ID: "low", Name: "Low"}, {ID: "high", Name: "High"}, {ID: "max", Name: "Max"}}
+	w.models = models.List{Default: "deepseek-flash", Models: []models.Model{
+		{ID: "deepseek-flash", Name: "DeepSeek-V4.1-Flash", Efforts: levels, Effort: "high"},
+		{ID: "deepseek-v4-pro", Name: "DeepSeek-V4-Pro", Efforts: levels, Effort: "high"},
+	}}
 	w.folders = []folders.Folder{
 		{Path: "/Users/you/项目/航海图", Whales: []int64{Main, Release, Builds}},
 		{Path: "/Users/you/文稿/对账/2026 年第四季度 流水与发票 Q4 statements", Whales: []int64{Accounts}},

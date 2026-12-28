@@ -79,31 +79,33 @@ type Window struct {
 	drags       [2]*ui.Signal[float32]
 	nook        func() float32 // 窗口右上角钉着的那一排连同它离边的空，有多宽
 
-	leaf    sheaf
-	work    work // 推进来的那个任务
-	stage   *chat.Stage
-	threads map[int64]*chat.Thread
-	foot    *ui.Signal[float32]
-	low     *ui.Signal[float32] // 对话底下一共要让出多高：输入区，和这会儿浮在它上面的提示条
-	find    finder
-	jump    *jump
-	editing *whales.Editing
-	leaving *ui.Signal[whales.Whale]
-	asking  *ui.Signal[bool]
-	tidied  *ui.Signal[bool] // 看着记忆的整理记录
-	counts  *ui.Signal[bool] // 右栏的「怎么才算」点开了
-	updates *updates.Desk
-	replies *approvals.Replies
-	inbox   *pending.Page
-	chores  *routines.Desk
-	drafts  *drafting.Desk
-	gone    *ui.Signal[map[int64]bool] // 正在删的鲸鱼
-	doubts  *ui.Signal[int]            // 后台任务变过几次，见 doubt
-	away    health.Problem             // 去外面办这件事了，回来替你试一次
-	put     put
-	side    beside
-	early   []string             // 头一次打开，小鲸还没建好就送来的文件
-	unsaid  *ui.Signal[[]func()] // 在系统通知上做了的，还没说
+	leaf     sheaf
+	work     work // 推进来的那个任务
+	stage    *chat.Stage
+	threads  map[int64]*chat.Thread
+	foot     *ui.Signal[float32]
+	low      *ui.Signal[float32] // 对话底下一共要让出多高：输入区，和这会儿浮在它上面的提示条
+	find     finder
+	jump     *jump
+	editing  *whales.Editing
+	leaving  *ui.Signal[whales.Whale]
+	asking   *ui.Signal[bool]
+	tidied   *ui.Signal[bool] // 看着记忆的整理记录
+	counts   *ui.Signal[bool] // 右栏的「怎么才算」点开了
+	advanced *ui.Signal[bool] // 右栏的「高级」点开了，换一头鲸鱼重新算
+	models   ui.Element       // 「高级」里选模型的那两行
+	updates  *updates.Desk
+	replies  *approvals.Replies
+	inbox    *pending.Page
+	chores   *routines.Desk
+	drafts   *drafting.Desk
+	gone     *ui.Signal[map[int64]bool] // 正在删的鲸鱼
+	doubts   *ui.Signal[int]            // 后台任务变过几次，见 doubt
+	away     health.Problem             // 去外面办这件事了，回来替你试一次
+	put      put
+	side     beside
+	early    []string             // 头一次打开，小鲸还没建好就送来的文件
+	unsaid   *ui.Signal[[]func()] // 在系统通知上做了的，还没说
 
 	quick  *Quick
 	talked int64 // 最近跟谁说过话，0 是还没有
@@ -700,6 +702,10 @@ func (w *Window) follow() {
 func (w *Window) fix(p health.Problem) {
 	if p == health.NoSearch { // 没什么可修的，知道了就不再说
 		w.unsearched.Set(true)
+		return
+	}
+	if p == health.ModelGone { // 换哪个只有你能定，换了它自己接着做
+		w.chooseModel(w.at.Peek())
 		return
 	}
 	err := w.sv.Health.Fix(p)

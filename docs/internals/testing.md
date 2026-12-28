@@ -64,6 +64,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | 测试 | 看什么 |
 | --- | --- |
 | `TestRealFirstWords`、`TestRealMainWhaleHandsOver`、`TestRealMainWhaleProposes` | 新鲸鱼听到第一句话是直接干还是只问一个问题，名字起得对不对。主鲸鱼分不分得清支线和新鲸鱼 |
+| `TestRealModelIsTheOneChosen` | 聊到一半换个模型、把推理关掉，同一段对话接得上，花费记在对的模型头上。约花三万多 token |
 | `TestRealKitWords` | 十四句话。删文件、定时、盯文件夹的八句，至少七句自己载入工具并用上，该是提醒的建成提醒，该只等一次的只等一次。闲聊、读文件、搜旧话的六句一次都不载入。从不用 `rm` 删 |
 | `TestRealKitIsLoadedAgain` | 支线里，和重启后的对话里，会自己再载入工具 |
 | `TestRealKitKnowsWhatItRemindedOf` | 提醒响过后说「再过一小时提醒我一次」，它知道说的是哪件事、现在几点 |
@@ -75,6 +76,8 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWhaleChangesWhatIsPointedAt` | 指着小文档里三个一样的数中的一个说「这个数不对，应该是 42」，只改了指着的那一个，别的一个字没动 |
 
 改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
+
+鲸鱼说得好不好随模型变。默认模型换了，或者 DeepSeek 把同名的模型换了新的，先重跑第一行的三条、`TestRealKitWords`、`TestRealTrialIsUnderstood`、`TestRealWhaleChangesWhatIsPointedAt` 和记忆题库。
 
 ### 记忆题库（`make test-memory`）
 
@@ -271,6 +274,12 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 超过上限的文件没有读进内存上传，话里写着它在哪。
 - 应用自己的数据当不了附件。
 
+### 模型
+
+- 选的模型没了或账号用不了，那头鲸鱼停下并说清，不换别的悄悄做。`TestAModelThatIsGone`。
+- 界面上写的是哪个模型、哪一档，发出去的就真的是哪个。换到一半的活照旧的做完，重启以后还是选的那个。
+- 每一笔花费记着是哪个模型的。`TestTheBooksNameTheModel`，真的 dsh 上是 `TestRealModelIsTheOneChosen`。
+
 ### 放回原样
 
 - 支线结束以后又变过的文件，没点名就不动，并且说出是哪个。文件夹里多出来的也算变过。
@@ -419,7 +428,7 @@ DeepSeek Harness 自己的数据目录不被我们改动。现在只有真 dsh �
 3. 让鲸鱼问一个要自己写的问题，再问一个有四个选项的。两条都只有「回答」，第二条的正文里四个选项一个一行。各写一句，都答上了。只点通知，到那张卡片。
 4. 再问一个，打开输入框什么都不写，看系统让不让发。让发的，发了以后什么都没发生：回到窗口，卡片还在等，也没有提示条。
 5. 让鲸鱼提议一头新鲸鱼。按「批准新建鲸鱼…」，左栏多出一头，它的输入框里有草稿，没有发出去。
-6. 把鲸鱼改成「只看不改」，叫它在「文稿」里新写一个 `.md`。按「批准新建 …」，文件在，对话里写着已批准。再来一次按「拒绝」，文件不在。
+6. 在右栏「高级」里把「能改你的哪些文件夹」改成「都不能改」，叫它在「文稿」里新写一个 `.md`。按「批准新建 …」，文件在，对话里写着已批准。再来一次按「拒绝」，文件不在。
 7. 叫它删一个文件，跑一条命令，用一个要先问的连接器，操作一个应用，用浏览器点一个按钮，在日历里加一个日程，还有要你自己去浏览器里登录的那张卡片。这几条通知都没有「批准」，也没有「拒绝」。
 8. 弹出第 6 步那样的通知先不按，在窗口里拒绝它，再到通知中心按旧通知上的「批准」。什么都没写。回到窗口，看到「通知上点的没算数」和「去看看」。
 9. 提问的通知还在时退出应用，按上面的选项。应用起来，说没算数，它已经不等了。再来一次，这回写一句发出去，也说没算数。换成提议新鲸鱼的再来一次，这次照办。

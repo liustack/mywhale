@@ -497,7 +497,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		c.e.keeper.proven()
 		c.e.health.clear(0, Offline, OutOfCredit, SignedOut, RateLimited, ServerError)
 		if !c.looks() {
-			c.e.health.clear(c.whale, ModelError, WhaleBroken, Broken)
+			c.e.health.clear(c.whale, ModelError, ModelGone, WhaleBroken, Broken)
 		}
 		if !t.hidden {
 			c.unseen = true
@@ -559,9 +559,9 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 func (c *conversation) report(f Failure) {
 	id := int64(0) // the account and the network are the same for all
 	switch f.Problem {
-	case TooLong:
+	case TooLong, NoPictures:
 		return
-	case ModelError, Broken, WhaleBroken:
+	case ModelError, ModelGone, Broken, WhaleBroken:
 		if c.looks() {
 			return // the whale may be well at work, and the trial says it itself
 		}
@@ -576,6 +576,12 @@ func failureOf(err error) Failure {
 	if errors.As(err, &sick) {
 		return Failure{Problem: WhaleBroken, Detail: sick.Detail}
 	}
+	switch {
+	case errors.Is(err, ErrNoModel):
+		return Failure{Problem: ModelGone, Detail: err.Error()}
+	case errors.Is(err, ErrNoPictures):
+		return Failure{Problem: NoPictures, Detail: err.Error()}
+	}
 	return Failure{Problem: Broken, Detail: err.Error()}
 }
 
@@ -589,6 +595,7 @@ func (c *conversation) fail(f Failure) {
 // used enters a step into the books, and puts an end to things when that is
 // more than may be spent.
 func (c *conversation) used(w Used) {
+	c.billed = cmp.Or(w.Model, c.billed)
 	err := c.book(spend.New{Input: w.Input, Cached: w.Cached, Output: w.Output}, w.Compaction)
 	if w.Compaction {
 		c.summed = true
@@ -605,7 +612,7 @@ func (c *conversation) used(w Used) {
 
 func (c *conversation) book(n spend.New, compaction bool) error {
 	t := c.turn
-	n.WhaleID, n.Kind = c.whale, spend.KindTurn
+	n.WhaleID, n.Kind, n.Model = c.whale, spend.KindTurn, c.billed
 	if c.looks() {
 		n.Kind = spend.KindTrial
 	}
@@ -639,7 +646,7 @@ func (c *conversation) cutOff(t *turn, p Problem) {
 	t.calling, t.heard = false, 0
 	switch {
 	case !calling:
-	case p == SignedOut, p == OutOfCredit, p == RateLimited, p == Offline && heard == 0:
+	case p == SignedOut, p == OutOfCredit, p == RateLimited, p == ModelGone, p == Offline && heard == 0:
 		// It was turned away, or never got there.
 	default:
 		c.guess(heard, false)

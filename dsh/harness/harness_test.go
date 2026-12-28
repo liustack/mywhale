@@ -266,7 +266,7 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 		t.Errorf("results = %+v", results)
 	}
 	// The fake server says 100 in, 10 out, 1000 from the cache for each step.
-	want := engine.Used{Input: 1100, Cached: 1000, Output: 10, Context: 1110, Window: 1048576}
+	want := engine.Used{Input: 1100, Cached: 1000, Output: 10, Context: 1110, Window: 1048576, Model: "deepseek-flash"}
 	if used := only[engine.Used](all); len(used) != 3 || used[0] != want {
 		t.Errorf("used = %+v, want three of %+v", used, want)
 	}
@@ -1038,6 +1038,7 @@ func TestFailuresByWhatTheUserCanDo(t *testing.T) {
 	for code, want := range map[string]engine.Problem{
 		"ACCOUNT_QUOTA": engine.OutOfCredit, "ACCOUNT_SIGN_IN_REQUIRED": engine.SignedOut, "TRANSPORT": engine.Offline,
 		"INVALID_REQUEST": engine.ModelError, "SOMETHING_NEW": engine.ModelError, "RATE_LIMIT": engine.RateLimited, "SERVER": engine.ServerError,
+		"MODEL_UNSUPPORTED": engine.ModelGone, "CLIENT_UPGRADE_REQUIRED": engine.ModelGone,
 	} {
 		srv := dshtest.New(t)
 		srv.OnPrompt(func(turn *dshtest.Turn) { turn.Say("x"); turn.Fail(code, "message", 400) })
@@ -1304,5 +1305,46 @@ func TestAnOpenSessionGetsAnotherPermission(t *testing.T) {
 	}
 	if err := f.h.SetPermission(testContext(t), one, "root"); err == nil {
 		t.Error("a permission nobody knows was taken")
+	}
+}
+
+func TestTheModelOfASession(t *testing.T) {
+	srv := dshtest.New(t)
+	f := up(t, srv, "whale-1")
+	id := f.session("whale-1")
+	ctx := testContext(t)
+	list, err := f.h.Models(ctx)
+	if err != nil || list.Default != "deepseek-flash" || len(list.Models) != 2 || list.Models[1].Name != "DeepSeek-V4-Pro" || list.Models[1].DefaultEffort != "high" || len(list.Models[1].Efforts) != 4 {
+		t.Errorf("models are %+v, %v", list, err)
+	}
+	for i, c := range []struct {
+		pick engine.ModelChoice
+		want string
+	}{{engine.ModelChoice{ID: "deepseek-v4-pro", Effort: "low"}, "deepseek-v4-pro"}, {engine.ModelChoice{}, "deepseek-flash"}} {
+		if err := f.h.SetModel(ctx, id, c.pick); err != nil {
+			t.Fatal(err)
+		}
+		if model, effort := srv.Model(id); model != c.want || effort != c.pick.Effort {
+			t.Errorf("%+v gave the session %s %q", c.pick, model, effort)
+		}
+		f.send(id, fmt.Sprintf("message-%d", i), engine.Queue)
+		if used, _ := until[engine.Used](f.ear); used.Model != c.want {
+			t.Errorf("the bill of %+v is for %q", c.pick, used.Model)
+		}
+		until[engine.TurnEnded](f.ear)
+	}
+	if err := f.h.SetModel(ctx, id, engine.ModelChoice{ID: "gone"}); !errors.Is(err, engine.ErrNoModel) {
+		t.Errorf("a model that is not there: %v", err)
+	}
+	if err := f.h.SetModel(ctx, id, engine.ModelChoice{ID: "deepseek-v4-pro"}); err != nil {
+		t.Fatal(err)
+	}
+	picture := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(picture, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = f.h.Send(ctx, engine.Prompt{Session: id, RequestID: "picture", Text: "看", Attachments: []engine.Attachment{{Path: picture, Name: "a.png", MIME: "image/png"}}})
+	if !errors.Is(err, engine.ErrNoPictures) {
+		t.Errorf("a picture: %v", err)
 	}
 }

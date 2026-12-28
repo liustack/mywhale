@@ -30,6 +30,8 @@ var Migrations = []db.Migration{{ID: "spend/0001-create", Stmts: []string{
 }}, {ID: "spend/0002-cached-estimated", Stmts: []string{
 	`ALTER TABLE spend ADD COLUMN cached INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE spend ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "spend/0003-model", Stmts: []string{
+	`ALTER TABLE spend ADD COLUMN model TEXT NOT NULL DEFAULT ''`,
 }}}
 
 // totals reads a Total.
@@ -69,9 +71,9 @@ func (s *Store) Record(ctx context.Context, n New, loc *time.Location) (Totals, 
 	defer tx.Rollback()
 
 	now := s.now()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO spend (whale_id, task_id, run_id, input, cached, output, kind, attended, estimated, at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.WhaleID, n.TaskID, n.RunID, n.Input, n.Cached, n.Output, n.Kind, n.Attended, n.Estimated, now.UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO spend (whale_id, task_id, run_id, input, cached, output, kind, attended, estimated, model, at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.WhaleID, n.TaskID, n.RunID, n.Input, n.Cached, n.Output, n.Kind, n.Attended, n.Estimated, n.Model, now.UnixMilli()); err != nil {
 		return Totals{}, fmt.Errorf("spend: record: %w", err)
 	}
 	var out Totals
@@ -196,7 +198,7 @@ func (s *Store) RunEntries(ctx context.Context, runID int64) ([]Entry, error) {
 }
 
 func (s *Store) entries(ctx context.Context, cond string, args ...any) ([]Entry, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT id, whale_id, task_id, run_id, input, cached, output, kind, attended, estimated, at
+	rows, err := s.d.QueryContext(ctx, `SELECT id, whale_id, task_id, run_id, input, cached, output, kind, attended, estimated, model, at
 		FROM spend WHERE `+cond+` ORDER BY at, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("spend: read: %w", err)
@@ -206,7 +208,7 @@ func (s *Store) entries(ctx context.Context, cond string, args ...any) ([]Entry,
 	for rows.Next() {
 		var e Entry
 		var at int64
-		if err := rows.Scan(&e.ID, &e.WhaleID, &e.TaskID, &e.RunID, &e.Input, &e.Cached, &e.Output, &e.Kind, &e.Attended, &e.Estimated, &at); err != nil {
+		if err := rows.Scan(&e.ID, &e.WhaleID, &e.TaskID, &e.RunID, &e.Input, &e.Cached, &e.Output, &e.Kind, &e.Attended, &e.Estimated, &e.Model, &at); err != nil {
 			return nil, fmt.Errorf("spend: read: %w", err)
 		}
 		e.At = time.UnixMilli(at)

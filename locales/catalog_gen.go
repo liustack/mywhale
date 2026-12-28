@@ -3323,120 +3323,306 @@ func (msgs Messages) HandNone() string {
 	return Catalog.Format(msgs.locale, "handNone", nil)
 }
 
-// PermissionTitle says "Changing files"
+// PermissionTitle says "Folders it may change"
 // in the language the app shows.
 //
-// Row in the panel on the right, with a menu that says which files the
-// whale may change.
+// Under Advanced in the panel on the right, above a menu that says which of
+// your folders the whale may change files in.
 func PermissionTitle() string {
 	return Catalog.Say("permissionTitle", nil)
 }
 
-// PermissionTitle says "Changing files"
+// PermissionTitle says "Folders it may change"
 // in the language of msgs.
 //
-// Row in the panel on the right, with a menu that says which files the
-// whale may change.
+// Under Advanced in the panel on the right, above a menu that says which of
+// your folders the whale may change files in.
 func (msgs Messages) PermissionTitle() string {
 	return Catalog.Format(msgs.locale, "permissionTitle", nil)
 }
 
-// PermissionRead says "Read only"
+// PermissionNone says "None"
 // in the language the app shows.
 //
-// Choice of Changing files.
-func PermissionRead() string {
-	return Catalog.Say("permissionRead", nil)
+// Choice of Folders it may change.
+func PermissionNone() string {
+	return Catalog.Say("permissionNone", nil)
 }
 
-// PermissionRead says "Read only"
+// PermissionNone says "None"
 // in the language of msgs.
 //
-// Choice of Changing files.
-func (msgs Messages) PermissionRead() string {
-	return Catalog.Format(msgs.locale, "permissionRead", nil)
+// Choice of Folders it may change.
+func (msgs Messages) PermissionNone() string {
+	return Catalog.Format(msgs.locale, "permissionNone", nil)
 }
 
-// PermissionReadDetail says "Asks you before it changes any file"
+// PermissionNoneDetail says "It only tells you what it would change."
 // in the language the app shows.
 //
-// Under Read only, in the menu.
-func PermissionReadDetail() string {
-	return Catalog.Say("permissionReadDetail", nil)
+// Under None, in the menu.
+func PermissionNoneDetail() string {
+	return Catalog.Say("permissionNoneDetail", nil)
 }
 
-// PermissionReadDetail says "Asks you before it changes any file"
+// PermissionNoneDetail says "It only tells you what it would change."
 // in the language of msgs.
 //
-// Under Read only, in the menu.
-func (msgs Messages) PermissionReadDetail() string {
-	return Catalog.Format(msgs.locale, "permissionReadDetail", nil)
+// Under None, in the menu.
+func (msgs Messages) PermissionNoneDetail() string {
+	return Catalog.Format(msgs.locale, "permissionNoneDetail", nil)
 }
 
-// PermissionOwn says "Own folders"
+// PermissionSome says "Selected folders"
 // in the language the app shows.
 //
-// Choice of Changing files, and what a new whale has.
-func PermissionOwn() string {
-	return Catalog.Say("permissionOwn", nil)
+// Choice of Folders it may change, and what a new whale has. The folders
+// are listed below it.
+func PermissionSome() string {
+	return Catalog.Say("permissionSome", nil)
 }
 
-// PermissionOwn says "Own folders"
+// PermissionSome says "Selected folders"
 // in the language of msgs.
 //
-// Choice of Changing files, and what a new whale has.
-func (msgs Messages) PermissionOwn() string {
-	return Catalog.Format(msgs.locale, "permissionOwn", nil)
+// Choice of Folders it may change, and what a new whale has. The folders
+// are listed below it.
+func (msgs Messages) PermissionSome() string {
+	return Catalog.Format(msgs.locale, "permissionSome", nil)
 }
 
-// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// PermissionSomeDetail says "Asks you first for any other folder."
 // in the language the app shows.
 //
-// Under Own folders, in the menu. The ones you added are those in Settings,
-// Folders.
-func PermissionOwnDetail() string {
-	return Catalog.Say("permissionOwnDetail", nil)
+// Under Selected folders, in the menu.
+func PermissionSomeDetail() string {
+	return Catalog.Say("permissionSomeDetail", nil)
 }
 
-// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// PermissionSomeDetail says "Asks you first for any other folder."
 // in the language of msgs.
 //
-// Under Own folders, in the menu. The ones you added are those in Settings,
-// Folders.
-func (msgs Messages) PermissionOwnDetail() string {
-	return Catalog.Format(msgs.locale, "permissionOwnDetail", nil)
+// Under Selected folders, in the menu.
+func (msgs Messages) PermissionSomeDetail() string {
+	return Catalog.Format(msgs.locale, "permissionSomeDetail", nil)
 }
 
-// PermissionAnywhere says "Anywhere"
+// PermissionAll says "All folders"
 // in the language the app shows.
 //
-// Choice of Changing files.
-func PermissionAnywhere() string {
-	return Catalog.Say("permissionAnywhere", nil)
+// Choice of Folders it may change.
+func PermissionAll() string {
+	return Catalog.Say("permissionAll", nil)
 }
 
-// PermissionAnywhere says "Anywhere"
+// PermissionAll says "All folders"
 // in the language of msgs.
 //
-// Choice of Changing files.
-func (msgs Messages) PermissionAnywhere() string {
-	return Catalog.Format(msgs.locale, "permissionAnywhere", nil)
+// Choice of Folders it may change.
+func (msgs Messages) PermissionAll() string {
+	return Catalog.Format(msgs.locale, "permissionAll", nil)
 }
 
-// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// PermissionAllDetail says "Never asks."
 // in the language the app shows.
 //
-// Under Anywhere, in the menu.
-func PermissionAnywhereDetail() string {
-	return Catalog.Say("permissionAnywhereDetail", nil)
+// Under All folders, in the menu.
+func PermissionAllDetail() string {
+	return Catalog.Say("permissionAllDetail", nil)
 }
 
-// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// PermissionAllDetail says "Never asks."
 // in the language of msgs.
 //
-// Under Anywhere, in the menu.
-func (msgs Messages) PermissionAnywhereDetail() string {
-	return Catalog.Format(msgs.locale, "permissionAnywhereDetail", nil)
+// Under All folders, in the menu.
+func (msgs Messages) PermissionAllDetail() string {
+	return Catalog.Format(msgs.locale, "permissionAllDetail", nil)
+}
+
+// ModelTitle says "Model"
+// in the language the app shows.
+//
+// The model whales run on. A row in settings and, for one whale, under
+// Advanced on the right. Followed by a menu.
+func ModelTitle() string {
+	return Catalog.Say("modelTitle", nil)
+}
+
+// ModelTitle says "Model"
+// in the language of msgs.
+//
+// The model whales run on. A row in settings and, for one whale, under
+// Advanced on the right. Followed by a menu.
+func (msgs Messages) ModelTitle() string {
+	return Catalog.Format(msgs.locale, "modelTitle", nil)
+}
+
+// ModelFollows says "Same as in Settings"
+// in the language the app shows.
+//
+// In the menu of models of one whale: it uses the one chosen for all
+// whales.
+func ModelFollows() string {
+	return Catalog.Say("modelFollows", nil)
+}
+
+// ModelFollows says "Same as in Settings"
+// in the language of msgs.
+//
+// In the menu of models of one whale: it uses the one chosen for all
+// whales.
+func (msgs Messages) ModelFollows() string {
+	return Catalog.Format(msgs.locale, "modelFollows", nil)
+}
+
+// ModelFlashDetail says "Fast and cheap, enough for most things"
+// in the language the app shows.
+//
+// Says what DeepSeek Flash is like, under its name.
+func ModelFlashDetail() string {
+	return Catalog.Say("modelFlashDetail", nil)
+}
+
+// ModelFlashDetail says "Fast and cheap, enough for most things"
+// in the language of msgs.
+//
+// Says what DeepSeek Flash is like, under its name.
+func (msgs Messages) ModelFlashDetail() string {
+	return Catalog.Format(msgs.locale, "modelFlashDetail", nil)
+}
+
+// ModelProDetail says "For hard problems. Costs far more, can’t see images"
+// in the language the app shows.
+//
+// Says what DeepSeek Pro is like, under its name.
+func ModelProDetail() string {
+	return Catalog.Say("modelProDetail", nil)
+}
+
+// ModelProDetail says "For hard problems. Costs far more, can’t see images"
+// in the language of msgs.
+//
+// Says what DeepSeek Pro is like, under its name.
+func (msgs Messages) ModelProDetail() string {
+	return Catalog.Format(msgs.locale, "modelProDetail", nil)
+}
+
+// ModelGoneDetail says "This account can’t use it"
+// in the language the app shows.
+//
+// Under the name of the chosen model, when it is not among those the
+// account has any more.
+func ModelGoneDetail() string {
+	return Catalog.Say("modelGoneDetail", nil)
+}
+
+// ModelGoneDetail says "This account can’t use it"
+// in the language of msgs.
+//
+// Under the name of the chosen model, when it is not among those the
+// account has any more.
+func (msgs Messages) ModelGoneDetail() string {
+	return Catalog.Format(msgs.locale, "modelGoneDetail", nil)
+}
+
+// EffortTitle says "Reasoning effort"
+// in the language the app shows.
+//
+// How much the model thinks before it answers. A row with a menu, under
+// Model. DeepSeek calls it that.
+func EffortTitle() string {
+	return Catalog.Say("effortTitle", nil)
+}
+
+// EffortTitle says "Reasoning effort"
+// in the language of msgs.
+//
+// How much the model thinks before it answers. A row with a menu, under
+// Model. DeepSeek calls it that.
+func (msgs Messages) EffortTitle() string {
+	return Catalog.Format(msgs.locale, "effortTitle", nil)
+}
+
+// EffortOffDetail says "Answers right away"
+// in the language the app shows.
+//
+// Under Off, in the menu of reasoning efforts.
+func EffortOffDetail() string {
+	return Catalog.Say("effortOffDetail", nil)
+}
+
+// EffortOffDetail says "Answers right away"
+// in the language of msgs.
+//
+// Under Off, in the menu of reasoning efforts.
+func (msgs Messages) EffortOffDetail() string {
+	return Catalog.Format(msgs.locale, "effortOffDetail", nil)
+}
+
+// EffortLowDetail says "Thinks a little first"
+// in the language the app shows.
+//
+// Under Low, in the menu of reasoning efforts.
+func EffortLowDetail() string {
+	return Catalog.Say("effortLowDetail", nil)
+}
+
+// EffortLowDetail says "Thinks a little first"
+// in the language of msgs.
+//
+// Under Low, in the menu of reasoning efforts.
+func (msgs Messages) EffortLowDetail() string {
+	return Catalog.Format(msgs.locale, "effortLowDetail", nil)
+}
+
+// EffortHighDetail says "Thinks it through first"
+// in the language the app shows.
+//
+// Under High, in the menu of reasoning efforts.
+func EffortHighDetail() string {
+	return Catalog.Say("effortHighDetail", nil)
+}
+
+// EffortHighDetail says "Thinks it through first"
+// in the language of msgs.
+//
+// Under High, in the menu of reasoning efforts.
+func (msgs Messages) EffortHighDetail() string {
+	return Catalog.Format(msgs.locale, "effortHighDetail", nil)
+}
+
+// EffortMaxDetail says "Thinks longest. Slowest, and costs the most"
+// in the language the app shows.
+//
+// Under Max, in the menu of reasoning efforts.
+func EffortMaxDetail() string {
+	return Catalog.Say("effortMaxDetail", nil)
+}
+
+// EffortMaxDetail says "Thinks longest. Slowest, and costs the most"
+// in the language of msgs.
+//
+// Under Max, in the menu of reasoning efforts.
+func (msgs Messages) EffortMaxDetail() string {
+	return Catalog.Format(msgs.locale, "effortMaxDetail", nil)
+}
+
+// HandAdvanced says "Advanced"
+// in the language the app shows.
+//
+// A line at the bottom of the panel on the right that folds out to the
+// model of one whale.
+func HandAdvanced() string {
+	return Catalog.Say("handAdvanced", nil)
+}
+
+// HandAdvanced says "Advanced"
+// in the language of msgs.
+//
+// A line at the bottom of the panel on the right that folds out to the
+// model of one whale.
+func (msgs Messages) HandAdvanced() string {
+	return Catalog.Format(msgs.locale, "handAdvanced", nil)
 }
 
 // HandCountMemories says "{count, plural, one {#} other {#}}"
@@ -24203,6 +24389,54 @@ func (msgs Messages) HealthNoNotices() string {
 	return Catalog.Format(msgs.locale, "healthNoNotices", nil)
 }
 
+// HealthModelGoneShort says "Model unavailable"
+// in the language the app shows.
+//
+// A few words in the list, for healthModelGone.
+func HealthModelGoneShort() string {
+	return Catalog.Say("healthModelGoneShort", nil)
+}
+
+// HealthModelGoneShort says "Model unavailable"
+// in the language of msgs.
+//
+// A few words in the list, for healthModelGone.
+func (msgs Messages) HealthModelGoneShort() string {
+	return Catalog.Format(msgs.locale, "healthModelGoneShort", nil)
+}
+
+// HealthModelGone says "This account can’t use the chosen model. Choose another to go on."
+// in the language the app shows.
+//
+// Above the message box, with healthChooseModel as the button.
+func HealthModelGone() string {
+	return Catalog.Say("healthModelGone", nil)
+}
+
+// HealthModelGone says "This account can’t use the chosen model. Choose another to go on."
+// in the language of msgs.
+//
+// Above the message box, with healthChooseModel as the button.
+func (msgs Messages) HealthModelGone() string {
+	return Catalog.Format(msgs.locale, "healthModelGone", nil)
+}
+
+// HealthChooseModel says "Choose Model"
+// in the language the app shows.
+//
+// Button that leads to the menu of models.
+func HealthChooseModel() string {
+	return Catalog.Say("healthChooseModel", nil)
+}
+
+// HealthChooseModel says "Choose Model"
+// in the language of msgs.
+//
+// Button that leads to the menu of models.
+func (msgs Messages) HealthChooseModel() string {
+	return Catalog.Format(msgs.locale, "healthChooseModel", nil)
+}
+
 // NoticeStopped says "Stopped"
 // in the language the app shows.
 //
@@ -25233,6 +25467,38 @@ func ProblemTooLong() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemTooLong() string {
 	return Catalog.Format(msgs.locale, "problemTooLong", nil)
+}
+
+// ProblemModelGone says "this account can’t use the chosen model"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemModelGone() string {
+	return Catalog.Say("problemModelGone", nil)
+}
+
+// ProblemModelGone says "this account can’t use the chosen model"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemModelGone() string {
+	return Catalog.Format(msgs.locale, "problemModelGone", nil)
+}
+
+// ProblemNoPictures says "this model can’t see pictures. Choose another and try again"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemNoPictures() string {
+	return Catalog.Say("problemNoPictures", nil)
+}
+
+// ProblemNoPictures says "this model can’t see pictures. Choose another and try again"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemNoPictures() string {
+	return Catalog.Format(msgs.locale, "problemNoPictures", nil)
 }
 
 // ProblemUnknown says "something MyWhale can’t explain yet ({code})"
@@ -27487,6 +27753,22 @@ func ReadFolders() string {
 // Goes into readFailed.
 func (msgs Messages) ReadFolders() string {
 	return Catalog.Format(msgs.locale, "readFolders", nil)
+}
+
+// ReadModels says "the models to choose from"
+// in the language the app shows.
+//
+// Goes into readFailed.
+func ReadModels() string {
+	return Catalog.Say("readModels", nil)
+}
+
+// ReadModels says "the models to choose from"
+// in the language of msgs.
+//
+// Goes into readFailed.
+func (msgs Messages) ReadModels() string {
+	return Catalog.Format(msgs.locale, "readModels", nil)
 }
 
 // ReadLimits says "the limits"

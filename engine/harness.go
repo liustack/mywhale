@@ -55,6 +55,7 @@ type Harness interface {
 	// Send hands over a message and returns once dsh has taken it. That the
 	// whale got to read it is another matter: MessageRead or MessageDropped
 	// says. The same RequestID again is taken without a second message.
+	// ErrNoPictures says that dsh did not take it, for the pictures in it.
 	Send(ctx context.Context, p Prompt) error
 	// Stop ends the turn under way and every background command of the
 	// session, and throws away the messages the whale has not read. It returns
@@ -73,6 +74,13 @@ type Harness interface {
 	// another. It is in force once this is back, and touches nothing the session
 	// has asked before.
 	SetPermission(ctx context.Context, session string, p Permission) error
+	// SetModel changes the model of an open session at rest, the zero choice for
+	// the default one. A new session begins with the default, and one that is
+	// resumed goes on with what it was last given. ErrNoModel says that it is as
+	// it was.
+	SetModel(ctx context.Context, session string, m ModelChoice) error
+	// Models lists what the account may use now.
+	Models(ctx context.Context) (ModelList, error)
 
 	// Decide answers an ApprovalAsked or a ComputerAsked, once.
 	Decide(ctx context.Context, askID string, allow bool) error
@@ -265,6 +273,7 @@ type (
 		// Compaction marks the step that wrote the summary of a compaction.
 		// Context and Window do not count for it.
 		Compaction bool
+		Model      string // who did it, empty when dsh has not told yet
 	}
 	// CompactionStarted and CompactionEnded frame a compaction. Ours is one
 	// that Compact asked for. Failed says that nothing was compacted.
@@ -376,7 +385,7 @@ const (
 // Failure is why a turn failed.
 type Failure struct {
 	// Problem is Offline, OutOfCredit, SignedOut, RateLimited, ServerError,
-	// TooLong, WhaleBroken or ModelError.
+	// TooLong, WhaleBroken, ModelGone or ModelError.
 	Problem Problem
 	Detail  string
 }

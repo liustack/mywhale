@@ -690,7 +690,8 @@ func problemText(p Problem) string {
 		RateLimited: "there were too many requests", ServerError: "the servers of DeepSeek failed",
 		LogUploaded: "the app shut DeepSeek Harness down, and has to be opened again", WhaleBroken: "its tools were not connected",
 		NoWebSearch: "this account has no web search", SkillMissing: "some skills were missing", ConnectorMissing: "some connectors were missing",
-		TooLong: "the answer got too long and was cut off",
+		TooLong: "the answer got too long and was cut off", NoPictures: "its model takes no pictures",
+		ModelGone: "the model it is set to is not available, and the user has to choose another",
 	}[p]
 	if !ok {
 		return "the app gives no more than this as the reason: " + string(p)

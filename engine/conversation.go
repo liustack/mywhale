@@ -44,7 +44,9 @@ type conversation struct {
 	attached int      // the process (pass.gen) that has the session open
 	shut     int      // the last one that would not
 
-	permission Permission // what the open session may do, see givePermission
+	permission Permission   // what the open session may do, see givePermission
+	model      *ModelChoice // what it works with, nil when that is not known, see giveModel
+	billed     string       // the model of its last bill
 
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none
@@ -211,7 +213,7 @@ func (c *conversation) next() {
 			// A task has no session of its own to look after between turns, unless a
 			// command it left running may have dsh begin one.
 			if len(c.outbox) == 0 {
-				if len(c.jobs) == 0 || !c.givePermission() {
+				if len(c.jobs) == 0 || !c.givePermission() && !c.giveModel() {
 					c.rest()
 				}
 				return
@@ -251,7 +253,7 @@ func (c *conversation) next() {
 		c.open()
 		return
 	}
-	if resting && c.givePermission() {
+	if resting && (c.givePermission() || c.giveModel()) {
 		return
 	}
 	cause := ""
@@ -359,7 +361,7 @@ func (c *conversation) open() {
 		}, func(err error) {
 			switch {
 			case err == nil:
-				c.attached, c.permission = p.gen, p.preset.Permission
+				c.attached, c.permission, c.model, c.billed = p.gen, p.preset.Permission, nil, ""
 				c.register(s.SessionID, true)
 			case errors.Is(err, ErrGone):
 				c.gone()
@@ -398,20 +400,20 @@ func (c *conversation) open() {
 			return
 		}
 		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
-		c.attached, c.permission = p.gen, p.preset.Permission
+		c.attached, c.permission, c.model, c.billed = p.gen, p.preset.Permission, &ModelChoice{}, ""
 		c.register(id, false)
 	})
 }
 
 // notOpened gives up on what waits for a session that dsh does not open, or does
-// not give the permission of its whale. Only
-// after several times is the session to blame, and never when dsh does not run
-// the whale at all.
+// not give the permission or the model of its whale. Only after several times is
+// the session to blame, and never when dsh does not run the whale at all or has
+// no such model.
 func (c *conversation) notOpened(err error) {
 	c.e.log(fmt.Errorf("engine: whale %d: %w", c.whale, err))
 	c.shut = c.pass.gen
 	f := failureOf(err)
-	if f.Problem != WhaleBroken && c.session != nil {
+	if f.Problem != WhaleBroken && f.Problem != ModelGone && c.session != nil {
 		if c.errors++; c.errors >= c.e.cfg.ErrorsBeforeNew {
 			c.endSession(renewErrors)
 			return
@@ -578,6 +580,44 @@ func (c *conversation) givePermission() bool {
 	return true
 }
 
+// giveModel does the same for the model. Nothing begins with another one than the
+// user sees: when dsh does not have it, what waits is given back and the user is
+// told. A look takes the model of its whale, so that it shows how that one works.
+func (c *conversation) giveModel() bool {
+	if c.session == nil || c.attached == 0 || c.attached != c.pass.gen {
+		return false
+	}
+	want, err := c.e.modelOf(c.e.ctx, c.whale)
+	switch {
+	case err != nil && len(c.outbox) == 0:
+		c.check(err)
+		return false
+	case err != nil:
+		c.broken(err)
+		return true
+	case c.model != nil && *c.model == want, len(c.outbox) == 0 && c.shut == c.pass.gen:
+		return false
+	}
+	id := c.session.SessionID
+	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
+		return c.e.cfg.Harness.SetModel(ctx, id, want)
+	}, func(err error) {
+		switch {
+		case err == nil:
+			c.model, c.billed = &want, want.ID
+			c.e.health.clear(c.whale, ModelGone)
+		case c.stopping != nil: // it was called off
+		case errors.Is(err, ErrGone):
+			c.gone()
+		case errors.Is(err, ErrNoSession):
+			c.endSession(renewLost)
+		default:
+			c.notOpened(fmt.Errorf("model: %w", err))
+		}
+	})
+	return true
+}
+
 // pick chooses the next message of the outbox: what the user said comes first,
 // and what gets a turn of its own only counts at rest.
 func (c *conversation) pick(resting bool) (i int, ok bool) {
@@ -652,7 +692,7 @@ func (c *conversation) deliver() {
 				// Should dsh have it all the same, messageRead will say so.
 				c.e.log(fmt.Errorf("engine: whale %d: send: %w", c.whale, err))
 				c.undelivered(o)
-				if f := failureOf(err); f.Problem == WhaleBroken {
+				if f := failureOf(err); f.Problem == WhaleBroken || f.Problem == NoPictures {
 					c.fail(f)
 				}
 			}

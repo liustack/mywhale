@@ -991,9 +991,14 @@ func (s *Session) Send(ctx context.Context, p Prompt) (string, error) {
 	if p.Steer {
 		mode = "steer"
 	}
-	return id, s.c.callSafe(ctx, "session/prompt", request1(obj{
+	err := s.c.callSafe(ctx, "session/prompt", request1(obj{
 		"requestId": id, "sessionId": s.id, "mode": mode, "content": content,
 	}), nil)
+	var refused *RemoteError
+	if errors.As(err, &refused) && refused.Reason == "MODEL_DOES_NOT_SUPPORT_IMAGES" {
+		err = errors.Join(ErrNoPictures, err)
+	}
+	return id, err
 }
 
 // Picture gives what a ComputerStepped names, an encoded image.

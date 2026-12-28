@@ -41,7 +41,8 @@ type Config struct {
 	// It must be the real file. dsh replaces it by rename, which would turn a
 	// symlink into a private copy.
 	CredentialsFile string
-	// Model is a model id of the deepseek-account channel.
+	// Model is a model id of the deepseek-account channel. A session has it until
+	// Session.SetModel.
 	Model  string
 	Whales []Whale
 	// Later are tools of a ToolServer that no whale needs to have now. One that

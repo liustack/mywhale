@@ -410,6 +410,9 @@ func (d *desk) openSettings(at app.Pane) {
 	}
 	if d.settings != nil {
 		d.settings.Update(func() { d.prefs.Go(at) })
+		if d.unseen != nil { // 叫到前面来就让人看见了
+			return
+		}
 		d.settings.Show()
 		d.settings.Focus()
 		return
@@ -420,13 +423,15 @@ func (d *desk) openSettings(at app.Pane) {
 	d.askFinder()
 	d.prefs.Go(at)
 	w := mygo.NewWindow(mygo.WindowOptions{
-		Title: d.prefs.Name(), Width: int(theme.SettingsWide(d.model.Text.Peek())), Height: int(theme.SettingsWidth), Hidden: true,
+		Title: d.prefs.Name(), Width: int(theme.SettingsWide(d.model.Text.Peek())), Height: int(theme.SettingsWidth), Hidden: d.unseen == nil, Unseen: d.unseen != nil,
 		TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: theme.TabLightsX, Y: theme.TabLightsY},
 		DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
 		Content: ui.View(d.prefs.View),
 	})
 	d.settings = w
-	w.OnReadyToShow(func() { w.Center(); w.Show() })
+	if d.unseen == nil {
+		w.OnReadyToShow(func() { w.Center(); w.Show() })
+	}
 	w.OnFocus(d.askFinder)                            // 可能刚从系统设置回来
 	w.OnClosed(func() { d.settings = nil; d.keep() }) // 停在哪一页也记下来
 }

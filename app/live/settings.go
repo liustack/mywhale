@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/liustack/mywhale/app/folders"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/engine"
@@ -101,6 +102,36 @@ func (p purse) Today() (spending.Today, error) {
 	}
 	return out, plain(reading(locales.ReadUsage, err))
 }
+
+// choice 是有哪些模型，和给所有鲸鱼选的那个。
+type choice struct{ l *Live }
+
+func (c choice) Watch(fn func()) (stop func()) { return c.l.modelW.watch(fn) }
+
+func (c choice) List() models.List {
+	now, err := c.l.eng.Models(c.l.ctx)
+	if err != nil {
+		c.l.faults.tell(plain(reading(locales.ReadModels, err)))
+		return models.List{}
+	}
+	out := models.List{Default: now.Default, Choice: models.Choice{Model: now.Choice.ID, Effort: now.Choice.Effort}}
+	for _, m := range now.Models {
+		x := models.Model{ID: m.ID, Name: m.Name, Effort: m.DefaultEffort}
+		for _, e := range m.Efforts {
+			x.Efforts = append(x.Efforts, models.Effort(e))
+		}
+		out.Models = append(out.Models, x)
+	}
+	return out
+}
+
+func (c choice) Choose(to models.Choice) error {
+	return c.l.using(func() error {
+		return c.l.eng.SetModel(c.l.ctx, engine.ModelChoice{ID: to.Model, Effort: to.Effort})
+	})
+}
+
+func (c choice) Refresh() { c.l.eng.RefreshModels() }
 
 type bell struct{ l *Live }
 

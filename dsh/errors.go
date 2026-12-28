@@ -135,6 +135,7 @@ type RemoteError struct {
 	Method  string
 	Code    string
 	Message string
+	Reason  string // a closer code that some refusals have
 }
 
 func (e *RemoteError) Error() string {
@@ -158,6 +159,9 @@ const (
 	// Offline covers no network and a connection cut in the middle.
 	Offline      ErrorKind = "offline"
 	ServerFailed ErrorKind = "server-failed"
+	// ModelUnavailable means that the account cannot use the model, or not the
+	// way it is asked to.
+	ModelUnavailable ErrorKind = "model-unavailable"
 	// Refused means the request itself was rejected, trying again is useless.
 	Refused ErrorKind = "refused"
 	Unknown ErrorKind = "unknown"
@@ -187,7 +191,9 @@ func kindOf(code string) ErrorKind {
 		return Offline
 	case "SERVER", "EMPTY_RESPONSE":
 		return ServerFailed
-	case "INVALID_REQUEST", "AUTH", "MODEL_UNSUPPORTED", "CONTEXT_WINDOW_EXCEEDED":
+	case "MODEL_UNSUPPORTED", "CLIENT_UPGRADE_REQUIRED", "UNSUPPORTED_REASONING_EFFORT":
+		return ModelUnavailable
+	case "INVALID_REQUEST", "AUTH", "CONTEXT_WINDOW_EXCEEDED":
 		return Refused
 	}
 	return Unknown

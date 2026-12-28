@@ -3,7 +3,7 @@ summary: '怎么让 AI 操作电脑（Mac）：打开一次，在系统设置里
 description: '在 Mac 上让 AI 操作电脑：在 MyWhale 里打开一次，在系统设置里允许两样，每个应用头一次用时答一句。'
 audience: user
 order: 1
-translatedFrom: 891f2c77d9be
+translatedFrom: 23167998dcf8
 read_when:
   - 想让 AI 在 Mac 的应用里点击和打字
   - 系统设置问你要辅助功能、录屏，或者「系统与App保护覆盖」
@@ -83,4 +83,5 @@ read_when:
 | 对话里写「系统还没允许它动手」 | 授权被关掉了。去「操作电脑」里重新允许，再叫鲸鱼接着做 |
 | 对话里写「动不了「备忘录」」 | 你只选了几个应用。去系统设置里加上这一个 |
 | 有一行一直是「去允许…」 | 看看系统设置里打开的是不是 MyWhale Computer Use，别的程序名字可能很像 |
+| 鲸鱼说它看不见屏幕 | 它用的模型可能看不了图，比如 DeepSeek-V4-Pro。在右栏的「高级」里，或者在设置的「通用」里，选 DeepSeek-V4.1-Flash |
 | 「暂时用不了」 | 更新 MyWhale。别的都照常 |

@@ -26,10 +26,12 @@ failed rate_limited: It was not finished: there were too many requests.
 failed server_error: It was not finished: the servers of DeepSeek failed.
 failed log_uploaded: It was not finished: the app shut DeepSeek Harness down, and has to be opened again.
 failed whale_broken: It was not finished: its tools were not connected.
+failed model_gone: It was not finished: the model it is set to is not available, and the user has to choose another.
 failed no_web_search: It was not finished: this account has no web search.
 failed skill_missing: It was not finished: some skills were missing.
 failed connector_missing: It was not finished: some connectors were missing.
 failed too_long: It was not finished: the answer got too long and was cut off.
+failed no_pictures: It was not finished: its model takes no pictures.
 failed from_a_later_version: It was not finished: the app gives no more than this as the reason: from_a_later_version.
 pre_approved: It was not finished. The app gives no more than this as the reason: pre_approved
 undelivered: It was not finished. The app gives no more than this as the reason: undelivered

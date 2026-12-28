@@ -1025,33 +1025,77 @@
   "@handNone": {
     "description": "Beside a row that has nothing in it."
   },
-  "permissionTitle": "Changing files",
+  "permissionTitle": "Folders it may change",
   "@permissionTitle": {
-    "description": "Row in the panel on the right, with a menu that says which files the whale may change."
+    "description": "Under Advanced in the panel on the right, above a menu that says which of your folders the whale may change files in."
   },
-  "permissionRead": "Read only",
-  "@permissionRead": {
-    "description": "Choice of Changing files."
+  "permissionNone": "None",
+  "@permissionNone": {
+    "description": "Choice of Folders it may change."
   },
-  "permissionReadDetail": "Asks you before it changes any file",
-  "@permissionReadDetail": {
-    "description": "Under Read only, in the menu."
+  "permissionNoneDetail": "It only tells you what it would change.",
+  "@permissionNoneDetail": {
+    "description": "Under None, in the menu."
   },
-  "permissionOwn": "Own folders",
-  "@permissionOwn": {
-    "description": "Choice of Changing files, and what a new whale has."
+  "permissionSome": "Selected folders",
+  "@permissionSome": {
+    "description": "Choice of Folders it may change, and what a new whale has. The folders are listed below it."
   },
-  "permissionOwnDetail": "Changes its own folder and the ones you added. Asks you first anywhere else.",
-  "@permissionOwnDetail": {
-    "description": "Under Own folders, in the menu. The ones you added are those in Settings, Folders."
+  "permissionSomeDetail": "Asks you first for any other folder.",
+  "@permissionSomeDetail": {
+    "description": "Under Selected folders, in the menu."
   },
-  "permissionAnywhere": "Anywhere",
-  "@permissionAnywhere": {
-    "description": "Choice of Changing files."
+  "permissionAll": "All folders",
+  "@permissionAll": {
+    "description": "Choice of Folders it may change."
   },
-  "permissionAnywhereDetail": "Changes files anywhere without asking",
-  "@permissionAnywhereDetail": {
-    "description": "Under Anywhere, in the menu."
+  "permissionAllDetail": "Never asks.",
+  "@permissionAllDetail": {
+    "description": "Under All folders, in the menu."
+  },
+  "modelTitle": "Model",
+  "@modelTitle": {
+    "description": "The model whales run on. A row in settings and, for one whale, under Advanced on the right. Followed by a menu."
+  },
+  "modelFollows": "Same as in Settings",
+  "@modelFollows": {
+    "description": "In the menu of models of one whale: it uses the one chosen for all whales."
+  },
+  "modelFlashDetail": "Fast and cheap, enough for most things",
+  "@modelFlashDetail": {
+    "description": "Says what DeepSeek Flash is like, under its name."
+  },
+  "modelProDetail": "For hard problems. Costs far more, can’t see images",
+  "@modelProDetail": {
+    "description": "Says what DeepSeek Pro is like, under its name."
+  },
+  "modelGoneDetail": "This account can’t use it",
+  "@modelGoneDetail": {
+    "description": "Under the name of the chosen model, when it is not among those the account has any more."
+  },
+  "effortTitle": "Reasoning effort",
+  "@effortTitle": {
+    "description": "How much the model thinks before it answers. A row with a menu, under Model. DeepSeek calls it that."
+  },
+  "effortOffDetail": "Answers right away",
+  "@effortOffDetail": {
+    "description": "Under Off, in the menu of reasoning efforts."
+  },
+  "effortLowDetail": "Thinks a little first",
+  "@effortLowDetail": {
+    "description": "Under Low, in the menu of reasoning efforts."
+  },
+  "effortHighDetail": "Thinks it through first",
+  "@effortHighDetail": {
+    "description": "Under High, in the menu of reasoning efforts."
+  },
+  "effortMaxDetail": "Thinks longest. Slowest, and costs the most",
+  "@effortMaxDetail": {
+    "description": "Under Max, in the menu of reasoning efforts."
+  },
+  "handAdvanced": "Advanced",
+  "@handAdvanced": {
+    "description": "A line at the bottom of the panel on the right that folds out to the model of one whale."
   },
   "handCountMemories": "{count, plural, one {#} other {#}}",
   "@handCountMemories": {
@@ -2839,7 +2883,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to read only still ask.",
+  "foldersDetail": "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to None still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },
@@ -8508,6 +8552,18 @@
   "@healthNoNotices": {
     "description": "Line over the message field."
   },
+  "healthModelGoneShort": "Model unavailable",
+  "@healthModelGoneShort": {
+    "description": "A few words in the list, for healthModelGone."
+  },
+  "healthModelGone": "This account can’t use the chosen model. Choose another to go on.",
+  "@healthModelGone": {
+    "description": "Above the message box, with healthChooseModel as the button."
+  },
+  "healthChooseModel": "Choose Model",
+  "@healthChooseModel": {
+    "description": "Button that leads to the menu of models."
+  },
   "noticeStopped": "Stopped",
   "@noticeStopped": {
     "description": "After the user stopped the whale."
@@ -8941,6 +8997,14 @@
   },
   "problemTooLong": "the answer got too long and was cut off",
   "@problemTooLong": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemModelGone": "this account can’t use the chosen model",
+  "@problemModelGone": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemNoPictures": "this model can’t see pictures. Choose another and try again",
+  "@problemNoPictures": {
     "description": "Goes into noticeFailed."
   },
   "problemUnknown": "something MyWhale can’t explain yet ({code})",
@@ -9637,6 +9701,10 @@
   },
   "readFolders": "the folders",
   "@readFolders": {
+    "description": "Goes into readFailed."
+  },
+  "readModels": "the models to choose from",
+  "@readModels": {
     "description": "Goes into readFailed."
   },
   "readLimits": "the limits",

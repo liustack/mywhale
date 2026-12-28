@@ -301,7 +301,7 @@ var problems = map[engine.Problem]health.Problem{
 	engine.NoMemory: health.NoMemory, engine.NoKit: health.NoKit, engine.ModelError: health.ModelError,
 	engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError, engine.WhaleBroken: health.WhaleBroken,
 	engine.LogUploaded: health.Uploaded, engine.NoWebSearch: health.NoSearch,
-	engine.SkillMissing: health.NoSkill, engine.ConnectorMissing: health.NoConnector,
+	engine.SkillMissing: health.NoSkill, engine.ConnectorMissing: health.NoConnector, engine.ModelGone: health.ModelGone,
 }
 
 // told 是说给用户听的错，原来的错还在里面。说的时候才取字，换了语言它也跟着换。
