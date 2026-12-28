@@ -7,18 +7,22 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
 // Harness 是 -harness fake 用的假 dsh：每句话都会逐字回，第一句还会请你批准一件事。
 // 话里带这些字就演别的：「写」再请你批准一次，「问」问你一个问题，「慢」说很久好让你叫停，
-// 「断网」和「崩」演出事。它什么都不真做，批准了也不会真写文件。
+// 「断网」和「崩」演出事，「文件」每一种都交一个，看文件的每一处都有得点。除了「文件」，它什么都不真做，
+// 批准了也不会真写文件。
 type Harness struct {
 	*enginetest.Harness
 	mu     sync.Mutex
@@ -94,6 +98,8 @@ func (d *Harness) act(id int64, t *enginetest.Turn) {
 	case has("崩"):
 		go d.Crash()
 		t.Hang()
+	case has("文件"):
+		d.files(id, t)
 	case has("慢"):
 		speak(t, strings.Repeat("这一段会说很久，随时可以停下。", 40))
 	case has("问"):
@@ -119,6 +125,35 @@ func (d *Harness) act(id int64, t *enginetest.Turn) {
 		speak(t, "听见了："+strings.TrimSpace(said)+"\n\n要我先动手，还是先把想法理一遍？")
 	}
 	t.Spend(1200, 180, 4000, 128000)
+}
+
+// files 交出每一种文件各一个，话里点到两个，读过两个，后台任务再拿一个作证。
+func (d *Harness) files(id int64, t *enginetest.Turn) {
+	paths, err := fake.Exhibits(t.Dir())
+	if err != nil {
+		log.Panicln(err)
+	}
+	of := func(ext string) string {
+		return filepath.Base(paths[slices.IndexFunc(paths, func(p string) bool { return filepath.Ext(p) == ext })])
+	}
+	for _, name := range []string{of(".xlsx"), of(".pdf")} {
+		t.Use("read", fmt.Sprintf(`{"file_path":%q}`, name), "")
+	}
+	d.PlayTask(id, func(t *enginetest.Turn) {
+		made := filepath.Join(t.Dir(), "行程") // 拿来作证的要是它自己这会儿做出来的
+		if _, err := fake.Exhibits(made); err != nil {
+			log.Panicln(err)
+		}
+		t.Done("行程排好了", map[string]any{"kind": "file", "path": filepath.Join(made, of(".pptx"))}, map[string]any{"kind": "file", "path": filepath.Join(made, of(".html"))})
+	})
+	ours := func(tool string, args map[string]any) {
+		if answer, refused := t.Ours(tool, args); refused {
+			log.Println("demo:", tool, answer)
+		}
+	}
+	ours("present", map[string]any{"paths": paths, "note": "每一种文件一个，点开看看。"})
+	ours("task_start", map[string]any{"title": "排行程", "brief": "把行程排出来"})
+	speak(t, "行程在 `"+of(".docx")+"` 里，要花多少在 `"+of(".xlsx")+"` 里。")
 }
 
 // speak 一个字一个字地说。

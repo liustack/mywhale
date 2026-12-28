@@ -1,15 +1,28 @@
 //go:build darwin
 
-// Command appcheck opens the app's own window, as go run ./cmd/mywhale -fake
-// -gallery does, in a window nobody sees, and works it the way a person does:
-// it clicks a file where the window draws it, and the gallery opens from
-// there; keys, scrolls of a touchpad and of a mouse's wheel and pinches come
-// through AppKit to whatever view is under them, the gallery's monitor of
-// the app's events first. What it does is a list of steps:
+// Package unseen works the window of the real application while nobody sees it,
+// and writes down what it shows: the gallery above all, whose PDFs, Office
+// documents and videos are drawn by views of the system's, which a program
+// that links less than the application does not show, or shows where the
+// application does not. So it is no program of its own. It runs in the
+// application, in a build with -tags demo and nowhere else, on the engine and
+// the database as they are:
 //
-//	go run ./app/gallery/appcheck -out <folder> -steps 'click:runs.pdf wait:2 shot:pdf key:124 wait:1 shot:next'
+//	MYWHALE_UNSEEN=<folder> go run -tags demo ./cmd/mywhale -harness fake -data <a new folder> -gallery
 //
-//	click:<name>        a click on the file named so, in the panel of files
+// What it does is a list of steps, apart by spaces, from MYWHALE_UNSEEN_STEPS,
+// or Tour:
+//
+//	say:<words>         you say it to the whale whose chat shows
+//	do:<command>        a command of the menu, by its ID in app/commands.go
+//	files:<number>      waits until the whale has handed over so many files
+//	open:<name>         a click on the file named so, as the window tells of it
+//	goto:<name>         turns the gallery to the file named so, one by one
+//	turn:<by>           the gallery's next file, 1, or the one before, -1
+//	look:<name>         a picture of the window, <name>.png, and what its views
+//	                    of the system's do, into the results
+//	theme:<light|dark>  the appearance
+//	click:<name>        a click on what is named so, the rightmost of them
 //	clickat:<x>,<y>     a click at a point of the window, in points from its top left
 //	key:<code>          a key going down and up, by its key code (124 the right arrow)
 //	swipe:<x>,<y>,<dx>,<dy>  two fingers on the touchpad going dx, dy over a point
@@ -23,59 +36,57 @@
 //	pdf                 how far the PDF that shows is scrolled and zoomed, into the results
 //	wait:<seconds>      a while
 //	shot:<name>         a picture of the window alone, <name>.png
+//	reel:<name>,<by>    turns the gallery by files, with pictures of it on its way
 //	state               what the gallery shows, into the results
 //	views               the views of the system's in the window, into the results
 //	deep                all the views of the window and their layers, into the results
 //	watch:<seconds>     how the system's views show, as it changes, for a while
-//	paint               the pages inside the system's views paint, though the window is covered
 //	ax:<name>           what the window says it shows, <name>.txt
 //
-// Only for developing the gallery. The window starts clear and goes under the
-// desktop's picture before it turns opaque: nobody sees it. The app never
-// comes to the front: it is an accessory, its window never becomes key, and
-// no event goes to the system. A step stops the check if the app turned
-// active all the same. Pictures need the terminal to have leave to record
-// the screen.
+// The window is one of mygo's that nobody sees (WindowOptions.Unseen): it
+// starts clear and goes under the desktop's picture before it turns opaque.
+// The app never comes to the front: it is an accessory, its window never
+// becomes key, and no event goes to the system: they are handed to the window's
+// own views, in the app. A step stops the check if the app turned active all
+// the same. The pictures are of the app's own window, read from the window
+// server by the app itself, which needs no leave to record the screen.
 //
-// With -frame x,y,w,h the window is one as the app opens its own, with its
-// frame and at its level, at that place on the screens (from the main one's
-// top left, a screen at its left is below 0), behind all the others, or with
-// -under just behind the window of that number. It draws only while some of
-// it shows, as the app's does: deep says so (occlusion, 2 in it for seen).
-//
-// This is a program of its own: what it links is what the gallery links, and
-// no more, so that a view the app could not show does not show here. It is
-// still not the app. cmd/mywhale's own tests say what the app links.
+// Being under the desktop is where it is not as the user has it. WebKit stops
+// painting a page whose window it finds covered, as Quick Look's of a Word
+// file: before a picture is taken those are told to paint all the same (paint).
 //
 // What it cannot tell: AppKit hands a pinch the app takes from its queue to
 // no window the pointer is not over, and this one is under the desktop, so
 // a pinch shows only past the monitors (rawpinch). PDFView does not scroll
 // for two fingers made in the program, past the monitors too; a mouse's
-// wheel it does. Those stay for a person to try.
-package main
+// wheel it does. And WebKit has a web page know that it is hidden, so what
+// moves in it by itself stands still at its first frame. Those stay for a
+// person to try.
+package unseen
 
 import (
 	"encoding/json"
-	"flag"
+	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"log"
+	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
-	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/files"
-	"github.com/liustack/mywhale/app/gallery"
-	"github.com/liustack/mywhale/theme"
+	"github.com/liustack/mywhale/app/chat"
+	"github.com/liustack/mywhale/locales"
 )
 
 type id = objc.ID
@@ -108,14 +119,22 @@ var (
 	cgPlace     func(ev uintptr) point
 	cfRelease   func(ref uintptr)
 	windowLevel func(key int32) int32
-	keyEvent    func(cls id, cmd objc.SEL, kind uint, at point, mods uint, when float64, win int, ctx, chars, plain id, again bool, code uint16) id
-	mouseEvent  func(cls id, cmd objc.SEL, kind uint, at point, mods uint, when float64, win int, ctx id, number, clicks int, pressure float32) id
+
+	cgWindowImage func(bounds rect, list, window, options uint32) uintptr
+	cgWide        func(img uintptr) uintptr
+	cgHigh        func(img uintptr) uintptr
+	cgRGB         func() uintptr
+	cgBitmap      func(data unsafe.Pointer, w, h, bits, row uintptr, space uintptr, info uint32) uintptr
+	cgDraw        func(ctx uintptr, in rect, img uintptr)
+
+	keyEvent   func(cls id, cmd objc.SEL, kind uint, at point, mods uint, when float64, win int, ctx, chars, plain id, again bool, code uint16) id
+	mouseEvent func(cls id, cmd objc.SEL, kind uint, at point, mods uint, when float64, win int, ctx id, number, clicks int, pressure float32) id
 )
 
 var load = sync.OnceFunc(func() {
 	cg, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
 	if err != nil {
-		log.Fatal(err)
+		panic(err) // CoreGraphics is on every Mac
 	}
 	purego.RegisterLibFunc(&cgScroll, cg, "CGEventCreateScrollWheelEvent2")
 	purego.RegisterLibFunc(&cgSetInt, cg, "CGEventSetIntegerValueField")
@@ -124,6 +143,12 @@ var load = sync.OnceFunc(func() {
 	purego.RegisterLibFunc(&cgSetPlace, cg, "CGEventSetLocation")
 	purego.RegisterLibFunc(&cgPlace, cg, "CGEventGetLocation")
 	purego.RegisterLibFunc(&cfRelease, cg, "CFRelease")
+	purego.RegisterLibFunc(&cgWindowImage, cg, "CGWindowListCreateImage")
+	purego.RegisterLibFunc(&cgWide, cg, "CGImageGetWidth")
+	purego.RegisterLibFunc(&cgHigh, cg, "CGImageGetHeight")
+	purego.RegisterLibFunc(&cgRGB, cg, "CGColorSpaceCreateDeviceRGB")
+	purego.RegisterLibFunc(&cgBitmap, cg, "CGBitmapContextCreate")
+	purego.RegisterLibFunc(&cgDraw, cg, "CGContextDrawImage")
 	purego.RegisterLibFunc(&windowLevel, purego.RTLD_DEFAULT, "CGWindowLevelForKey")
 	purego.RegisterLibFunc(&keyEvent, purego.RTLD_DEFAULT, "objc_msgSend")
 	purego.RegisterLibFunc(&mouseEvent, purego.RTLD_DEFAULT, "objc_msgSend")
@@ -132,79 +157,56 @@ var load = sync.OnceFunc(func() {
 type check struct {
 	win    *mygo.Window
 	model  *app.Window
-	v      *gallery.Viewer
+	sv     app.Services
 	out    string
 	report []string
-	done   bool
 	raw    bool // events go to the window, past the app's monitors
-	real   *mygo.Rectangle
-	under  int
+	over   bool // a step could not be done, and those after would tell nothing
 }
 
-func main() {
-	out := flag.String("out", "", "the folder the results and pictures go to")
-	steps := flag.String("steps", "", "what to do, steps apart by spaces")
-	dark := flag.Bool("dark", false, "in the dark appearance")
-	frame := flag.String("frame", "", "x,y,w,h on the screens, from the main one's top left: a window as the app's own, with its frame and at its level, behind all others")
-	under := flag.Int("under", 0, "with -frame: the number of a window on the screen this one shows just behind, not behind all")
-	flag.Parse()
-	if *out == "" {
-		log.Fatal("appcheck: -out is needed")
+// Name is what the app is called meanwhile, so that it is not the one that runs
+// already, which it would bring to the front.
+const Name = "MyWhale Unseen Check"
+
+// Tour asks the pretended dsh for a file of every kind, opens one from the chat
+// and looks at each, in the light and the dark appearance, and at one kind of
+// each of the system's views halfway to the next file.
+func Tour() []string {
+	steps := strings.Fields("wait:1 say:给我看看文件 files:14 wait:8 shot:chat open:行程说明.docx wait:3 shot:opened")
+	for _, look := range []string{"light", "dark"} {
+		steps = append(steps, "theme:"+look, "wait:1")
+		for _, f := range [][2]string{
+			{"对比图-浅色.png", "png"}, {"photo.heic", "heic"}, {"runs.pdf", "pdf"}, {"film.mov", "mov"}, {"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"生词表.csv", "csv"},
+			{"发布会.pptx", "pptx"}, {"断网重发.mp4", "mp4"}, {"怎么装.txt", "txt"}, {"浅草的灯笼.html", "html"}, {"五天行程.md", "md"},
+		} {
+			steps = append(steps, "goto:"+f[0], "wait:3", "look:"+f[1]+"-"+look)
+		}
 	}
-	if err := os.MkdirAll(*out, 0o755); err != nil {
-		log.Fatal(err)
+	steps = append(steps, "theme:light")
+	// Pulled aside and held there: the view of the system's lies where its
+	// page does. Then on to the next file.
+	for _, f := range [][2]string{{"runs.pdf", "pdf"}, {"film.mov", "mov"}, {"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"发布会.pptx", "pptx"}, {"断网重发.mp4", "mp4"}} {
+		steps = append(steps, "goto:"+f[0], "wait:2", "hold:460,300,300,0", "wait:0.5", "look:"+f[1]+"-half", "lift:760,300", "wait:1", "goto:"+f[0], "wait:1", "reel:"+f[1]+",1", "wait:1", "shot:"+f[1]+"-next")
 	}
+	// A picture grown by a wheel, a pinch and two fingers going up, and a PDF by a pinch.
+	for _, by := range [][2]string{{"wheel:620,380,3", "wheel"}, {"rawpinch:620,380,1.6", "pinch"}, {"rawswipe:620,380,0,60", "fingers"}} {
+		steps = append(steps, "goto:photo.heic", "wait:1", by[0], "wait:1", "look:heic-"+by[1], "goto:runs.pdf", "wait:1")
+	}
+	steps = append(steps, "rawpinch:620,380,1.6", "wait:1", "pdf", "look:pdf-pinch")
+	return steps
+}
+
+// Run works the window by steps, writes results.json and the pictures to out,
+// and quits the app. Call it beside the main thread, once the window is there.
+func Run(w *mygo.Window, m *app.Window, sv app.Services, out string, steps []string) {
 	load()
-	dir, err := os.MkdirTemp("", "appcheck")
-	if err != nil {
-		log.Fatal(err)
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		log.Println("unseen:", err)
+		mygo.App.Quit()
+		return
 	}
-	defer os.RemoveAll(dir)
-	world := fake.CalmIn(dir, time.Now, 40)
-	world.Exhibit()
-	ck := &check{out: *out, under: *under}
-	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory) // never in front of the user's apps
-	mygo.App.WhenReady(func() {
-		if *dark {
-			mygo.Theme.SetSource(mygo.ThemeDark)
-		}
-		// As the demo has it (cmd/mywhale: dress and looks).
-		ck.model = app.NewWindow(world.Services(), app.Saved{})
-		ck.model.Peek.Draw = files.Draw
-		ck.v = ck.model.UseGallery(gallery.Options{
-			Window:  func() uintptr { return ck.win.NativeHandle() },
-			Forward: func(ev uintptr) bool { return ck.win.ForwardEvent(ev) },
-			Trial:   gallery.TrialFromEnv(),
-		})
-		o := mygo.WindowOptions{
-			Unseen: true, Width: int(theme.WindowWidth), Height: int(theme.WindowHeight),
-			TitleBarStyle: mygo.TitleBarHiddenInset, Content: ui.View(ck.model.View),
-		}
-		if *frame != "" {
-			// As cmd/mywhale opens its own (frame), shown by the check, behind.
-			o.Unseen, o.Hidden, o.Title = false, true, "appcheck"
-			o.MinWidth, o.MinHeight = int(theme.WindowMinWidth), int(theme.WindowMinHeight)
-		}
-		ck.win = mygo.NewWindow(o)
-		ck.win.OnClose(func(e *mygo.CloseEvent) {
-			if !e.Quitting && !ck.done {
-				e.PreventDefault()
-			}
-		})
-		if *frame != "" {
-			var r [4]int
-			for i, f := range strings.Split(*frame, ",") {
-				if r[i], err = strconv.Atoi(f); err != nil {
-					log.Fatalf("appcheck: -frame %q: %v", *frame, err)
-				}
-			}
-			ck.real = &mygo.Rectangle{X: r[0], Y: r[1], Width: r[2], Height: r[3]}
-		}
-		go ck.run(strings.Fields(*steps))
-	})
-	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
-	}
+	ck := &check{win: w, model: m, sv: sv, out: out}
+	ck.run(steps)
 }
 
 func onMain(fn func()) {
@@ -219,7 +221,7 @@ func (ck *check) nswin() id { return id(ck.win.NativeHandle()) }
 
 func (ck *check) say(format string, args ...any) {
 	line := fmt.Sprintf(format, args...)
-	log.Println("appcheck:", line)
+	log.Println("unseen:", line)
 	ck.report = append(ck.report, line)
 }
 
@@ -229,26 +231,18 @@ func (ck *check) run(steps []string) {
 		if err := os.WriteFile(filepath.Join(ck.out, "results.json"), b, 0o644); err != nil {
 			log.Println(err)
 		}
-		ck.done = true
-		ck.win.Destroy()
 		mygo.App.Quit()
 	}()
-	if ck.real != nil {
-		ck.win.SetBounds(*ck.real)
-		if ck.under == 0 {
-			ck.win.Blur() // orderBack: it shows behind every window, and the app stays where it is
-		} else {
-			onMain(func() { ck.nswin().Send(sel("orderWindow:relativeTo:"), -1, ck.under) }) // NSWindowBelow
-		}
-	} else {
-		onMain(func() {
-			w := ck.nswin()
-			w.Send(sel("setLevel:"), int(windowLevel(2))-1) // under the desktop's picture: kCGDesktopWindowLevelKey
-			w.Send(sel("setAlphaValue:"), 1.0)
-		})
-	}
+	onMain(func() {
+		w := ck.nswin()
+		w.Send(sel("setLevel:"), int(windowLevel(2))-1) // under the desktop's picture: kCGDesktopWindowLevelKey
+		w.Send(sel("setAlphaValue:"), 1.0)
+	})
 	time.Sleep(2 * time.Second)
 	for _, step := range steps {
+		if ck.over {
+			return
+		}
 		if ck.active() {
 			ck.say("STOP: the app came to the front at %q", step)
 			return
@@ -259,13 +253,34 @@ func (ck *check) run(steps []string) {
 			for _, f := range strings.Split(arg, ",") {
 				n, err := strconv.ParseFloat(f, 64)
 				if err != nil {
-					log.Fatalf("appcheck: %q: %v", step, err)
+					panic(fmt.Sprintf("unseen: %q: %v", step, err))
 				}
 				out = append(out, n)
 			}
 			return out
 		}
 		switch what {
+		case "say":
+			ck.speak(arg)
+		case "do":
+			ck.command(arg)
+		case "files":
+			ck.await(int(nums()[0]))
+		case "open":
+			ck.clickOn(locales.FilesPeekNamed(arg))
+		case "goto":
+			ck.goTo(arg)
+		case "turn":
+			n := nums()
+			ck.win.Update(func() { ck.model.Gallery.Turn(int(n[0])) })
+		case "look":
+			ck.look(arg)
+		case "theme":
+			mygo.Theme.SetSource(map[string]mygo.ThemeSource{"light": mygo.ThemeLight, "dark": mygo.ThemeDark}[arg])
+		case "reel":
+			name, by, _ := strings.Cut(arg, ",")
+			n, _ := strconv.Atoi(by)
+			ck.reel(name, n)
 		case "wait":
 			n := nums()
 			time.Sleep(time.Duration(n[0] * float64(time.Second)))
@@ -321,12 +336,11 @@ func (ck *check) run(steps []string) {
 			ck.deep()
 		case "watch":
 			ck.watch(time.Duration(nums()[0] * float64(time.Second)))
-		case "paint":
-			ck.paint()
 		case "ax":
 			ck.dumpAX(arg)
 		default:
-			log.Fatalf("appcheck: no step %q", step)
+			ck.say("STOP: no step %q", step)
+			return
 		}
 	}
 	if ck.active() {
@@ -341,16 +355,122 @@ func (ck *check) active() bool {
 	return on
 }
 
-func (ck *check) state() {
-	var path string
-	var showing, zoomable bool
+// now is the file the gallery shows, "" while it is closed.
+func (ck *check) now() (path string, zoomable bool) {
 	done := make(chan struct{})
 	ck.win.Update(func() {
 		defer close(done)
-		path, showing, zoomable = ui.Untrack(ck.v.Path), ui.Untrack(ck.v.Showing), ui.Untrack(ck.v.Zoomable)
+		if g := ck.model.Gallery; g != nil && ui.Untrack(g.Showing) {
+			path, zoomable = ui.Untrack(g.Path), ui.Untrack(g.Zoomable)
+		}
 	})
 	<-done
-	ck.say("gallery showing %v at %q zoomable %v", showing, filepath.Base(path), zoomable)
+	return path, zoomable
+}
+
+func (ck *check) state() {
+	path, zoomable := ck.now()
+	ck.say("gallery at %q zoomable %v", filepath.Base(path), zoomable)
+}
+
+// whale is the first there is.
+func (ck *check) whale() int64 { return ck.sv.Whales.Whales()[0].ID }
+
+// speak says words to the whale, once the engine, which is just starting,
+// takes them.
+func (ck *check) speak(words string) {
+	var err error
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if err = ck.sv.Conversations.Send(ck.whale(), chat.Draft{Text: words}); err == nil {
+			ck.say("said %q", words)
+			return
+		}
+	}
+	ck.say("%q was not taken: %v", words, err)
+}
+
+// patience is how long the check waits for what the app is to do.
+const patience = time.Minute
+
+func (ck *check) await(n int) {
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if got := len(ck.sv.Artifacts.Files(ck.whale())); got >= n {
+			ck.say("%d files", got)
+			return
+		}
+	}
+	ck.stop("no %d files, but %d", n, len(ck.sv.Artifacts.Files(ck.whale())))
+}
+
+// command does a command of the menu.
+func (ck *check) command(name string) {
+	done := make(chan string, 1)
+	ck.win.Update(func() {
+		for _, g := range ck.model.Commands() {
+			for _, c := range g.Commands {
+				if c.ID != name {
+					continue
+				}
+				if c.Ready != nil && !ui.Untrack(c.Ready) {
+					done <- "is grayed"
+					return
+				}
+				c.Do()
+				done <- "done"
+				return
+			}
+		}
+		done <- "is not there"
+	})
+	ck.say("command %s %s", name, <-done)
+}
+
+// goTo turns the gallery to a file, as the arrows do.
+func (ck *check) goTo(name string) {
+	for _, by := range []int{1, -1} {
+		for {
+			at, _ := ck.now()
+			if at == "" {
+				ck.stop("no gallery to turn to %q", name)
+				return
+			}
+			if filepath.Base(at) == name {
+				return
+			}
+			could := make(chan bool, 1)
+			ck.win.Update(func() {
+				g := ck.model.Gallery
+				could <- ui.Untrack(func() bool { return g.CanTurn(by) })
+				g.Turn(by)
+			})
+			if !<-could {
+				break
+			}
+			time.Sleep(700 * time.Millisecond) // the page settles
+		}
+	}
+	ck.stop("no %q in the gallery", name)
+}
+
+// look takes a picture of the file that shows, and says which it is and what
+// the views of the system's do.
+func (ck *check) look(name string) {
+	ck.state()
+	ck.views()
+	ck.paint()
+	time.Sleep(time.Second)
+	ck.shoot(name)
+}
+
+// reel turns the gallery by files, and takes pictures of it on its way.
+func (ck *check) reel(name string, by int) {
+	ck.paint()
+	time.Sleep(time.Second) // as look has it: a page told to paint takes a while
+	start := time.Now()
+	ck.win.Update(func() { ck.model.Gallery.Turn(by) })
+	for i := 0; time.Since(start) < 600*time.Millisecond; i++ {
+		ck.shoot(fmt.Sprintf("%s-%02d-%03dms", name, i, time.Since(start).Milliseconds()))
+	}
 }
 
 // node is an element the window tells assistive technology of.
@@ -431,6 +551,20 @@ func (ck *check) dumpAX(name string) {
 	}
 }
 
+// stop says why the check goes no further.
+func (ck *check) stop(format string, args ...any) {
+	ck.say("STOP: "+format, args...)
+	ck.over = true
+}
+
+// seen reports whether the middle of an element is in the window: what is
+// scrolled away is told of too.
+func (ck *check) seen(n node) bool {
+	x, y := n.frame.X+n.frame.W/2, n.frame.Y+n.frame.H/2
+	b := ck.win.Bounds()
+	return n.frame.W > 0 && n.frame.H > 0 && x > 0 && y > 0 && x < float64(b.Width) && y < float64(b.Height)
+}
+
 // clickOn clicks what is named name where the window draws it: the element
 // of just that name, or the one whose name has it, the rightmost, the
 // panel of files being at the right.
@@ -440,7 +574,7 @@ func (ck *check) clickOn(name string) {
 	var at *node
 	exact := false // an element named just so goes before one whose name has it
 	for _, n := range ck.tree() {
-		if !strings.Contains(n.label, name) || n.frame.W <= 0 || n.frame.H <= 0 {
+		if !strings.Contains(n.label, name) || !ck.seen(n) {
 			continue
 		}
 		n, is := n, n.label == name
@@ -449,7 +583,7 @@ func (ck *check) clickOn(name string) {
 		}
 	}
 	if at == nil {
-		ck.say("no %q to click", name)
+		ck.stop("no %q to click", name)
 		return
 	}
 	x, y := at.frame.X+at.frame.W/2, at.frame.Y+at.frame.H/2
@@ -720,12 +854,50 @@ func (ck *check) views() {
 
 // shoot takes a picture of the window alone.
 func (ck *check) shoot(name string) {
-	var n int
-	onMain(func() { n = objc.Send[int](ck.nswin(), sel("windowNumber")) })
-	if err := exec.Command("screencapture", "-x", "-o", "-l", strconv.Itoa(n), filepath.Join(ck.out, name+".png")).Run(); err != nil {
+	img, err := ck.picture()
+	if err == nil {
+		var f *os.File
+		if f, err = os.Create(filepath.Join(ck.out, name+".png")); err == nil {
+			err = errors.Join(png.Encode(f, img), f.Close())
+		}
+	}
+	if err != nil {
 		ck.say("no picture %s: %v", name, err)
 	}
 }
+
+// picture is the window as the window server puts it together, the views of
+// the system's that other processes draw too.
+func (ck *check) picture() (img *image.RGBA, err error) {
+	onMain(func() {
+		const (
+			alone  = 1 << 3 // kCGWindowListOptionIncludingWindow
+			framed = 1 << 0 // kCGWindowImageBoundsIgnoreFraming
+			best   = 1 << 3 // kCGWindowImageBestResolution
+		)
+		none := rect{point{inf, inf}, size{0, 0}} // CGRectNull: as large as the window
+		cg := cgWindowImage(none, alone, uint32(objc.Send[int](ck.nswin(), sel("windowNumber"))), framed|best)
+		if cg == 0 {
+			err = errors.New("the window server gives none")
+			return
+		}
+		defer cfRelease(cg)
+		w, h := int(cgWide(cg)), int(cgHigh(cg))
+		img = image.NewRGBA(image.Rect(0, 0, w, h))
+		space := cgRGB()
+		defer cfRelease(space)
+		ctx := cgBitmap(unsafe.Pointer(&img.Pix[0]), uintptr(w), uintptr(h), 8, uintptr(img.Stride), space, 1) // kCGImageAlphaPremultipliedLast
+		if ctx == 0 {
+			err = errors.New("no bitmap to draw it in")
+			return
+		}
+		defer cfRelease(ctx)
+		cgDraw(ctx, rect{size: size{float64(w), float64(h)}}, cg)
+	})
+	return img, err
+}
+
+var inf = math.Inf(1)
 
 func abs(x float64) float64 { return max(x, -x) }
 

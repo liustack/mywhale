@@ -2,6 +2,7 @@ package fake_test
 
 import (
 	"archive/zip"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -43,6 +44,37 @@ func TestTheExhibitHasOfficeFiles(t *testing.T) {
 	for ext := range main {
 		if !seen[ext] {
 			t.Errorf("the exhibit has no %s", ext)
+		}
+	}
+}
+
+// The files are files, not links to them, as those a whale hands over.
+func TestTheExhibitsAreFiles(t *testing.T) {
+	dir, away := t.TempDir(), t.TempDir()
+	old, err := fake.Exhibits(away)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range old { // as the demo of before left them
+		if err := os.Symlink(p, filepath.Join(dir, filepath.Base(p))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paths, err := fake.Exhibits(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, p := range paths {
+		info, err := os.Lstat(p)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			t.Errorf("%s is %v: %v", filepath.Base(p), info, err)
+		}
+		seen[filepath.Ext(p)] = true
+	}
+	for _, ext := range []string{".png", ".heic", ".pdf", ".docx", ".pptx", ".xlsx", ".md", ".txt", ".csv", ".mp4", ".html"} {
+		if !seen[ext] {
+			t.Errorf("none of them is a %s", ext)
 		}
 	}
 }

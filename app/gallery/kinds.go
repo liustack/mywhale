@@ -32,7 +32,8 @@ type Kind struct {
 	// view that paints its own around the file. It runs on the main thread.
 	Live func(ground s.Color) Live
 	// Read reads a file of a kind of ours, which draws itself (Page), away
-	// from the UI thread: such a kind has no still and no Live.
+	// from the UI thread: such a kind has no Live, and its still, if any, is
+	// the strip's alone.
 	Read func(path string) (Page, error)
 	// Place is where a measured file lies in the stage's frame f. Nil for
 	// one that fits whole: a picture no larger than its own size, what
@@ -93,8 +94,8 @@ type Measure struct {
 var errUnread = errors.New("gallery: the file could not be read")
 
 // most is how many views of the system's of one kind a sitting keeps: the
-// file that shows and the next one, the way it turns. Past them, a page
-// shows its still.
+// file that shows and the next one, the way it turns, or the one that slides
+// off meanwhile. Past them, a page shows its still.
 const most = 2
 
 // views are the system's views of one kind a sitting made, in use or kept

@@ -12,3 +12,6 @@ import (
 func pretender() (engine.Harness, error) {
 	return nil, errors.New("this build has no pretended dsh, run go run -tags demo ./cmd/mywhale")
 }
+
+// rehearsal 见带 demo 标签的那一份。正式的程序里没有。
+func rehearsal() func(*desk) { return nil }

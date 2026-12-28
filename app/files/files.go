@@ -36,6 +36,9 @@ type File struct {
 // At 是一条路径上的文件，名字就是最后一段。
 func At(path string) File { return File{Name: filepath.Base(path), Path: path} }
 
+// By 说它是哪头鲸鱼的：看它时底下的话跟谁说，网页是谁交的那一份。
+func (f File) By(whale int64) File { f.Whale = whale; return f }
+
 // Local 是它在这台电脑上的完整路径。
 func (f File) Local() string {
 	rest, ok := strings.CutPrefix(f.Path, "~/")

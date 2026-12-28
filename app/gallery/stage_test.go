@@ -16,6 +16,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	_ "github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -242,6 +243,7 @@ func enter(t *testing.T, trial Trial) *room {
 	r.Tester = ui.NewTesterWith(func() {
 		r.c = ui.Current()
 		theme.Apply(r.c)
+		_ = locales.ChatLabel() // as the app's window, it is made anew as the language changes
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Text("the talk")
 			r.v.View()
@@ -459,10 +461,12 @@ func TestViewsOfTheSystemAreFewAndGo(t *testing.T) {
 	for range 3 {
 		r.Key(0, ui.KeyRight)
 	}
+	r.Advance(2 * time.Second)
 	if got := live(); !slices.Equal(got, []int{3, 4}) {
 		t.Errorf("turned on to the fourth, the views are of %v", got)
 	}
 	r.Key(0, ui.KeyLeft)
+	r.Advance(2 * time.Second)
 	if got := live(); !slices.Equal(got, []int{1, 2}) {
 		t.Errorf("turned back to the third, the views are of %v, want the third and the one before", got)
 	}
@@ -481,6 +485,48 @@ func TestViewsOfTheSystemAreFewAndGo(t *testing.T) {
 	r.Advance(time.Second)
 	if len(r.views) != 0 {
 		t.Errorf("closed, %d views of the system's stay", len(r.views))
+	}
+}
+
+// A file turned from slides off as it was: its view of the system's stays
+// until the pages rest, and the next one gets its view then. The one before
+// has a view as soon as the fingers pull it in. An Office document has no
+// other picture, and would slide as blank paper.
+func TestAFileSlidesWithItsView(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := written(t, "a.docx", "b.docx", "c.docx", "d.docx")
+	sit := r.show(paths, 1, nil)
+	shows := func(i int) bool {
+		f, ok := sit.leafOf(i).live.Peek().(*standIn)
+		return ok && f.shows == paths[i]
+	}
+	r.c.Post(func() { r.v.Turn(1) })
+	r.Advance(theme.ControlsIn / 2)
+	if sit.pos.Settled() || sit.at.Peek() != 2 {
+		t.Fatalf("at %d, at rest %v, want on the way to 2", sit.at.Peek(), sit.pos.Settled())
+	}
+	if !shows(1) || !shows(2) {
+		t.Errorf("on the way, the one turned from has its view %v, the one turned to %v", shows(1), shows(2))
+	}
+	r.Advance(2 * time.Second)
+	if shows(1) || !shows(2) || !shows(3) {
+		t.Errorf("at rest, the views are: before %v, at it %v, next %v", shows(1), shows(2), shows(3))
+	}
+	if len(r.views) > most {
+		t.Errorf("%d views of one kind", len(r.views))
+	}
+
+	mid := ui.Point{X: width / 2, Y: height / 2}
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollBegan})
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollMoved, DX: -100})
+	r.Advance(100 * time.Millisecond)
+	if !shows(2) || !shows(1) {
+		t.Errorf("pulled back, the one that shows has its view %v, the one before %v", shows(2), shows(1))
+	}
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollEnded})
+	r.Advance(2 * time.Second)
+	if !shows(sit.at.Peek()) || len(r.views) > most {
+		t.Errorf("let go, the file has its view %v, of %d", shows(sit.at.Peek()), len(r.views))
 	}
 }
 
@@ -724,11 +770,12 @@ func TestTheTrials(t *testing.T) {
 }
 
 // Every square of the strip shows something of its file: a picture of it
-// where there is one, and the system's icon of it where there is none, as
-// for Markdown, or where none could be made.
+// where there is one, as for what is written in Markdown, a table or text,
+// and the system's icon of it where there is none, as for an archive, or
+// where none could be made.
 func TestTheStripShowsEveryFile(t *testing.T) {
 	r := enter(t, Trial{})
-	paths := written(t, "甲.png", "笔记.md", "坏.bad")
+	paths := written(t, "甲.png", "笔记.md", "表.csv", "怎么装.txt", "包.zip", "坏.bad")
 	sit := r.show(paths, 0, nil)
 	r.until("a square for each", func() bool {
 		for i := range paths {
@@ -738,7 +785,7 @@ func TestTheStripShowsEveryFile(t *testing.T) {
 		}
 		return true
 	})
-	for i, want := range []bool{false, true, true} {
+	for i, want := range []bool{false, false, false, false, true, true} {
 		if got := sit.thumbOf(i).Peek().icon; got != want {
 			t.Errorf("%s: the square shows an icon %v, want %v", filepath.Base(paths[i]), got, want)
 		}

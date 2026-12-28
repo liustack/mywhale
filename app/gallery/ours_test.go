@@ -274,3 +274,30 @@ func TestAPausedVideoKeepsItsBar(t *testing.T) {
 		t.Errorf("the clicks went to file %d", r.at())
 	}
 }
+
+// The bar of a video comes back once the video waits: as one turns to it,
+// the pointer at rest since before, and as it stops at its end by itself.
+func TestTheBarComesWithAVideoThatWaits(t *testing.T) {
+	r := enter(t, Trial{})
+	sit := r.show(written(t, "图.png", "片.mov"), 0, nil)
+	r.Advance(theme.ControlsRest + theme.ControlsOut + time.Second)
+	if got := sit.shown.Target(); got != 0 {
+		t.Fatalf("on a picture, the pointer at rest, the controls head for %v", got)
+	}
+	r.Key(0, ui.KeyRight)
+	r.settle()
+	if got := sit.shown.Target(); got != 1 {
+		t.Errorf("turned to with the keyboard, the video's bar heads for %v, want to show", got)
+	}
+	tp := r.tapes[0]
+	r.Key(ui.Alt, ui.KeySpace)
+	r.Advance(theme.ControlsRest + theme.ControlsOut + time.Second)
+	if got := sit.shown.Target(); !tp.on || got != 0 {
+		t.Fatalf("playing %v, the bar heads for %v, want to go", tp.on, got)
+	}
+	tp.on = false // it played to its end
+	r.settle()
+	if got := sit.shown.Target(); got != 1 {
+		t.Errorf("played to its end, the video's bar heads for %v, want to show", got)
+	}
+}

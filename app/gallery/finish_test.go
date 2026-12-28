@@ -112,6 +112,49 @@ func TestAPictureThatChangesShowsAnew(t *testing.T) {
 	}
 }
 
+// The strip shows a file as it is now: the one that shows, as it changes, and
+// another that changed out of sight, as one turns to it. What showed of it
+// stays until then.
+func TestTheStripShowsAFileThatChangedAnew(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := written(t, "照片.jpg", "另一张.jpg")
+	sit := r.show(paths, 0, nil)
+	pic := func(i int) *ui.Bitmap { return sit.thumbOf(i).Peek().pic }
+	r.until("a square for each", func() bool { return pic(0) != nil && pic(1) != nil })
+	r.settle()
+	changes := func(i int) {
+		t.Helper()
+		before := pic(i)
+		for end := time.Now().Add(5 * time.Second); pic(i) == before; {
+			if time.Now().After(end) {
+				t.Fatalf("file %d changed, and the strip shows it as it was", i)
+			}
+			if pic(i) == nil {
+				t.Fatal("the square went empty")
+			}
+			time.Sleep(5 * time.Millisecond)
+			r.Advance(lookEvery)
+		}
+	}
+	for i, path := range paths {
+		if err := os.WriteFile(path, []byte("22"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 {
+			r.Key(0, ui.KeyRight)
+		}
+		changes(i)
+	}
+	still := pic(1)
+	r.Advance(lookEvery)
+	r.settle()
+	r.Advance(lookEvery)
+	r.settle()
+	if pic(1) != still {
+		t.Error("the square was made again though the file did not change")
+	}
+}
+
 // Where one was in a file stays as it turns away and back: the page of a
 // PDF, the source of Markdown.
 func TestTheGalleryKeepsWhereOneWas(t *testing.T) {
@@ -320,5 +363,34 @@ func TestTheFieldUnderTheFile(t *testing.T) {
 	r.settle()
 	if !r.HasText("about 图二.png") || r.HasText("about 图.png") {
 		t.Errorf("after a turn there are %q", r.Texts())
+	}
+}
+
+// A change of the language makes the whole window anew, the gallery with it,
+// and lets go of its views. It opens again on the file one was at, and one that
+// was closed, or on its way out, stays so.
+func TestTheLanguageChangesUnderTheGallery(t *testing.T) {
+	r := enter(t, Trial{})
+	r.show(five(t), 0, nil)
+	r.Key(0, ui.KeyRight)
+	r.Advance(time.Second)
+	r.SetLocale("en-US")
+	r.settle()
+	if !ui.Untrack(r.v.Showing) || r.at() != 1 {
+		t.Fatalf("the gallery shows %v, want it at the second file still", ui.Untrack(r.v.Showing))
+	}
+	r.Key(0, ui.KeyRight)
+	r.Advance(time.Second)
+	if r.at() != 2 {
+		t.Errorf("the arrow went to %d", r.at())
+	}
+	if len(r.views) == 0 || len(r.views) > 2*most {
+		t.Errorf("%d views of the system's alive", len(r.views))
+	}
+	r.Key(0, ui.KeyEscape)
+	r.SetLocale("zh-CN")
+	r.settle()
+	if r.v.now.Peek() != nil || len(r.views) != 0 {
+		t.Errorf("closed as the language changed, it came back, with %d views", len(r.views))
 	}
 }

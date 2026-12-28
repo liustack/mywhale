@@ -34,12 +34,25 @@ func (sit *sitting) ground() s.Color {
 // View is the gallery, a page over all of the box it is laid out in. The
 // box is there while it is closed too, drawing nothing and letting the
 // pointer through, so that how large it is is known as it opens.
+//
+// The window is made anew as the language changes: what was open goes with the
+// old one, its views of the system's too, and opens again in the new one.
 func (v *Viewer) View() {
 	ui.OnCleanup(func() {
-		if sit := v.now.Peek(); sit != nil {
-			sit.end()
+		sit := v.now.Peek()
+		if sit == nil {
+			return
+		}
+		sit.end()
+		v.now.Set(nil)
+		if !sit.leaving.Peek() {
+			v.again = func() { v.Show(sit.paths, sit.at.Peek(), sit.place) }
 		}
 	})
+	if open := v.again; open != nil {
+		v.again = nil
+		ui.Current().Post(open)
+	}
 	box := ui.Box().PassThrough(func() bool { return v.now.Get() == nil }).Style(s.Position(s.Absolute), s.Insets(0))
 	v.box, v.size = box, box.Size()
 	box.Children(func() {
@@ -100,6 +113,11 @@ func (sit *sitting) stage() {
 		sit.talks()
 	})
 	sit.watchDisk()
+	ui.Watch(sit.pos.Settled, func(yes, _ bool) {
+		if yes {
+			sit.rested()
+		}
+	})
 	ui.AfterFrame(sit.soon)
 }
 
@@ -320,7 +338,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 					sit.stillOf(l, w.still, s.Radius(radius), ui.LiveOpacity(l.cover))
 				}
 				if p, ok := w.live.(Player); ok && w.sized {
-					sit.filmBar(p)
+					sit.filmBar(i, p)
 				}
 				if f, ok := w.live.(Finder); ok {
 					sit.findBar(l, f)
@@ -503,24 +521,33 @@ func (sit *sitting) reveal(i int) {
 // lookEvery is how often the file that shows is looked for on the disk.
 const lookEvery = time.Second
 
+// stamp is how a file is on the disk: another one tells it changed.
+type stamp struct {
+	size int64
+	when time.Time
+}
+
+func stamped(path string) (stamp, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return stamp{}, err
+	}
+	return stamp{info.Size(), info.ModTime()}, nil
+}
+
 // watchDisk looks for the file that shows as it turns up, and every so often
 // after, away from the UI thread: a disk may keep it waiting.
 func (sit *sitting) watchDisk() {
 	c, over := sit.c, false
 	again := func() {}
-	type seen struct {
-		at   int
-		size int64
-		when time.Time
-	}
-	was := seen{at: -1} // no file seen yet: the first look reads nothing again
+	was, wasAt := stamp{}, -1 // no file seen yet: the first look reads nothing again
 	var look func()
 	look = func() {
 		again()
 		at := sit.at.Peek()
 		path := sit.paths[at]
 		go func() {
-			info, err := os.Stat(path)
+			now, err := stamped(path)
 			c.Post(func() {
 				if over || at != sit.at.Peek() {
 					return
@@ -529,12 +556,14 @@ func (sit *sitting) watchDisk() {
 				if err == nil {
 					// The file that shows changed: it shows again, what
 					// showed of it staying until the new one is whole.
-					now := seen{at, info.Size(), info.ModTime()}
-					if l := sit.pages[at]; was.at == at && now != was && l != nil && !l.writing.Peek() {
+					if l := sit.pages[at]; wasAt == at && now != was && l != nil && !l.writing.Peek() {
 						sit.trace("changed %d", at)
 						sit.again(l)
 					}
-					was = now
+					was, wasAt = now, at
+					if old, ok := sit.thumbed[at]; ok && now != old {
+						sit.makeThumb(at)
+					}
 				}
 				again()
 				again = c.After(lookEvery, look)

@@ -47,6 +47,9 @@ type Viewer struct {
 	dark *ui.Signal[bool]    // the squares under a see-through picture are dark, from one time to the next
 	kept map[string]any      // where one was in each file, as long as the app runs (Keeper)
 	talk *ui.Signal[float32] // how high the field to talk in is, under the strip
+	// again opens the gallery as it was, once the window is made anew, as when
+	// the language changes. Nil while nothing was open.
+	again func()
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -80,7 +83,7 @@ func (v *Viewer) Show(paths []string, at int, from func(i int) (ui.Rect, bool)) 
 		was.end()
 	}
 	at = min(max(at, 0), len(paths)-1)
-	sit := &sitting{v: v, paths: paths, start: at, opened: time.Now()}
+	sit := &sitting{v: v, paths: paths, start: at, place: from, opened: time.Now()}
 	sit.from = func(i int) (ui.Rect, bool) { // where the window has it, on the stage
 		r, ok := from(i)
 		o := sit.origin()
@@ -307,7 +310,8 @@ type sitting struct {
 	paths  []string
 	kinds  []Kind
 	start  int
-	from   func(int) (ui.Rect, bool)
+	place  func(int) (ui.Rect, bool) // where a file shows, in the window
+	from   func(int) (ui.Rect, bool) // the same, on the stage
 	opened time.Time
 
 	at *ui.Signal[int] // the file that shows, or that a turn heads for
@@ -338,19 +342,22 @@ type sitting struct {
 	names      map[int]*ui.Signal[string]
 	over       *ui.Signal[int]
 	pointer    ui.Point // where it was last, on the stage
-	way        int      // the way it turned last: 1 on, -1 back
+	way        int      // the way it turned last, or the fingers pull: 1 on, -1 back
+	left       int      // the file that slides off, until the pages rest, -1 for none
 
 	g     gesture
 	pages map[int]*leaf
 	later []*leaf // what waits to wake (soon)
 	thumb map[int]*ui.Signal[squared]
-	pools map[string]*views
-	dark  *ui.Signal[bool]    // the squares under a picture are dark
-	tiles map[bool]*ui.Bitmap // a tile of them, light and dark
-	stop  func()              // takes the event monitor off
-	root  ui.Element          // the page, which has the keyboard
-	floor ui.Element          // the stage in it, right of the column
-	gone  bool
+	// thumbed is how each file was on the disk as its thumbnail was made.
+	thumbed map[int]stamp
+	pools   map[string]*views
+	dark    *ui.Signal[bool]    // the squares under a picture are dark
+	tiles   map[bool]*ui.Bitmap // a tile of them, light and dark
+	stop    func()              // takes the event monitor off
+	root    ui.Element          // the page, which has the keyboard
+	floor   ui.Element          // the stage in it, right of the column
+	gone    bool
 }
 
 // leaf is a file near the one that shows: how large it is, its still, its
@@ -409,8 +416,8 @@ func (sit *sitting) begin() {
 	sit.rest, sit.pageRest = func() {}, func() {}
 	sit.pageAt = ui.NewSignal([2]int{})
 	sit.grid, sit.info, sit.names = ui.NewSignal(false), ui.NewSignal(false), map[int]*ui.Signal[string]{}
-	sit.way = 1
-	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[string]*views{}
+	sit.way, sit.left = 1, -1
+	sit.pages, sit.thumb, sit.thumbed, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[int]stamp{}, map[string]*views{}
 	sit.dark, sit.tiles = sit.v.dark, map[bool]*ui.Bitmap{}
 	sit.kinds = make([]Kind, len(sit.paths))
 	for i, p := range sit.paths {
@@ -467,6 +474,7 @@ func (sit *sitting) go_(to int) {
 			sit.way = -1
 		}
 		sit.at.Set(to)
+		sit.left = was
 		if !sit.kinds[to].Whole {
 			sit.fill.Set(false)
 		}
@@ -475,6 +483,30 @@ func (sit *sitting) go_(to int) {
 		sit.trace("turn to %d", to)
 	}
 	sit.pos.Animate(float32(to), theme.Slide)
+	if sit.pos.Settled() {
+		sit.rested() // with less motion asked for, it is there
+	}
+}
+
+// rested is the pages coming to rest: the file that slid off gives its view
+// back, for the next one.
+func (sit *sitting) rested() {
+	if sit.left < 0 || sit.g.on || sit.gone {
+		return
+	}
+	sit.left = -1
+	sit.near1()
+}
+
+// heads has the file the fingers pull in get its view, should it lie the
+// other way than the one that had it ready.
+func (sit *sitting) heads() {
+	off := sit.pos.Peek() - float32(sit.at.Peek())
+	if off*float32(sit.way) >= 0 {
+		return
+	}
+	sit.way = -sit.way
+	sit.near1()
 }
 
 // whole reports whether the file that shows has all of the stage, as what
@@ -489,7 +521,8 @@ func (sit *sitting) rests(i int) bool {
 
 // near1 has the files near the one that shows ready, and lets go of those
 // far from it: stills two either way, the system's view of the file that
-// shows and of the next, the way it turns.
+// shows and of the next, the way it turns. While one slides off, it
+// keeps its view, and the next one waits.
 func (sit *sitting) near1() {
 	at := sit.at.Peek()
 	for i, l := range sit.pages {
@@ -505,7 +538,11 @@ func (sit *sitting) near1() {
 			sit.ask(l)
 		}
 	}
-	live := map[int]bool{at: true, at + sit.way: true}
+	next := at + sit.way
+	if sit.left >= 0 {
+		next = sit.left
+	}
+	live := map[int]bool{at: true, next: true}
 	for i, l := range sit.pages {
 		if !live[i] {
 			sit.sleep(l)
@@ -516,7 +553,7 @@ func (sit *sitting) near1() {
 	}
 	// The next one a frame later: two views of the system's made in one
 	// frame would make it late.
-	if l := sit.pages[at+sit.way]; l != nil {
+	if l := sit.pages[next]; l != nil && sit.left < 0 {
 		sit.later = append(sit.later, l)
 	}
 }
@@ -928,6 +965,7 @@ func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
 	}
 	if g.lock == 1 {
 		sit.pos.Jump(sit.band(g.from + g.moved/stride))
+		sit.heads()
 		sit.poke(false)
 	}
 	return true

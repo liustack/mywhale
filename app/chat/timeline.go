@@ -446,13 +446,13 @@ func (v *Stage) activity(t *Thread, l *line, a Activity) {
 	kit.Reveal(l.open.Get, func() {
 		ui.Column().Style(s.Margin(theme.XS, 0, theme.XS, theme.MD), s.Gap(theme.SM)).Children(func() {
 			for _, st := range a.Steps {
-				v.step(st)
+				v.step(t.Whale, st)
 			}
 		})
 	})
 }
 
-func (v *Stage) step(st Step) {
+func (v *Stage) step(whale int64, st Step) {
 	ui.Column().Style(s.Gap(theme.Hair), s.Width(s.Fill)).Children(func() {
 		verb, object := st.Said()
 		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
@@ -462,7 +462,7 @@ func (v *Stage) step(st Step) {
 				as = theme.Code
 			}
 			if len(st.Files) > 0 {
-				v.papers(st)
+				v.papers(whale, st)
 			} else {
 				ui.Text(object).Style(as, theme.OneLine, s.Grow(1), s.MinWidth(0))
 			}
@@ -481,10 +481,10 @@ func (v *Stage) step(st Step) {
 
 // papers 是一步读写的几个文件，只写名字。盘上有的能点，就地看，左右翻的是这一步里的。
 // 没有的只是几个字：没写成，后来删了，都不在这里分辨。
-func (v *Stage) papers(st Step) {
+func (v *Stage) papers(whale int64, st Step) {
 	var all []files.File
 	for _, path := range st.Files {
-		all = append(all, files.At(path))
+		all = append(all, files.At(path).By(whale))
 	}
 	ui.Row().Style(s.GapX(theme.SM), s.Wrap(true), s.Align(s.Baseline), s.Grow(1), s.MinWidth(0)).Children(func() {
 		if before := st.before(); before != "" {

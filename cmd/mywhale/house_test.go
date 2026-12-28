@@ -127,6 +127,30 @@ func TestDemoTalksAsksAndIsKept(t *testing.T) {
 	}
 }
 
+// 演示：说到「文件」就每一种交一个，画廊每一种都有得看，后台任务也拿两个作证。
+func TestDemoHandsOverEveryKindOfFile(t *testing.T) {
+	h, sv := moved(t, planned(t, folder(filepath.Join(t.TempDir(), "data")), demo.New()))
+	defer h.close()
+	k := whaleOf(t, sv)
+	says(t, sv, k.ID, "给我看看文件")
+	until(t, "交完", func() bool {
+		return len(sv.Artifacts.Files(k.ID)) >= 11 && strings.Contains(texts(sv, k.ID), "要花多少")
+	})
+	seen := map[string]bool{}
+	for _, f := range sv.Artifacts.Files(k.ID) {
+		seen[filepath.Ext(f.Name)] = true
+	}
+	for _, ext := range []string{".png", ".heic", ".pdf", ".docx", ".pptx", ".xlsx", ".md", ".txt", ".csv", ".mp4", ".html"} {
+		if !seen[ext] {
+			t.Errorf("没有交 %s：%v", ext, seen)
+		}
+	}
+	until(t, "后台任务做完", func() bool {
+		all := sv.Tasks.Tasks(k.ID)
+		return len(all) == 1 && len(all[0].Files()) == 2 && all[0].Evidence[0].Verified
+	})
+}
+
 // 窗口还没出来就退出，什么都没起，也关得掉。
 func TestQuitBeforeTheWindow(t *testing.T) {
 	h, err := open(t.Context(), planned(t, folder(t.TempDir()), demo.New()))
@@ -282,7 +306,8 @@ func TestParse(t *testing.T) {
 		{"-fake -theme pink", "", "-theme"},
 		{"-fake what", "", "what"},
 		{"-fake -gallery", home + "-fake", ""},
-		{"-gallery", "", "-fake"},
+		{"-gallery", home, ""},
+		{"-gallery -harness fake -data /tmp/a", "/tmp/a", ""},
 	} {
 		o, err := parse(words(c.args), home)
 		switch {
@@ -294,6 +319,8 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q 的数据在 %s，应当在 %s", c.args, o.data, c.data)
 		case c.says == "" && (o.shared != "") != (c.data == home):
 			t.Errorf("%q 的鲸鱼在 %q 下面干活，只有用户真的数据才该挪到外面", c.args, o.shared)
+		case c.says == "" && o.gallery != strings.Contains(c.args, "-gallery"):
+			t.Errorf("%q 用画廊是 %v，只有说了才该用", c.args, o.gallery)
 		}
 	}
 }
