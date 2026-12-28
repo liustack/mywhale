@@ -307,7 +307,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 只答应一次的只管那一段对话，同名的别的应用不跟着放行。`TestAnAppAllowedOnceIsForOneConversation`、`TestAnAppOfTheSameNameIsAnotherApp`。
 - 没答应就不用用户的鼠标和键盘。没人答一直不动，答了不行什么都没动，鲸鱼被告知。`TestTheUsersMouseIsUsedOnlyAfterAYes`、`TestANoToTheMouseLeavesNothingDone`、`TestOurPartAsksForTheUsersMouseAndKeyboard`、`TestOurPartKeepsNothingPressedOnTheUsersMouseAndKeyboard`。没答应却用了的停下。`TestAWhaleThatUsesTheMouseWithoutAWordIsStopped`。
 - 答应用鼠标只管一个会话，停下和 dsh 断了都收回那张卡片。`TestAThreadAsksForTheMouseItself`、`TestTheCardAboutTheMouseIsTakenBack`。
-- 交给 dsh 的配置写明要问、用户动了要让，不靠默认值。`TestTheUsersMouseAndKeyboardAreAskedAbout`。
+- 交给 dsh 的配置写明要问、用户动了要让，不靠默认值。`TestComputerControlIsOffUnlessAWhaleHasIt`。dsh 自己问的那一遍也认得出，不当成鲸鱼的提问。`TestTheUsersMouseAndKeyboardAreAskedAbout`。
 
 ### 日历和提醒事项
 
