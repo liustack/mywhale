@@ -162,6 +162,7 @@ type session struct {
 	place
 	level   engine.Permission
 	turn    *Turn
+	lent    bool  // dsh was told that the user's mouse and keyboard may be used
 	last    *Turn // over, though its last signals may be on their way
 	queued  []engine.Prompt
 	taken   map[string]time.Time // requests, since it was opened

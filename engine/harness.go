@@ -294,11 +294,14 @@ type (
 	// does in an application is asked about apart from that, see Question.App.
 	ComputerAsked struct{ AskID, CallID string }
 	// ComputerStepped tells one thing such a call is about to do, also when it is
-	// about to be asked whether it may use App. With a Picture it is done.
+	// about to be asked whether it may use App, or the mouse. With Done it is done,
+	// which is told of what was seen or done with the user's own mouse and keyboard.
 	ComputerStepped struct {
-		CallID string
-		App    string // where, empty when that cannot be told
-		Doing  Deed   // empty for one nobody here knows
+		CallID  string
+		App     string // where, empty when that cannot be told
+		Doing   Deed   // empty for one nobody here knows
+		Pointer bool   // with the user's own mouse and keyboard
+		Done    bool
 		// Picture names what the whale saw of App, for Harness.Picture.
 		Picture string
 	}
@@ -347,8 +350,13 @@ type Question struct {
 	// there is no Text. It comes before the first use in a session, and again with
 	// each call that does something there. AppID is its bundle identifier, which is
 	// not always known.
+	//
+	// With Pointer it is not about the application but about the user's own mouse and
+	// keyboard, which the whale wants to use there. It is asked before the first use
+	// in each call, and once more in a session without an App.
 	App     string
 	AppID   string
+	Pointer bool
 	Header  string
 	Text    string
 	Choices []Choice

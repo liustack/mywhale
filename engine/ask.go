@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,7 +38,15 @@ type questions struct {
 	answers []Answer
 	ids     []int64 // the cards
 	left    int
-	app     *app // that it is about, nil for none
+	about   subject
+}
+
+// subject is what dsh asks about when it is not the model that asks: an application, or
+// the user's own mouse and keyboard.
+type subject struct {
+	app     *app   // nil for none
+	pointer bool   // then app is nil
+	why     string // what the whale says it is doing with them
 }
 
 // shown is what a card is to show.
@@ -99,25 +108,28 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Answer(ctx, w.AskID, nil) })
 		return
 	}
+	if len(w.Questions) == 1 && w.Questions[0].Pointer {
+		c.pointerAsked(t, w)
+		return
+	}
 	if len(w.Questions) == 1 && w.Questions[0].App != "" {
 		c.appAsked(t, w)
 		return
 	}
-	c.openQuestions(w, nil)
+	c.openQuestions(w, subject{})
 }
 
-// openQuestions opens a card for each. about is the application dsh asks about, if it
-// does.
-func (c *conversation) openQuestions(w QuestionAsked, about *app) {
-	g := &questions{askID: w.AskID, left: len(w.Questions), app: about}
+// openQuestions opens a card for each.
+func (c *conversation) openQuestions(w QuestionAsked, about subject) {
+	g := &questions{askID: w.AskID, left: len(w.Questions), about: about}
 	for i, q := range w.Questions {
-		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi, App: q.App})
+		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi, App: q.App, Pointer: q.Pointer, Why: about.why})
 		if err != nil {
 			panic(err) // only strings
 		}
 		n := approval.New{WhaleID: c.whale, TaskID: c.who().task, Kind: askQuestion, Tool: questionTool, Summary: q.Text, Detail: detail, CallID: w.CallID}
-		if q.App != "" {
-			n.Tool, n.Summary = computerTool, q.App
+		if q.App != "" || q.Pointer {
+			n.Tool, n.Summary = computerTool, cmp.Or(about.why, q.App, computerTool)
 		}
 		for _, choice := range q.Choices {
 			n.Choices = append(n.Choices, choice.Label)
@@ -382,6 +394,9 @@ func (e *Engine) deny(ctx context.Context, id int64, object objection) error {
 			return nil
 		}
 		c.dropQuestions(a.group, approval.Denied)
+		if a.group.about.pointer {
+			c.pointerAnswered(false)
+		}
 		c.reply(func(ctx context.Context) error { return e.cfg.Harness.Answer(ctx, a.group.askID, nil) })
 		return nil
 	})
@@ -422,8 +437,11 @@ func (e *Engine) answer(ctx context.Context, id int64, object objection, answers
 			}
 		}
 		g.answers[a.index].Text = strings.Join(own, "\n")
-		if g.app != nil && len(g.answers[a.index].Choices) == 1 {
-			said, err := c.appAnswered(*g.app, g.answers[a.index].Choices[0])
+		if g.about.pointer {
+			c.pointerAnswered(slices.Equal(g.answers[a.index].Choices, []string{AppOnce}))
+		}
+		if g.about.app != nil && len(g.answers[a.index].Choices) == 1 {
+			said, err := c.appAnswered(*g.about.app, g.answers[a.index].Choices[0])
 			if err != nil {
 				// Not on record means not allowed, and the user is told why.
 				c.check(err)

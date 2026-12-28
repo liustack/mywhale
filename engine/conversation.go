@@ -45,6 +45,7 @@ type conversation struct {
 	shut     int      // the last one that would not
 
 	permission Permission // what the open session may do, see givePermission
+	lent       lease      // of the user's own mouse and keyboard, see mayPoint
 
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none

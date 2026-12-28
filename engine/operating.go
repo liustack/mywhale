@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sync"
@@ -41,6 +42,7 @@ type AtComputer struct {
 	TaskID  int64  // the long task it is, 0 for the chat
 	App     string // where, empty before the first one
 	Doing   Deed   // empty while there is nothing to tell
+	Pointer bool   // it uses the user's own mouse and keyboard for that
 	// Picture is the number of the last picture the whale took of App, 0 for none.
 	// See Engine.ComputerPicture.
 	Picture int64
@@ -129,16 +131,29 @@ func (d *console) move(w who, session string, s ComputerStepped) bool {
 	}
 	was := d.at
 	if s.App != "" && s.App != d.at.App {
-		d.at.App, d.at.Picture = s.App, 0
+		d.at.App, d.at.Picture, d.at.Pointer = s.App, 0, false
 		d.shot, d.seen = "", nil
 	}
 	d.at.Doing = s.Doing
+	d.at.Pointer = d.at.Pointer || s.Pointer
 	if s.Picture != "" {
 		d.shots++
 		d.at.Picture = d.shots
 		d.session, d.shot, d.seen = session, s.Picture, nil
 	}
 	return d.at != was
+}
+
+// handBack is for the end of a call of w: the mouse and the keyboard are the user's
+// alone again. It says whether that is news.
+func (d *console) handBack(w who) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.taken || d.holder != w || !d.at.Pointer {
+		return false
+	}
+	d.at.Pointer = false
+	return true
 }
 
 // AtComputer tells who has the computer. ComputerMoved tells when to ask again.
@@ -183,6 +198,20 @@ type hands struct {
 	// so that is kept until there was a yes. Both are of the calls under way.
 	in    []string
 	early []ComputerStepped
+	// reach is the same for the user's own mouse and keyboard.
+	reach []ComputerStepped
+}
+
+// lease is a yes to the user's own mouse and keyboard. It goes as far as one to dsh
+// does: for one session, until dsh ends.
+type lease struct {
+	session string
+	process int
+}
+
+// mayPoint says whether the user has lent the whale their mouse and keyboard.
+func (c *conversation) mayPoint() bool {
+	return c.lent != lease{} && c.lent == lease{c.session.SessionID, c.attached}
 }
 
 // computerAsked is a call that wants to control the computer. It is let go on when the
@@ -219,7 +248,7 @@ func (c *conversation) goAhead(t *turn) {
 	}
 	h.rest = func() {}
 	if len(h.calls) == 0 {
-		h.calls, h.in, h.early = map[string]bool{}, nil, nil
+		h.calls, h.in, h.early, h.reach = map[string]bool{}, nil, nil, nil
 	}
 	for _, w := range h.waits {
 		h.calls[w.CallID] = true
@@ -288,6 +317,10 @@ func (c *conversation) computerEnded(t *turn, callID string, failed bool) {
 		return
 	}
 	delete(h.calls, callID)
+	h.reach = slices.DeleteFunc(h.reach, func(w ComputerStepped) bool { return w.CallID == callID })
+	if c.e.console.handBack(c.who()) {
+		c.e.events.emit(Event{Kind: ComputerMoved, WhaleID: c.whale})
+	}
 	if len(h.calls) > 0 || len(h.waits) > 0 {
 		return
 	}
@@ -334,6 +367,14 @@ func (c *conversation) enters(t *turn, name string) {
 }
 
 func (c *conversation) does(t *turn, w ComputerStepped) {
+	if w.Pointer && !c.mayPoint() {
+		if w.Done {
+			c.behindOurBack(t, w.CallID)
+		} else {
+			t.hands.reach = append(t.hands.reach, w)
+		}
+		return
+	}
 	if w.App != "" && w.Doing.leaves() && !slices.Contains(t.hands.done, w.App) {
 		t.hands.done = append(t.hands.done, w.App)
 	}
@@ -343,7 +384,8 @@ func (c *conversation) does(t *turn, w ComputerStepped) {
 }
 
 // behindOurBack stops a whale whose call controls the computer though nobody was
-// asked. Our part of dsh is missing then, or does not work.
+// asked, or whose call used the user's own mouse and keyboard like that. Our part of
+// dsh is missing then, or does not work.
 func (c *conversation) behindOurBack(t *turn, callID string) {
 	if c.stopping != nil {
 		return
@@ -480,7 +522,7 @@ func (c *conversation) appAsked(t *turn, w QuestionAsked) {
 		if len(ids) > 0 {
 			w.Questions[0].Choices = []Choice{{Label: AppOnce}, {Label: AppAlways}, {Label: AppDeny}}
 		}
-		c.openQuestions(w, &a)
+		c.openQuestions(w, subject{app: &a})
 	}
 	if q.AppID != "" {
 		found([]string{q.AppID}, nil)
@@ -516,4 +558,46 @@ func (c *conversation) appAnswered(a app, choice string) (string, error) {
 	}
 	c.enters(c.turn, a.name)
 	return AppOnce, nil
+}
+
+// pointerAsked is a call that wants the user's own mouse and keyboard. Our part of dsh
+// asks in every call that does, and dsh once by itself. The user is asked once for as
+// long as both would go by one answer, see lease.
+func (c *conversation) pointerAsked(t *turn, w QuestionAsked) {
+	switch {
+	case c.stopping != nil:
+		c.answerApp(w, AppDeny)
+		return
+	case c.mayPoint():
+		c.answerApp(w, AppOnce)
+		return
+	}
+	q := w.Questions[0]
+	q.Choices = []Choice{{Label: AppOnce}, {Label: AppDeny}}
+	w.Questions = []Question{q}
+	c.openQuestions(w, subject{pointer: true, why: t.purpose(w.CallID)})
+}
+
+// purpose is what the whale wrote about a call that controls the computer.
+func (t *turn) purpose(callID string) string {
+	var a struct {
+		Description string `json:"description"`
+	}
+	if k := t.calls[callID]; k == nil || json.Unmarshal(k.args, &a) != nil {
+		return ""
+	}
+	return cut(oneLine(a.Description), 200)
+}
+
+func (c *conversation) pointerAnswered(yes bool) {
+	h := &c.turn.hands
+	reach := h.reach
+	h.reach = nil
+	if !yes {
+		return
+	}
+	c.lent = lease{c.session.SessionID, c.attached}
+	for _, w := range reach {
+		c.does(c.turn, w)
+	}
 }
