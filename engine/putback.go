@@ -178,6 +178,9 @@ func (e *Engine) clearOriginals() {
 // for what has been kept long enough.
 func (e *Engine) tendOriginals() {
 	open, err := e.originals.Unsettled(e.ctx)
+	if e.ctx.Err() != nil {
+		return // the engine is closing, the next run takes it up
+	}
 	if err != nil {
 		e.log(err)
 	}
