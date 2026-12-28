@@ -69,6 +69,7 @@ func (sit *sitting) again(l *leaf) {
 		}
 		restore(view, kept)
 		l.writing.Set(false)
+		l.drew.Set(nil) // what it drew was of the file before
 		return
 	}
 	if l.kind.Live != nil && l.failed.Peek() != nil {

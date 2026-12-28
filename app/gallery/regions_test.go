@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,16 +117,91 @@ func TestAPartOfAPage(t *testing.T) {
 			if !ok || got.Page != 2 || got.Width != want.Width || off(got.X, want.X) || off(got.Y, want.Y) || off(got.W, want.W) || off(got.H, want.H) {
 				t.Errorf("%s: under it is %+v, %v, want %+v", turn, got, ok, want)
 			}
-			p.Mark([]mark{{1, want}, {2, kit.Patch{X: 300, Y: 300, Width: want.Width, Height: want.Height, Page: 1}}}, s.RGB(0, 100, 255), s.RGB(255, 255, 255))
-			if n := objc.Send[int](page.Send(sel("annotations")), sel("count")); n != 3 {
-				t.Errorf("%s: %d annotations are on the page", turn, n)
-			}
-			p.Mark(nil, s.RGB(0, 100, 255), s.RGB(255, 255, 255))
-			if n := objc.Send[int](page.Send(sel("annotations")), sel("count")); n != 0 {
-				t.Errorf("%s: %d annotations are left", turn, n)
-			}
 		})
 	}
+}
+
+// inked is where the ink of the marks shows in a PDF's view, from its top left, in
+// its points.
+func inked(p *paperView, ink color.RGBA) (at image.Rectangle) {
+	b := bounds(p.view)
+	rep := p.view.Send(sel("bitmapImageRepForCachingDisplayInRect:"), b)
+	p.view.Send(sel("cacheDisplayInRect:toBitmapImageRep:"), b, rep)
+	img := pixels(uintptr(rep.Send(sel("CGImage"))))
+	k := float64(img.Bounds().Dx()) / b.W
+	for y := range img.Bounds().Dy() {
+		for x := range img.Bounds().Dx() {
+			if like(img.At(x, y), ink) {
+				at = at.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	in := func(v int) int { return int(math.Round(float64(v) / k)) }
+	return image.Rect(in(at.Min.X), in(at.Min.Y), in(at.Max.X), in(at.Max.Y))
+}
+
+// The marks on a PDF are as large however far the pages are zoomed, on their parts
+// of them, and go with the document, which has nothing of them itself.
+func TestTheMarksOfAPDFStayAsLarge(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "页.pdf")
+	if err := os.WriteFile(path, []byte(sheetOf("0")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	load()
+	inks := inks{edge: s.RGB(0, 100, 255), on: s.RGB(255, 255, 255), figures: 11}
+	near := func(a, b float64) bool { return math.Abs(a-b) <= 1.5 }
+	onMain(func() {
+		p := newPDF(inks.on).(*paperView)
+		defer p.Close()
+		place(p.view, rect{size: size{600, 700}})
+		if err := p.Show(path); err != nil {
+			t.Error(err) // not Fatal: this is the main thread
+			return
+		}
+		p.view.Send(sel("layoutDocumentView"))
+		spot := kit.Patch{X: 100, Y: 100, Width: 612, Height: 792, Page: 1}
+		part := kit.Patch{X: 100, Y: 100, W: 60, H: 40, Width: 612, Height: 792, Page: 1}
+		look := func(when string, m mark) {
+			t.Helper()
+			p.GoTo(m.patch)
+			got := inked(p, color.RGBA{0, 100, 255, 255})
+			r := objc.Send[rect](p.view, sel("convertRect:fromPage:"), turningOf(p.pageOf(1)).rect(float64(m.patch.X), float64(m.patch.Y), float64(m.patch.W), float64(m.patch.H)), p.pageOf(1))
+			x, y := r.X, 700-r.Y-r.H
+			want := rect{point{x - 9, y - 9}, size{18, 18}}
+			if m.patch.W > 0 {
+				want.W, want.H = 9+r.W, 9+r.H
+			}
+			// What is past the view's edge is cut.
+			if !near(float64(got.Min.X), max(want.X, 0)) || !near(float64(got.Min.Y), max(want.Y, 0)) || !near(float64(got.Max.X), want.X+want.W) || !near(float64(got.Max.Y), want.Y+want.H) {
+				t.Errorf("%s the ink of number %d is at %v, want %+v", when, m.n, got, want)
+			}
+		}
+		for _, m := range []mark{{2, spot}, {1, part}} {
+			p.Mark([]mark{m}, inks)
+			look("fitted", m)
+			p.ZoomBy(1)
+			p.ZoomBy(1)
+			look("zoomed in", m)
+			p.ZoomBy(0)
+			look("back", m)
+			place(p.view, rect{size: size{450, 700}})
+			p.view.Send(sel("layoutDocumentView"))
+			look("in a narrow window", m)
+			place(p.view, rect{size: size{600, 700}})
+		}
+		if err := p.Show(path); err != nil {
+			t.Error(err) // not Fatal: this is the main thread
+			return
+		}
+		look("as the file changed", mark{1, part})
+		if n := objc.Send[int](p.pageOf(1).Send(sel("annotations")), sel("count")); n != 0 {
+			t.Errorf("the document has %d marks in it", n)
+		}
+		p.Mark(nil, inks)
+		if got := inked(p, color.RGBA{0, 100, 255, 255}); !got.Empty() {
+			t.Errorf("ink is left at %v", got)
+		}
+	})
 }
 
 // talking gives the room a whale to talk to, and holds what is above the field.
@@ -264,9 +340,9 @@ func (p *pages) Under(a, b ui.Point) (kit.Patch, bool) {
 	p.from, p.to = a, b
 	return kit.Patch{X: 1, Y: 2, W: 3, H: 4, Width: 100, Height: 200, Page: 3}, true
 }
-func (p *pages) Mark(all []mark, _, _ s.Color) { p.marks = all }
-func (p *pages) GoTo(to kit.Patch)             { p.went = append(p.went, to) }
-func (p *pages) Push(_, dy float32)            { p.pushed += dy }
+func (p *pages) Mark(all []mark, _ inks) { p.marks = all }
+func (p *pages) GoTo(to kit.Patch)       { p.went = append(p.went, to) }
+func (p *pages) Push(_, dy float32)      { p.pushed += dy }
 
 // On pages the system's view tells what a drag is over, from its own corner, and
 // shows the marks. Two fingers scroll it still.

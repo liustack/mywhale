@@ -235,6 +235,7 @@ type what struct {
 	drawn   Page
 	sized   bool // the box has the file's own shape, if it has one
 	late    bool
+	left    bool // it has no view now, and left a picture as it had
 }
 
 func (sit *sitting) page(i int) {
@@ -248,27 +249,13 @@ func (sit *sitting) page(i int) {
 	ui.Watch(l.live.Get, func(v, _ Live) {
 		if hold != nil {
 			hold()
+			hold = nil
 		}
 		if v == nil {
 			l.cover.Jump(1)
 			return
 		}
-		fade := func() { hold = sit.c.After(theme.StillHold, func() { l.cover.Animate(0, theme.Fade) }) }
-		r, ok := v.(Readier)
-		if !ok {
-			fade()
-			return
-		}
-		// A view that tells when it drew: the hold starts then.
-		var wait func()
-		wait = func() {
-			if r.Ready() {
-				fade()
-				return
-			}
-			hold = sit.c.After(readyLook, wait)
-		}
-		wait()
+		hold = sit.uncovers(l, v)
 	})
 	ui.OnCleanup(func() {
 		if hold != nil {
@@ -315,6 +302,10 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 		w := what{failed: l.failed.Get() != nil, missing: i == sit.at.Get() && sit.missing.Get(), live: l.live.Get(), still: l.still.Get(), drawn: l.drawn.Get()}
 		w.sized = l.kind.Measure == nil || l.size.Get().W > 0
 		w.late = w.live == nil && w.still == nil && w.drawn == nil && late.Get() // the spinner comes after, should nothing else
+		if w.live == nil && l.kind.Plain {
+			d := l.drew.Get()
+			w.left = d != nil && d.pic != nil
+		}
 		return w
 	}, func(w what) {
 		switch {
@@ -334,7 +325,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 				switch {
 				case l.kind.Plain:
 					paper, _ := sit.papers(l)
-					ui.Box().AccessHidden(true).PassThrough(true).Style(over, s.Background(paper), ui.LiveOpacity(l.cover))
+					ui.Box().AccessHidden(true).PassThrough(true).Style(over, s.Background(paper), s.Overflow(s.Clip), ui.LiveOpacity(l.cover)).Children(func() { sit.drewOf(l) })
 				case w.still != nil:
 					sit.stillOf(l, w.still, s.Radius(radius), ui.LiveOpacity(l.cover))
 				}
@@ -355,6 +346,8 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 					sit.stillOf(l, w.still, s.Radius(radius))
 				})
 			})
+		case w.left:
+			sit.sheet(l, func() { sit.drewOf(l) })
 		case w.late:
 			sit.sheet(l, func() {
 				ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {

@@ -360,9 +360,10 @@ type sitting struct {
 	grid, info *ui.Signal[bool]
 	names      map[int]*ui.Signal[string]
 	over       *ui.Signal[int]
-	pointer    ui.Point // where it was last, on the stage
-	way        int      // the way it turned last, or the fingers pull: 1 on, -1 back
-	left       int      // the file that slides off, until the pages rest, -1 for none
+	pointer    ui.Point     // where it was last, on the stage
+	way        int          // the way it turned last, or the fingers pull: 1 on, -1 back
+	near       map[int]bool // the files whose views of the system's are to be
+	left       int          // the file that slides off, until the pages rest, -1 for none
 
 	g     gesture
 	pages map[int]*leaf
@@ -390,7 +391,11 @@ type leaf struct {
 	px     int // the pixels of the still's longer side
 	failed *ui.Signal[error]
 	live   *ui.Signal[Live]
-	drawn  *ui.Signal[Page] // what a kind of ours read
+	drawn  *ui.Signal[Page]  // what a kind of ours read
+	drew   *ui.Signal[*drew] // what a document's view drew before (Plain)
+	// depicts counts the pictures begun of what its view drew, and depicted is
+	// the last one there is.
+	depicts, depicted int
 	// finding tells the bar that finds in a view of the system's is out,
 	// writing that another program writes the file still.
 	finding, writing *ui.Signal[bool]
@@ -544,7 +549,9 @@ func (sit *sitting) rests(i int) bool {
 // near1 has the files near the one that shows ready, and lets go of those
 // far from it: stills two either way, the system's view of the file that
 // shows and of the next, the way it turns. While one slides off, it
-// keeps its view, and the next one waits.
+// keeps its view, and the next one waits. A document the other way that never
+// showed gets a view for as long as it takes to leave a picture (drew), after the
+// next one left its own, if there are no views for both.
 func (sit *sitting) near1() {
 	at := sit.at.Peek()
 	for i, l := range sit.pages {
@@ -564,19 +571,36 @@ func (sit *sitting) near1() {
 	if sit.left >= 0 {
 		next = sit.left
 	}
-	live := map[int]bool{at: true, next: true}
+	sit.near = map[int]bool{at: true, next: true}
+	later := []int{next}
+	if back := at - sit.way; sit.left < 0 && !sit.g.on && sit.needs(sit.pages[back]) {
+		later = append(later, back)
+		if l := sit.pages[back]; l.live.Peek() != nil && l.depicted == l.depicts {
+			sit.sleep(l) // its picture is of another size or an older file: it shows anew, from its top
+		}
+		sit.near[back] = true
+		if name := sit.kinds[back].Name; name == sit.kinds[at].Name && next >= 0 && next < len(sit.kinds) && name == sit.kinds[next].Name {
+			out := next
+			if sit.needs(sit.pages[next]) {
+				out = back
+			}
+			delete(sit.near, out)
+		}
+	}
 	for i, l := range sit.pages {
-		if !live[i] {
+		if !sit.near[i] {
 			sit.sleep(l)
 		}
 	}
 	if l := sit.pages[at]; l != nil {
 		sit.wake(l)
 	}
-	// The next one a frame later: two views of the system's made in one
+	// The others a frame later each: two views of the system's made in one
 	// frame would make it late.
-	if l := sit.pages[next]; l != nil && sit.left < 0 {
-		sit.later = append(sit.later, l)
+	for _, i := range later {
+		if l := sit.pages[i]; l != nil && sit.left < 0 {
+			sit.later = append(sit.later, l)
+		}
 	}
 }
 
@@ -588,7 +612,7 @@ func (sit *sitting) soon() {
 	for len(sit.later) > 0 {
 		l := sit.later[0]
 		sit.later = sit.later[1:]
-		if at := sit.at.Peek(); sit.pages[l.i] == l && (l.i == at || l.i == at+sit.way) && l.live.Peek() == nil {
+		if sit.pages[l.i] == l && sit.near[l.i] && l.live.Peek() == nil {
 			sit.wake(l)
 			return
 		}
@@ -599,7 +623,7 @@ func (sit *sitting) leafOf(i int) *leaf {
 	if l := sit.pages[i]; l != nil {
 		return l
 	}
-	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil), finding: ui.NewSignal(false), writing: ui.NewSignal(false)}
+	l := &leaf{i: i, kind: sit.kinds[i], size: ui.NewSignal(Measure{}), still: ui.NewSignal[*ui.Bitmap](nil), failed: ui.NewSignal[error](nil), live: ui.NewSignal[Live](nil), drawn: ui.NewSignal[Page](nil), drew: ui.NewSignal[*drew](nil), finding: ui.NewSignal(false), writing: ui.NewSignal(false)}
 	sit.pages[i] = l
 	return l
 }
@@ -644,7 +668,7 @@ func (sit *sitting) ask(l *leaf) {
 			}
 			px = fitted(k, m, f, scale)
 		}
-		if k.Still == nil {
+		if k.Still == nil || k.Plain {
 			return
 		}
 		img, err := k.Still(path, px)
@@ -714,7 +738,7 @@ func (sit *sitting) measured(l *leaf, m Measure, err error) {
 	l.writing.Set(false)
 	l.size.Set(m)
 	sit.trace("measured %d %gx%g", l.i, m.W, m.H)
-	if l.i == sit.start && l.kind.Still == nil {
+	if l.i == sit.start && (l.kind.Still == nil || l.kind.Plain) {
 		sit.lightUp() // its shape was all it waited for
 	}
 }
@@ -791,6 +815,9 @@ func (sit *sitting) wake(l *leaf) {
 	sit.back(l, view)
 	l.live.Set(view)
 	sit.trace("wake %d (%s)", l.i, l.kind.Name)
+	if l.kind.Plain {
+		sit.depict(l, view)
+	}
 }
 
 // sleep gives the view of a file that is no longer near back.
@@ -807,6 +834,7 @@ func (sit *sitting) drop(l *leaf) {
 	sit.sleep(l)
 	l.still.Set(nil)
 	l.drawn.Set(nil)
+	l.drew.Set(nil)
 }
 
 // end lets go of everything the sitting holds: no view of the system's

@@ -3,8 +3,8 @@ package gallery
 import (
 	"image"
 	"math"
-	"runtime"
 	"strconv"
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
@@ -14,8 +14,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// The marks on a PDF are annotations of PDFKit's, which scroll and zoom with the
-// page. They are in the document that shows alone: the file is never written.
+// The marks on a PDF lie over its pages, in a view of ours: the file and the
+// document that shows know nothing of them.
 
 // upright turns a point of a page's own space, which begins at its bottom left, to
 // where it shows on the page, from its top left. back is the other way round.
@@ -101,85 +101,164 @@ func (p *paperView) pageOf(n int) id {
 	return doc.Send(sel("pageAtIndex:"), n-1)
 }
 
-func (p *paperView) unmark() {
-	for _, m := range p.marks {
-		m.page.Send(sel("removeAnnotation:"), m.note)
-		m.note.Send(sel("release"))
-		m.page.Send(sel("release"))
-	}
-	p.marks = nil
+// shownMark is a mark as it lies on the pages: a frame around the part, a ring
+// around a point, or none, and its number, if it has one.
+type shownMark struct {
+	mark
+	frame, number id
+	wide          float64 // the number's width
 }
 
-// note is an annotation, and the page it is on.
-type note struct{ page, note id }
+// The class of the view the marks lie on, over the one that scrolls the pages. It is
+// told as they scroll or zoom, before that shows, and lays the marks where their
+// parts are now, as large as ever. In the pages they would zoom along: PDFKit zooms
+// by magnifying all that scrolls, annotations and views alike.
+const marksClass = "MywhaleMarks"
 
-func (p *paperView) Mark(all []mark, ink, on s.Color) {
-	p.unmark()
-	if p.view.Send(sel("document")) == 0 {
+// boards are the views the marks of a PDF lie on. The main thread's.
+var boards = map[id]*paperView{}
+
+var marksOnce = sync.OnceFunc(func() {
+	lay := func(v id) {
+		if p := boards[v]; p != nil {
+			p.lay()
+		}
+	}
+	if _, err := objc.RegisterClass(marksClass, objc.GetClass("NSView"), nil, nil, []objc.MethodDef{
+		{Cmd: sel("isFlipped"), Fn: func(id, objc.SEL) bool { return true }},
+		{Cmd: sel("hitTest:"), Fn: func(id, objc.SEL, point) id { return 0 }}, // the pages have the pointer
+		{Cmd: sel("resizeWithOldSuperviewSize:"), Fn: func(v id, _ objc.SEL, _ size) { lay(v) }},
+		{Cmd: sel("moved:"), Fn: func(v id, _ objc.SEL, _ id) { lay(v) }},
+	}); err != nil {
+		panic(err) // the name is ours
+	}
+})
+
+func center() id { return class("NSNotificationCenter").Send(sel("defaultCenter")) }
+
+func (p *paperView) unmark() {
+	if p.board == 0 {
 		return
 	}
-	side := float64(theme.PointNumber) / objc.Send[float64](p.view, sel("scaleFactor")) // as large as on a picture
+	center().Send(sel("removeObserver:"), p.board)
+	delete(boards, p.board)
+	p.board.Send(sel("removeFromSuperview"))
+	p.board.Send(sel("release"))
+	p.board, p.marks = 0, nil
+}
+
+func (p *paperView) Mark(all []mark, as inks) {
+	p.unmark()
+	clip := p.clip()
+	if clip == 0 || len(all) == 0 {
+		return
+	}
+	marksOnce()
+	p.as = as
+	p.board = framed(marksClass, rect{})
+	boards[p.board] = p
+	p.board.Send(sel("setWantsLayer:"), true)
+	p.board.Send(sel("layer")).Send(sel("setMasksToBounds:"), true)
+	p.board.Send(sel("setAccessibilityHidden:"), true) // the field below tells of them
+	// As theme.Note and theme.Figures.
+	font := class("NSFont").Send(sel("monospacedDigitSystemFontOfSize:weight:"), float64(as.figures), 0.0)
 	for _, m := range all {
+		w := shownMark{mark: m}
+		point := m.patch.W == 0 && m.patch.H == 0
+		if !point || m.n == 0 {
+			w.frame = p.plate(p.board, as.edge.Alpha(theme.PointTint), theme.RadiusSmall)
+			edge := w.frame.Send(sel("layer"))
+			edge.Send(sel("setBorderWidth:"), float64(theme.PointEdge))
+			edge.Send(sel("setBorderColor:"), nscolor(as.edge).Send(sel("CGColor")))
+			if point {
+				edge.Send(sel("setBackgroundColor:"), uintptr(0))
+				edge.Send(sel("setCornerRadius:"), float64(theme.PointNumber/2))
+			}
+		}
+		if m.n > 0 {
+			w.number, w.wide = p.numbered(m.n, font, as)
+		}
+		p.marks = append(p.marks, w)
+	}
+	p.view.Send(sel("addSubview:"), p.board)
+	clip.Send(sel("setPostsBoundsChangedNotifications:"), true)
+	center().Send(sel("addObserver:selector:name:object:"), p.board, sel("moved:"), str("NSViewBoundsDidChangeNotification"), clip)
+	p.lay()
+}
+
+// clip is the view the pages scroll and zoom in.
+func (p *paperView) clip() id {
+	return p.view.Send(sel("documentView")).Send(sel("enclosingScrollView")).Send(sel("contentView"))
+}
+
+// remark has the marks lie on the pages again, as another document came.
+func (p *paperView) remark() {
+	var all []mark
+	for _, m := range p.marks {
+		all = append(all, m.mark)
+	}
+	p.Mark(all, p.as)
+}
+
+// plate is a view of a color with round corners, in another, which owns it.
+func (p *paperView) plate(in id, back s.Color, round float32) id {
+	v := framed("NSView", rect{})
+	v.Send(sel("setWantsLayer:"), true)
+	v.Send(sel("layer")).Send(sel("setBackgroundColor:"), nscolor(back).Send(sel("CGColor")))
+	v.Send(sel("layer")).Send(sel("setCornerRadius:"), float64(round))
+	in.Send(sel("addSubview:"), v)
+	v.Send(sel("release"))
+	return v
+}
+
+// numbered is a number as kit.PointNumber draws it, and how wide it is.
+func (p *paperView) numbered(n int, font id, as inks) (id, float64) {
+	words := class("NSTextField").Send(sel("labelWithString:"), str(strconv.Itoa(n)))
+	words.Send(sel("setFont:"), font)
+	words.Send(sel("setTextColor:"), nscolor(as.on))
+	words.Send(sel("sizeToFit"))
+	of := objc.Send[rect](words, sel("frame")).size
+	high := float64(theme.PointNumber)
+	// A label has room of its own beside its words.
+	least := math.Ceil(objc.Send[size](words.Send(sel("attributedStringValue")), sel("size")).W)
+	wide := max(high, least+2*float64(theme.XS))
+	v := p.plate(p.board, as.edge, theme.PointNumber/2)
+	v.Send(sel("addSubview:"), words)
+	place(words, rect{point{(wide - of.W) / 2, (high - of.H) / 2}, of})
+	return v, wide
+}
+
+// lay lays the marks where their parts of the pages are now.
+func (p *paperView) lay() {
+	place(p.board, bounds(p.view))
+	pages := p.view.Send(sel("documentView"))
+	all := objc.Send[rect](p.board, sel("convertRect:fromView:"), bounds(pages), pages)
+	half := float64(theme.PointNumber) / 2
+	dots := objc.Send[size](p.board, sel("convertSizeToBacking:"), size{1, 1}).W
+	whole := func(x float64) float64 { return math.Round(x*dots) / dots } // an edge between two pixels blurs
+	for _, m := range p.marks {
 		page := p.pageOf(m.patch.Page)
+		for _, v := range []id{m.frame, m.number} {
+			v.Send(sel("setHidden:"), page == 0) // the file changed, and has fewer
+		}
 		if page == 0 {
 			continue
 		}
-		t := turningOf(page)
-		x, y, w, h := float64(m.patch.X), float64(m.patch.Y), float64(m.patch.W), float64(m.patch.H)
-		if w > 0 || h > 0 {
-			p.add(page, "/Square", t.rect(x, y, w, h), ink, ink.Alpha(theme.PointTint))
-		}
-		// The number at its corner, all of it on the page.
-		left, top := min(max(x-side/2, 0), float64(m.patch.Width)-side), min(max(y-side/2, 0), float64(m.patch.Height)-side)
-		at := t.rect(left, top, side, side)
-		if m.n == 0 {
-			if w == 0 && h == 0 {
-				p.add(page, "/Circle", at, ink, s.Transparent)
+		on := turningOf(page).rect(float64(m.patch.X), float64(m.patch.Y), float64(m.patch.W), float64(m.patch.H))
+		at := objc.Send[rect](p.board, sel("convertRect:fromView:"), objc.Send[rect](p.view, sel("convertRect:fromPage:"), on, page), p.view)
+		if m.frame != 0 {
+			f := at
+			if m.patch.W == 0 && m.patch.H == 0 {
+				f = rect{point{at.X - half, at.Y - half}, size{2 * half, 2 * half}}
 			}
-			continue
+			x, y := whole(f.X), whole(f.Y)
+			place(m.frame, rect{point{x, y}, size{whole(f.X+f.W) - x, whole(f.Y+f.H) - y}})
 		}
-		p.add(page, "/Circle", at, ink, ink)
-		// The figures begin at the top of their box.
-		figures := side * figures
-		p.number(page, t.rect(left, top+(side-figures*figuresLine)/2, side, side), strconv.Itoa(m.n), on, figures)
+		if m.number != 0 { // at the corner, all of it on the pages
+			x, y := min(max(at.X-half, all.X), all.X+all.W-m.wide), min(max(at.Y-half, all.Y), all.Y+all.H-2*half)
+			place(m.number, rect{point{whole(x), whole(y)}, size{m.wide, 2 * half}})
+		}
 	}
-}
-
-func (p *paperView) add(page id, kind string, at rect, edge, in s.Color) id {
-	n := class("PDFAnnotation").Send(sel("alloc")).Send(sel("initWithBounds:forType:withProperties:"), at, str(kind), id(0))
-	border := class("PDFBorder").Send(sel("alloc")).Send(sel("init"))
-	border.Send(sel("setLineWidth:"), float64(theme.PointEdge))
-	n.Send(sel("setBorder:"), border)
-	border.Send(sel("release"))
-	n.Send(sel("setColor:"), nscolor(edge))
-	if in.A > 0 {
-		n.Send(sel("setInteriorColor:"), nscolor(in))
-	}
-	page.Send(sel("addAnnotation:"), n)
-	p.marks = append(p.marks, note{page.Send(sel("retain")), n})
-	return n
-}
-
-// figures is how large a number's are in its circle, and figuresLine how high their
-// line is to that.
-const (
-	figures     = 0.62
-	figuresLine = 1.7
-)
-
-func (p *paperView) number(page id, at rect, words string, ink s.Color, large float64) {
-	n := class("PDFAnnotation").Send(sel("alloc")).Send(sel("initWithBounds:forType:withProperties:"), at, str("/FreeText"), id(0))
-	n.Send(sel("setContents:"), str(words))
-	n.Send(sel("setFont:"), class("NSFont").Send(sel("systemFontOfSize:"), large))
-	n.Send(sel("setFontColor:"), nscolor(ink))
-	n.Send(sel("setColor:"), nscolor(s.Transparent))
-	center := 1 // NSTextAlignmentCenter, which Intel's Macs count otherwise
-	if runtime.GOARCH == "amd64" {
-		center = 2
-	}
-	n.Send(sel("setAlignment:"), center)
-	page.Send(sel("addAnnotation:"), n)
-	p.marks = append(p.marks, note{page.Send(sel("retain")), n})
 }
 
 func (p *paperView) GoTo(m kit.Patch) {

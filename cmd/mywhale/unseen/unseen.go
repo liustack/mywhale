@@ -196,6 +196,10 @@ func Tour() []string {
 	for _, f := range [][2]string{{"runs.pdf", "pdf"}, {"film.mov", "mov"}, {"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"发布会.pptx", "pptx"}, {"断网重发.mp4", "mp4"}} {
 		steps = append(steps, "goto:"+f[0], "wait:2", "hold:460,300,300,0", "wait:0.5", "look:"+f[1]+"-half", "lift:760,300", "wait:1", "goto:"+f[0], "wait:1", "reel:"+f[1]+",1", "wait:1", "shot:"+f[1]+"-next")
 	}
+	// Turned past, and pulled back in: the document shows as it comes.
+	for _, f := range [][2]string{{"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"发布会.pptx", "pptx"}} {
+		steps = append(steps, "goto:"+f[0], "wait:2", "turn:1", "wait:2", "hold:20,300,1190,0", "wait:0.05", "shot:"+f[1]+"-back", "lift:1200,300", "wait:1")
+	}
 	// A picture grown by a wheel, a pinch and two fingers going up, and a PDF by a pinch.
 	for _, by := range [][2]string{{"wheel:620,380,3", "wheel"}, {"rawpinch:620,380,1.6", "pinch"}, {"rawswipe:620,380,0,60", "fingers"}} {
 		steps = append(steps, "goto:photo.heic", "wait:1", by[0], "wait:1", "look:heic-"+by[1], "goto:runs.pdf", "wait:1")
@@ -208,12 +212,13 @@ func Tour() []string {
 // fingers scrolled to, and one zoomed in. Then, out of the mode, a drag chooses the
 // PDF's text again, and a picture has a part marked. In each picture the frame is
 // around what was dragged over, and the small one above the field shows the same.
+// Pinched smaller, the marks are as large as they were.
 func marking() []string {
 	return strings.Fields("goto:runs.pdf wait:1 do:standard wait:1 do:gallery-mark wait:1 " +
 		"drag:320,220,200,60 wait:2 look:pdf-mark clickat:420,400 wait:2 look:pdf-mark-point " +
 		"swipe:460,300,0,-900 wait:1 pdf drag:320,220,200,60 wait:2 look:pdf-mark-page " +
 		"do:bigger do:bigger wait:1 drag:420,250,200,100 wait:2 look:pdf-mark-zoomed do:standard " +
-		"do:gallery-mark wait:1 drag:340,300,200,60 pdf look:pdf-chosen " +
+		"do:gallery-mark wait:1 rawpinch:420,330,0.3 wait:1 pdf look:pdf-mark-out do:standard wait:1 drag:340,300,200,60 pdf look:pdf-chosen " +
 		"goto:photo.heic wait:2 do:gallery-mark wait:1 drag:560,300,120,90 wait:2 look:heic-mark")
 }
 
@@ -1074,16 +1079,36 @@ func (ck *check) deep() {
 				}
 			}
 			ck.say("%s", line)
-			if depth > 7 {
+			if depth > 20 {
 				return
 			}
 			subs := v.Send(sel("subviews"))
+			if objc.Send[uint](subs, sel("count")) == 0 {
+				ck.layers(v.Send(sel("layer")), depth+1)
+			}
 			for i := range objc.Send[uint](subs, sel("count")) {
 				walk(subs.Send(sel("objectAtIndex:"), i), depth+1)
 			}
 		}
 		walk(win.Send(sel("contentView")).Send(sel("superview")), 0)
 	})
+}
+
+// layers says the layers inside one, what a view that has no views of its own
+// draws in.
+func (ck *check) layers(l id, depth int) {
+	if l == 0 || depth > 20 {
+		return
+	}
+	subs := l.Send(sel("sublayers"))
+	for i := range objc.Send[uint](subs, sel("count")) {
+		sl := subs.Send(sel("objectAtIndex:"), i)
+		f := objc.Send[rect](sl, sel("frame"))
+		ck.say("%slayer %s %q %.1f,%.1f %.1fx%.1f opacity %.2f hidden %v border %.1f back %v contents %v delegate %s", strings.Repeat(". ", depth), text(sl.Send(sel("className"))), text(sl.Send(sel("name"))),
+			f.X, f.Y, f.W, f.H, objc.Send[float32](sl, sel("opacity")), objc.Send[bool](sl, sel("isHidden")), objc.Send[float64](sl, sel("borderWidth")), sl.Send(sel("backgroundColor")) != 0, sl.Send(sel("contents")) != 0,
+			text(sl.Send(sel("delegate")).Send(sel("className"))))
+		ck.layers(sl, depth+1)
+	}
 }
 
 // watch says, for a while, how the system's views show as it changes: how
