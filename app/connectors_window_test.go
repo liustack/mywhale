@@ -556,6 +556,9 @@ func TestComputerSaysWhatItMeans(t *testing.T) {
 			t.Errorf("没说「%s」", want)
 		}
 	}
+	if !d.HasText("平时在后台做，不占你的鼠标和键盘") {
+		t.Errorf("没说鼠标和键盘归谁用：%q", d.Texts())
+	}
 	if first := d.text(t, "答应一个应用，就是答应它在里面做任何事"); first.Y > d.text(t, "它看得到你的屏幕，能点、能打字").Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你").Y {
 		t.Error("后果最重的那条应当排第一")
 	}

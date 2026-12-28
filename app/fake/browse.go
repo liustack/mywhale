@@ -92,6 +92,18 @@ func (w *World) Yours(whale int64, title string, y approvals.Yours) int64 {
 	return w.Asks(whale, approvals.Request{Title: title, Yours: &y})
 }
 
+// Wonders 演示鲸鱼在对话里让你选一个。
+func (w *World) Wonders(whale int64, q approvals.Question) {
+	w.mu.Lock()
+	q.ID, q.Whale, q.At = w.id(), whale, w.now()
+	card := w.add(whale, chat.Entry{Kind: chat.Question, Question: &q})
+	k := w.whale(whale)
+	k.State, k.Waiting = whales.Waiting, k.Waiting+1
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	w.changed()
+}
+
 // Asks 演示鲸鱼在对话里拿一件事来问你。
 func (w *World) Asks(whale int64, r approvals.Request) int64 {
 	w.mu.Lock()

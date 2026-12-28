@@ -6,8 +6,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -43,6 +45,17 @@ func TestTheCapsuleSaysWhichAppAWhaleIsIn(t *testing.T) {
 	d.Advance(time.Second)
 	if _, ok := d.AccessByRole(ui.RoleImage, "「Pages」现在的画面"); ok || !d.HasText("正在操作「Pages」") {
 		t.Errorf("换了应用以后是 %q", d.Texts())
+	}
+	// 用的是你的鼠标和键盘，胶囊和右栏都说出来，不用了就不说。
+	d.world.Hands(computer.At{Whale: fake.Tokyo, App: "Pages", Doing: computer.Clicking, Pointer: true}, nil)
+	d.Advance(time.Second)
+	if !d.HasText("正用你的鼠标操作「Pages」") || !d.HasText("用的是你的鼠标和键盘") {
+		t.Errorf("没说用的是你的鼠标：%q", d.Texts())
+	}
+	d.world.Hands(computer.At{Whale: fake.Tokyo, App: "Pages", Doing: computer.Clicking}, nil)
+	d.Advance(time.Second)
+	if !d.HasText("正在操作「Pages」") || !d.HasText("正在点击") {
+		t.Errorf("回到后台做以后是 %q", d.Texts())
 	}
 	d.world.Hands(computer.At{}, nil)
 	d.Advance(time.Second)
@@ -82,6 +95,17 @@ func TestTourComputerWatch(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 		d.shoot(t, "using-an-app"+tag)
+		d.world.Hands(computer.At{Whale: fake.Tokyo, App: "备忘录", Doing: computer.Clicking, Pointer: true}, nil)
+		d.Advance(time.Second)
+		d.shoot(t, "using-the-mouse"+tag)
+		d.world.Hands(computer.At{Whale: fake.Tokyo, App: "备忘录", Doing: computer.Clicking}, nil)
+		d.world.Wonders(fake.Tokyo, approvals.Question{
+			Ask: locales.ComputerMouseAsk("备忘录"), Closed: true,
+			Notes:   []string{locales.ComputerMouseSays("后台点不到「共享」，菜单打不开"), locales.ComputerMouseWarn()},
+			Options: []approvals.Option{{Title: locales.ComputerMouseYes(), Detail: locales.ComputerMouseYesMore()}, {Title: locales.ComputerDeny()}},
+		})
+		d.Advance(time.Second)
+		d.shoot(t, "mouse-card"+tag)
 
 		for name, set := range map[string]func(*computer.Use){
 			"off":       func(u *computer.Use) { u.On = false },

@@ -33,19 +33,27 @@ type At struct {
 	Whale int64
 	App   string // 在哪个应用里，头一个应用打开之前空着
 	Doing Deed   // 空着就是说不上来
+	// Pointer 是这会儿用的是你的鼠标和键盘。平时它在后台做，不碰它们。
+	Pointer bool
 	// Picture 是它最近一次自己看到的画面是第几张，没看过就是 0。
 	Picture int64
 }
 
 // Line 是胶囊和左栏里的那一句。
 func (a At) Line() string {
-	if a.App == "" {
+	switch {
+	case a.App == "":
 		return locales.ComputerUsing()
+	case a.Pointer:
+		return locales.ComputerMouseUsing(a.App)
 	}
 	return locales.ComputerUsingApp(a.App)
 }
 
 func (a At) doing() string {
+	if a.Pointer { // 比是点是拖要紧
+		return locales.ComputerMouseNow()
+	}
 	if say, ok := deeds[a.Doing]; ok {
 		return say()
 	}

@@ -78,7 +78,7 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 		suggests(locales.ApprovalSuggests(r.Suggests))
 	}
 	if r.Why != "" {
-		kit.Entry(theme.Row, func() {}, func() { ui.Text(r.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
+		note(r.Why)
 	}
 	if r.Opaque {
 		kit.Entry(theme.RowTall, func() {}, func() {
@@ -121,6 +121,11 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 			kit.Button(locales.ApprovalApprove(), kit.Prominent, approve)
 		}
 	})
+}
+
+// note 是定之前该知道的一句，和标题的字对齐。
+func note(line string) {
+	kit.Entry(theme.Row, func() {}, func() { ui.Text(line).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0)) })
 }
 
 // suggests 是鲸鱼自己建议怎么定的那一行。写明是它说的，应用不替它说，也不因此替你选好。
