@@ -187,10 +187,12 @@ func light(v id) {
 	v.Send(sel("setAppearance:"), class("NSAppearance").Send(sel("appearanceNamed:"), str("NSAppearanceNameAqua")))
 }
 
-// lookView is Quick Look's view, of the documents and of what plays.
+// lookView is Quick Look's view, of the documents and of what plays, on a view of
+// ours that has what it lies on.
 type lookView struct {
-	view id
-	turn int // counts what it was given to show
+	view  id
+	under id
+	turn  int // counts what it was given to show
 }
 
 // quickLook makes Quick Look's views, which lie on white paper or on the
@@ -201,18 +203,22 @@ func quickLook(paper bool) func(ground s.Color) Live {
 		v.Send(sel("setShouldCloseWithWindow:"), false)                                                                 // Close does, once
 		light(v)
 		// Quick Look paints nothing around a document: what shows there is
-		// the view's own layer.
-		v.Send(sel("setWantsLayer:"), true)
-		under := ground
+		// the view it lies in. Its own would not do: Quick Look lets go of
+		// the layer of that as it reads a file before there is a window.
+		on := ground
 		if paper {
-			under = theme.Paper // white either way, so no pair of colors
+			on = theme.Paper // white either way, so no pair of colors
 		}
-		v.Send(sel("layer")).Send(sel("setBackgroundColor:"), nscolor(under).Send(sel("CGColor")))
-		return &lookView{view: v}
+		under := framed("NSView", bounds(v))
+		under.Send(sel("setWantsLayer:"), true)
+		under.Send(sel("layer")).Send(sel("setBackgroundColor:"), nscolor(on).Send(sel("CGColor")))
+		v.Send(sel("setAutoresizingMask:"), uint(2|16)) // as wide and as high
+		under.Send(sel("addSubview:"), v)
+		return &lookView{view: v, under: under}
 	}
 }
 
-func (l *lookView) NativeView() uintptr { return uintptr(l.view) }
+func (l *lookView) NativeView() uintptr { return uintptr(l.under) }
 
 func (l *lookView) Show(path string) error {
 	l.turn++
@@ -229,7 +235,8 @@ func (l *lookView) Close() {
 	parted(l)
 	l.view.Send(sel("close"))
 	l.view.Send(sel("release"))
-	l.view = 0
+	l.under.Send(sel("release"))
+	l.view, l.under = 0, 0
 }
 
 // kindOf is what the system calls a file's kind, in the user's language.

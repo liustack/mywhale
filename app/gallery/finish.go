@@ -139,7 +139,7 @@ func (v *Viewer) ToggleOverview() {
 
 func (sit *sitting) overview(look looks) {
 	ui.Show(sit.grid.Get, func() {
-		ui.ScrollView().OnClick(func() {}).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(sit.under), s.Left(0), s.Right(0), s.Background(look.ground)).Children(func() {
+		ui.ScrollView().OnClick(func() {}).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Bottom(sit.under), s.Left(0), s.Right(0), s.Background(look.ground), ui.LiveOpacity(sit.light)).Children(func() {
 			ui.Row().Style(s.Wrap(true), s.Gap(theme.MD), s.Padding(theme.StageMargin), s.Justify(s.Center)).Children(func() {
 				ui.For(func() []int {
 					out := make([]int, len(sit.paths))
@@ -231,7 +231,7 @@ func (sit *sitting) infoOf(i int) []about1 {
 func (sit *sitting) infoPanel() {
 	ui.Show(sit.info.Get, func() {
 		kit.Raise(ui.Column().OnHover(sit.hovered), theme.Float).Style(s.Position(s.Absolute), s.Top(theme.BarHeight), s.Right(theme.StageMargin), s.Width(theme.InfoWide),
-			s.Padding(theme.MD), s.Gap(theme.XS)).Children(func() {
+			s.Padding(theme.MD), s.Gap(theme.XS), ui.LiveOpacity(sit.light)).Children(func() {
 			ui.For(func() []about1 { return sit.infoOf(sit.at.Get()) }, func(a about1) string { return a.what + "\x00" + a.value }, func(a about1) {
 				kit.Pair(func() string { return a.what }, func() string { return a.value }, theme.Note, theme.InfoLabel, nil)
 			})

@@ -89,18 +89,41 @@ func TestMeasuringWhatPlays(t *testing.T) {
 }
 
 // A document lies on white paper, in the dark too: around its page Quick Look
-// paints nothing, and what is behind the view would show.
+// paints nothing, and what is behind the view would show. It does so too when the
+// file is read before the view is in a window: Quick Look then lets go of the layer
+// of its view, and of what that was painted with.
 func TestADocumentLiesOnWhite(t *testing.T) {
 	load()
+	file := sample(t, "a.csv")[0]
 	onMain(func() {
 		v := quickLook(true)(s.RGB(30, 30, 30)).(*lookView)
-		defer v.view.Send(sel("release"))
-		defer v.view.Send(sel("close"))
-		back := class("NSColor").Send(sel("colorWithCGColor:"), v.view.Send(sel("layer")).Send(sel("backgroundColor")))
-		for _, part := range []string{"redComponent", "greenComponent", "blueComponent", "alphaComponent"} {
-			if n := objc.Send[float64](back, sel(part)); n != 1 {
-				t.Errorf("its %s is %g", part, n)
+		defer v.Close()
+		white := func(when string) {
+			layer := id(v.NativeView()).Send(sel("layer"))
+			if layer == 0 || layer.Send(sel("backgroundColor")) == 0 {
+				t.Fatalf("%s, it lies on nothing", when)
 			}
+			back := class("NSColor").Send(sel("colorWithCGColor:"), layer.Send(sel("backgroundColor")))
+			for _, part := range []string{"redComponent", "greenComponent", "blueComponent", "alphaComponent"} {
+				if n := objc.Send[float64](back, sel(part)); n != 1 {
+					t.Errorf("%s, its %s is %g", when, part, n)
+				}
+			}
+		}
+		white("as it is made")
+		if err := v.Show(file); err != nil {
+			t.Fatal(err)
+		}
+		for end := time.Now().Add(20 * time.Second); !v.Ready(); {
+			if time.Now().After(end) {
+				t.Fatal("Quick Look did not read the file")
+			}
+			class("NSRunLoop").Send(sel("currentRunLoop")).Send(sel("runUntilDate:"), class("NSDate").Send(sel("dateWithTimeIntervalSinceNow:"), 0.02))
+		}
+		white("with a file read out of a window")
+		place(id(v.NativeView()), rect{size: size{900, 500}})
+		if b := bounds(v.view); b.size != (size{900, 500}) {
+			t.Errorf("on 900 by 500 the file has %v", b.size)
 		}
 	})
 }
