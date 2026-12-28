@@ -94,8 +94,8 @@ type Measure struct {
 var errUnread = errors.New("gallery: the file could not be read")
 
 // most is how many views of the system's of one kind a sitting keeps: the
-// file that shows and the next one, the way it turns. Past them, a page
-// shows its still.
+// file that shows and the next one, the way it turns, or the one that slides
+// off meanwhile. Past them, a page shows its still.
 const most = 2
 
 // views are the system's views of one kind a sitting made, in use or kept

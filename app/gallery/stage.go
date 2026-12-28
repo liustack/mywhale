@@ -113,6 +113,11 @@ func (sit *sitting) stage() {
 		sit.talks()
 	})
 	sit.watchDisk()
+	ui.Watch(sit.pos.Settled, func(yes, _ bool) {
+		if yes {
+			sit.rested()
+		}
+	})
 	ui.AfterFrame(sit.soon)
 }
 

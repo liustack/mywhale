@@ -461,10 +461,12 @@ func TestViewsOfTheSystemAreFewAndGo(t *testing.T) {
 	for range 3 {
 		r.Key(0, ui.KeyRight)
 	}
+	r.Advance(2 * time.Second)
 	if got := live(); !slices.Equal(got, []int{3, 4}) {
 		t.Errorf("turned on to the fourth, the views are of %v", got)
 	}
 	r.Key(0, ui.KeyLeft)
+	r.Advance(2 * time.Second)
 	if got := live(); !slices.Equal(got, []int{1, 2}) {
 		t.Errorf("turned back to the third, the views are of %v, want the third and the one before", got)
 	}
@@ -483,6 +485,48 @@ func TestViewsOfTheSystemAreFewAndGo(t *testing.T) {
 	r.Advance(time.Second)
 	if len(r.views) != 0 {
 		t.Errorf("closed, %d views of the system's stay", len(r.views))
+	}
+}
+
+// A file turned from slides off as it was: its view of the system's stays
+// until the pages rest, and the next one gets its view then. The one before
+// has a view as soon as the fingers pull it in. An Office document has no
+// other picture, and would slide as blank paper.
+func TestAFileSlidesWithItsView(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := written(t, "a.docx", "b.docx", "c.docx", "d.docx")
+	sit := r.show(paths, 1, nil)
+	shows := func(i int) bool {
+		f, ok := sit.leafOf(i).live.Peek().(*standIn)
+		return ok && f.shows == paths[i]
+	}
+	r.c.Post(func() { r.v.Turn(1) })
+	r.Advance(theme.ControlsIn / 2)
+	if sit.pos.Settled() || sit.at.Peek() != 2 {
+		t.Fatalf("at %d, at rest %v, want on the way to 2", sit.at.Peek(), sit.pos.Settled())
+	}
+	if !shows(1) || !shows(2) {
+		t.Errorf("on the way, the one turned from has its view %v, the one turned to %v", shows(1), shows(2))
+	}
+	r.Advance(2 * time.Second)
+	if shows(1) || !shows(2) || !shows(3) {
+		t.Errorf("at rest, the views are: before %v, at it %v, next %v", shows(1), shows(2), shows(3))
+	}
+	if len(r.views) > most {
+		t.Errorf("%d views of one kind", len(r.views))
+	}
+
+	mid := ui.Point{X: width / 2, Y: height / 2}
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollBegan})
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollMoved, DX: -100})
+	r.Advance(100 * time.Millisecond)
+	if !shows(2) || !shows(1) {
+		t.Errorf("pulled back, the one that shows has its view %v, the one before %v", shows(2), shows(1))
+	}
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollEnded})
+	r.Advance(2 * time.Second)
+	if !shows(sit.at.Peek()) || len(r.views) > most {
+		t.Errorf("let go, the file has its view %v, of %d", shows(sit.at.Peek()), len(r.views))
 	}
 }
 
