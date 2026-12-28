@@ -332,7 +332,7 @@ func (d *desk) mute(k notices.Kind) {
 	d.win.Update(func() { d.model.Hushed(k, err) })
 }
 
-// act 办通知上按的一颗按钮，不唤出窗口。没算数的，等窗口到了最前面再说。
+// act 办通知上按的一颗按钮，或者写的一句回答，不唤出窗口。没算数的，等窗口到了最前面再说。
 //
 // 屏幕锁着时按的不算：谁都按得到，而界面框架没有给系统那个「先解锁」的选项。
 func (d *desk) act(at spot, p engine.Press) {

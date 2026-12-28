@@ -191,6 +191,11 @@ func show(d *desk, begin func()) int {
 			d.act(at, p)
 		}
 	})
+	mygo.App.OnNotificationInput(func(id, action, text string) { // 同上
+		if at, p, ok := parseReply(id, action, text); ok {
+			d.act(at, p)
+		}
+	})
 	mygo.Power.OnLockScreen(func() { d.locked = true })
 	mygo.Power.OnUnlockScreen(func() { d.locked = false })
 	mygo.App.OnOpenFile(d.brought.come)

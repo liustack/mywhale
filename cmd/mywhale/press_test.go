@@ -80,15 +80,88 @@ func onPress(d *desk, dsh *enginetest.Harness) {
 	})
 }
 
+// onReply 和 onPress 一样，按的是输入框里写好的一句：上次弹的通知把应用叫起来，那件事已经不在了。
+// 窗口收起来以后问一句，通知上写空的，屏幕锁着时写，开了锁再写，再用旧通知写一次。
+func onReply(d *desk, dsh *enginetest.Harness) {
+	main := func(f func()) {
+		done := make(chan struct{})
+		mygo.App.WhenReady(func() { f(); close(done) })
+		<-done
+	}
+	wait := func(ok func() bool) (yes bool) {
+		for end := time.Now().Add(20 * time.Second); !yes && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			main(func() { yes = ok() })
+		}
+		return yes
+	}
+	send := func(whale int64, p engine.Press, text string) {
+		apptest.TypeInNotification(spot{whale: whale}.id(engine.NotifyNeedsYou), pressID(p), text)
+	}
+	var came []error // 每一句的结果，只在主线程上碰
+	d.early = func() bool {
+		press := d.press
+		d.press = func(p engine.Press) error {
+			err := press(p)
+			mygo.App.WhenReady(func() { came = append(came, err) })
+			return err
+		}
+		send(1, engine.Press{Do: engine.PressReply, Ask: 1, At: time.UnixMilli(1)}, "周五")
+		return false
+	}
+	mygo.App.OnWindowCreated(func(w *mygo.Window) {
+		if w.IsPanel() {
+			return
+		}
+		go func() {
+			defer mygo.App.Quit()
+			fmt.Println("early, refused:", wait(func() bool { return len(came) == 1 && came[0] != nil }))
+			var whale int64
+			main(func() { d.win.Hide(); whale = d.sv.Whales.Whales()[0].ID })
+			dsh.Play(whale, func(t *enginetest.Turn) {
+				fmt.Printf("got: %+v\n", t.Question(engine.Question{ID: "q", Text: "哪天"}))
+			})
+			wait(func() bool { return d.sv.Conversations.Send(whale, chat.Draft{Text: "订票"}) == nil })
+			if !wait(func() bool { return len(d.sv.Pending.Items()) == 1 }) {
+				fmt.Println("nothing is pending")
+				return
+			}
+			p := engine.Press{Do: engine.PressReply}
+			main(func() {
+				q := d.sv.Pending.Items()[0].Question
+				p.Ask, p.At = q.ID, q.At
+			})
+			send(whale, p, " \n")
+			main(func() { fmt.Println("empty, tried:", len(came) > 1); d.locked = true })
+			send(whale, p, "周五")
+			main(func() { fmt.Println("locked, tried:", len(came) > 1); d.locked = false })
+			send(whale, p, " 周六 ")
+			fmt.Println("unlocked, done:", wait(func() bool { return len(came) == 2 && came[1] == nil && len(d.sv.Pending.Items()) == 0 }))
+			send(whale, p, "周日")
+			fmt.Println("again, refused:", wait(func() bool { return len(came) == 3 && came[2] != nil }))
+			main(func() { fmt.Println("shown:", d.win.IsVisible()) })
+		}()
+	})
+}
+
 // 应用是被这一按叫起来的：等引擎起来再办，已经不算数的照实退回。窗口收着时按的，办了也不跳出来。
 func TestAPressLeavesTheWindowAndCountsOnce(t *testing.T) {
+	plays(t, "press", "early, refused: true", "locked, tried: false", "wrote: true", "unlocked, done: true", "again, refused: true", "shown: false")
+}
+
+// 写的一句也一样。空的什么都没做，前后的空白不算，鲸鱼得到的就是写的那几个字。
+func TestWordsLeaveTheWindowAndCountOnce(t *testing.T) {
+	plays(t, "reply", "early, refused: true", "empty, tried: false", "locked, tried: false", "got: [{QuestionID:q Choices:[] Text:周六}]", "unlocked, done: true", "again, refused: true", "shown: false")
+}
+
+// plays 让测试程序当一回应用，演 mode 那一段，看它印出来的有没有这几行。
+func plays(t *testing.T, mode string, want ...string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	app := exec.CommandContext(ctx, os.Args[0])
-	app.Env = append(os.Environ(), stages+"=press", "MYWHALE_TEST_DATA="+t.TempDir(), "HOME="+t.TempDir())
+	app.Env = append(os.Environ(), stages+"="+mode, "MYWHALE_TEST_DATA="+t.TempDir(), "HOME="+t.TempDir())
 	raw, err := app.CombinedOutput()
 	out := string(raw)
-	want := []string{"early, refused: true", "locked, tried: false", "wrote: true", "unlocked, done: true", "again, refused: true", "shown: false"}
 	for _, line := range want {
 		if !strings.Contains(out, line+"\n") {
 			err = errors.Join(err, fmt.Errorf("没有 %q", line))

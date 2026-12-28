@@ -91,10 +91,10 @@ func onStage(mode string) int {
 		onQuick(d)
 		return run(d, p, time.Minute)
 	}
-	if mode == "press" {
+	if play := map[string]func(*desk, *enginetest.Harness){"press": onPress, "reply": onReply}[mode]; play != nil {
 		dsh := demo.New().Harness // 演什么由测试说
 		p.harness = func(folder, *computer.Helper) engine.Harness { return dsh }
-		onPress(d, dsh)
+		play(d, dsh)
 		return run(d, p, time.Minute)
 	}
 	if mode == "link" {

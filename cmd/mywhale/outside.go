@@ -115,7 +115,10 @@ func buttonsOf(l *live.Live) func(engine.Notification) []mygo.NotificationAction
 			out = append(out, mygo.NotificationAction{ID: offAction + string(n.Off), Title: notices.Off[notices.Kind(n.Off)]()})
 		}
 		for _, b := range l.Buttons(n) {
-			out = append(out, mygo.NotificationAction{ID: pressID(b.Press), Title: b.Title})
+			out = append(out, mygo.NotificationAction{
+				ID: pressID(b.Press), Title: b.Title,
+				Input: b.Press.Do == engine.PressReply, InputPlaceholder: b.Field.Hint, InputButton: b.Field.Send,
+			})
 		}
 		return out
 	}
@@ -137,12 +140,27 @@ func parseOff(id, action string) (notices.Kind, bool) {
 // pressAction 开头的按钮办一件事：答一个问题，批准或拒绝。应用关了再按也认得，还算不算数由引擎查。
 const pressAction = "press"
 
+// pressID 是一颗按钮的号。写的字不在里面，交出来时系统另外给。
 func pressID(p engine.Press) string {
 	return fmt.Sprintf("%s/%s/%d/%d/%d", pressAction, p.Do, p.Ask, p.At.UnixMilli(), p.Choice)
 }
 
 // parsePress 从按下的按钮认出要办什么，at 是那件事在哪。
 func parsePress(id, action string) (at spot, p engine.Press, ok bool) {
+	at, p, ok = readPress(id, action)
+	return at, p, ok && slices.Contains([]engine.PressKind{engine.PressAnswer, engine.PressApprove, engine.PressDeny}, p.Do)
+}
+
+// parseReply 认出输入框里写的一句答的是什么。只有提问的回答带字，别的都不认。
+// 和卡片上一样，前后的空白不算，什么都没写就当没按。
+func parseReply(id, action, text string) (at spot, p engine.Press, ok bool) {
+	at, p, ok = readPress(id, action)
+	p.Text = strings.TrimSpace(text)
+	return at, p, ok && p.Do == engine.PressReply && p.Text != ""
+}
+
+// readPress 读回 pressID 写的，不管办的是哪一种。
+func readPress(id, action string) (at spot, p engine.Press, ok bool) {
 	at, ok = parseSpot(id)
 	parts := strings.Split(action, "/")
 	if !ok || len(parts) != 5 || parts[0] != pressAction {
@@ -158,7 +176,7 @@ func parsePress(id, action string) (at spot, p engine.Press, ok bool) {
 		nums[i] = n
 	}
 	p.Ask, p.At, p.Choice = nums[0], time.UnixMilli(nums[1]), int(nums[2])
-	return at, p, slices.Contains([]engine.PressKind{engine.PressAnswer, engine.PressApprove, engine.PressDeny}, p.Do)
+	return at, p, true
 }
 
 // vigil 不让电脑闲着睡过去，插着电才管。合上盖子、自己点了睡眠都照样睡。

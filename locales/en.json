@@ -5336,11 +5336,11 @@
   },
   "questionOwn": "Write your own answer",
   "@questionOwn": {
-    "description": "Placeholder below the choices."
+    "description": "Placeholder of the field below the choices, and of the one on a notification. Also the button there that opens it, next to those of the choices."
   },
   "questionAnswer": "Answer",
   "@questionAnswer": {
-    "description": "Button."
+    "description": "Button. On a notification it opens a field, and the one that sends what is in it is called the same."
   },
   "questionSuggests": "It suggests: {what}",
   "@questionSuggests": {
