@@ -27,6 +27,9 @@ type RowConfig struct {
 	// not answer, and every whale waits with it.
 	StartupTimeoutMs  int `json:"startupTimeoutMs"`
 	ToolCallTimeoutMs int `json:"toolCallTimeoutMs"`
+	// ToolLoading is "on-demand" for a connector the model loads the tools of when
+	// it needs them, and empty for one whose tools are always in front of it.
+	ToolLoading string `json:"toolLoading,omitempty"`
 }
 
 // Address is where a whale reaches the Relay, and with which token.
@@ -48,6 +51,9 @@ type Set struct {
 // noLimit is about the longest dsh can wait for a call, 24 days. How long a
 // tool may take is up to the Relay.
 const noLimit = 2_147_000_000
+
+// onDemand is the value of RowConfig.ToolLoading for tools the model loads.
+const onDemand = "on-demand"
 
 // ForWhale gives the connectors a whale has switched on, in a steady order.
 // One with every tool off has nothing for the whale and is left out.
@@ -82,13 +88,20 @@ func (s *Store) ForWhale(ctx context.Context, whaleID int64, at Address) (Set, e
 			set.Left = append(set.Left, c)
 			continue
 		}
-		set.Rows = append(set.Rows, Row{
+		row := Row{
 			ID: fmt.Sprintf("connector-%d", c.ID), Name: "@deepseek-ai/dsh-mcp-client", Config: RowConfig{
 				ServerName: c.Name, Transport: "streamable-http", URL: at.URL + route{whaleID, c.ID, c.revision}.String(),
 				Headers:          map[string]string{"Authorization": "Bearer " + at.Token},
 				StartupTimeoutMs: 10_000, ToolCallTimeoutMs: noLimit,
 			},
-		})
+		}
+		// Every whale has it, and few conversations need it: the full tools would
+		// be read with each request. Those of the user are there because they want
+		// them, and are fewer.
+		if c.Builtin == browserKey {
+			row.Config.ToolLoading = onDemand
+		}
+		set.Rows = append(set.Rows, row)
 		for _, t := range c.Tools {
 			if t.Tier != Off {
 				set.Tools = append(set.Tools, ToolName(c.Name, t.Name))

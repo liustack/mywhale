@@ -34,7 +34,7 @@ func TestConnectorOffer(t *testing.T) {
 		tools.ConnectionLeftOut:  "The browser is on, but the user has not let you use it. You cannot change that. The user sees a card that leads to where they can. Say so in one short sentence, and stop there: do not control the computer instead.",
 		tools.ConnectionNoChrome: "The browser is on, but neither Google Chrome nor Microsoft Edge is installed on this Mac, and it takes one of them. The user sees a card that leads to where they can get one. Say so in one short sentence, and stop there: do not control the computer instead.",
 		tools.ConnectionDown:     "The browser is on, but it does not start. The user sees a card that leads to the reason. Say so in one short sentence, and stop there: do not control the computer instead.",
-		tools.ConnectionOn:       "That is on already. If you do not see tools whose names begin with mcp__browser__, they come with the next message of the user: say so.",
+		tools.ConnectionOn:       "That is on already: load the tools you need with mcp__browser__load_tools. If you do not have that, it comes with the next message of the user: say so.",
 	} {
 		e.fake.connection = is
 		e.ok(s, "connector_offer", args{"which": "browser"}, "OfferConnection", tools.Caller{WhaleID: 1}, "browser", want)

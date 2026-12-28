@@ -546,3 +546,32 @@ func TestTheStepOfAWhaleIsTold(t *testing.T) {
 	call(t, x.s, "browser_click", map[string]any{"target": "e8"})
 	at("not allowed", connector.BrowserState{Site: "shop.test"})
 }
+
+// The browser is loaded when it is needed. Until then the model sees no more of a
+// tool than the first line of what it says, so that line tells when to reach for
+// it, and what Playwright says comes after.
+func TestTheBrowserIsLoadedWhenItIsNeeded(t *testing.T) {
+	x := surf(t)
+	set := x.forWhale(blue)
+	if len(set.Rows) != 1 || set.Rows[0].Config.ToolLoading != "on-demand" {
+		t.Fatalf("rows = %+v", set.Rows)
+	}
+	for _, name := range []string{"browser_evaluate", "browser_run_code_unsafe", "browser_file_upload", "browser_drop"} {
+		must(t, x.fixture.s.SetTier(ctx, x.c.ID, name, connector.Ask))
+	}
+	n := 0
+	for tool, err := range x.s.Tools(ctx, nil) {
+		must(t, err)
+		n++
+		first, rest, _ := strings.Cut(tool.Description, "\n")
+		if first == "" || len([]rune(first)) > 160 || strings.HasPrefix(first, "Does ") {
+			t.Errorf("%s begins with %q", tool.Name, first)
+		}
+		if tool.Name != connector.HandOver && rest != "Does "+tool.Name {
+			t.Errorf("%s then says %q", tool.Name, rest)
+		}
+	}
+	if n != 26 {
+		t.Errorf("%d tools", n)
+	}
+}

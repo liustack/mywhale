@@ -628,3 +628,72 @@ func TestSkillsListsWhatDSHAccepted(t *testing.T) {
 		t.Errorf("Skills = %v, %v", got, err)
 	}
 }
+
+// browserWhale has a connector whose tools the model loads when it needs them, as
+// package connector writes the browser.
+func browserWhale(t *testing.T) dsh.Whale {
+	t.Helper()
+	row := connectorRow("7", "browser", nil)
+	row.Config.ToolLoading = "on-demand"
+	cs, err := dsh.Connectors([]connector.Row{row}, []string{"mcp__browser__browser_navigate", "mcp__browser__browser_click"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := plainWhale()
+	w.Connectors = cs
+	return w
+}
+
+// Of a connector that is loaded on demand the model is shown what loads it, and
+// the others once they are loaded. Neither is wrong, and the connector is there.
+func TestToolsOfAConnectorComeWhenTheyAreLoaded(t *testing.T) {
+	srv := dshtest.New(t)
+	cfg := srv.Config(browserWhale(t))
+	var allow struct{ Allow []string }
+	if err := json.Unmarshal(plugins(t, cfg, "xiaolan")["tool-registry-native"], &allow); err != nil {
+		t.Fatal(err)
+	}
+	allowed := allow.Allow
+	for _, name := range []string{"mcp__browser__load_tools", "mcp__browser__browser_navigate", "mcp__browser__browser_click"} {
+		if !slices.Contains(allowed, name) {
+			t.Errorf("%s is not allowed: %v", name, allowed)
+		}
+	}
+	c := startClient(t, cfg)
+	s := open(t, c, "xiaolan")
+	const load, navigate = "mcp__browser__load_tools", "mcp__browser__browser_navigate"
+	var before, after []string
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		before = turn.Shown()
+		turn.LoadFrom("browser", "browser_navigate")
+		after = turn.Shown()
+	})
+	send(t, s, "打开 example.com")
+	for _, when := range []string{"before", "after"} {
+		if checked, _ := next[dsh.ConnectorsChecked](t, s); len(checked.Missing) != 0 {
+			t.Errorf("%s it is loaded the model misses %+v", when, checked.Missing)
+		}
+	}
+	if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed || c.WhaleErr("xiaolan") != nil {
+		t.Fatalf("end = %+v, %v", end, c.WhaleErr("xiaolan"))
+	}
+	if !slices.Contains(before, load) || slices.Contains(before, navigate) || !slices.Contains(after, navigate) || slices.Contains(after, "mcp__browser__browser_click") {
+		t.Errorf("shown %v, and then %v", before, after)
+	}
+}
+
+// Without what loads them the model has none of the tools of such a connector.
+func TestAConnectorWithNothingToLoadItIsMissing(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.HideTool("mcp__browser__load_tools")
+	c := startClient(t, srv.Config(browserWhale(t)))
+	s := open(t, c, "xiaolan")
+	send(t, s, "在吗")
+	checked, _ := next[dsh.ConnectorsChecked](t, s)
+	if len(checked.Missing) != 1 || checked.Missing[0].Name != "browser" || !checked.Missing[0].Gone {
+		t.Errorf("missing = %+v, want all of the browser", checked.Missing)
+	}
+	if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed || c.WhaleErr("xiaolan") != nil {
+		t.Errorf("end = %+v, %v: the whale goes on without it", end, c.WhaleErr("xiaolan"))
+	}
+}

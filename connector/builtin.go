@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"slices"
+
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // Builtin is a connector the app knows how to set up.
@@ -45,7 +47,7 @@ const (
 // so the command only stands for it.
 func browser() New {
 	return New{
-		Definition: Definition{Name: "browser", Title: "Browser", Transport: Stdio, Command: "browser"},
+		Definition: Definition{Name: toolname.Browser, Title: "Browser", Transport: Stdio, Command: "browser"},
 		Blocked: []string{
 			"browser_run_code_unsafe", // any code, outside the sandbox of dsh
 			"browser_evaluate",        // any code in a page the user is signed in to

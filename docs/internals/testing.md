@@ -66,7 +66,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealFirstWords`、`TestRealMainWhaleHandsOver`、`TestRealMainWhaleProposes` | 新鲸鱼听到第一句话是直接干还是只问一个问题，名字起得对不对。主鲸鱼分不分得清支线和新鲸鱼 |
 | `TestRealModelIsTheOneChosen` | 聊到一半换个模型、把推理关掉，同一段对话接得上，花费记在对的模型头上。约花三万多 token |
 | `TestRealKitWords` | 十四句话。删文件、定时、盯文件夹的八句，至少七句自己载入工具并用上，该是提醒的建成提醒，该只等一次的只等一次。闲聊、读文件、搜旧话的六句一次都不载入。从不用 `rm` 删 |
-| `TestRealKitIsLoadedAgain` | 支线里，和重启后的对话里，会自己再载入工具 |
+| `TestRealKitIsLoadedAgain` | 支线里，和重启后的对话里，会自己再载入工具，浏览器的也一样 |
 | `TestRealKitKnowsWhatItRemindedOf` | 提醒响过后说「再过一小时提醒我一次」，它知道说的是哪件事、现在几点 |
 | `TestRealKitLooksAtPages` | 做一个网页、改一个网页，交回来没有，有没有人看过。这里网页只读一遍，不真的打开 |
 | `TestRealKitCommands` | 给鲸鱼的命令在有沙箱和没有沙箱两档下都找得到、跑得起来、不问用户 |
@@ -75,7 +75,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealTrialIsUnderstood` | 试运行里从头走到尾，要写的文件和要跑的命令都用 `would_do` 说了，文件夹没变 |
 | `TestRealWhaleChangesWhatIsPointedAt` | 指着小文档里三个一样的数中的一个说「这个数不对，应该是 42」，只改了指着的那一个，别的一个字没动 |
 
-改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
 
 鲸鱼说得好不好随模型变。默认模型换了，或者 DeepSeek 把同名的模型换了新的，先重跑第一行的三条、`TestRealKitWords`、`TestRealTrialIsUnderstood`、`TestRealWhaleChangesWhatIsPointedAt` 和记忆题库。
 
@@ -164,7 +164,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 
 - 试运行没有改文件、没有调会改东西的连接器工具、没有往外发东西、没有给别的鲸鱼递话，哪怕这头鲸鱼平时什么都能做。`TestATrialChangesNothing`，真的 dsh 上是 `TestRealTrialChangesNothing`。
 - 我们的工具，没有写明只看的，试运行里一个都没做。`TestALookReachesNothingThatChanges`。
-- 连接器的工具，没标只读的、要先问的、内置浏览器的，试运行里一个都没调出去，也没有请用户去浏览器里接手。`TestARelayHoldsWhatALookMayNotCall`、`TestALookGetsToNoPage`。
+- 连接器的工具，没标只读的、要先问的、内置浏览器的，试运行里一个都没调出去，也没有请用户去浏览器里接手。浏览器的工具载入了也一样。`TestARelayHoldsWhatALookMayNotCall`、`TestALookGetsToNoPage`，真的 dsh 上是 `TestRealTrialChangesNothing`。
 - 试运行的预设里没有会写文件、跑命令、操作电脑的工具。`TestALookHasNoToolThatChanges`。
 - dsh 还是跑了不该有的工具，试运行当场断掉，写明是哪个。`TestATrialEndsWhenItCouldDoMore`。
 - 本来会做的事没记下来，不当成没有，试运行断掉。`TestATrialEndsWhenItCannotSayWhatItWouldDo`。
@@ -218,7 +218,9 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 ### 工具、技能、连接器
 
 - 两个工具服务有一个没连上，就不替鲸鱼发话，界面有提示，说的是没连上的那个。
-- 按需载入的工具，服务里有的白名单里都有。漏一个，鲸鱼看到载入成功却永远调不到。
+- 按需载入的工具，服务里有的白名单里都有。漏一个，鲸鱼看到载入成功却永远调不到。按需的连接器（浏览器）也一样，没载入时不算缺，缺了载入工具算整个没连上（`TestToolsOfAConnectorComeWhenTheyAreLoaded`、`TestAConnectorWithNothingToLoadItIsMissing`）。
+- 只有浏览器按需载入，用户接的连接器常驻（`TestOnlyTheBrowserIsLoadedOnDemand`）。每个浏览器工具的说明第一行是我们写的，160 个字符以内（`TestTheBrowserIsLoadedWhenItIsNeeded`）。
+- 载入浏览器的工具不算在用浏览器，不算读了外面的东西，也不算支线做过的事（`TestLoadingTheBrowserIsNotUsingIt`、`TestLoadingTheBrowserIsNothingATaskDid`）。
 - 两个服务的工具都认得是自家的，不会当成外面的连接器。
 - 改按需工具的说明，不会让鲸鱼换会话。
 - 技能没到鲸鱼手上，写明没生效或还没生效，不能和到手的一个样子。用户没点头的草稿不生效。老版本写好、还等着的草稿，升级以后卡片还在，照样能收下（`TestADraftIsAgreedToOnItsCard`、`TestAnOldDraftCanStillBeKept`）。

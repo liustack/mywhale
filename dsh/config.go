@@ -131,7 +131,12 @@ type Connector struct {
 	Row json.RawMessage
 
 	startLimit time.Duration
+	// onDemand is a connector the model loads the tools of, as those of Kit.
+	onDemand bool
 }
+
+// loader is what the model is always shown of a connector loaded on demand.
+func (c Connector) loader() string { return toolname.In(c.Name, toolname.Load) }
 
 // Connectors turns the rows and tool names of a connector.Set into connectors,
 // each with its own tools.
@@ -149,6 +154,7 @@ func Connectors[R any](rows []R, tools []string) ([]Connector, error) {
 			Config struct {
 				ServerName       string
 				StartupTimeoutMs int
+				ToolLoading      string
 			}
 		}
 		if err := json.Unmarshal(raw, &row); err != nil {
@@ -157,15 +163,23 @@ func Connectors[R any](rows []R, tools []string) ([]Connector, error) {
 		if row.Config.StartupTimeoutMs <= 0 {
 			return nil, bad("Connectors", "%q has no startupTimeoutMs, dsh might never come up", row.Config.ServerName)
 		}
+		if l := row.Config.ToolLoading; l != "" && l != "on-demand" {
+			return nil, bad("Connectors", "%q loads its tools %q, which mywhale does not know", row.Config.ServerName, l)
+		}
 		out = append(out, Connector{
 			Name: row.Config.ServerName, Row: raw,
 			startLimit: time.Duration(row.Config.StartupTimeoutMs) * time.Millisecond,
+			onDemand:   row.Config.ToolLoading == "on-demand",
 		})
 	}
 	for _, name := range tools {
 		i := slices.IndexFunc(out, func(c Connector) bool { return strings.HasPrefix(name, "mcp__"+c.Name+"__") })
 		if i < 0 {
 			return nil, bad("Connectors", "have no server for the tool %q", name)
+		}
+		// dsh would not list it, so it could never be called.
+		if out[i].onDemand && name == out[i].loader() {
+			return nil, bad("Connectors", "name %q, which dsh adds itself", name)
 		}
 		out[i].Tools = append(out[i].Tools, name)
 	}
@@ -358,6 +372,9 @@ func (w Whale) allTools() []string {
 		all = append(append(all, loadTool), w.Kit.Tools...)
 	}
 	for _, c := range w.Connectors {
+		if c.onDemand {
+			all = append(all, c.loader())
+		}
 		all = append(all, c.Tools...)
 	}
 	return all

@@ -789,7 +789,9 @@ func (w Whale) missing(got map[string]bool) []MissingConnector {
 	for _, c := range w.Connectors {
 		m := MissingConnector{Name: c.Name}
 		for _, name := range c.Tools {
-			if !got[name] {
+			// Those loaded on demand come and go as the model loads them. Without
+			// what loads them it has none.
+			if c.onDemand && !got[c.loader()] || !c.onDemand && !got[name] {
 				m.Tools = append(m.Tools, name)
 			}
 		}

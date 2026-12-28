@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/connector/browsertest"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/memory"
 )
 
 const shop = "https://shop.test/account"
@@ -504,5 +505,42 @@ func TestAWhaleWithoutTheBrowserGetsACard(t *testing.T) {
 		w.Must(errOf(w.SetBrowser(ctx, false)))
 		w.Sleep(3 * time.Second)
 		check("off again", a, 4, "switched off")
+	})
+}
+
+// Loading the tools of the browser is the whale getting ready. It is not at work in
+// the browser, and has read nothing from outside.
+func TestLoadingTheBrowserIsNotUsingIt(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Use(connector.ToolName("browser", "load_tools"), `{"tools":["browser_navigate"]}`, "Loaded: mcp__browser__browser_navigate.")
+			t.Ours("memory_write", remember("以后都用中文", "以后都用中文", nil))
+			t.Hang()
+		})
+		w.Say(id, "以后都用中文")
+		w.Sleep(5 * time.Second)
+		if b := w.Engine.Browser(id); b.Working {
+			t.Errorf("it is taken to be in the browser: %+v", b)
+		}
+		if m := memories(t, w, id); len(m) != 1 || m[0].Origin != memory.FromUser {
+			t.Errorf("memories %+v", m)
+		}
+	})
+}
+
+// A task that was left says what it did, and loading tools is nothing it did.
+func TestLoadingTheBrowserIsNothingATaskDid(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		k := w.StartTask(id, "看看网站", func(t *enginetest.Turn) {
+			t.Use(connector.ToolName("browser", "load_tools"), `{"tools":["browser_navigate"]}`, "Loaded: mcp__browser__browser_navigate.")
+			t.Use("bash", `{"command":"ls"}`, "a")
+			t.Hang()
+		})
+		w.Must(w.StopTask(ctx, k.ID))
+		if k := w.TaskNow(k.ID); k.Why == nil || len(k.Why.Did) != 1 {
+			t.Errorf("why %+v", k.Why)
+		}
 	})
 }

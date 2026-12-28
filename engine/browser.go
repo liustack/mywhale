@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 type (
@@ -227,7 +228,7 @@ type surfing struct {
 
 // surfs is for a call that begins. One that only looks gets to no page.
 func (c *conversation) surfs(t *turn, tool, callID string) {
-	if c.looks() || !strings.HasPrefix(tool, connector.ToolName(browser, "")) {
+	if c.looks() || !strings.HasPrefix(tool, connector.ToolName(browser, "")) || toolname.Loads(tool) {
 		return
 	}
 	s := &t.surfing

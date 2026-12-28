@@ -926,7 +926,7 @@ func (e *Engine) didIn(k task.Task) ([]string, error) {
 	var did []string
 	err := e.eachTool(k.WhaleID, k.CardID, func(_ whale.Message, d toolData) bool {
 		// Of our own tools only this one changes what is the user's.
-		if name, ours := toolname.Ours(d.Tool); (!ours || name == "trash_put") && !d.Failed {
+		if name, ours := toolname.Ours(d.Tool); (!ours && !toolname.Loads(d.Tool) || name == "trash_put") && !d.Failed {
 			did = append(did, (&call{tool: d.Tool, args: rawArgs(d.Args)}).String())
 		}
 		return len(did) < maxDid

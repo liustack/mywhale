@@ -15,6 +15,7 @@ import (
 	"github.com/liustack/mywhale/dsh"
 	"github.com/liustack/mywhale/dsh/harness"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // Which way a whale takes to a website and to another application is up to the model,
@@ -86,7 +87,7 @@ func (p *pod) wayOf(id int64, text string) (w way) {
 				w.cards = append(w.cards, m.Notice.Detail)
 			case m.Tool != nil:
 				w.all = append(w.all, m.Tool.Tool)
-				if strings.HasPrefix(m.Tool.Tool, browserSet) {
+				if strings.HasPrefix(m.Tool.Tool, browserSet) && !toolname.Loads(m.Tool.Tool) { // loaded and not used is not the browser
 					w.browser++
 				}
 				if m.Tool.Tool == "cua_run_code" {

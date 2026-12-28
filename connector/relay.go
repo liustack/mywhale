@@ -224,9 +224,15 @@ func (r *Relay) tools(ctx context.Context, to route) ([]*mcp.Tool, error) {
 		if err != nil {
 			return nil, errors.New(hide(err.Error(), l.secrets))
 		}
-		if have := c.tool(t.Name); have != nil && have.Tier != Off {
-			out = append(out, t)
+		if have := c.tool(t.Name); have == nil || have.Tier == Off {
+			continue
 		}
+		if line, ok := whenToUse[t.Name]; ok && c.Builtin == browserKey {
+			worded := *t
+			worded.Description = line + "\n" + t.Description
+			t = &worded
+		}
+		out = append(out, t)
 	}
 	if c.Builtin == browserKey {
 		out = append(out, handOver)

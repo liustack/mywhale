@@ -160,3 +160,25 @@ func TestBlockedFromTheStart(t *testing.T) {
 		t.Fatalf("tools = %v", got)
 	}
 }
+
+// Only the browser is loaded when it is needed. Whoever adds a connector of their
+// own wants to use it.
+func TestOnlyTheBrowserIsLoadedOnDemand(t *testing.T) {
+	f := newFixture(t)
+	b, err := f.s.AddBuiltin(ctx, "browser", true)
+	must(t, err)
+	f.check(b.ID)
+	f.check(f.create(local("local", "ok")).ID)
+	set := f.forWhale(blue)
+	if len(set.Rows) != 2 {
+		t.Fatalf("rows = %+v, left out %+v", set.Rows, set.Left)
+	}
+	for _, r := range set.Rows {
+		if want := map[string]string{"browser": "on-demand", "local": ""}[r.Config.ServerName]; r.Config.ToolLoading != want {
+			t.Errorf("%s loads %q, want %q", r.Config.ServerName, r.Config.ToolLoading, want)
+		}
+	}
+	if !slices.Contains(set.Tools, "mcp__browser__browser_navigate") || !slices.Contains(set.Tools, "mcp__browser__"+connector.HandOver) {
+		t.Errorf("tools = %v", set.Tools)
+	}
+}

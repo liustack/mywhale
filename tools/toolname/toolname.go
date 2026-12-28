@@ -13,7 +13,11 @@ const (
 	Kit = "mywhale-kit"
 )
 
-// Load is the tool dsh adds to Kit, which loads the others.
+// Browser is the connector the application has a browser in. Its tools are loaded
+// like those of Kit, though they are not ours.
+const Browser = "browser"
+
+// Load is the tool dsh adds to Kit and to Browser, which loads the others.
 const Load = "load_tools"
 
 // In gives a tool of a server the name it has in dsh.
@@ -35,4 +39,4 @@ func Ours(name string) (tool string, ok bool) {
 
 // Loads says that a tool, by its name in dsh, only loads others. It does nothing
 // that anybody has to hear of.
-func Loads(name string) bool { return name == In(Kit, Load) }
+func Loads(name string) bool { return name == In(Kit, Load) || name == In(Browser, Load) }

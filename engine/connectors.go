@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -420,7 +421,7 @@ func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64
 	return e.changeConnectors(func() error { return e.connectors.ClearWhale(ctx, id, whaleID) })
 }
 
-const browser = "browser"
+const browser = toolname.Browser
 
 // browserFirst is how long dsh waits for the first try of the browser, which took two
 // and a half seconds when measured. Without that the first message would go to a whale
