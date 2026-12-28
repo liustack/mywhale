@@ -1,7 +1,6 @@
 package gallery
 
 import (
-	"image"
 	"os"
 	"path/filepath"
 
@@ -131,19 +130,31 @@ func (sit *sitting) about() string {
 
 // scrubber is the row of the files along the bottom of the page, as Finder's
 // gallery view has it: a small square of each, the one that shows marked, no
-// names, the head says the one that shows. Space alone parts it from the
-// stage, and it shows no scroll bar: two fingers scroll it, a click goes to a
-// file, the arrows left and right turn the files as anywhere on the page.
+// names, the head says the one that shows, and a tip any other's, soon. Space
+// alone parts it from the stage, and it shows no scroll bar: two fingers scroll
+// it, a click goes to a file, the arrows left and right turn the files as
+// anywhere on the page.
 func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
 		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip)).Scrollbars(false)
 	list.Children(func() {
-		ui.Row().Style(s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+		soon().Style(s.Direction(s.Horizontal), s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			for i := range sit.paths {
 				sit.cell(i)
 			}
 		})
 	})
+}
+
+// soon is a box in which tips come sooner than elsewhere (theme.TipSoon): what
+// is in it writes its name nowhere else.
+func soon() ui.Element {
+	c := ui.Current()
+	return ui.Themed(func() *ui.Theme {
+		t := *c.Theme()
+		t.TooltipDelay = theme.TipSoon
+		return &t
+	}).Style(s.Background(s.Transparent))
 }
 
 // cell is a file in the strip.
@@ -177,16 +188,16 @@ func (sit *sitting) thumbTile(i int) {
 	pic := sit.thumbOf(i)
 	ui.Box().PassThrough(true).AccessHidden(true).Style(box, s.Dynamic(func() s.Attr {
 		p := pic.Get()
-		if p.pic == nil || p.icon {
+		if p.pic == nil {
 			return s.Background(theme.Tile)
 		}
 		return s.Of(s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge))
 	})).Children(func() {
 		ui.DynamicOn(pic.Get, func(p squared) {
 			switch {
+			case p.symbol != "":
+				kit.Icon(p.symbol, theme.IconTile, theme.Secondary)
 			case p.pic == nil:
-			case p.icon:
-				ui.Image(p.pic).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.SM))
 			case top:
 				ui.Image(p.pic).Fit(ui.Cover).ObjectPosition(0.5, 0).Style(s.Width(s.Fill), s.Height(s.Fill))
 			default:
@@ -196,16 +207,29 @@ func (sit *sitting) thumbTile(i int) {
 	})
 }
 
-// squared is what a thumbnail shows of its file, nil until it comes: a
-// picture of it, or its icon.
+// squared is what a thumbnail shows of its file: a picture of it, or its icon,
+// a symbol's name. Neither until one comes.
 type squared struct {
-	pic  *ui.Bitmap
-	icon bool
+	pic    *ui.Bitmap
+	symbol string
+}
+
+// symbolOf is the icon of a file with no picture of it, the same as in the
+// chat and beside it (kit.FileIcon), and never the one of the application that
+// opens it: those match neither each other nor ours.
+func symbolOf(path string) string {
+	symbol := kit.FileIcon(path)
+	if symbol == kit.SymFile {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			return kit.SymFolder
+		}
+	}
+	return symbol
 }
 
 // thumbOf is what the column shows of a file, made the first time it is
-// in it: its still, as large as the overview's, or the system's icon of it
-// where it has no still, or its still could not be made.
+// in it: its still, as large as the overview's, or our icon of it where it
+// has no still, or its still could not be made.
 func (sit *sitting) thumbOf(i int) *ui.Signal[squared] {
 	if t := sit.thumb[i]; t != nil {
 		return t
@@ -220,9 +244,6 @@ func (sit *sitting) thumbOf(i int) *ui.Signal[squared] {
 // changed (watchDisk): what showed of it stays until the new one comes.
 func (sit *sitting) makeThumb(i int) {
 	t, k := sit.thumb[i], sit.kinds[i]
-	if k.Still == nil && k.Icon == nil {
-		return
-	}
 	path, px, c := sit.paths[i], int(theme.GridCell*sit.c.Scale().Peek()), sit.c
 	delete(sit.thumbed, i) // it is being made: no other is asked for until then
 	go func() {
@@ -231,35 +252,24 @@ func (sit *sitting) makeThumb(i int) {
 		// How the file is before it is read: should it change meanwhile,
 		// the next look finds another.
 		was, _ := stamped(path)
-		show := func(img image.Image, icon bool) {
+		show := func(now squared) {
 			c.Post(func() {
 				if sit.gone {
 					return
 				}
 				sit.thumbed[i] = was
-				if img != nil {
-					t.Set(squared{pic: ui.NewBitmap(img), icon: icon})
-				}
+				t.Set(now)
 			})
 		}
 		if k.Still != nil {
 			img, err := k.Still(path, px)
 			if err == nil && img != nil {
-				show(img, false)
+				show(squared{pic: ui.NewBitmap(img)})
 				return
 			}
 			c.Post(func() { sit.trace("no still for the strip of %d: %v", i, err) })
 		}
-		if k.Icon == nil {
-			show(nil, true)
-			return
-		}
-		img, err := k.Icon(path, px)
-		if err != nil {
-			c.Post(func() { sit.trace("no icon for the strip of %d: %v", i, err) })
-			img = nil
-		}
-		show(img, true)
+		show(squared{symbol: symbolOf(path)})
 	}()
 }
 
@@ -267,15 +277,15 @@ func (sit *sitting) makeThumb(i int) {
 var thumbs = make(chan struct{}, 4)
 
 // square is what the column and the overview show of the file i: a picture
-// of it, fitted so, or the system's icon of it, in the middle. Nothing shows
-// until one comes.
+// of it, fitted so, or our icon of it, in the middle. Nothing shows until one
+// comes.
 func (sit *sitting) square(i int, fit ui.Fit) {
 	pic := sit.thumbOf(i)
 	ui.DynamicOn(pic.Get, func(p squared) {
 		switch {
+		case p.symbol != "":
+			kit.Icon(p.symbol, theme.IconHero, theme.Secondary)
 		case p.pic == nil:
-		case p.icon:
-			ui.Image(p.pic).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.XS))
 		default:
 			ui.Image(p.pic).Fit(fit).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
 		}

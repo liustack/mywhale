@@ -26,7 +26,9 @@ type Kind struct {
 	Measure func(path string) (Measure, error)
 	// Still is a picture of the file, at most px pixels on its longer side.
 	// It runs away from the UI thread. For a picture it is the file itself,
-	// drawn as large as the screen needs it: such a kind has no Live.
+	// drawn as large as the screen needs it: such a kind has no Live. Nil for
+	// a kind with none: the strip and the overview show our icon of the file
+	// then (symbolOf), as they do where the still could not be made.
 	Still func(path string, px int) (image.Image, error)
 	// Live makes a view of the system's that shows files of the kind, nil
 	// for a kind the still shows whole. ground is the stage's color, for a
@@ -53,10 +55,6 @@ type Kind struct {
 	// Crop is a picture of a marked part of the file, away from the UI thread,
 	// to go along to a whale. Nil for a kind one cannot mark parts of.
 	Crop func(path string, p kit.Patch) (image.Image, error)
-	// Icon is the system's icon of the file, px pixels on a side, away
-	// from the UI thread: the strip and the overview show it for a file
-	// with no still, or whose still could not be made. Nil for none.
-	Icon func(path string, px int) (image.Image, error)
 }
 
 // Live is a view of the system's that shows one file after another.

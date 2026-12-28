@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -110,7 +111,7 @@ func TestReadingFilesOfOurs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u := up.(*unknownPage); u.icon == nil || u.size != 1 {
+	if u := up.(*unknownPage); u.symbol != kit.SymFile || u.size != 1 {
 		t.Errorf("a file of no kind read %+v", u)
 	}
 }

@@ -306,6 +306,7 @@ var resting = pair("#dcdcdc", "#464646")
 // 悬停提示，照系统的：等一会儿才出来，浅底小字，在鼠标底下，左边和鼠标对齐。
 const (
 	TipWait           = 1500 * time.Millisecond
+	TipSoon           = 500 * time.Millisecond // 名字只写在提示里的（画廊底下那排缩略图）等这么久：够分出是停下来看，还是路过
 	TipWarm           = 500 * time.Millisecond // 刚看过一个，这么久以内看下一个不用再等
 	TipBelow  float32 = 18
 	TipPadX   float32 = 6
@@ -540,7 +541,7 @@ var (
 	PaperLift = s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}
 	// PaperEdge 是画面四周的一道发丝边：浅色里的白纸、白底的图，深色里的暗图，放在应用的底上才不会化开。
 	PaperEdge = ink(0.07, 0.12)
-	// Tile 是缩略图那一格还没有画面、或只有访达的图标时垫的底，和访达的图标视图一样浅。
+	// Tile 是缩略图那一格还没有画面、或只有图标时垫的底，和访达的图标视图一样浅。
 	Tile = ink(0.04, 0.06)
 )
 
@@ -611,7 +612,6 @@ const (
 	CellMost   float32 = 320
 	RowNumbers float32 = 56
 	CharWidth  float32 = 8   // 量列宽时一个字母大约多宽
-	FileIcon   float32 = 96  // 认不出的文件，卡片上的系统图标
 	SoundCard  float32 = 420 // 声音那张卡最宽多少
 )
 

@@ -110,3 +110,21 @@ func TestIconSheet(t *testing.T) {
 		tt.Close()
 	}
 }
+
+// 画廊里没有画面的文件只剩图标，同一类的文件换个后缀也是同一个图标，声音不和不认识的文件混在一起。
+func TestFilesOfOneKindShareAnIcon(t *testing.T) {
+	for want, names := range map[string][]string{
+		kit.SymText:  {"笔记.md", "笔记.markdown", "信.docx", "信.rtf", "跑.log"},
+		kit.SymSheet: {"表.csv", "表.tsv", "账.xlsx", "账.xls"},
+		kit.SymFilm:  {"片.mov", "片.mp4", "片.m4v"},
+		kit.SymWave:  {"歌.mp3", "歌.m4a", "录音.wav", "录音.aac", "响.aiff", "响.aif", "响.caf"},
+		kit.SymCode:  {"a.json", "a.yaml", "a.yml", "a.xml", "a.sql"},
+		kit.SymFile:  {"什么.xyz", "没有后缀"},
+	} {
+		for _, name := range names {
+			if got := kit.FileIcon(name); got != want {
+				t.Errorf("%s 的图标是 %q，期望 %q", name, got, want)
+			}
+		}
+	}
+}

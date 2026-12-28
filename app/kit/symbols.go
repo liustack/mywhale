@@ -140,19 +140,21 @@ const (
 // FileIcon 是一个文件的图标，按扩展名。画文件的地方都用它，同一个文件到哪都是同一个图标。
 func FileIcon(name string) string {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".md", ".txt", ".doc", ".docx", ".pages":
+	case ".md", ".markdown", ".txt", ".log", ".rtf", ".doc", ".docx", ".pages":
 		return SymText
 	case ".pdf":
 		return SymPDF
-	case ".csv", ".xlsx", ".numbers":
+	case ".csv", ".tsv", ".xls", ".xlsx", ".numbers":
 		return SymSheet
 	case ".key", ".ppt", ".pptx":
 		return SymDeck
 	case ".png", ".jpg", ".jpeg", ".heic", ".gif", ".webp", ".tiff", ".svg":
 		return SymPhoto
-	case ".mp4", ".mov":
+	case ".mp4", ".m4v", ".mov":
 		return SymFilm
-	case ".go", ".js", ".ts", ".py", ".swift", ".sh", ".toml", ".json", ".yaml":
+	case ".mp3", ".m4a", ".wav", ".aac", ".aiff", ".aif", ".caf":
+		return SymWave
+	case ".go", ".js", ".ts", ".py", ".swift", ".sh", ".toml", ".json", ".yaml", ".yml", ".xml", ".sql":
 		return SymCode
 	case ".html", ".htm":
 		return SymBrowser

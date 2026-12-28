@@ -47,25 +47,17 @@ func System(path string) Kind {
 }
 
 var (
-	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1, Crop: cropPicture, Icon: iconOf}
-	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true, Crop: cropPage, Icon: iconOf}
-	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true, Icon: iconOf}
-	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm, Icon: iconOf}
-	sounds    = Kind{Name: "sound", Read: readSound, Icon: iconOf}
-	markdowns = Kind{Name: "markdown", Read: readMarkdown, Still: thumbnail, Sheet: true, Icon: iconOf}
-	texts     = Kind{Name: "text", Read: ReadText, Still: thumbnail, Sheet: true, Icon: iconOf}
-	tables    = Kind{Name: "table", Read: readTable, Still: thumbnail, Sheet: true, Icon: iconOf}
-	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true, Icon: iconOf}
-	unknown   = Kind{Name: "unknown", Read: readUnknown, Icon: iconOf}
+	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1, Crop: cropPicture}
+	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true, Crop: cropPage}
+	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true}
+	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm}
+	sounds    = Kind{Name: "sound", Read: readSound}
+	markdowns = Kind{Name: "markdown", Read: readMarkdown, Still: thumbnail, Sheet: true}
+	texts     = Kind{Name: "text", Read: ReadText, Still: thumbnail, Sheet: true}
+	tables    = Kind{Name: "table", Read: readTable, Still: thumbnail, Sheet: true}
+	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true}
+	unknown   = Kind{Name: "unknown", Read: readUnknown}
 )
-
-// iconOf is the system's icon of a file, as Finder shows it.
-func iconOf(path string, px int) (image.Image, error) {
-	if _, icon := described(path, px); icon != nil {
-		return icon, nil
-	}
-	return nil, errUnread
-}
 
 // measured reads how large a picture is from what its file says of it,
 // without decoding it.
@@ -228,24 +220,6 @@ func (l *lookView) Close() {
 	l.view.Send(sel("close"))
 	l.view.Send(sel("release"))
 	l.view = 0
-}
-
-// described is what the system calls a file's kind, in the user's language,
-// and its icon, px pixels on a side.
-func described(path string, px int) (kind string, icon image.Image) {
-	kind = kindOf(path)
-	pool(func() {
-		img := class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("iconForFile:"), str(path))
-		if img == 0 {
-			return
-		}
-		r := rect{size: size{float64(px), float64(px)}}
-		img.Send(sel("setSize:"), r.size)
-		if cg := uintptr(img.Send(sel("CGImageForProposedRect:context:hints:"), unsafe.Pointer(&r), uintptr(0), uintptr(0))); cg != 0 {
-			icon = pixels(cg)
-		}
-	})
-	return kind, icon
 }
 
 // kindOf is what the system calls a file's kind, in the user's language.

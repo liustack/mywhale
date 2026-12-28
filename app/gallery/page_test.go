@@ -8,6 +8,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -170,5 +171,59 @@ func TestAThumbnailHasAFaintEdgeInBothModes(t *testing.T) {
 		if edge := r.pixel(ui.Point{X: tile.X + 0.25, Y: tile.Y + tile.H/2}); edge == ground {
 			t.Errorf("dark %v: the thumbnail has no edge, it is the ground's %v", dark, ground)
 		}
+	}
+}
+
+// The strip writes no names, so resting on a thumbnail tells its file's soon,
+// and the next one's at once. A button says what it does in its icon already:
+// its tip waits as long as the system's.
+func TestTheStripNamesAFileSoon(t *testing.T) {
+	r := enter(t, Trial{})
+	paths := five(t)
+	r.show(paths, 0, nil)
+	r.settle()
+	_, _, at := r.cells()
+	rest := func(b ui.Rect) { r.MoveTo(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2}) }
+	name := func(i int) string { return filepath.Base(paths[i]) }
+	// The window tells of a thing's name once, and of its tip beside it.
+	tip := func(says string) bool {
+		n := 0
+		for _, text := range r.Texts() {
+			if text == says {
+				n++
+			}
+		}
+		return n > 1
+	}
+	const bit = 50 * time.Millisecond
+	rest(at[2])
+	r.Advance(theme.TipSoon - bit)
+	if tip(name(2)) {
+		t.Errorf("the name shows before the pointer rested %v", theme.TipSoon)
+	}
+	r.Advance(2 * bit)
+	if !tip(name(2)) {
+		t.Errorf("no name once the pointer rested %v", theme.TipSoon)
+	}
+	rest(at[3])
+	r.Advance(bit)
+	if !tip(name(3)) {
+		t.Error("the next file's name does not show at once")
+	}
+	r.MoveTo(ui.Point{X: width / 2, Y: height / 2})
+	r.Advance(5 * time.Second)
+
+	for _, a := range r.AccessAll() {
+		if a.Name == locales.FilesOpen() {
+			rest(a.Bounds)
+		}
+	}
+	r.Advance(theme.TipWait - bit)
+	if tip(locales.FilesOpen()) {
+		t.Errorf("a button's tip shows before the pointer rested %v", theme.TipWait)
+	}
+	r.Advance(2 * bit)
+	if !tip(locales.FilesOpen()) {
+		t.Errorf("a button has no tip once the pointer rested %v", theme.TipWait)
 	}
 }

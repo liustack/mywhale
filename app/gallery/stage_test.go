@@ -16,6 +16,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	_ "github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -122,15 +123,6 @@ func picture(string, int) (image.Image, error) {
 	return img, nil
 }
 
-// icon is a file's icon as the system would give it: grey.
-func icon(_ string, px int) (image.Image, error) {
-	img := image.NewRGBA(image.Rect(0, 0, px, px))
-	for i := range img.Pix {
-		img.Pix[i] = 0x80
-	}
-	return img, nil
-}
-
 // measure is the picture's: 600 by 400 pixels at 144 dots an inch.
 func measure(string) (Measure, error) { return Measure{W: 300, H: 200, Pixels: 600}, nil }
 
@@ -226,7 +218,7 @@ func (r *room) kind(path string) Kind {
 	case ".md", ".csv", ".txt", ".zip", ".xyz", ".mp3":
 		return System(path)
 	case ".bad":
-		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }, Icon: icon}
+		return Kind{Name: "broken", Still: func(string, int) (image.Image, error) { return nil, errBroken }}
 	}
 	return Kind{Name: "document", Still: picture, Paper: true, Live: func(s.Color) Live {
 		f := &standIn{r: r}
@@ -771,23 +763,28 @@ func TestTheTrials(t *testing.T) {
 
 // Every square of the strip shows something of its file: a picture of it
 // where there is one, as for what is written in Markdown, a table or text,
-// and the system's icon of it where there is none, as for an archive, or
-// where none could be made.
+// and our icon of it, as anywhere in the app, where there is none, as for an
+// archive or a folder, or where none could be made, as of a file that is gone.
 func TestTheStripShowsEveryFile(t *testing.T) {
 	r := enter(t, Trial{})
 	paths := written(t, "甲.png", "笔记.md", "表.csv", "怎么装.txt", "包.zip", "坏.bad")
+	folder := filepath.Join(t.TempDir(), "素材.xyz")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	paths = append(paths, folder, filepath.Join(t.TempDir(), "不在了.md"))
 	sit := r.show(paths, 0, nil)
 	r.until("a square for each", func() bool {
 		for i := range paths {
-			if sit.thumbOf(i).Peek().pic == nil {
+			if sit.thumbOf(i).Peek() == (squared{}) {
 				return false
 			}
 		}
 		return true
 	})
-	for i, want := range []bool{false, false, false, false, true, true} {
-		if got := sit.thumbOf(i).Peek().icon; got != want {
-			t.Errorf("%s: the square shows an icon %v, want %v", filepath.Base(paths[i]), got, want)
+	for i, want := range []string{"", "", "", "", kit.SymArchive, kit.SymFile, kit.SymFolder, kit.SymText} {
+		if got := sit.thumbOf(i).Peek(); got.symbol != want || (got.pic == nil) != (want != "") {
+			t.Errorf("%s: the square shows the icon %q and a picture %v, want the icon %q", filepath.Base(paths[i]), got.symbol, got.pic != nil, want)
 		}
 	}
 }
