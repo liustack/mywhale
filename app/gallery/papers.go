@@ -311,7 +311,7 @@ func (sit *sitting) findBar(l *leaf, f Finder) {
 			}
 		}
 		l.step = step
-		kit.Raise(kit.FindBar(kit.Finding{
+		findPanel(kit.Finding{
 			Label: locales.GalleryFindInFile(), Query: query, Step: step,
 			Place: func() (at, of int) { n := found.Get(); return n[0], n[1] },
 			Done: func() {
@@ -319,9 +319,13 @@ func (sit *sitting) findBar(l *leaf, f Finder) {
 				l.finding.Set(false)
 				sit.root.Focus()
 			},
-		}), theme.Float).OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.SM), s.Right(theme.SM), s.Width(theme.Pt(theme.FindWide)), s.MaxWidth(s.Percent(theme.SheetShare)),
-			s.Padding(theme.SM))
+		}).OnHover(sit.hovered).Style(s.Position(s.Absolute), s.Top(theme.SM), s.Right(theme.SM), s.Width(theme.Pt(theme.FindWide)), s.MaxWidth(s.Percent(theme.SheetShare)))
 	})
+}
+
+// findPanel is the bar that finds in a file, floating over it.
+func findPanel(f kit.Finding) ui.Element {
+	return kit.Raise(kit.FindBar(f), theme.Float).Style(s.Padding(theme.SM))
 }
 
 // paged has the note of which page shows come up a while, as the pages of
