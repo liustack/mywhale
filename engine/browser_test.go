@@ -329,3 +329,122 @@ func TestASiteIsAskedAboutOnceInATask(t *testing.T) {
 		}
 	})
 }
+
+// While a whale is at work in the browser the user can see what it does there, and
+// nobody looks at the page once it is not.
+func TestTheUserSeesWhatAWhaleDoesInTheBrowser(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, other := surfer(w), w.NewWhale("阿白", "")
+		w.Browser.Put(shop, browsertest.Site{Title: "Shop", Controls: []browsertest.Control{{Ref: "e7", Is: "button", Tag: "button", Words: "Order now"}}})
+		see := func(what, want string) {
+			t.Helper()
+			got, err := w.BrowserView(ctx, id)
+			if err != nil || string(got) != want {
+				t.Errorf("%s: sees %q, %v, want %q", what, got, err, want)
+			}
+			if took := w.Browser.Seen(); (len(took) == 0) != (want == "") {
+				t.Errorf("%s: took %q", what, took)
+			}
+		}
+		at := func(what string, working bool, doing engine.BrowserDoing, words string, done bool) {
+			t.Helper()
+			if b := w.Engine.Browser(id); b.Working != working || b.Doing != doing || b.Words != words || b.Done != done {
+				t.Errorf("%s: the browser is %+v", what, b)
+			}
+		}
+		var got []string
+		w.Dsh.Play(id, surfs(&got, "browser_navigate", toShop, "browser_click", `{"target":"e7"}`))
+		see("before anything", "")
+		w.Events()
+		w.Say(id, "买茶")
+		a := w.Waits()
+		at("about to click", true, engine.DoingClick, "Order now", false)
+		if !slices.ContainsFunc(w.Events(), func(e engine.Event) bool { return e.Kind == engine.BrowserChanged && e.WhaleID == id }) {
+			t.Error("no event told of it")
+		}
+		see("about to click", "glimpse of "+shop)
+		if b := w.Engine.Browser(other); b.Working || b.Site != "" {
+			t.Errorf("the other whale is there too: %+v", b)
+		}
+		w.Must(w.TakeBrowser(ctx, id))
+		see("with the user", "")
+		w.Must(w.GiveBrowserBack(ctx, id))
+		see("not looked at again yet", "")
+		w.Must(w.Deny(ctx, a.ID))
+		w.Settle()
+		at("over", false, "", "", false)
+		see("over", "")
+		if b := w.Engine.Browser(id); b.Site != "shop.test" {
+			t.Errorf("the page is gone: %+v", b)
+		}
+	})
+}
+
+// One that does something else for a while is not in the browser any more, though its
+// turn goes on.
+func TestAWhaleThatDoesSomethingElseIsNotInTheBrowser(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Theirs("browser", "browser_navigate", toShop)
+			t.Pause(30 * time.Second)
+			t.Theirs("browser", "browser_find", `{}`)
+			t.Pause(10 * time.Minute)
+			t.Theirs("browser", "browser_find", `{}`)
+			t.Hang()
+		})
+		w.Say(id, "看看")
+		for _, c := range []struct {
+			after time.Duration
+			want  bool
+		}{{25 * time.Second, true}, {50 * time.Second, true}, {time.Minute, false}, {8*time.Minute + 30*time.Second, true}} {
+			w.Sleep(c.after)
+			if b := w.Engine.Browser(id); b.Working != c.want {
+				t.Errorf("%v later: %+v, want at work %t", c.after, b, c.want)
+			}
+			if shot, err := w.BrowserView(ctx, id); err != nil || (shot != nil) != c.want {
+				t.Errorf("%v later the user sees %q, %v", c.after, shot, err)
+			}
+		}
+		w.Dsh.Crash()
+		w.Settle()
+		if b := w.Engine.Browser(id); b.Working {
+			t.Errorf("dsh is gone: %+v", b)
+		}
+	})
+}
+
+// It must never happen that what the user sees of a page is written down or gets to
+// the whale.
+func TestThePictureOfAPageIsKeptNowhere(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := surfer(w)
+		w.Browser.Put(shop, browsertest.Site{Shot: []byte("a very private picture")})
+		var got []string
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			surfs(&got, "browser_navigate", toShop)(t)
+			t.Pause(10 * time.Second)
+			surfs(&got, "browser_snapshot", `{}`)(t)
+			t.Say("好了")
+		})
+		w.Say(id, "看看")
+		w.Sleep(5 * time.Second)
+		if shot, err := w.BrowserView(ctx, id); err != nil || string(shot) != "a very private picture" {
+			t.Fatalf("got %q, %v", shot, err)
+		}
+		w.Sleep(time.Minute)
+		if strings.Contains(strings.Join(got, "\n")+chat(w, id), "private picture") {
+			t.Errorf("the whale got it: %q", got)
+		}
+		w.Must(filepath.WalkDir(w.Dir, func(path string, d os.DirEntry, err error) error {
+			if err != nil || !d.Type().IsRegular() {
+				return err
+			}
+			raw, err := os.ReadFile(path)
+			if strings.Contains(string(raw), "private picture") {
+				t.Errorf("it is in %s", path)
+			}
+			return err
+		}))
+	})
+}

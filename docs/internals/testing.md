@@ -219,6 +219,8 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 浏览器在用户手上时不拍画面。接过来那一刻正在拍的也作废。交还以后，鲸鱼重新看过才再拍。`TestNobodyLooksWhileTheUserHasThePage`、`TestNoGlimpseOfAPageTheUserHas`。
 - 登录和付款的页不拍画面，嵌在别家页面里的也算，拍到一半变成这种页的不给出去。`TestNobodyLooksAtAPageToSignInOrToPay`、`TestRealGlimpseFindsTheFields`。
 - 画面只是这头鲸鱼自己的标签页。`TestAGlimpseIsOfItsOwnTab`。
+- 画面不进数据库、日志和文件，鲸鱼也拿不到。`TestThePictureOfAPageIsKeptNowhere`。
+- 鲸鱼没在用浏览器时不拍画面。`TestAWhaleThatDoesSomethingElseIsNotInTheBrowser`。
 - 说得出鲸鱼在浏览器里做哪一步，但说不出它填了什么。`TestTheStepOfAWhaleIsTold`。
 - 页面读不出来就不动手，不当成没事。
 - 没有口令连不上浏览器，Chrome 不开端口。口令不出现在命令行、环境变量和文件里。

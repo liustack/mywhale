@@ -580,6 +580,7 @@ func (c *conversation) dismiss() {
 	delete(e.lookTokens, c.whale)
 	e.mu.Unlock()
 	c.leaveComputer()
+	c.leaveBrowser()
 	c.closeSession()
 	e.tools.Revoke(c.whale)
 	e.sessions.closeWhale(c.whale)

@@ -622,6 +622,7 @@ func (c *conversation) dismissWork() {
 	k := c.work
 	c.leftWork(false)
 	c.leaveComputer()
+	c.leaveBrowser()
 	k.closed = true
 	k.idle()
 	c.closeSession()
