@@ -44,17 +44,28 @@ func stand(t *testing.T, l dsh.Launcher, tools bool) (app.Services, *pane) {
 			t.Errorf("没关干净：%v", err)
 		}
 	})
-	at.Tester = win
+	at.Tester, at.up = win, h.up
 	return sv, at
 }
 
 type pane struct {
 	*ui.Tester
 	t      *testing.T
-	opened []string // 用浏览器打开过的
+	opened []string        // 用浏览器打开过的
+	up     <-chan struct{} // 引擎起完了就关上
 }
 
+// say 在窗口里说一句。引擎正在起的那一小会儿不收，字会留在输入框里，所以等它起完。
 func (p *pane) say(text string) {
+	p.t.Helper()
+	until(p.t, "引擎起完", func() bool {
+		select {
+		case <-p.up:
+			return true
+		default:
+			return false
+		}
+	})
 	p.Type(text)
 	p.Key(0, ui.KeyEnter)
 	p.Advance(50 * time.Millisecond)
