@@ -145,9 +145,10 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 换档时对话还是原来那段，在等你的卡片还在，没有替你批准或拒绝。
 - 名单上会删掉或盖掉东西的命令，每种写法都认得出来，批准是红字。认不出的不说它安全。
 - 通知上的「批准」只给肯定撤得回的（`TestNothingThatCannotBeTakenBackIsApprovedOnANotification`）。会删、会盖、会发出去的、命令、连接器、浏览器、操作应用、加文件夹、收技能、说做成了，通知上一颗按钮都没有，硬按也不执行。
+- 审批从不收通知上写的字（`TestApprovalsTakeNoWordsFromANotification`）。只有提问有输入框。能在通知上批准的、命令、能不能操作一个应用，写什么都不算定了。
 - 停用的自动化不能在通知上打开（`TestARoutineIsNotTurnedOnOnItsNotification`）。
 - 发通知以后那个位置有了文件，按「批准」不会盖掉它（`TestAPressDoesNotOverwriteWhatCameMeanwhile`）。
-- 作废的、定过的、号被别的事重用了的，按通知上的旧按钮什么都不做，也不会变成「再批准」（`TestAPressForWhatIsOverDoesNothing`）。
+- 作废的、定过的、号被别的事重用了的，按通知上的旧按钮什么都不做，也不会变成「再批准」（`TestAPressForWhatIsOverDoesNothing`）。写了一句回答的也一样（`TestWordsForAQuestionThatIsOverDoNothing`）。
 - 按停止之后没有新的工具调用，正在跑的命令已退出。
 - 定成先问的外部工具，没问、没等到回答、被拒绝、被叫停的，都没有调出去。
 - 小面板有键盘时，主窗口的菜单一个快捷键都不占，在那里按 Cmd+Return、Cmd+Delete 定不了主窗口里的事。收起来以后一样不少地回来。

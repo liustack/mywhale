@@ -62,6 +62,9 @@ type Notification struct {
 	// Offer is what the user can settle on the notification itself, with Press.
 	// It is about the Ask in About, which is then the only thing there.
 	Offer Offer
+	// Reply says that they can answer in words of their own on it, with a
+	// PressReply, besides what there is in Offer. Only a question takes words.
+	Reply bool
 	// Where a click leads: the message in the chat of the whale, or with
 	// WhaleID 0, as they are of several, to the list.
 	WhaleID   int64
@@ -197,7 +200,7 @@ func (n *notifications) show(kind NotificationKind) {
 	}
 	whales := map[int64]bool{}
 	var left []heads
-	offer := OfferNone // of the last one left
+	offer, reply := OfferNone, false // of the last one left
 	for _, h := range all {
 		w, err := n.e.whales.Whale(n.e.ctx, h.WhaleID)
 		if errors.Is(err, whale.ErrWhaleNotFound) {
@@ -210,13 +213,13 @@ func (n *notifications) show(kind NotificationKind) {
 		if !w.Notify || n.focus.Load() == h.WhaleID {
 			continue
 		}
-		offer = OfferNone
+		offer, reply = OfferNone, false
 		if h.ask != 0 {
 			r, err := n.e.approvals.Get(n.e.ctx, h.ask)
 			if err != nil || r.Status != approval.Pending || !r.Later.IsZero() {
 				continue
 			}
-			offer = n.e.offer(r)
+			offer, reply = n.e.offer(r), takesWords(r)
 		}
 		whales[w.ID] = true
 		h.Whale = w.Name
@@ -235,7 +238,7 @@ func (n *notifications) show(kind NotificationKind) {
 	if len(left) > 1 {
 		out.MessageID, out.TaskID = 0, 0
 	} else {
-		out.Offer = offer
+		out.Offer, out.Reply = offer, reply
 	}
 	if len(whales) > 1 {
 		out.WhaleID, out.Whale = 0, ""

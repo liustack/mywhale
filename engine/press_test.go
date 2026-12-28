@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -120,10 +122,10 @@ func TestNothingThatCannotBeTakenBackIsApprovedOnANotification(t *testing.T) {
 				w.Notifications()
 				w.Say(id, "做")
 				a := w.Waits()
-				if n := notified(t, w); n.Offer != engine.OfferNone || n.Off != "" {
-					t.Errorf("the notification offers %q, and to turn off %q", n.Offer, n.Off)
+				if n := notified(t, w); n.Offer != engine.OfferNone || n.Reply || n.Off != "" {
+					t.Errorf("the notification offers %q, to type: %v, and to turn off %q", n.Offer, n.Reply, n.Off)
 				}
-				for _, do := range []engine.PressKind{engine.PressApprove, engine.PressDeny, engine.PressAnswer, "nonsense", ""} {
+				for _, do := range []engine.PressKind{engine.PressApprove, engine.PressDeny, engine.PressAnswer, engine.PressReply, "nonsense", ""} {
 					if err := w.Press(ctx, press(a, do)); !errors.Is(err, engine.ErrLookFirst) {
 						t.Errorf("a press of %q gave %v", do, err)
 					}
@@ -302,6 +304,149 @@ func TestAWhaleIsAgreedToOnItsNotification(t *testing.T) {
 	})
 }
 
+// Words are for questions. Nothing typed on a notification approves anything,
+// not what has a button to approve it either, nor whether a whale may use an
+// application.
+func TestApprovalsTakeNoWordsFromANotification(t *testing.T) {
+	docs := aHome(t)
+	for name, play := range map[string]func(*enginetest.World, int64){
+		"a new document": func(w *enginetest.World, id int64) {
+			w.Dsh.Play(id, func(t *enginetest.Turn) {
+				if t.Do("write", writing(filepath.Join(docs, "报告.md")), "存一份") {
+					w.T.Error("it was written")
+				}
+			})
+		},
+		"a new whale": func(w *enginetest.World, id int64) {
+			w.Dsh.Play(id, func(t *enginetest.Turn) {
+				t.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "记一笔"})
+			})
+		},
+		"a command": func(w *enginetest.World, id int64) {
+			w.Dsh.Play(id, func(t *enginetest.Turn) {
+				if t.Do("bash", rm, "清理") {
+					w.T.Error("it ran")
+				}
+			})
+		},
+		"an application": func(w *enginetest.World, id int64) {
+			w.Must(w.SetComputer(ctx, true))
+			w.Sleep(3 * time.Second)
+			w.Dsh.Play(id, func(t *enginetest.Turn) { t.Operate("Notes") })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				play(w, id)
+				w.Notifications()
+				w.Say(id, "做")
+				a := w.Waits()
+				if n := notified(t, w); n.Reply {
+					t.Error("the notification takes words")
+				}
+				for _, words := range []string{"批准", "好", "yes", "approve", "allow_once", "true", ""} {
+					p := press(a, engine.PressReply)
+					p.Text = words
+					if err := w.Press(ctx, p); !errors.Is(err, engine.ErrLookFirst) {
+						t.Errorf("%q gave %v", words, err)
+					}
+				}
+				if now := w.Waits(); now.ID != a.ID || now.Status != approval.Pending {
+					t.Errorf("after the words there is %+v", now)
+				}
+				if all, err := w.Whales(ctx, true); err != nil || len(all) != 1 {
+					t.Errorf("there are %d whales, %v", len(all), err)
+				}
+			}, newSystem)
+		})
+	}
+}
+
+// What is typed on the notification answers like what is typed on the card,
+// whatever choices there are beside it: the whale gets the same, and the chat
+// says the same.
+func TestAQuestionIsAnsweredInWordsOnItsNotification(t *testing.T) {
+	some := []engine.Choice{{Label: "周五 (Recommended)"}, {Label: "周六"}}
+	many := append(slices.Clone(some), engine.Choice{Label: "周日"}, engine.Choice{Label: "周一"})
+	for name, c := range map[string]struct {
+		q     engine.Question
+		offer engine.Offer
+		words string
+	}{
+		"in words":            {engine.Question{Text: "哪天"}, engine.OfferNone, "下周，看天气\n别太早"},
+		"beside the choices":  {engine.Question{Text: "哪天", Choices: some}, engine.OfferAnswers, "周四"},
+		"one of the choices":  {engine.Question{Text: "哪天", Choices: some}, engine.OfferAnswers, "周五"},
+		"beside many choices": {engine.Question{Text: "哪天", Choices: many}, engine.OfferNone, "周四"},
+		"several answers":     {engine.Question{Text: "哪几天", Multi: true, Choices: some}, engine.OfferNone, "都行"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c.q.ID = "q"
+			answered := func(answer func(w *enginetest.World, a engine.Ask) error) (got []engine.Answer, chat []string, said []string) {
+				enginetest.Run(t, func(w *enginetest.World) {
+					id := w.NewWhale("小蓝", "")
+					w.Dsh.Play(id, func(t *enginetest.Turn) { got = t.Question(c.q); t.Say("好") })
+					w.Say(id, "订票")
+					n := notified(t, w)
+					if n.Offer != c.offer || !n.Reply {
+						t.Fatalf("offers %q, to type: %v", n.Offer, n.Reply)
+					}
+					a := *n.About[0].Ask
+					w.Must(answer(w, a))
+					chat = w.Lines(id)
+					m, err := w.Message(ctx, a.MessageID)
+					w.Must(err)
+					said = m.Ask.Answers
+				})
+				return got, chat, said
+			}
+			got, chat, said := answered(func(w *enginetest.World, a engine.Ask) error {
+				p := press(a, engine.PressReply)
+				p.Text = ""
+				if err := w.Press(ctx, p); !errors.Is(err, approval.ErrNoAnswer) {
+					t.Errorf("no words gave %v", err)
+				}
+				p.Text = c.words
+				err := w.Press(ctx, p)
+				if again := w.Press(ctx, p); !errors.Is(again, approval.ErrDecided) {
+					t.Errorf("the same words once more gave %v", again)
+				}
+				return err
+			})
+			wantGot, wantChat, wantSaid := answered(func(w *enginetest.World, a engine.Ask) error { return w.Answer(ctx, a.ID, c.words) })
+			if len(got) != 1 || !reflect.DeepEqual(got, wantGot) || !slices.Equal(chat, wantChat) || !slices.Equal(said, wantSaid) {
+				t.Errorf("the whale got %+v, the chat has %q, the card %q\non the card it is %+v, %q, %q", got, chat, said, wantGot, wantChat, wantSaid)
+			}
+		})
+	}
+}
+
+// Words for a question that is over, or for another one of its number, answer
+// nothing.
+func TestWordsForAQuestionThatIsOverDoNothing(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(engine.Question{ID: "q", Text: "哪天"}) })
+		w.Say(id, "订票")
+		p := press(*notified(t, w).About[0].Ask, engine.PressReply)
+		p.Text = "周五"
+		other := p
+		other.At = p.At.Add(time.Millisecond)
+		if err := w.Press(ctx, other); !errors.Is(err, engine.ErrAskOver) {
+			t.Errorf("another one of that number: %v", err)
+		}
+		w.Restart()
+		before := len(w.Dsh.Prompts())
+		if err := w.Press(ctx, p); !errors.Is(err, engine.ErrAskOver) {
+			t.Errorf("after a restart: %v", err)
+		}
+		w.Settle()
+		if got := len(w.Dsh.Prompts()); got != before {
+			t.Error("the whale was told to go on")
+		}
+	})
+}
+
 func TestAQuestionIsAnsweredOnItsNotification(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -354,8 +499,12 @@ func TestQuestionsThatDoNotFitButtons(t *testing.T) {
 				id := w.NewWhale("小蓝", "")
 				w.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(qs...) })
 				w.Say(id, "问")
-				if n := notified(t, w); n.Offer != engine.OfferNone {
+				n := notified(t, w)
+				if n.Offer != engine.OfferNone {
 					t.Errorf("offers %q", n.Offer)
+				}
+				if n.Reply && len(qs) > 1 {
+					t.Error("it takes words, though nothing says for which question")
 				}
 			})
 		})

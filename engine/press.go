@@ -36,6 +36,7 @@ const (
 	PressAnswer  PressKind = "answer"
 	PressApprove PressKind = "approve"
 	PressDeny    PressKind = "deny"
+	PressReply   PressKind = "reply" // it opened a field, and they sent what they typed
 )
 
 // Press is a button of a notification that the user clicked. It may be days old,
@@ -48,6 +49,8 @@ type Press struct {
 	At time.Time
 	// Choice is which of Ask.Choices, for PressAnswer.
 	Choice int
+	// Text is what they typed, for PressReply.
+	Text string
 }
 
 var (
@@ -76,6 +79,8 @@ func (e *Engine) Press(ctx context.Context, p Press) error {
 	switch p.Do {
 	case PressAnswer:
 		return e.answer(ctx, p.Ask, object, r.Choices[p.Choice])
+	case PressReply:
+		return e.answer(ctx, p.Ask, object, p.Text)
 	case PressApprove:
 		return e.approve(ctx, p.Ask, object)
 	default:
@@ -99,6 +104,10 @@ func (e *Engine) objects(r approval.Request, p Press) error {
 		if offer == OfferAnswers && p.Choice >= 0 && p.Choice < len(r.Choices) {
 			return nil
 		}
+	case PressReply:
+		if takesWords(r) {
+			return nil
+		}
 	case PressApprove, PressDeny:
 		if offer == OfferDecision {
 			return nil
@@ -106,6 +115,11 @@ func (e *Engine) objects(r approval.Request, p Press) error {
 	}
 	return ErrLookFirst
 }
+
+// takesWords says whether a request can be answered in words of the user's own.
+// Every question of a whale can. An approval cannot, and neither can whether a
+// whale may use an application, which is an approval that dsh asks as a question.
+func takesWords(r approval.Request) bool { return r.Kind == askQuestion && r.Tool == questionTool }
 
 // offer says what of a request can be settled on a notification.
 //
