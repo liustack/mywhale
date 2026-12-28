@@ -39,4 +39,4 @@ require (
 
 tool github.com/egoist/mygo/cmd/mygo
 
-replace github.com/egoist/mygo => github.com/liustack/mygo v1.0.0-beta.17.0.20261228134825-7d56151e9bb3
+replace github.com/egoist/mygo => github.com/liustack/mygo v1.0.0-beta.17.0.20261228160902-e1acd5c083c9
