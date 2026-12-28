@@ -10,7 +10,7 @@ import (
 func TestSkillList(t *testing.T) {
 	e := newEnv(t)
 	s := e.session(1)
-	e.ok(s, "skill_list", args{}, "ListSkills", tools.Caller{WhaleID: 1}, nil, "You have no skills.")
+	e.ok(s, "skill_list", args{}, "ListSkills", tools.Caller{WhaleID: 1}, nil, "No skills are kept in this app. Those installed on this computer the skill tool has.")
 	e.fake.skills = []tools.Skill{
 		{ID: 3, Name: "weekly-report", Title: "写周报", Description: "Writes\nthe weekly report.", InForce: true},
 		{ID: 5, Name: "invoices", Title: "理发票", Description: "Sorts invoices."},

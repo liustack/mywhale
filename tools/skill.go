@@ -8,7 +8,7 @@ import (
 
 func (s *Server) addSkillTools() {
 	add(s, Standing, "skill_list",
-		"List the skills you have, with their numbers. A skill is a way of doing something that the user keeps, so that it is done the same way next time. "+
+		"List the skills kept in this app, with their numbers. Those installed on this computer are not among them. "+
 			"To use one, load it with the skill tool. Use this before skill_draft, to improve a skill that is there instead of making a second one.",
 		object(props{}),
 		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
@@ -17,7 +17,7 @@ func (s *Server) addSkillTools() {
 				return "", err
 			}
 			if len(found) == 0 {
-				return "You have no skills.", nil
+				return "No skills are kept in this app. Those installed on this computer the skill tool has.", nil
 			}
 			lines := make([]string, len(found))
 			for i, k := range found {
