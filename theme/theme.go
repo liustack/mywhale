@@ -244,6 +244,7 @@ const (
 	JumpRows            = 10  // 搜索面板最多露出几行
 	FindWidth   float32 = 432 // 查找条里的搜索框最宽
 	FieldWidth  float32 = 180
+	NotesWidth  float32 = 420 // 更新说明那张，英文的三颗按钮排得下
 	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
 	TrayThumb   float32 = 48
 	PointThumb  float32 = 32   // 输入框上面圈的那一块的小图

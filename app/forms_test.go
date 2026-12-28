@@ -3,6 +3,8 @@ package app_test
 import (
 	"image"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -285,6 +287,82 @@ func TestASheetStaysAsTheLanguageChanges(t *testing.T) {
 	u.Advance(settle)
 	if !u.HasText(locales.UpdateGotIt()) {
 		t.Errorf("更新没成的那句话没了：%q", u.Texts())
+	}
+}
+
+// 窗口最小、字最大，小窗口还在窗口里面，按钮都看得见。更新说明和放回原样的单子再长也是在里面滚。
+func TestSheetsStayInTheSmallestWindow(t *testing.T) {
+	small := func(t *testing.T, lang string, whale int64) *desk {
+		o := narrow()
+		o.lang, o.saved.Whale = lang, whale
+		return open(t, o)
+	}
+	for name, show := range map[string]func(t *testing.T, lang string) *desk{
+		"update": func(t *testing.T, lang string) *desk {
+			u := &updater{}
+			u.set(func(s *update.Status) {
+				s.Phase, s.Version = update.Ready, "1.1.0"
+				s.Notes = strings.Repeat("- Whales remember better\n", 30)
+			})
+			d := updatingIn(t, lang, u, updates.News{})
+			d.click(t, locales.UpdateRestart())
+			d.Resize(theme.WindowMinWidth, theme.WindowMinHeight)
+			return d
+		},
+		"undone": func(t *testing.T, lang string) *desk {
+			d := updatingIn(t, lang, &updater{}, updates.News{Undone: &update.Undone{Version: "1.1.0", Reason: "exit status 2"}})
+			d.Resize(theme.WindowMinWidth, theme.WindowMinHeight)
+			return d
+		},
+		"put-back": func(t *testing.T, lang string) *desk {
+			d := open(t, setup{lang: lang, still: true, saved: app.Saved{Whale: fake.Main}})
+			k, _ := d.world.Services().Tasks.Task(fake.TaskReadme)
+			d.opens(t, k)
+			d.tap(t, locales.PutBackOpen())
+			d.Resize(theme.WindowMinWidth, theme.WindowMinHeight)
+			return d
+		},
+		"delete": func(t *testing.T, lang string) *desk {
+			d := small(t, lang, fake.Accounts)
+			d.command(t, "delete")
+			return d
+		},
+		"rename": func(t *testing.T, lang string) *desk {
+			d := small(t, lang, fake.Release)
+			d.command(t, "rename")
+			return d
+		},
+		"routine": func(t *testing.T, lang string) *desk {
+			d := small(t, lang, fake.Release)
+			d.command(t, "routine")
+			return d
+		},
+		"learn": func(t *testing.T, lang string) *desk { d := small(t, lang, fake.Main); d.command(t, "learn"); return d },
+		"tidied": func(t *testing.T, lang string) *desk {
+			d := small(t, lang, fake.Main)
+			d.command(t, "tidies")
+			return d
+		},
+	} {
+		for _, lang := range apptest.Languages {
+			t.Run(name+"-"+lang, func(t *testing.T) {
+				apptest.In(t, lang)
+				d := show(t, lang)
+				d.win.Text.Set(theme.TextSizes[len(theme.TextSizes)-1])
+				d.Advance(settle)
+				d.shoot(t, "small-"+name+"-"+lang)
+				d.sizedAt(t, d.win.Text.Peek())
+				if name == "put-back" { // 看不见要动哪些，就不该按得下去
+					all := d.AccessAll()
+					i := slices.IndexFunc(all, func(a ui.AccessInfo) bool {
+						return a.Role == ui.RoleCheckBox && strings.HasPrefix(a.Name, "README.en.md")
+					})
+					if i < 0 || all[i].Bounds.H < min(all[i].UnclippedBounds.H, theme.Row) {
+						t.Errorf("看不见单子里的头一个：%q", d.Texts())
+					}
+				}
+			})
+		}
 	}
 }
 
