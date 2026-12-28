@@ -162,7 +162,7 @@ func played(t *testing.T, cfg harness.Config, lines ...line) (harness.Config, *d
 // reopen closes the app and opens it on what it left.
 func (p *pod) reopen(cfg harness.Config) {
 	p.t.Helper()
-	p.must(p.Close())
+	p.must(p.shut())
 	p.open(harness.New(cfg))
 }
 

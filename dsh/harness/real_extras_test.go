@@ -72,6 +72,9 @@ type pod struct {
 	looks readPages
 	// operator answers for macOS what may be controlled.
 	operator *enginetest.Operator
+	// web is the browser of this run of the application, which ends with it as in
+	// cmd/mywhale. One left open keeps the next from its sign-ins.
+	web *chrome.Browser
 }
 
 // fastClock is the clock of the machine, put forward by hand. Timers go on as
@@ -125,7 +128,7 @@ func newPod(t *testing.T, limit time.Duration, h engine.Harness, root string) *p
 	p.d = d
 	p.open(h)
 	t.Cleanup(func() {
-		if err := p.Close(); err != nil {
+		if err := p.shut(); err != nil {
 			t.Error(err)
 		}
 		var tokens, guessed int64
@@ -160,8 +163,9 @@ func newPod(t *testing.T, limit time.Duration, h engine.Harness, root string) *p
 func (p *pod) open(h engine.Harness) {
 	p.t.Helper()
 	var err error
+	p.web = chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true})
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true}), Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: p.operator,
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: p.web, Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: p.operator,
 	})
 	if err != nil {
 		p.t.Fatal(err)
@@ -425,4 +429,11 @@ func TestRealComputerIsOffered(t *testing.T) {
 	if left := p.Health(); slices.ContainsFunc(left, func(h engine.HealthItem) bool { return h.Problem == engine.WhaleBroken }) {
 		t.Errorf("health = %+v", left)
 	}
+}
+
+// shut quits the application.
+func (p *pod) shut() error {
+	err := p.Close()
+	p.web.Close()
+	return err
 }
