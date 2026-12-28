@@ -1,0 +1,3 @@
+- Fixed: opened from Finder, the app sometimes said DeepSeek Harness was not installed.
+- While the keyboard is in another window, such as Settings, ⌘Return and ⌘Delete no longer reach an approval waiting in the main window.
+- When an answer typed on a notification does not count, your words stay on the card, so you do not type them again.
