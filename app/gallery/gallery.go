@@ -40,13 +40,14 @@ type Options struct {
 // Viewer lays the gallery in the box it is laid out in, and takes it away
 // again.
 type Viewer struct {
-	o    Options
-	now  *ui.Signal[*sitting]
-	box  ui.Element          // the box View lays it out in, always there
-	size ui.Reader[ui.Size]  // the box's
-	dark *ui.Signal[bool]    // the squares under a see-through picture are dark, from one time to the next
-	kept map[string]any      // where one was in each file, as long as the app runs (Keeper)
-	talk *ui.Signal[float32] // how high the field to talk in is, under the strip
+	o     Options
+	now   *ui.Signal[*sitting]
+	box   ui.Element             // the box View lays it out in, always there
+	size  ui.Reader[ui.Size]     // the box's
+	dark  *ui.Signal[bool]       // the squares under a see-through picture are dark, from one time to the next
+	kept  map[string]any         // where one was in each file, as long as the app runs (Keeper)
+	goals map[string]kit.Pointed // the places in files to go to as they show
+	talk  *ui.Signal[float32]    // how high the field to talk in is, under the strip
 	// again opens the gallery as it was, once the window is made anew, as when
 	// the language changes. Nil while nothing was open.
 	again func()
@@ -60,7 +61,7 @@ func NewViewer(o Options) *Viewer {
 	if o.Lead == nil {
 		o.Lead = func() float32 { return theme.SM }
 	}
-	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}, talk: ui.NewSignal[float32](0)}
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}, goals: map[string]kit.Pointed{}, talk: ui.NewSignal[float32](0)}
 }
 
 // Showing reports whether the gallery is open, as what reads it follows.
@@ -211,6 +212,16 @@ func (v *Viewer) ToggleSource() {
 	}
 }
 
+// Chosen reports whether something is chosen in the file that shows, to talk
+// about, and Point puts it above the field to talk in.
+func (v *Viewer) Chosen() bool { p, ok := v.ours().(Pointed); return ok && p.Chosen() }
+
+func (v *Viewer) Point() {
+	if p, ok := ui.Untrack(v.ours).(Pointed); ok && ui.Untrack(p.Chosen) {
+		p.Point()
+	}
+}
+
 // CanSearch reports whether the file that shows finds within itself, and
 // Search has it start to (Command-F).
 func (v *Viewer) CanSearch() bool { return v.searched() != nil || v.finder() != nil }
@@ -331,6 +342,14 @@ type sitting struct {
 	shown *ui.Animated
 	strip *ui.Signal[bool]
 	rest  func() // stops the wait before the controls go
+	// marking tells a drag marks a part of the file that shows, drawn is what
+	// it drew so far, hand that the button is down, and seen a part somebody
+	// came back to see. last is how the file was as it was last looked for.
+	marking *ui.Signal[bool]
+	drawn   *ui.Signal[rubber]
+	hand    bool
+	seen    *ui.Signal[visited]
+	last    looked
 	// pageAt is which page of how many shows, of a file of pages, and
 	// pageShown how far the note of it shows; pageRest stops its wait.
 	pageAt    *ui.Signal[[2]int]
@@ -415,6 +434,7 @@ func (sit *sitting) begin() {
 	sit.over = ui.NewSignal(0)
 	sit.rest, sit.pageRest = func() {}, func() {}
 	sit.pageAt = ui.NewSignal([2]int{})
+	sit.marking, sit.drawn, sit.seen, sit.last = ui.NewSignal(false), ui.NewSignal(rubber{}), ui.NewSignal(visited{}), looked{at: -1}
 	sit.grid, sit.info, sit.names = ui.NewSignal(false), ui.NewSignal(false), map[int]*ui.Signal[string]{}
 	sit.way, sit.left = 1, -1
 	sit.pages, sit.thumb, sit.thumbed, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[int]stamp{}, map[string]*views{}
@@ -475,6 +495,8 @@ func (sit *sitting) go_(to int) {
 		}
 		sit.at.Set(to)
 		sit.left = was
+		sit.marking.Set(false)
+		sit.seen.Set(visited{})
 		if !sit.kinds[to].Whole {
 			sit.fill.Set(false)
 		}
@@ -562,6 +584,7 @@ func (sit *sitting) near1() {
 // lets go of the pixels of the still that drew.
 func (sit *sitting) soon() {
 	sit.keep()
+	sit.arrive()
 	for len(sit.later) > 0 {
 		l := sit.later[0]
 		sit.later = sit.later[1:]
@@ -879,6 +902,8 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		switch {
 		case sit.grid.Peek(): // the overview goes first, back to the file that shows
 			sit.grid.Set(false)
+		case k.Key == ui.KeyEscape && sit.marking.Peek():
+			sit.marking.Set(false)
 		case k.Key == ui.KeyEscape && sit.fill.Peek():
 			sit.fill.Set(false)
 		case k.Key == ui.KeyEnter:

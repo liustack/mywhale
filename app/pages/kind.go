@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/gallery"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -78,6 +79,10 @@ func (p *sheet) ToggleSource() {
 	}
 }
 func (p *sheet) Search() { p.visit().search() }
+
+func (p *sheet) Chosen() bool        { return p.visit().chosen() }
+func (p *sheet) Point()              { p.visit().point() }
+func (p *sheet) Reach(q kit.Pointed) { p.visit().reach(q) }
 
 func (p *sheet) Keep() any     { return p.on != nil && p.on.source.Peek() }
 func (p *sheet) Restore(v any) { p.source = v.(bool) }

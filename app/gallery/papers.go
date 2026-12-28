@@ -149,6 +149,7 @@ type paperView struct {
 	found id // what the last Find found, an NSArray of PDFSelections
 	at    int
 	was   float64 // the scale before ActualSize
+	marks []note
 }
 
 func newPDF(ground s.Color) Live {
@@ -187,6 +188,7 @@ func (p *paperView) Show(path string) error {
 }
 
 func (p *paperView) Clear() {
+	p.unmark()
 	p.EndFind()
 	p.view.Send(sel("setDocument:"), id(0))
 }

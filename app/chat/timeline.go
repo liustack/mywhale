@@ -54,6 +54,8 @@ type Stage struct {
 	// Due 报告一件要你定的事是不是还在等，Settle 带你去定它。对话里「你不在时」那一行用。
 	Due    func(ask int64) bool
 	Settle func(ask int64)
+	// CanPoint 报告底下有没有输入框，能引一段鲸鱼的话接着说。nil 就没有。
+	CanPoint func() bool
 	// Inset 是内容离两边多远，0 是平常的。
 	Inset float32
 	// Foot 是输入区有多高，对话给它让出地方。
@@ -75,6 +77,27 @@ const headroom = theme.BarHeight + theme.EdgeFade
 
 // Timeline 画一条对话。top 是工具栏底下还占着多高，查找条开着的时候才有。
 func Timeline(t *Thread, v *Stage, top func() float32) {
+	if v.CanPoint == nil {
+		v.timeline(t, top)
+		return
+	}
+	pick := &kit.Choice{Put: t.Point, Can: v.CanPoint, Foot: v.Foot.Get}
+	t.pick = pick
+	ui.OnCleanup(func() {
+		if t.pick == pick {
+			t.pick = nil
+		}
+	})
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+		pick.Beside(func() {
+			box := v.timeline(t, top)
+			pick.Chosen = func() bool { return !box.Selecting() && len(t.quoted(box)) > 0 }
+			pick.Point = func() ([]kit.Pointed, bool) { return t.quoted(box), true }
+		})
+	})
+}
+
+func (v *Stage) timeline(t *Thread, top func() float32) ui.Element {
 	var box ui.Element
 	box = ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Selectable().CopyData(markdown.CopyData)
 	box.ContextMenu(func(m *ui.Menu) { m.EditItems() })
@@ -128,6 +151,7 @@ func Timeline(t *Thread, v *Stage, top func() float32) {
 			t.at = Spot{ls[first].id, t.list.Bounds().Y + headroom + ui.Untrack(top) - ls[first].el.Bounds().Y}
 		}
 	})
+	return box
 }
 
 func (v *Stage) inset() float32 { return cmp.Or(v.Inset, theme.LG) }
@@ -291,6 +315,9 @@ func (v *Stage) entry(t *Thread, l *line) {
 func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		m.EditItems()
+		if t.pick != nil && t.pick.Ready() && t.pick.Can() {
+			m.Item(locales.PointHere()).Icon(kit.MenuIcon(kit.SymPoint)).OnClick(t.pick.Do)
+		}
 		if text := l.text.Peek(); text != "" {
 			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon(kit.SymCopy)).OnClick(func() { ui.Current().WriteClipboard(text) })
 		}
@@ -312,6 +339,9 @@ func (v *Stage) yours(t *Thread, l *line) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(theme.SM)).Children(func() {
 		if len(e.Attachments) > 0 {
 			v.attached(t, e.Attachments)
+		}
+		if len(e.Points) > 0 {
+			v.pointed(t, e.Points)
 		}
 		if e.Text != "" {
 			ui.Text(l.text).Style(bubble).ContextMenu(v.menu(t, l))

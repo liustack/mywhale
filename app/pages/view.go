@@ -169,7 +169,7 @@ func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose
 	})
 	ui.DynamicOn(it.written, func(text gallery.Page) {
 		if text != nil {
-			ui.Box().Style(over, s.Background(theme.Leaf)).Children(func() { text.View(gallery.Here{}) })
+			ui.Box().Style(over, s.Background(theme.Leaf)).Children(func() { text.View(gallery.Here{Back: func() { it.back() }}.Talks(v.Talk, it.Local())) })
 		}
 	})
 }

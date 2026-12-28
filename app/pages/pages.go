@@ -105,7 +105,8 @@ type visit struct {
 	sounds  *ui.Signal[bool]
 	muted   *ui.Signal[bool]
 	leaving *ui.Signal[bool]
-	swift   bool // it takes the place of another, and is just there
+	goal    *kit.Pointed // what to go to in the source as it is read
+	swift   bool         // it takes the place of another, and is just there
 }
 
 func (o opened) visit() *visit {
@@ -226,6 +227,26 @@ func (v *Viewer) Search() bool {
 	return v.now.Peek().search()
 }
 
+// Chosen reports whether something is chosen in the source of the page over the
+// conversation, and Point puts it above the field to talk in.
+func (v *Viewer) Chosen() bool { return v.Showing() && v.now.Get().chosen() }
+
+func (v *Viewer) Point() {
+	if ui.Untrack(v.Chosen) {
+		v.now.Peek().point()
+	}
+}
+
+// Reach goes to a place in the source of the page over the conversation, if it is
+// that of path.
+func (v *Viewer) Reach(path string, p kit.Pointed) bool {
+	if ui.Untrack(v.Path) != path {
+		return false
+	}
+	v.now.Peek().reach(p)
+	return true
+}
+
 // CanReload reports whether there is a page in front, in the gallery or not, and
 // Reload reads it anew.
 func (v *Viewer) CanReload() bool { return v.front.Get() != nil }
@@ -324,6 +345,10 @@ func (v *Viewer) read(it *visit) {
 		v.c.Post(func() {
 			if it.turn == turn {
 				it.text.Set(text)
+				if text != nil && it.goal != nil {
+					text.(gallery.Reached).Reach(*it.goal)
+					it.goal = nil
+				}
 			}
 		})
 	})
@@ -351,6 +376,28 @@ func (it *visit) search() bool {
 		text.Search()
 	}
 	return ok
+}
+
+func (it *visit) chosen() bool {
+	text, ok := it.written().(gallery.Pointed)
+	return ok && text.Chosen()
+}
+
+func (it *visit) point() {
+	if text, ok := ui.Untrack(it.written).(gallery.Pointed); ok {
+		text.Point()
+	}
+}
+
+// reach goes to a place in what the page is written in, which is what one points
+// at in a page.
+func (it *visit) reach(p kit.Pointed) {
+	it.source.Set(true)
+	if text := it.text.Peek(); text != nil {
+		text.(gallery.Reached).Reach(p)
+		return
+	}
+	it.goal = &p
 }
 
 // gone is when the page left the screen.

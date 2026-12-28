@@ -157,6 +157,10 @@ func (t talks) InsideEntries(task, before int64, n int) []chat.Entry {
 
 // TellInside 把你的话记进任务自己的经过，过一会儿算送到。做完的那种就此接着做。
 func (t talks) TellInside(task int64, d chat.Draft) error {
+	points, err := sent(d.Points)
+	if err != nil {
+		return err
+	}
 	w := t.w
 	w.mu.Lock()
 	i := slices.IndexFunc(w.tasks, func(k tasks.Task) bool { return k.ID == task })
@@ -164,7 +168,7 @@ func (t talks) TellInside(task int64, d chat.Draft) error {
 		w.mu.Unlock()
 		return errors.New(locales.ErrorTaskOver())
 	}
-	e := w.add(inside+task, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
+	e := w.add(inside+task, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Points: points, Delivery: chat.Sending})
 	if k := &w.tasks[i]; k.Phase.Over() {
 		k.Phase, k.Doing, k.Ended, k.Summary, k.Evidence = tasks.Running, "", time.Time{}, "", nil
 	}

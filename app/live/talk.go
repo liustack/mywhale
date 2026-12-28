@@ -269,6 +269,7 @@ func (t *talk) project() []chat.Entry {
 				continue
 			}
 			e.Kind, e.Text, e.Attachments, e.Delivery = chat.User, m.Text, t.attachments(m), deliveries[m.State]
+			e.Points = pointed(m.Spots)
 		case whale.KindWhale:
 			writing := m.State == whale.StateStreaming
 			if m.Text == "" && !writing {

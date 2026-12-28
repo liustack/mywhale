@@ -318,8 +318,13 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 		var pointed, looking []Attachment
 		p.Attachments, pointed, looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
 		pointed = append(pointed, looking...) // a task is told the path of a file the user is looking at like any other
+		spots, err := spotsOf(m)
+		if err != nil {
+			return p, nil, err
+		}
+		p.Attachments = append(p.Attachments, cropsOf(spots)...)
 		if !o.wake {
-			p.Text = TaskUserText(m.Body, pointed)
+			p.Text = TaskUserText(m.Body, pointed, spots)
 		}
 	}
 	if !s.renewed && !o.wake {
@@ -378,10 +383,10 @@ func (c *conversation) brief() (TaskBrief, error) {
 func (c *conversation) briefFrom(b *TaskBrief) error {
 	ctx, k := c.e.ctx, c.work
 	var err error
-	if b.Words, err = c.userSaid(k.message); err != nil {
+	if b.Words, b.Spots, err = c.userSaid(k.message); err != nil {
 		return err
 	}
-	if b.FollowWords, err = c.userSaid(k.wokenBy); err != nil {
+	if b.FollowWords, b.FollowSpots, err = c.userSaid(k.wokenBy); err != nil {
 		return err
 	}
 	w, err := c.e.whales.Whale(ctx, c.whale)
@@ -394,19 +399,21 @@ func (c *conversation) briefFrom(b *TaskBrief) error {
 	return nil
 }
 
-// userSaid gives a message of the chat when the user said it, else nothing.
-func (c *conversation) userSaid(id int64) (string, error) {
+// userSaid gives a message of the chat when the user said it, and what they
+// pointed at with it, else nothing.
+func (c *conversation) userSaid(id int64) (string, []Spot, error) {
 	if id == 0 {
-		return "", nil
+		return "", nil, nil
 	}
 	switch m, err := c.e.whales.Message(c.e.ctx, id); {
 	case errors.Is(err, whale.ErrMessageNotFound):
 	case err != nil:
-		return "", err
+		return "", nil, err
 	case m.Kind == whale.KindUser && m.WhaleID == c.whale:
-		return m.Body, nil
+		spots, err := spotsOf(m)
+		return m.Body, spots, err
 	}
-	return "", nil
+	return "", nil, nil
 }
 
 // within says whether a clean path is a folder or lies in it.

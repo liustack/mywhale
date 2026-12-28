@@ -7797,6 +7797,106 @@
       }
     }
   },
+  "pointHere": "Talk About This",
+  "@pointHere": {
+    "description": "Button beside what the user selected in a file, or in something a whale said. It puts that passage above the message field."
+  },
+  "pointMark": "Mark a Spot",
+  "@pointMark": {
+    "description": "Button in the head of the file viewer, for pictures and PDFs, and menu item: the next drag or click marks a part of what shows."
+  },
+  "pointMarkOff": "Stop Marking",
+  "@pointMarkOff": {
+    "description": "The same button while it is on."
+  },
+  "pointRegion": "Marked spot",
+  "@pointRegion": {
+    "description": "Above the message field and in the chat: a part of a picture or of a page that the user marked. Its picture is beside it."
+  },
+  "pointList": "Pointing at",
+  "@pointList": {
+    "description": "VoiceOver name of the row above the message field with the passages and marked spots."
+  },
+  "pointNumbered": "Spot {n}",
+  "@pointNumbered": {
+    "description": "VoiceOver: which of the things pointed at this is, before what it says.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pointLine": "Line {n}",
+  "@pointLine": {
+    "description": "Under a passage above the message field: where it is in the file.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pointLines": "Lines {from} to {to}",
+  "@pointLines": {
+    "description": "Same, for a passage of several lines.",
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "pointRow": "Row {n}",
+  "@pointRow": {
+    "description": "Under chosen cells of a table above the message field, followed by the names of the columns.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pointRows": "Rows {from} to {to}",
+  "@pointRows": {
+    "description": "Same, for several rows.",
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "pointPage": "Page {n}",
+  "@pointPage": {
+    "description": "Under a marked spot of a PDF above the message field.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pointGone": "Not sent. This text is no longer in the file",
+  "@pointGone": {
+    "description": "Under a passage above the message field after sending was refused: the file changed since."
+  },
+  "pointChanged": "Not sent. The file changed, so mark it again",
+  "@pointChanged": {
+    "description": "Under a marked spot, same."
+  },
+  "pointNoFile": "Not sent. The file is missing",
+  "@pointNoFile": {
+    "description": "Under a passage or a marked spot, same."
+  },
+  "pointTooLong": "Not sent. This is too long, so select less",
+  "@pointTooLong": {
+    "description": "Under a passage, same."
+  },
+  "pointUnsure": "This text appears more than once. Select a bit more",
+  "@pointUnsure": {
+    "description": "Shown when the user asks to talk about a selection in a document and the app can’t tell which of several places with the same words it is."
+  },
   "galleryFilterRows": "Filter Rows",
   "@galleryFilterRows": {
     "description": "Placeholder of the field that keeps only the rows of a table containing what is typed, in the file viewer."

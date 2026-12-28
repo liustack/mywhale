@@ -249,6 +249,7 @@ func (w *Window) galleryMenu() Group {
 	}
 	ways := []Command{
 		{},
+		{ID: "gallery-point", Icon: kit.SymPoint, Title: locales.PointHere, Shown: shown, Ready: one(func() bool { return g.Chosen() }, w.Pages.Chosen), Do: do(func() { g.Point() }, w.Pages.Point)},
 		{ID: "gallery-open", Icon: kit.SymOpen, Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
 		{ID: "gallery-reveal", Icon: kit.SymFolder, Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
 		{ID: "gallery-copy", Icon: kit.SymCopyPath, Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},
@@ -270,6 +271,7 @@ func (w *Window) galleryMenu() Group {
 		{ID: "gallery-next", Icon: kit.SymNext, Title: locales.MenuGalleryNext, Key: key(0, ui.KeyRight), Shown: shown, Ready: func() bool { return g.CanTurn(1) }, Do: func() { g.Turn(1) }},
 		{},
 		{ID: "gallery-strip", Icon: kit.SymStrip, Title: strip, Key: key(ui.Alt, ui.KeyS), Shown: shown, Do: g.ToggleStrip},
+		{ID: "gallery-mark", Icon: kit.SymRegion, Title: locales.PointMark, Shown: shown, Ready: g.CanMark, On: g.Marking, Do: g.ToggleMarking},
 		{ID: "gallery-actual", Icon: kit.SymActual, Title: locales.MenuActualSize, Key: key(0, ui.KeyZ), Shown: shown, Ready: g.Zoomable, Do: g.ActualSize},
 		{ID: "gallery-play", Icon: kit.SymPlayPause, Title: locales.MenuPlayPause, Key: key(ui.Alt, ui.KeySpace), Shown: shown, Ready: g.CanPlay, Do: g.PlayPause},
 		{ID: "gallery-source", Icon: kit.SymCode, Title: source, Key: key(ui.Cmd, ui.KeySlash), Shown: shown, Ready: g.CanSource, Do: g.ToggleSource},

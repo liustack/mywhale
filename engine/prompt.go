@@ -202,6 +202,7 @@ type Said struct {
 	FromUser  bool
 	At        time.Time
 	Text      string
+	Spots     []Spot // what the user pointed at with it
 }
 
 // OpenItem is something unfinished, from the records.
@@ -238,6 +239,8 @@ type Note struct {
 	// Looking are the files the user had open as they wrote the message, where
 	// they are.
 	Looking []Attachment
+	// Spots are the places the user pointed at.
+	Spots []Spot
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -332,6 +335,9 @@ func NoteText(n Note, loc *time.Location) string {
 		}
 		add("%s", b.String())
 	}
+	if len(n.Spots) > 0 {
+		add("%s", spotsText("the message below", "you", n.Spots))
+	}
 	if n.Correction {
 		add("The user rewrote their last message. The one below takes its place: drop what you were doing for the old one where they differ.")
 	}
@@ -346,7 +352,11 @@ func saidText(s Said, when func(time.Time) string) string {
 	if s.FromUser {
 		who = "the user"
 	}
-	return fmt.Sprintf("#%d, %s, %s:\n%s", s.MessageID, who, when(s.At), quoted(s.Text))
+	out := fmt.Sprintf("#%d, %s, %s:\n%s", s.MessageID, who, when(s.At), quoted(s.Text))
+	if len(s.Spots) > 0 {
+		out += "\nThey pointed at these places with it, a passage word for word as it was then:" + spotList("you", s.Spots)
+	}
+	return out
 }
 
 func changeText(c memory.Change, self int64) string {
@@ -392,9 +402,12 @@ type TaskBrief struct {
 	// FollowUp is what it was last woken for, empty when it was not, and
 	// FollowWords what the user said then.
 	FollowUp, FollowWords string
-	Goal                  string // of the whale, empty for none
-	Dir                   string // its own, for what it makes
-	Home                  string // of the whale, where one without a folder runs
+	// Spots are the places the user pointed at with Words, and FollowSpots
+	// with FollowWords.
+	Spots, FollowSpots []Spot
+	Goal               string // of the whale, empty for none
+	Dir                string // its own, for what it makes
+	Home               string // of the whale, where one without a folder runs
 	// Folder is the one of the user it changes, where it runs, empty for none.
 	// Copy is a git worktree of it on Branch, where it runs instead.
 	Folder, Copy, Branch string
@@ -417,6 +430,9 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	}
 	if b.Words != "" {
 		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
+	}
+	if len(b.Spots) > 0 {
+		p("\n%s\n", spotsText("that", "the whale", b.Spots))
 	}
 	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
 	if b.FollowUp != "" || b.FollowWords != "" {
@@ -466,6 +482,9 @@ func TrialText(b TaskBrief, loc *time.Location) string {
 	if b.Words != "" {
 		p("\nWhat the user said, word for word:\n%s\n", quoted(b.Words))
 	}
+	if len(b.Spots) > 0 {
+		p("\n%s\n", spotsText("that", "the whale", b.Spots))
+	}
 	p("\nWhat is to be done each time:\n%s\n", quoted(b.Brief))
 	p(`
 How it goes:
@@ -490,18 +509,25 @@ func followUp(p func(string, ...any), b TaskBrief, when string) {
 	if b.FollowWords != "" {
 		p("What the user said %s, word for word:\n%s\n", when, quoted(b.FollowWords))
 	}
+	if len(b.FollowSpots) > 0 {
+		p("%s\n", spotsText("that", "the whale", b.FollowSpots))
+	}
 	if b.FollowUp != "" {
 		p("What is to be done now, as the whale put it:\n%s\n", quoted(b.FollowUp))
 	}
 }
 
 // TaskUserText is what the user wrote to a task on its page. pointed are
-// files they gave that are not sent along, by where they are.
-func TaskUserText(text string, pointed []Attachment) string {
+// files they gave that are not sent along, by where they are, and spots what
+// they pointed at.
+func TaskUserText(text string, pointed []Attachment, spots []Spot) string {
 	var s strings.Builder
 	fmt.Fprintf(&s, "%s\nThe user opened this task and wrote to you, word for word:\n%s\n", noteOpen, quoted(text))
 	for _, a := range pointed {
 		fmt.Fprintf(&s, "They gave %s, which you can read there.\n", a.Path)
+	}
+	if len(spots) > 0 {
+		fmt.Fprintf(&s, "%s\n", spotsText("that", "you", spots))
 	}
 	fmt.Fprintf(&s, "Take it into the job and go on. Your answer shows on the task's page.\n%s\n", noteClose)
 	return s.String()

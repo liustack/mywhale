@@ -21983,6 +21983,276 @@ func (msgs Messages) GalleryCut(size string) string {
 	return Catalog.Format(msgs.locale, "galleryCut", map[string]any{"size": size})
 }
 
+// PointHere says "Talk About This"
+// in the language the app shows.
+//
+// Button beside what the user selected in a file, or in something a whale
+// said. It puts that passage above the message field.
+func PointHere() string {
+	return Catalog.Say("pointHere", nil)
+}
+
+// PointHere says "Talk About This"
+// in the language of msgs.
+//
+// Button beside what the user selected in a file, or in something a whale
+// said. It puts that passage above the message field.
+func (msgs Messages) PointHere() string {
+	return Catalog.Format(msgs.locale, "pointHere", nil)
+}
+
+// PointMark says "Mark a Spot"
+// in the language the app shows.
+//
+// Button in the head of the file viewer, for pictures and PDFs, and menu
+// item: the next drag or click marks a part of what shows.
+func PointMark() string {
+	return Catalog.Say("pointMark", nil)
+}
+
+// PointMark says "Mark a Spot"
+// in the language of msgs.
+//
+// Button in the head of the file viewer, for pictures and PDFs, and menu
+// item: the next drag or click marks a part of what shows.
+func (msgs Messages) PointMark() string {
+	return Catalog.Format(msgs.locale, "pointMark", nil)
+}
+
+// PointMarkOff says "Stop Marking"
+// in the language the app shows.
+//
+// The same button while it is on.
+func PointMarkOff() string {
+	return Catalog.Say("pointMarkOff", nil)
+}
+
+// PointMarkOff says "Stop Marking"
+// in the language of msgs.
+//
+// The same button while it is on.
+func (msgs Messages) PointMarkOff() string {
+	return Catalog.Format(msgs.locale, "pointMarkOff", nil)
+}
+
+// PointRegion says "Marked spot"
+// in the language the app shows.
+//
+// Above the message field and in the chat: a part of a picture or of a page
+// that the user marked. Its picture is beside it.
+func PointRegion() string {
+	return Catalog.Say("pointRegion", nil)
+}
+
+// PointRegion says "Marked spot"
+// in the language of msgs.
+//
+// Above the message field and in the chat: a part of a picture or of a page
+// that the user marked. Its picture is beside it.
+func (msgs Messages) PointRegion() string {
+	return Catalog.Format(msgs.locale, "pointRegion", nil)
+}
+
+// PointList says "Pointing at"
+// in the language the app shows.
+//
+// VoiceOver name of the row above the message field with the passages and
+// marked spots.
+func PointList() string {
+	return Catalog.Say("pointList", nil)
+}
+
+// PointList says "Pointing at"
+// in the language of msgs.
+//
+// VoiceOver name of the row above the message field with the passages and
+// marked spots.
+func (msgs Messages) PointList() string {
+	return Catalog.Format(msgs.locale, "pointList", nil)
+}
+
+// PointNumbered says "Spot {n}"
+// in the language the app shows.
+//
+// VoiceOver: which of the things pointed at this is, before what it says.
+func PointNumbered(n int) string {
+	return Catalog.Say("pointNumbered", map[string]any{"n": n})
+}
+
+// PointNumbered says "Spot {n}"
+// in the language of msgs.
+//
+// VoiceOver: which of the things pointed at this is, before what it says.
+func (msgs Messages) PointNumbered(n int) string {
+	return Catalog.Format(msgs.locale, "pointNumbered", map[string]any{"n": n})
+}
+
+// PointLine says "Line {n}"
+// in the language the app shows.
+//
+// Under a passage above the message field: where it is in the file.
+func PointLine(n int) string {
+	return Catalog.Say("pointLine", map[string]any{"n": n})
+}
+
+// PointLine says "Line {n}"
+// in the language of msgs.
+//
+// Under a passage above the message field: where it is in the file.
+func (msgs Messages) PointLine(n int) string {
+	return Catalog.Format(msgs.locale, "pointLine", map[string]any{"n": n})
+}
+
+// PointLines says "Lines {from} to {to}"
+// in the language the app shows.
+//
+// Same, for a passage of several lines.
+func PointLines(from int, to int) string {
+	return Catalog.Say("pointLines", map[string]any{"from": from, "to": to})
+}
+
+// PointLines says "Lines {from} to {to}"
+// in the language of msgs.
+//
+// Same, for a passage of several lines.
+func (msgs Messages) PointLines(from int, to int) string {
+	return Catalog.Format(msgs.locale, "pointLines", map[string]any{"from": from, "to": to})
+}
+
+// PointRow says "Row {n}"
+// in the language the app shows.
+//
+// Under chosen cells of a table above the message field, followed by the
+// names of the columns.
+func PointRow(n int) string {
+	return Catalog.Say("pointRow", map[string]any{"n": n})
+}
+
+// PointRow says "Row {n}"
+// in the language of msgs.
+//
+// Under chosen cells of a table above the message field, followed by the
+// names of the columns.
+func (msgs Messages) PointRow(n int) string {
+	return Catalog.Format(msgs.locale, "pointRow", map[string]any{"n": n})
+}
+
+// PointRows says "Rows {from} to {to}"
+// in the language the app shows.
+//
+// Same, for several rows.
+func PointRows(from int, to int) string {
+	return Catalog.Say("pointRows", map[string]any{"from": from, "to": to})
+}
+
+// PointRows says "Rows {from} to {to}"
+// in the language of msgs.
+//
+// Same, for several rows.
+func (msgs Messages) PointRows(from int, to int) string {
+	return Catalog.Format(msgs.locale, "pointRows", map[string]any{"from": from, "to": to})
+}
+
+// PointPage says "Page {n}"
+// in the language the app shows.
+//
+// Under a marked spot of a PDF above the message field.
+func PointPage(n int) string {
+	return Catalog.Say("pointPage", map[string]any{"n": n})
+}
+
+// PointPage says "Page {n}"
+// in the language of msgs.
+//
+// Under a marked spot of a PDF above the message field.
+func (msgs Messages) PointPage(n int) string {
+	return Catalog.Format(msgs.locale, "pointPage", map[string]any{"n": n})
+}
+
+// PointGone says "Not sent. This text is no longer in the file"
+// in the language the app shows.
+//
+// Under a passage above the message field after sending was refused: the
+// file changed since.
+func PointGone() string {
+	return Catalog.Say("pointGone", nil)
+}
+
+// PointGone says "Not sent. This text is no longer in the file"
+// in the language of msgs.
+//
+// Under a passage above the message field after sending was refused: the
+// file changed since.
+func (msgs Messages) PointGone() string {
+	return Catalog.Format(msgs.locale, "pointGone", nil)
+}
+
+// PointChanged says "Not sent. The file changed, so mark it again"
+// in the language the app shows.
+//
+// Under a marked spot, same.
+func PointChanged() string {
+	return Catalog.Say("pointChanged", nil)
+}
+
+// PointChanged says "Not sent. The file changed, so mark it again"
+// in the language of msgs.
+//
+// Under a marked spot, same.
+func (msgs Messages) PointChanged() string {
+	return Catalog.Format(msgs.locale, "pointChanged", nil)
+}
+
+// PointNoFile says "Not sent. The file is missing"
+// in the language the app shows.
+//
+// Under a passage or a marked spot, same.
+func PointNoFile() string {
+	return Catalog.Say("pointNoFile", nil)
+}
+
+// PointNoFile says "Not sent. The file is missing"
+// in the language of msgs.
+//
+// Under a passage or a marked spot, same.
+func (msgs Messages) PointNoFile() string {
+	return Catalog.Format(msgs.locale, "pointNoFile", nil)
+}
+
+// PointTooLong says "Not sent. This is too long, so select less"
+// in the language the app shows.
+//
+// Under a passage, same.
+func PointTooLong() string {
+	return Catalog.Say("pointTooLong", nil)
+}
+
+// PointTooLong says "Not sent. This is too long, so select less"
+// in the language of msgs.
+//
+// Under a passage, same.
+func (msgs Messages) PointTooLong() string {
+	return Catalog.Format(msgs.locale, "pointTooLong", nil)
+}
+
+// PointUnsure says "This text appears more than once. Select a bit more"
+// in the language the app shows.
+//
+// Shown when the user asks to talk about a selection in a document and the
+// app can’t tell which of several places with the same words it is.
+func PointUnsure() string {
+	return Catalog.Say("pointUnsure", nil)
+}
+
+// PointUnsure says "This text appears more than once. Select a bit more"
+// in the language of msgs.
+//
+// Shown when the user asks to talk about a selection in a document and the
+// app can’t tell which of several places with the same words it is.
+func (msgs Messages) PointUnsure() string {
+	return Catalog.Format(msgs.locale, "pointUnsure", nil)
+}
+
 // GalleryFilterRows says "Filter Rows"
 // in the language the app shows.
 //

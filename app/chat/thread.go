@@ -84,10 +84,11 @@ type Spot struct {
 // 滚到哪、展开了什么、草稿写了一半，都在。
 type Thread struct {
 	Whale int64
-	// Text 和 Files 是没发出去的草稿。
-	Text  *ui.Signal[string]
-	Files *ui.Signal[[]Attachment]
-	Pace  *ui.Signal[Pace]
+	// Text、Files 和 Points 是没发出去的草稿。
+	Text   *ui.Signal[string]
+	Files  *ui.Signal[[]Attachment]
+	Points *ui.Signal[[]kit.Pointed]
+	Pace   *ui.Signal[Pace]
 	// News 是你翻在上面时底下新到了几条。
 	News *ui.Signal[int]
 
@@ -96,6 +97,8 @@ type Thread struct {
 	byID  map[int64]*line
 	list  *ui.ListElement[*line, int64]
 	field *ui.TextAreaElement
+	// pick 是对话里选中的那一段，底下没有输入框就是 nil。
+	pick *kit.Choice
 	// typing 是光标在不在输入框里。
 	typing *ui.Signal[bool]
 	whole  bool // 旧消息都取完了
@@ -125,7 +128,7 @@ type Thread struct {
 func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, stop func()) {
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
-		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil),
+		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil),
 		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), missed: ui.NewSignalFunc(whales.Missed{}, nil),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
@@ -253,11 +256,14 @@ func spoken(text string) string {
 
 // Send 把草稿发出去，并回到最新。没交出去就说一声，草稿留在原处，返回 false。
 func (t *Thread) Send(text string) bool {
-	d := Draft{Text: trim(text), Attachments: t.Files.Peek()}
+	d := Draft{Text: trim(text), Attachments: t.Files.Peek(), Points: t.clean()}
 	if d.Empty() {
 		return false
 	}
 	if err := t.Give(d); err != nil {
+		if t.refused(err) {
+			return false
+		}
 		kit.Tell(locales.ChatUnsent(), err)
 		return false
 	}
@@ -278,6 +284,7 @@ func (t *Thread) Give(d Draft) error {
 	t.amending = 0
 	t.Text.Set("")
 	t.Files.Set(nil)
+	t.Points.Set(nil)
 	t.ToLatest()
 	return nil
 }

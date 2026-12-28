@@ -71,8 +71,9 @@ GitHub 上的 check（`.github/workflows/check.yml`）也跑 `make check`，但�
 | `TestRealKitCommands` | 给鲸鱼的命令在有沙箱和没有沙箱两档下都找得到、跑得起来、不问用户 |
 | `TestRealKitBuildsPages` | 做三维网页前读说明、合成一个文件。做纯文字网页时不白合一遍 |
 | `TestRealTrialIsUnderstood` | 试运行里从头走到尾，要写的文件和要跑的命令都用 `would_do` 说了，文件夹没变 |
+| `TestRealWhaleChangesWhatIsPointedAt` | 指着小文档里三个一样的数中的一个说「这个数不对，应该是 42」，只改了指着的那一个，别的一个字没动 |
 
-改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
 
 ### 记忆题库（`make test-memory`）
 

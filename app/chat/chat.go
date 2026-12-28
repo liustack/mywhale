@@ -8,6 +8,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -126,6 +127,7 @@ type Entry struct {
 	Writing     bool // 鲸鱼的话还在往外写
 	Delivery    Delivery
 	Attachments []Attachment
+	Points      []kit.Pointed // 你说这句话时指着的几处
 
 	Activity *Activity
 	Request  *approvals.Request
@@ -178,6 +180,8 @@ const (
 type Draft struct {
 	Text        string
 	Attachments []Attachment
+	// Points 是话里指着的几处。只指不说的不算有话。
+	Points []kit.Pointed
 }
 
 // Empty 报告有没有东西可发。

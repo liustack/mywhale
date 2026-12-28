@@ -119,7 +119,13 @@ func (l *Live) sendIn(slot, whaleID int64, d chat.Draft, give func(engine.Outgoi
 	if o.Attachments, err = l.keep(whaleID, d.Attachments); err != nil {
 		return plain(err)
 	}
+	if o.Spots, err = l.spots(whaleID, d.Points); err != nil {
+		return plain(err)
+	}
 	if err := give(o); err != nil {
+		if gone := (*engine.SpotsError)(nil); errors.As(err, &gone) {
+			return unpointed(gone)
+		}
 		return plain(err)
 	}
 	l.keys.gone(slot)
