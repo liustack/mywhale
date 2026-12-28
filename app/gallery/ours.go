@@ -487,13 +487,19 @@ func (t *tablePage) sheet(h Here) {
 				})
 			})
 		})
-		grid := ui.Table(shown, func(i int) int { return i }, cols, func(i, col int) {
+		var grid *ui.TableElement[int, int]
+		grid = ui.Table(shown, func(i int) int { return i }, cols, func(i, col int) {
 			if col == 0 {
 				ui.Text(strconv.Itoa(i+1)).Style(theme.Note, theme.Figures, s.TextColor(theme.Secondary))
 				return
 			}
 			if r := t.rows[i]; col-1 < len(r) {
-				ui.Text(r[col-1]).Style(theme.Body, s.SingleLine(true)).TooltipTruncated()
+				ui.Text(r[col-1]).Style(theme.Body, s.SingleLine(true), s.Dynamic(func() s.Attr {
+					if grid.CellSelected(i, col) && grid.Rows.Focused() { // on the accent color
+						return s.TextColor(theme.OnAccent)
+					}
+					return s.Attr{}
+				})).TooltipTruncated()
 			}
 		}).SelectMany(t.chosen)
 		grid.CellSelect(t.span).Style(s.Width(s.Fill), s.Grow(1))

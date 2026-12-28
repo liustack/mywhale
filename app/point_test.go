@@ -96,12 +96,18 @@ const (
 // 选中一段，旁边出现「说说这里」，点了就引到输入框上面，能攒几处，每一处都能去掉。说完进那头鲸鱼的对话，
 // 那一句话上面还看得见当时指着的是哪一段，点它回到文件的那一处。
 func TestPointingAtAPassage(t *testing.T) {
-	l := look(t, setup{}, "小结.md", accounts)
+	for name, dark := range map[string]bool{"light": false, "dark": true} {
+		t.Run(name, func(t *testing.T) { pointAtAPassage(t, name, dark) })
+	}
+}
+
+func pointAtAPassage(t *testing.T, name string, dark bool) {
+	l := look(t, setup{dark: dark}, "小结.md", accounts)
 	if l.command(t, "gallery-point") {
 		t.Error("什么都没选，菜单里的「说说这里」没有置灰")
 	}
 	l.choose(t, lent)
-	l.shoot(t, "text-chosen")
+	l.shoot(t, "text-chosen-"+name)
 	l.says(t)
 	if _, ok := l.AccessNamed("说说这里"); ok {
 		t.Error("已经引到输入框上面了，按钮还在")
@@ -130,7 +136,7 @@ func TestPointingAtAPassage(t *testing.T) {
 		l.ClickAt(center(a.Bounds))
 	}
 	l.Advance(settle)
-	l.shoot(t, "text-chips")
+	l.shoot(t, "text-chips-"+name)
 	if got := chips(); len(got) != 2 || !strings.Contains(got[0], lent) || !strings.Contains(got[1], bought) {
 		t.Fatalf("去掉一处以后剩 %q", got)
 	}
@@ -151,14 +157,38 @@ func TestPointingAtAPassage(t *testing.T) {
 	if l.inGallery() {
 		t.Fatal("画廊没关")
 	}
-	l.shoot(t, "text-said")
+	l.shoot(t, "text-said-"+name)
 	a, ok := l.starts("第 2 处")
 	if !ok {
 		t.Fatalf("对话里没有指着的那一段，写着的是 %q", l.Texts())
 	}
 	l.ClickAt(center(a.Bounds))
 	l.waitFor(t, "回到那一处", func() bool { l.Advance(settle); return l.inGallery() && l.HasText("图书角三月小结") })
-	l.shoot(t, "text-back")
+	l.shoot(t, "text-back-"+name)
+}
+
+// 表格里点一格也一样，说的是哪一行哪一列。
+func TestPointingAtACell(t *testing.T) {
+	for name, dark := range map[string]bool{"light": false, "dark": true} {
+		world, _ := owned(t)
+		l := &looking{viewing: &viewing{desk: open(t, setup{dark: dark, world: world, gallery: true, kinds: gallery.System, saved: app.Saved{Whale: fake.Tokyo}})}, path: filepath.Join(t.TempDir(), "酒店.csv")}
+		l.put(t, "酒店,地方,一晚\n竹屋,上野,860\n河边,浅草,740\n灯下,藏前,790\n")
+		l.opens(t)
+		l.waitFor(t, "表格画出来", func() bool { l.Advance(settle); return l.HasText("740") })
+		if err := l.Click("740"); err != nil {
+			t.Fatal(err)
+		}
+		l.Advance(settle)
+		l.shoot(t, "table-chosen-"+name)
+		l.says(t)
+		l.Type("这个价不对，再查一次")
+		l.shoot(t, "table-chip-"+name)
+		l.press(0, ui.KeyEnter)
+		if said := l.sent(t); len(said.Points) != 1 || said.Points[0].Raw != "740" || said.Points[0].Where != "第 2 行，一晚" {
+			t.Errorf("进了对话的是 %+v", said)
+		}
+		l.tidy(t)
+	}
 }
 
 // 指过的那一段在说之前改没了，话不发，写了一半的都还在，那一处底下说一句为什么。去掉它就能发。
