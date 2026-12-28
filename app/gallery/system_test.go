@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/ebitengine/purego/objc"
+	s "github.com/egoist/mygo/style"
 )
 
 // ImageIO tells how large a picture is, and whether one sees through it,
@@ -83,4 +86,21 @@ func TestMeasuringWhatPlays(t *testing.T) {
 	if _, err := readSound(film + ".missing"); err == nil {
 		t.Error("a sound that is not there read")
 	}
+}
+
+// A document lies on white paper, in the dark too: around its page Quick Look
+// paints nothing, and what is behind the view would show.
+func TestADocumentLiesOnWhite(t *testing.T) {
+	load()
+	onMain(func() {
+		v := quickLook(true)(s.RGB(30, 30, 30)).(*lookView)
+		defer v.view.Send(sel("release"))
+		defer v.view.Send(sel("close"))
+		back := class("NSColor").Send(sel("colorWithCGColor:"), v.view.Send(sel("layer")).Send(sel("backgroundColor")))
+		for _, part := range []string{"redComponent", "greenComponent", "blueComponent", "alphaComponent"} {
+			if n := objc.Send[float64](back, sel(part)); n != 1 {
+				t.Errorf("its %s is %g", part, n)
+			}
+		}
+	})
 }

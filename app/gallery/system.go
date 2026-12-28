@@ -199,7 +199,7 @@ func quickLook(paper bool) func(ground s.Color) Live {
 		v.Send(sel("setWantsLayer:"), true)
 		under := ground
 		if paper {
-			under, _, _ = theme.Paper.Pair() // the same either way
+			under = theme.Paper // white either way, so no pair of colors
 		}
 		v.Send(sel("layer")).Send(sel("setBackgroundColor:"), nscolor(under).Send(sel("CGColor")))
 		return &lookView{v}
