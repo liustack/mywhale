@@ -302,3 +302,40 @@ func TestTheBarComesWithAVideoThatWaits(t *testing.T) {
 		t.Errorf("played to its end, the video's bar heads for %v, want to show", got)
 	}
 }
+
+// Text and code find as a PDF does: the same bar, Return to the next, Shift
+// Return to the one before, Escape puts it away.
+func TestTextFindsWithTheSameBar(t *testing.T) {
+	d := lay(t, "话.txt", story, ReadText)
+	text := d.page.(*textPage)
+	d.act(text.Search)
+	d.rest()
+	in := func(want string) {
+		t.Helper()
+		if d.rest(); !d.HasText(want) {
+			t.Errorf("the bar does not say %q: %q", want, d.Texts())
+		}
+	}
+	if _, ok := d.AccessNamed("完成"); !ok {
+		t.Fatalf("no bar of ours: %q", d.Texts())
+	}
+	d.Type("归还")
+	in("第 1 处，共 2 处")
+	d.Key(0, ui.KeyEnter)
+	in("第 2 处，共 2 处")
+	d.Key(ui.Shift, ui.KeyEnter)
+	in("第 1 处，共 2 处")
+	if err := d.Click("下一处"); err != nil {
+		t.Fatal(err)
+	}
+	in("第 2 处，共 2 处")
+	d.act(text.Search) // again: the field has the keyboard back, what it holds chosen
+	d.rest()
+	d.Type("没有这句")
+	in("没找到")
+	d.Key(0, ui.KeyEscape)
+	d.rest()
+	if _, ok := d.AccessNamed("完成"); ok {
+		t.Error("Escape left the bar out")
+	}
+}

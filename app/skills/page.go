@@ -364,9 +364,15 @@ func (b *Cupboard) drafted(key int64) {
 				}
 				return kit.Mark{Text: kit.Named(locales.SkillsDraftFailed, who), Why: d.Why}
 			}
-			kit.Still(theme.Row, func() {
-				ui.Show(func() bool { return mark().Busy }, func() { kit.Busy(theme.SpinSmall) })
-				ui.Text(func() string { return mark().Text }).Style(theme.Body, s.Grow(1), s.MinWidth(0))
+			ui.DynamicOn(func() bool { return mark().Busy }, func(busy bool) {
+				words := func() {
+					ui.Text(func() string { return mark().Text }).Style(theme.Body, s.Grow(1), s.MinWidth(0))
+				}
+				if busy {
+					kit.Entry(theme.Row, func() { kit.Busy(theme.SpinSmall) }, words).Role(ui.RoleStatus)
+					return
+				}
+				kit.Still(theme.Row, words)
 			})
 			kit.Explained(theme.MD, mark)
 		})

@@ -167,8 +167,7 @@ func (sit *sitting) sheetCell(look looks, i int) {
 			return s.Transparent
 		})).Children(func() {
 		ui.Column().PassThrough(true).Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
-			ui.Box().PassThrough(true).Style(s.Width(s.Fill), s.AspectRatio(1), s.Radius(theme.RadiusSmall), s.Overflow(s.Clip), s.Background(look.hover),
-				s.Align(s.Center), s.Justify(s.Center)).Children(func() { sit.square(i, ui.Contain) })
+			sit.thumbTile(i, s.Of(s.Width(s.Fill), s.AspectRatio(1)), theme.IconHero)
 			ui.Text(name).TruncateMiddle().AccessHidden(true).Style(theme.Note, theme.OneLine, s.TextColor(look.ink))
 		})
 	})

@@ -317,7 +317,7 @@ func (d *Desk) tell(panel ui.Element) {
 		kit.Reveal(more.Get, func() { ui.Text(reason).Style(theme.Code, s.PaddingTop(theme.SM)).Selectable() })
 	})
 	kit.Choices(func(big kit.Large) {
-		big.Button(locales.UpdateDetails(), kit.Plain, func() { more.Set(!more.Peek()) })
+		big.Button(locales.UpdateDetails(), kit.Plain, func() { more.Set(!more.Peek()) }).Expanded(more)
 		ui.Spacer()
 		big.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})

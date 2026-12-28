@@ -319,7 +319,7 @@ func (t *textPage) sheet() {
 			buf := editor.NewBuffer(t.text)
 			buf.SetLanguage(editor.LanguageFor(filepath.Base(t.path)))
 			t.st = &editor.State{Buffer: buf, ReadOnly: true, SoftWrap: wrap, LineNumbers: editor.LineNumbersOn, NoActiveLine: true, NoScrollPastEnd: true,
-				Font: editor.Font{Family: theme.CodeFont, Size: theme.SizeCode}, Theme: theme.Source(), Label: filepath.Base(t.path)}
+				Font: editor.Font{Family: theme.CodeFont, Size: theme.SizeCode}, Theme: theme.Source(), Label: filepath.Base(t.path), RenderFindBar: findIn}
 			st := t.st
 			ui.OnCleanup(func() {
 				if t.st == st { // it is away, and what is asked of it waits for the next
@@ -328,6 +328,30 @@ func (t *textPage) sheet() {
 			})
 			editor.View(t.st).Style(s.Width(s.Fill), s.Grow(1), s.Padding(theme.SM, 0))
 		})
+	})
+}
+
+// findIn is the bar that finds in text and code: the same as in a PDF, what it
+// finds told by the editor.
+func findIn(bar ui.Element, f *editor.FindBar) {
+	bar.Style(s.Width(theme.Pt(theme.FindWide)), s.MaxWidth(s.Percent(theme.SheetShare)))
+	bar.Children(func() {
+		findPanel(kit.Finding{
+			Label: locales.GalleryFindInFile(), Query: f.Query(), Field: func(in *ui.TextInputElement) { f.QueryInput(in) },
+			Place: func() (at, of int) {
+				f.Status().Get() // it changes with what is found, which itself nothing follows
+				n, now := f.Matches()
+				return now + 1, n
+			},
+			Step: func(way int) {
+				if way > 0 {
+					f.Next()
+				} else {
+					f.Previous()
+				}
+			},
+			Done: f.Close,
+		}).Style(s.Width(s.Fill))
 	})
 }
 
@@ -643,7 +667,7 @@ func (u *unknownPage) View(h Here) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Column().Style(s.Align(s.Center), s.Gap(theme.SM), s.Padding(theme.SheetPad)).Children(func() {
 			kit.Icon(u.symbol, theme.IconHero, theme.Secondary)
-			ui.Text(u.name).Style(theme.Body, s.FontWeight(s.Semibold), s.MaxLines(2), s.TextAlign(s.Center))
+			ui.Text(u.name).Style(theme.Headline, s.MaxLines(2), s.TextAlign(s.Center))
 			about := u.kind
 			if !u.folder {
 				about = locales.GalleryAbout(kit.Bytes(u.size), kit.DayTime(u.at, ui.Current().Now()))
