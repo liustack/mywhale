@@ -141,16 +141,29 @@ func TestComputerControlIsOffUnlessAWhaleHasIt(t *testing.T) {
 		Limit  json.RawMessage `json:"approvalTimeoutMs"`
 		For    string          `json:"agentPreset"`
 		Helper string          `json:"helperPath"`
-		Hands  *bool           `json:"blockSystemInput"`
+		Never  *bool           `json:"blockSystemInput"`
+		Asks   *bool           `json:"requireSystemInputApproval"`
+		Gap    struct {
+			Hands struct {
+				Quiet  int    `json:"quietForMs"`
+				Wait   int    `json:"maxWaitMs"`
+				Events string `json:"events"`
+			} `json:"useSystemInput"`
+		} `json:"inputGap"`
 	}
 	if err := json.Unmarshal(rows["cua-macos"].Config, &cua); err != nil || string(cua.Limit) != "false" || cua.For != "ptc" ||
 		cua.Helper != "/data/computer/Helper.app/Contents/MacOS/helper" {
 		t.Errorf("cua-macos = %s, %v, want our helper in it", rows["cua-macos"].Config, err)
 	}
-	// The pointer and the keyboard are the user's, who is at the computer too.
-	// dsh 0.4 lets a whale ask for them unless it is told not to.
-	if cua.Hands == nil || !*cua.Hands {
-		t.Errorf("cua-macos = %s, want the user's pointer and keyboard left alone", rows["cua-macos"].Config)
+	// The mouse and the keyboard are the user's, who is at the computer too. A whale
+	// may ask for them, dsh asks as well, and they are left alone while the user is
+	// using them. Versions of dsh differ in what they do by themselves, so all of it
+	// has to be there.
+	if cua.Never == nil || *cua.Never || cua.Asks == nil || !*cua.Asks {
+		t.Errorf("cua-macos = %s, want the user asked for the mouse and the keyboard", rows["cua-macos"].Config)
+	}
+	if g := cua.Gap.Hands; g.Quiet < 2000 || g.Wait < g.Quiet || g.Wait > 20_000 || g.Events != "all" {
+		t.Errorf("a whale waits for the user's hands as %+v", g)
 	}
 	// These show the screen in the page of dsh, with a program ours has not got.
 	for _, id := range []string{"app-cast", "frame-forwarding"} {
@@ -291,6 +304,79 @@ func TestEveryCallThatControlsTheComputerAsksFirst(t *testing.T) {
 	want(false)
 }
 
+// The user's own mouse and keyboard are asked about apart from the application, by our
+// part and by dsh. Nothing is done with them before there was a yes to both.
+func TestTheUsersMouseAndKeyboardAreAskedAbout(t *testing.T) {
+	srv := dshtest.New(t)
+	did := make(chan bool, 9)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Operate(func(p *dshtest.Program) {
+			p.Open("Notes", "com.apple.Notes")
+			did <- p.Reach("drag", "Notes", "com.apple.Notes")
+			did <- p.Reach("click", "Notes", "com.apple.Notes")
+		})
+		turn.Say("好了")
+	})
+	c := startClient(t, srv.Config(computerWhale()))
+	s := open(t, c, "xiaolan")
+	let := func(want dsh.ComputerAsked, yes bool) (before []dsh.Event) {
+		t.Helper()
+		q, before := next[dsh.ComputerAsked](t, s)
+		want.ID, want.CallID = q.ID, q.CallID
+		if q != want || q.CallID == "" {
+			t.Fatalf("asked %+v, want %+v", q, want)
+		}
+		if err := s.Let(testContext(t), q.ID, yes); err != nil {
+			t.Fatal(err)
+		}
+		return before
+	}
+	reached := func(all []dsh.Event) (began, done int) {
+		for _, w := range only[dsh.ComputerStepped](all) {
+			if w.Pointer && w.Done {
+				done++
+			} else if w.Pointer {
+				began++
+			}
+		}
+		return began, done
+	}
+	notes := dsh.ComputerAsked{App: "Notes", Bundle: "com.apple.Notes"}
+	mouse := dsh.ComputerAsked{App: "Notes", Bundle: "com.apple.Notes", Pointer: true}
+
+	send(t, s, "拖一下")
+	let(dsh.ComputerAsked{}, true)
+	let(dsh.ComputerAsked{App: "Notes"}, true)
+	let(notes, true)
+	let(mouse, false)
+	_, all := next[dsh.TurnEnded](t, s)
+	if _, done := reached(all); done != 0 || <-did || <-did {
+		t.Errorf("it was used %d times after a no", done)
+	}
+
+	send(t, s, "再拖一下")
+	let(dsh.ComputerAsked{}, true)
+	let(notes, true)
+	all = let(mouse, true)
+	all = append(all, let(dsh.ComputerAsked{Pointer: true}, false)...) // dsh itself
+	_, rest := next[dsh.TurnEnded](t, s)
+	if _, done := reached(append(all, rest...)); done != 0 || <-did || <-did {
+		t.Errorf("it was used %d times after a no to dsh", done)
+	}
+
+	s = open(t, c, "xiaolan")
+	send(t, s, "换一段对话再来")
+	let(dsh.ComputerAsked{}, true)
+	let(dsh.ComputerAsked{App: "Notes"}, true)
+	all = let(notes, true)
+	all = append(all, let(mouse, true)...)
+	all = append(all, let(dsh.ComputerAsked{Pointer: true}, true)...)
+	_, rest = next[dsh.TurnEnded](t, s)
+	if began, done := reached(append(all, rest...)); began != 2 || done != 2 || !<-did || !<-did {
+		t.Errorf("begun %d times and done %d times, want both steps", began, done)
+	}
+}
+
 // What a whale is at comes out of the log. What it types does not.
 func TestStepsAtTheComputerAreTold(t *testing.T) {
 	srv := dshtest.New(t)
@@ -368,7 +454,7 @@ func patchText(t *testing.T, c dsh.Config) string {
 // What the model asks is not taken for a question of dsh or of ours, whatever it
 // calls it.
 func TestModelCannotAskAboutAnAppItself(t *testing.T) {
-	for _, id := range []string{"cua-app-access", "mywhale-computer"} {
+	for _, id := range []string{"cua-app-access", "cua-system-input", "mywhale-computer"} {
 		srv := dshtest.New(t)
 		srv.OnPrompt(func(turn *dshtest.Turn) { turn.Ask(dsh.Question{ID: id, Text: "Allow Notes?"}) })
 		s := open(t, startClient(t, srv.Config(computerWhale())), "xiaolan")

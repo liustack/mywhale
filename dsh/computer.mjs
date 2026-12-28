@@ -1,8 +1,9 @@
 // The part of dsh that asks mywhale before a whale controls the computer. dsh
 // itself asks about an application once in a conversation and remembers the answer.
-// This asks before each program that controls the computer, and again about each
-// application such a program does something in. What mywhale says goes: nothing is
-// decided here. Without a clear yes nothing happens.
+// This asks before each program that controls the computer, again about each
+// application such a program does something in, and once more before the program uses
+// the user's own mouse and keyboard, about which dsh too asks once in a conversation.
+// What mywhale says goes: nothing is decided here. Without a clear yes nothing happens.
 //
 // dsh/request.go reads the questions. dsh/config.go puts this into the patch.
 
@@ -14,7 +15,7 @@ const STEP = 'cua'
 
 export function apply(ctx) {
   // By agent: what its applications are, by handle, and the programs that may run,
-  // each with what was said about the applications in it.
+  // each with what was said about the applications in it and about the mouse.
   const agents = new WeakMap()
   const stateOf = (agent) => {
     if (!agents.has(agent)) agents.set(agent, { apps: new Map(), programs: new Map() })
@@ -43,6 +44,10 @@ export function apply(ctx) {
     reason: `${what} Do not try again by yourself, and do not get there in another way. Tell the user.`,
   })
 
+  // Before every step with their own mouse and keyboard the helper waits until the
+  // user leaves both alone. That is of no use to them while something is held down.
+  const holds = (params) => params.direction === 'down' || params.holdMs > 0
+
   ctx.on('tools/pre-execute', async (exec, next) => {
     if (exec.name !== PROGRAM && exec.name !== STEP) return next()
     if (exec.agent === undefined) return deny('Nobody can be asked whether this may control the computer.')
@@ -53,20 +58,28 @@ export function apply(ctx) {
       if (!await ask(exec, 'Control the computer?', 'the computer', { call })) {
         return deny('MyWhale did not let this begin, so nothing was done.')
       }
-      state.programs.set(call, new Map())
+      state.programs.set(call, { apps: new Map(), mouse: undefined })
       return next()
     }
 
     const said = state.programs.get(call)
     if (said === undefined) return deny('This may not control the computer.')
-    const handle = exec.arguments?.params?.appHandle
+    const params = exec.arguments?.params ?? {}
+    const handle = params.appHandle
     if (handle === undefined) return next()
     const app = state.apps.get(handle)
     if (app === undefined) return deny('It is not known which application this is. Select it with getApp first.')
-    if (!said.has(handle)) {
-      said.set(handle, ask(exec, `Operate ${app.name}?`, app.name, { call, app: app.name, bundle: app.bundleId ?? '' }))
+    const about = { call, app: app.name, bundle: app.bundleId ?? '' }
+    if (!said.apps.has(handle)) said.apps.set(handle, ask(exec, `Operate ${app.name}?`, app.name, about))
+    if (!await said.apps.get(handle)) return deny(`The user does not allow ${app.name}.`)
+    if (params.useSystemInput !== true) return next()
+    if (holds(params)) {
+      return { kind: 'deny', reason: 'Nothing can be kept pressed with useSystemInput, so that the user can take over at any time. Use click without holdMs, drag or pressKey.' }
     }
-    if (!await said.get(handle)) return deny(`The user does not allow ${app.name}.`)
+    said.mouse ??= ask(exec, "Use the user's own mouse and keyboard?", app.name, { ...about, pointer: true })
+    if (!await said.mouse) {
+      return { kind: 'deny', reason: 'The user does not let you use their own mouse and keyboard. Go on in the background where that works. Do not ask again by yourself: tell the user what is left.' }
+    }
     return next()
   })
 

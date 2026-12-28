@@ -93,8 +93,9 @@ func (c *Client) requested(l *link, id, session, kind string, raw json.RawMessag
 // Questions that are not the model's come out of a call of computerTool. The one of
 // our own part has computerPartID.
 const (
-	appQuestion    = "cua-app-access"
-	noticeQuestion = "cua-first-use"
+	appQuestion     = "cua-app-access"
+	pointerQuestion = "cua-system-input"
+	noticeQuestion  = "cua-first-use"
 )
 
 type wireQuestion struct {
@@ -124,7 +125,7 @@ func (r *request) readQuestions(raw json.RawMessage) error {
 		switch q := d.Questions[0]; {
 		case q.ID == noticeQuestion && q.Detail != "" && len(q.Options) == 1:
 			r.notice = []Answer{{ID: q.ID, Selected: []string{q.Options[0].Label}}}
-		case (q.ID == appQuestion || q.ID == computerPartID) && q.Intent.Kind == "approval":
+		case (q.ID == appQuestion || q.ID == pointerQuestion || q.ID == computerPartID) && q.Intent.Kind == "approval":
 			return r.readComputer(q)
 		}
 	}
@@ -138,16 +139,22 @@ func (r *request) readQuestions(raw json.RawMessage) error {
 
 func (r *request) readComputer(q wireQuestion) error {
 	asked := ComputerAsked{ID: r.id, App: q.Intent.Subject.Name}
-	if q.ID == computerPartID {
-		var d struct{ Call, App, Bundle string }
+	switch {
+	case q.ID == computerPartID:
+		var d struct {
+			Call, App, Bundle string
+			Pointer           bool
+		}
 		if err := json.Unmarshal([]byte(q.Detail), &d); err != nil {
 			return err
 		}
 		if d.Call == "" {
 			return errors.New("it does not say for which call")
 		}
-		r.callID, asked.App, asked.Bundle = d.Call, d.App, d.Bundle
-	} else if asked.App == "" {
+		r.callID, asked.App, asked.Bundle, asked.Pointer = d.Call, d.App, d.Bundle, d.Pointer
+	case q.ID == pointerQuestion:
+		asked.App, asked.Pointer = "", true
+	case asked.App == "":
 		return errors.New("it does not say which application")
 	}
 	r.yes = []Answer{{ID: q.ID, Selected: []string{q.Intent.Approve}}}
@@ -277,8 +284,9 @@ func (s *Session) Answer(ctx context.Context, id string, answers []Answer) error
 	return s.c.answer(ctx, s.id, id, questionRequest, result(answers))
 }
 
-// Let answers a ComputerAsked. dsh keeps a yes about an application until the
-// session is gone, but our own part asks again with the next call.
+// Let answers a ComputerAsked. dsh keeps a yes about an application, or about the
+// user's mouse and keyboard, until the session is gone, but our own part asks again
+// with the next call.
 func (s *Session) Let(ctx context.Context, id string, yes bool) error {
 	s.c.mu.Lock()
 	r := s.c.requests[id]

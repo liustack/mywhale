@@ -166,24 +166,33 @@ type (
 	// asks before it begins, without an App. Then it asks about each application
 	// it does something in. dsh asks about one as well, before a session uses it
 	// for the first time, and then Bundle is empty: it tells the name only.
+	//
+	// With Pointer it is about the user's own mouse and keyboard, which a call may
+	// use only then. That is asked in the call that wants to, about where it is, and
+	// once in a session by dsh, which does not say where.
 	ComputerAsked struct {
-		ID     string
-		CallID string
-		App    string
-		Bundle string
+		ID      string
+		CallID  string
+		App     string
+		Bundle  string
+		Pointer bool
 	}
 
 	// ComputerStepped is one thing a call does with the computer, told as it
 	// begins and before a ComputerAsked about it. Method is dsh's name for it. App
 	// is empty when it is about none, or about one it did not select before.
 	//
-	// It is told once more when it is done and there is a Picture of the
-	// application, for Session.Picture.
+	// Pointer says that it takes the user's own mouse and keyboard.
+	//
+	// It is told once more, with Done, when it is done and either has Pointer or
+	// there is a Picture of the application, for Session.Picture.
 	ComputerStepped struct {
 		At
 		CallID  string
 		App     string
 		Method  string
+		Pointer bool
+		Done    bool
 		Picture string
 	}
 
@@ -662,7 +671,8 @@ func (r *reader) readStep(e logEvent, at At) ([]Event, error) {
 		Args struct {
 			Method string `json:"method"`
 			Params struct {
-				App string `json:"appHandle"`
+				App     string `json:"appHandle"`
+				Pointer bool   `json:"useSystemInput"`
 			} `json:"params"`
 		} `json:"arguments"`
 		Failed  bool `json:"isError"`
@@ -683,12 +693,16 @@ func (r *reader) readStep(e logEvent, at At) ([]Event, error) {
 	if err := json.Unmarshal(e.Data, &d); err != nil {
 		return nil, malformed(e, err)
 	}
-	step := ComputerStepped{At: at, CallID: d.Call, App: r.apps[d.Args.Params.App], Method: d.Args.Method}
+	step := ComputerStepped{At: at, CallID: d.Call, App: r.apps[d.Args.Params.App], Method: d.Args.Method, Pointer: d.Args.Params.Pointer}
 	switch {
 	case e.Type == "tool/ptc-dispatch-start":
 		return []Event{step}, nil
 	case d.Failed:
 		return nil, nil
+	}
+	step.Done = true
+	if step.Pointer {
+		return []Event{step}, nil
 	}
 	for _, b := range d.Content {
 		switch {

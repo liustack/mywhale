@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/liustack/mywhale/dsh"
@@ -80,6 +81,61 @@ func TestTheEngineIsAskedAboutTheComputer(t *testing.T) {
 	until[engine.TurnEnded](f.ear)
 	if <-did {
 		t.Error("it ran without a yes")
+	}
+}
+
+// So is the user's own mouse and keyboard, both when our part asks and when dsh does.
+func TestTheEngineIsAskedAboutTheUsersMouseAndKeyboard(t *testing.T) {
+	srv := dshtest.New(t)
+	did := make(chan bool, 1)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Operate(func(p *dshtest.Program) {
+			p.Open("Notes", "com.apple.Notes")
+			did <- p.Reach("drag", "Notes", "com.apple.Notes")
+		})
+		turn.Say("好了")
+	})
+	f := operating(t, srv)
+	id := f.session("whale-1")
+	mouse := func(n, appID, choice string, dshToo string) (all []engine.What) {
+		t.Helper()
+		f.send(id, n, engine.Queue)
+		w, _ := until[engine.ComputerAsked](f.ear)
+		if err := f.h.Decide(testContext(t), w.AskID, true); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			q, before := until[engine.QuestionAsked](f.ear)
+			all = append(all, before...)
+			one, say := q.Questions[0], engine.AppOnce
+			switch {
+			case one.Pointer && one.App == "":
+				say = dshToo
+			case one.Pointer:
+				say = choice
+				if one.App != "Notes" || one.AppID != appID || one.Text != "" {
+					t.Errorf("asked %+v, want about the mouse in Notes", one)
+				}
+			}
+			if err := f.h.Answer(testContext(t), q.AskID, []engine.Answer{{QuestionID: one.ID, Choices: []string{say}}}); err != nil {
+				t.Fatal(err)
+			}
+			if one.Pointer && (say != engine.AppOnce || one.App == "") {
+				_, rest := until[engine.TurnEnded](f.ear)
+				return append(all, rest...)
+			}
+		}
+	}
+	used := func(all []engine.What) bool {
+		return slices.ContainsFunc(only[engine.ComputerStepped](all), func(w engine.ComputerStepped) bool {
+			return w.Pointer && w.Done && w.App == "Notes" && w.Doing == engine.DeedDrag
+		})
+	}
+	if all := mouse("message-1", "com.apple.Notes", engine.AppDeny, ""); <-did || used(all) {
+		t.Error("it was used after a no")
+	}
+	if all := mouse("message-2", "com.apple.Notes", engine.AppOnce, engine.AppOnce); !<-did || !used(all) {
+		t.Error("it was not used after a yes")
 	}
 }
 

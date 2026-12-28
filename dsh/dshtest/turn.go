@@ -27,6 +27,7 @@ type session struct {
 	loaded   []string // tools the model has loaded in this dsh
 	seen     map[string]bool
 	apps     map[string]bool // that dsh has asked about in this session
+	lent     *bool           // what was said to dsh about the mouse and the keyboard in this session, nil before
 	queue    []queuedPrompt  // waits for a turn
 	steered  []queuedPrompt  // waits for a step
 	awake    bool            // something came in while a turn was being stopped
@@ -958,13 +959,20 @@ type Program struct {
 	call  string
 	steps int
 	asked map[string]bool // applications, and whether they may be used
+	// The step under way is to be done with the user's own mouse and keyboard, and
+	// what was said to that, nil before anybody asked.
+	reaches bool
+	lent    *bool
 }
 
 func (g *Program) ask(question, app, bundle string) bool {
+	return g.askWith(question, app, bundle, obj{"call": g.call})
+}
+
+func (g *Program) askWith(question, app, bundle string, detail obj) bool {
 	if !g.t.x.s.asksForComputer() {
 		return true
 	}
-	detail := obj{"call": g.call}
 	subject := "the computer"
 	if app != "" {
 		detail["app"], detail["bundle"], subject = app, bundle, app
@@ -984,6 +992,9 @@ func (s *Server) asksForComputer() bool {
 
 func (g *Program) step(kind, method, handle string, more obj) {
 	params := obj{}
+	if g.reaches {
+		params["useSystemInput"] = true
+	}
 	if handle != "" {
 		params["appHandle"] = handle
 	}
@@ -1045,6 +1056,52 @@ func (g *Program) Do(method, name, bundle string) bool {
 	}
 	g.ends(method, handle, obj{"type": "text", "text": "{}"})
 	return true
+}
+
+// Reach is Do with the user's own mouse and keyboard. Our part asks about them once in
+// a program, and dsh itself once in a session.
+func (g *Program) Reach(method, name, bundle string) bool {
+	handle := "handle-" + bundle
+	g.reaches = true
+	defer func() { g.reaches = false }()
+	g.begins(method, handle)
+	if _, asked := g.asked[handle]; !asked {
+		g.asked[handle] = g.ask("Operate "+name+"?", name, bundle)
+	}
+	if !g.asked[handle] {
+		return g.fails(method, handle, "The user does not allow "+name)
+	}
+	if g.lent == nil {
+		yes := g.askWith("Use the user's own mouse and keyboard?", name, bundle, obj{"call": g.call, "pointer": true})
+		g.lent = &yes
+	}
+	if !*g.lent {
+		return g.fails(method, handle, "The user does not let you use their own mouse and keyboard")
+	}
+	var known, granted bool
+	g.t.do(func() {
+		if g.t.x.lent != nil {
+			known, granted = true, *g.t.x.lent
+		}
+	})
+	if !known {
+		granted = g.t.ask(g.call, pointerQuestion()) == "Allow for this session"
+		g.t.do(func() { g.t.x.lent = &granted })
+	}
+	if !granted {
+		return g.fails(method, handle, "The user declined system input for this session. No input was sent. Use non-system actions.")
+	}
+	g.ends(method, handle, obj{"type": "text", "text": "{}"})
+	return true
+}
+
+func pointerQuestion() obj {
+	return obj{
+		"id": "cua-system-input", "question": "Allow the agent to directly control your keyboard and mouse?",
+		"detail":  "This permission applies only to this session.",
+		"options": []obj{{"label": "Allow for this session"}, {"label": "Deny"}},
+		"intent":  obj{"kind": "approval", "approve": "Allow for this session", "reject": "Deny", "display": obj{}},
+	}
 }
 
 // Shoot is Do for a picture of the application.

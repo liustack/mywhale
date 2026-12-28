@@ -305,6 +305,9 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 没问过我们，什么都不动：每段代码开跑前问一次，每个应用再问一次，没有清楚的「可以」就不跑。`TestEveryCallThatControlsTheComputerAsksFirst`。没问就动了的停下。`TestAWhaleAtTheComputerWithoutAWordIsStopped`。
 - 收回「以后不问」的应用，关掉操作电脑，下一次调用就算数。`TestTakingAnAppBackHoldsForTheNextCall`、`TestSwitchingOffHoldsForTheNextCall`。
 - 只答应一次的只管那一段对话，同名的别的应用不跟着放行。`TestAnAppAllowedOnceIsForOneConversation`、`TestAnAppOfTheSameNameIsAnotherApp`。
+- 没答应就不用用户的鼠标和键盘。没人答一直不动，答了不行什么都没动，鲸鱼被告知。`TestTheUsersMouseIsUsedOnlyAfterAYes`、`TestANoToTheMouseLeavesNothingDone`、`TestOurPartAsksForTheUsersMouseAndKeyboard`、`TestOurPartKeepsNothingPressedOnTheUsersMouseAndKeyboard`。没答应却用了的停下。`TestAWhaleThatUsesTheMouseWithoutAWordIsStopped`。
+- 答应用鼠标只管一个会话，停下和 dsh 断了都收回那张卡片。`TestAThreadAsksForTheMouseItself`、`TestTheCardAboutTheMouseIsTakenBack`。
+- 交给 dsh 的配置写明要问、用户动了要让，不靠默认值。`TestTheUsersMouseAndKeyboardAreAskedAbout`。
 
 ### 日历和提醒事项
 
@@ -363,7 +366,9 @@ DeepSeek Harness 自己的数据目录不被我们改动。现在只有真 dsh �
 11. **看它在做什么。** 它动手时，胶囊写着是哪个应用，点一下右栏停在「操作电脑」。叫它看看屏幕，那里出现真的画面，方向和比例都对，换了应用以后跟着换。
 12. **一次一头。** 叫两头鲸鱼同时用两个应用。后来的那头写着在等谁，屏幕上始终只有一头在动。前一头做完，后一头自己接上。再来一次，这回停掉前一头，后一头也接得上。
 13. **停在半路。** 它打字打到一半时点停止。一两秒内不再有动静，停下那一行写着在哪个应用里动过，和真的动过的一样。
-14. **旧系统。** 在 macOS 14、15、26 各走一遍 1、4、5。那时没有加号和「覆盖系统保护」，两样都是一个开关，卡片上也这么写，页上没有说红字的那一句。
+14. **申请用真鼠标。** 找一步后台做不成的，比如叫它「用我的鼠标，把备忘录里这段字拖到桌面上」。对话里和「待处理」里都出一张卡片「让它在「备忘录」里用你的鼠标和键盘吗？」，写着它为什么要用。没答之前指针一下都不动。答「不行」，指针不动，它说得出还差什么没做。再来一次答「可以」，它才动，胶囊写「正用你的鼠标操作「备忘录」」。点完「可以」以后备忘录在 MyWhale 后面时，它自己能接上。
+15. **你一动它就让。** 答应以后，叫它用你的鼠标连着点十下。中途晃鼠标、再换成打字，它做完手上那一下就停，你打的字一个不少、一个不串。你停手两秒多，它接着做。一直动着，它十秒左右放弃这一步，说你在用。让不开就停下，不能发。
+16. **旧系统。** 在 macOS 14、15、26 各走一遍 1、4、5。那时没有加号和「覆盖系统保护」，两样都是一个开关，卡片上也这么写，页上没有说红字的那一句。
 
 第 1、8 步不对就停下，不能发。
 
