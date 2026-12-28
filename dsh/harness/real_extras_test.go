@@ -142,7 +142,7 @@ func (p *pod) open(h engine.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true}), Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: p.operator,
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true}), Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: p.operator, Skills: skillsIn(p.root),
 	})
 	if err != nil {
 		p.t.Fatal(err)
