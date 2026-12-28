@@ -430,15 +430,31 @@ func TestNobodyLooksWhileTheUserHasThePage(t *testing.T) {
 	x.does("browser_snapshot", nil)
 	x.see("after that", "glimpse of "+garden)
 
-	x.b.Blink(func() { x.Take(blue) })
-	if got, err := x.See(ctx, blue); err != nil || got != nil {
-		t.Errorf("taken over meanwhile: %q, %v", got, err)
-	}
-	x.GiveBack(blue)
-	x.does("browser_snapshot", nil)
-	x.b.Blink(func() { x.Take(blue); x.GiveBack(blue) })
-	if got, err := x.See(ctx, blue); err != nil || got != nil {
-		t.Errorf("taken over and given back meanwhile: %q, %v", got, err)
+	// Taking it waits for whoever looks, and looking must not wait for that.
+	for what, then := range map[string]func(){"taken over meanwhile": func() {}, "and given back": func() { x.GiveBack(blue) }} {
+		taken := make(chan struct{})
+		x.b.Blink(func() {
+			go func() { x.Take(blue); then(); close(taken) }()
+			for !x.b.Held(blue) {
+				time.Sleep(time.Millisecond)
+			}
+		})
+		came := make(chan string, 1)
+		go func() {
+			got, err := x.See(ctx, blue)
+			came <- fmt.Sprintf("%q %v", got, err)
+		}()
+		select {
+		case got := <-came:
+			if got != `"" <nil>` {
+				t.Errorf("%s: %s", what, got)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: they wait for each other", what)
+		}
+		<-taken
+		x.GiveBack(blue)
+		x.does("browser_snapshot", nil)
 	}
 }
 

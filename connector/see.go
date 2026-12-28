@@ -47,7 +47,7 @@ const lookLimit = 5 * time.Second
 func (r *Relay) See(ctx context.Context, whaleID int64) ([]byte, error) {
 	b := r.lap(whaleID)
 	b.mu.Lock()
-	at, takes, shut := b.url, b.takes, b.hold != nil || b.stale || b.url == ""
+	at, secret, takes, shut := b.url, b.secret, b.takes.Load(), b.hold != nil || b.stale || b.url == ""
 	b.mu.Unlock()
 	if shut {
 		return nil, nil
@@ -55,13 +55,10 @@ func (r *Relay) See(ctx context.Context, whaleID int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, lookLimit)
 	defer cancel()
 	shot, err := r.cfg.Store.cfg.Browser.Glimpse(ctx, whaleID, at, func(now Reading) bool {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		return b.takes == takes && now.URL != "" && page(now.URL) != b.secret && !now.private()
+		// Without mu: whoever takes the page has that, and waits until this is over.
+		return b.takes.Load() == takes && now.URL != "" && page(now.URL) != secret && !now.private()
 	})
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.takes != takes {
+	if b.takes.Load() != takes {
 		return nil, nil // it is the user's, or was meanwhile
 	}
 	return shot, err

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -140,11 +141,13 @@ type lap struct {
 	// does at the same time must not change it in between.
 	one chan struct{}
 
-	mu    sync.Mutex
-	is    BrowserState // but Held
-	url   string       // of the page the last call was about
-	hold  *hold
-	takes int // how often the user has had it
+	mu   sync.Mutex
+	is   BrowserState // but Held
+	url  string       // of the page the last call was about
+	hold *hold
+	// takes is how often the user has had it. It is only added to with mu, and read
+	// without it by those a Take waits for.
+	takes atomic.Int64
 	// stale: the user had the page, and the whale has not looked at it since.
 	stale bool
 	// secret is the page the whale last left to the user to sign in or to pay, without
@@ -207,7 +210,7 @@ func (r *Relay) Take(whaleID int64) {
 // lent begins a hold. mu is held.
 func (b *lap) lent() {
 	b.hold = &hold{back: make(chan struct{})}
-	b.takes++
+	b.takes.Add(1)
 }
 
 // GiveBack lets the whale go on. It has to look at the page before it does

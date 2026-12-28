@@ -54,6 +54,7 @@ type Browser struct {
 	saved   map[int64][]string
 	seen    []string
 	blink   func()
+	looks   map[chan struct{}]int64 // each Glimpse under way, and whose page it is of
 }
 
 // Put sets up a page, or changes one.
@@ -275,11 +276,28 @@ func (b *Browser) Picture(_ context.Context, _ *mcp.ClientSession, whaleID int64
 
 // Glimpse implements connector.Browser.
 func (b *Browser) Glimpse(_ context.Context, whaleID int64, address string, may func(connector.Reading) bool) ([]byte, error) {
+	b.mu.Lock()
+	if b.held[whaleID] {
+		b.mu.Unlock()
+		return nil, errors.New("the user has it")
+	}
+	over := make(chan struct{})
+	if b.looks == nil {
+		b.looks = map[chan struct{}]int64{}
+	}
+	b.looks[over] = whaleID
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		delete(b.looks, over)
+		b.mu.Unlock()
+		close(over)
+	}()
 	read := func() (now connector.Reading, shot []byte, err error) {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		at, s := b.page(whaleID)
-		if s == nil || b.held[whaleID] || b.unread || s.Dialog != "" {
+		if s == nil || b.unread || s.Dialog != "" {
 			return now, nil, errors.New("no answer from the page")
 		}
 		if shot = s.Shot; shot == nil {
@@ -298,6 +316,8 @@ func (b *Browser) Glimpse(_ context.Context, whaleID int64, address string, may 
 	if blink != nil {
 		blink()
 	}
+	// It may be asked while the user is taking the page, as it is when it was read a
+	// moment before.
 	if now, _, err = read(); err != nil || !may(now) {
 		return nil, err
 	}
@@ -327,7 +347,8 @@ func (b *Browser) Seen() []string {
 	return out
 }
 
-// Blink has fn called while a Glimpse is taken. Nil ends it.
+// Blink has fn called while a Glimpse is taken. Nil ends it. A Take in it has to run
+// beside it, since that waits for the Glimpse.
 func (b *Browser) Blink(fn func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -345,11 +366,20 @@ func (b *Browser) Show(_ context.Context, whaleID int64) error {
 // Take implements connector.Browser. A call that gets here meanwhile fails loudly.
 func (b *Browser) Take(whaleID int64) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	if b.held == nil {
 		b.held = map[int64]bool{}
 	}
 	b.held[whaleID] = true
+	var wait []chan struct{}
+	for over, of := range b.looks {
+		if of == whaleID {
+			wait = append(wait, over)
+		}
+	}
+	b.mu.Unlock()
+	for _, over := range wait {
+		<-over
+	}
 }
 
 // Back implements connector.Browser.
