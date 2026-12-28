@@ -96,3 +96,18 @@ func TestASilentTurnNobodyWaitsForIsLeftAlone(t *testing.T) {
 		lacks(t, "conversation", chat(w, id), "notice failed")
 	})
 }
+
+// A long task that never says a word has no result to show, not even one it
+// claims: it was cut short, and can be picked up.
+func TestATaskThatNeverSaysAWordIsNotClaimedDone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "写稿", silent, silent)
+		w.Sleep(time.Minute)
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		if n := len(w.Dsh.TaskChat(id)); n != 2 {
+			t.Errorf("%d messages, want the brief and one reminder", n)
+		}
+		contains(t, "conversation", chat(w, id), "task outcome interrupted: failed: model_error")
+	})
+}

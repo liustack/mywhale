@@ -568,12 +568,17 @@ func (c *conversation) lookAgain(after time.Duration) {
 }
 
 // nudge reminds a task that stopped without closing. The second time what it
-// said last has to do for a result.
+// said last has to do for a result. Without a word there is none, not even
+// one it claims, and the model failed it.
 func (c *conversation) nudge() {
 	k := c.work
 	if !k.nudged {
 		k.nudged = true
 		c.tell("nudge", NudgeText(k.id, c.jobNames()))
+		return
+	}
+	if strings.TrimSpace(k.last) == "" {
+		c.breakOffFor(Failure{Problem: ModelError, Detail: "the task ended without a word"}, false)
 		return
 	}
 	var found []task.Evidence
