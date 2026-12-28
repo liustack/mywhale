@@ -149,7 +149,7 @@ func (sit *sitting) talks() {
 		return
 	}
 	ui.Show(func() bool { return !sit.fill.Get() }, func() {
-		kit.PageFoot(sit.v.talk, func() {
+		sit.low = kit.PageFoot(sit.v.talk, func() {
 			ui.DynamicOn(sit.at.Get, func(at int) { foot(sit.paths[at], func() { sit.root.Focus() }) })
 		})
 	})
