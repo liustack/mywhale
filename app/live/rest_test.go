@@ -301,7 +301,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 			t.Fatalf("待处理的有 %d 件", len(items))
 		}
 		folder, whale := items[0].Request, items[1].Request
-		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
+		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "批准以后，这头鲸鱼就能改里面的东西，不再逐个问你。" || folder.Raw != "" {
 			t.Errorf("要文件夹的卡片是 %+v", folder)
 		}
 		if whale.Title != "把这件事交给一头新鲸鱼：发票" || whale.Why != "管发票" || whale.Raw != "" {

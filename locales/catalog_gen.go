@@ -14305,7 +14305,7 @@ func (msgs Messages) ApprovalFolder() string {
 	return Catalog.Format(msgs.locale, "approvalFolder", nil)
 }
 
-// ApprovalFolderNote says "If you approve, every whale can change what’s in this folder"
+// ApprovalFolderNote says "If you approve, this whale can change what’s in this folder without asking each time."
 // in the language the app shows.
 //
 // On that card.
@@ -14313,7 +14313,7 @@ func ApprovalFolderNote() string {
 	return Catalog.Say("approvalFolderNote", nil)
 }
 
-// ApprovalFolderNote says "If you approve, every whale can change what’s in this folder"
+// ApprovalFolderNote says "If you approve, this whale can change what’s in this folder without asking each time."
 // in the language of msgs.
 //
 // On that card.

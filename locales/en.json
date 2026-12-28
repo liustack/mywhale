@@ -4888,7 +4888,7 @@
   "@approvalFolder": {
     "description": "Title of a card."
   },
-  "approvalFolderNote": "If you approve, every whale can change what’s in this folder",
+  "approvalFolderNote": "If you approve, this whale can change what’s in this folder without asking each time.",
   "@approvalFolderNote": {
     "description": "On that card."
   },
