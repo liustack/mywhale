@@ -138,7 +138,7 @@ The line between a thread and a new goal is one question: will you come back and
 | Pending | Everything any whale needs your decision on: approve a step, answer a question, accept a skill it wrote |
 | Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
-| Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |
+| Memory | What this whale learned from you: facts, agreements, how a job is to be done. You can read, change or delete it, and see where each one came from |
 | About Me | What you've told all whales about yourself |
 | Skill | A way of doing something, saved to reuse. Every whale has it by default, and decides from its "when to use" line whether to use it. To leave a whale out, open More in the Skills window |
 | Connector | An outside tool connected to whales. Every whale has it by default. To leave a whale out, open More in the Connectors window. The browser is on from the start. Computer use, Calendar and Reminders are turned on once, in that window |
