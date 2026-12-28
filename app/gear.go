@@ -9,7 +9,7 @@ import (
 	"github.com/liustack/mywhale/locales"
 )
 
-// 一头鲸鱼手上的东西：它会的技能，和接到它手上的连接器。右栏里各收成一行，点一下打开技能或连接器的窗口，
+// 一头鲸鱼手上的东西：它有的技能，和接到它手上的连接器。右栏里各收成一行，点一下打开技能或连接器的窗口，
 // 见 hand.go。
 
 // item 是一个技能、一个连接器，或者一份还没成的草稿。
@@ -42,12 +42,13 @@ func (h hand) held() (n int) {
 // skillsOf 是一头鲸鱼的技能。只能在视图里叫。
 func (w *Window) skillsOf(whale int64) func() hand {
 	type now struct {
+		here   []skills.Installed
 		all    []skills.Skill
 		shelf  skills.Shelf
 		drafts []skills.Draft
 	}
 	lib := w.sv.Skills
-	at := kit.Follow(lib.Watch, func() now { return now{lib.Skills(), lib.OfWhale(whale), lib.Drafts()} })
+	at := kit.Follow(lib.Watch, func() now { return now{lib.Installed(), lib.Skills(), lib.OfWhale(whale), lib.Drafts()} })
 	return func() hand {
 		got := at.Get()
 		var out hand
@@ -55,6 +56,14 @@ func (w *Window) skillsOf(whale int64) func() hand {
 			if d.Whale == whale {
 				out.drafts = append(out.drafts, draftItem(d))
 			}
+		}
+		for _, k := range got.here {
+			x := item{id: k.ID, name: k.Name, on: true}
+			// 技能自己写坏了的，不关这头鲸鱼的事，只在技能窗口里说。
+			if slices.Contains(k.Missed, whale) {
+				x.short, x.bad = kit.NotInForce(), true
+			}
+			out.all = append(out.all, x)
 		}
 		for _, u := range got.shelf.Uses {
 			x := item{id: u.Skill, on: u.State != skills.Off}

@@ -205,12 +205,12 @@ func TestInstalledSkillsThatCannotBeCopied(t *testing.T) {
 		if k := installed(t, w, "coding"); k.Cause != "" {
 			t.Errorf("while the folder cannot be read: %+v", k)
 		}
-		if w.SkillsUnread() == "" || len(w.Logged()) == 0 {
+		if at, why := w.SkillsFolder(); at != dir || why == "" || len(w.Logged()) == 0 {
 			t.Error("nobody is told that it cannot be read")
 		}
 		w.Must(os.Chmod(dir, 0o755))
 		w.Sleep(time.Minute)
-		if why := w.SkillsUnread(); why != "" {
+		if _, why := w.SkillsFolder(); why != "" {
 			t.Errorf("it can be read again: %s", why)
 		}
 		copy := filepath.Join(w.Dir, "skills", "installed")

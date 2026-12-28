@@ -74,9 +74,8 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 			d.tap(t, "已命名为「学做面包」")
 			return d
 		}, []string{"取消", "存储"}, theme.HeightRegular, theme.RadiusControl},
-		"技能窗口顶上":  {in(skillsIn, nil, "发布前检查"), []string{"编辑"}, theme.HeightRegular, theme.RadiusControl},
-		"原地改一个技能": {in(skillsIn, nil, "发布前检查", "编辑"), []string{"取消", "存储"}, theme.HeightRegular, theme.RadiusControl},
-		"窗口的一行里":  {in(connectorsIn, (*fake.World).LoseChrome, ""), []string{"再试一次", "去下载"}, theme.HeightRegular, theme.RadiusControl},
+		"技能窗口顶上": {in(skillsIn, nil, "meeting-notes"), []string{"在访达中显示"}, theme.HeightRegular, theme.RadiusControl},
+		"窗口的一行里": {in(connectorsIn, (*fake.World).LoseChrome, ""), []string{"再试一次", "去下载"}, theme.HeightRegular, theme.RadiusControl},
 		"一条记忆底下": {talk(fake.Main, func(t *testing.T, d *desk) {
 			d.tap(t, "记忆")
 			d.tap(t, "预算上限 ¥12,000，超出要重新批")

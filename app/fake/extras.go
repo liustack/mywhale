@@ -18,6 +18,8 @@ import (
 
 // extras 是技能、连接器和操作电脑的开关。
 type extras struct {
+	installed []skills.Installed
+	unread    string // 装技能的文件夹读不出来，这是原话
 	skills    []skill
 	drafts    []skills.Draft
 	steps     string             // 草稿里的做法，空的就是平常那几条
@@ -55,6 +57,70 @@ func (k skill) use(whale int64) skills.Use {
 // 技能。
 
 type library struct{ w *World }
+
+// Installed 照文件夹的名字排。
+func (b library) Installed() []skills.Installed {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return slices.Clone(b.w.extras.installed)
+}
+
+func (b library) Root() skills.Root {
+	b.w.mu.Lock()
+	defer b.w.mu.Unlock()
+	return skills.Root{Path: skillsPath, Place: skillsPath, Unread: b.w.extras.unread}
+}
+
+// skillsPath 是演的那个文件夹，这台电脑上没有它也不要紧。
+const skillsPath = "~/.agents/skills"
+
+// Again 过一会儿就都到手了，读不出来的文件夹也好了。
+func (b library) Again() error {
+	b.w.after(50, func() {
+		b.w.mu.Lock()
+		for i := range b.w.extras.installed {
+			if k := &b.w.extras.installed[i]; k.Fixable {
+				k.Why, k.Detail, k.Fixable, k.Missed = "", "", false, nil
+			}
+		}
+		for _, k := range b.w.extras.skills {
+			clear(k.state)
+		}
+		b.w.extras.unread = ""
+		b.w.mu.Unlock()
+		b.w.changed()
+	})
+	return nil
+}
+
+// Install 装上一个，像你用别的工具装的那样。同名的换掉。
+func (w *World) Install(k skills.Installed) {
+	k.ID = skills.InstalledID(k.Name)
+	k.Path = skillsPath + "/" + k.Name
+	k.Place = k.Path
+	w.mu.Lock()
+	all := slices.DeleteFunc(slices.Clone(w.extras.installed), func(x skills.Installed) bool { return x.ID == k.ID })
+	w.extras.installed = append(all, k)
+	slices.SortFunc(w.extras.installed, func(a, b skills.Installed) int { return cmp.Compare(a.Name, b.Name) })
+	w.mu.Unlock()
+	w.changed()
+}
+
+// Uninstall 把一个从那个文件夹里拿走。
+func (w *World) Uninstall(name string) {
+	w.mu.Lock()
+	w.extras.installed = slices.DeleteFunc(slices.Clone(w.extras.installed), func(x skills.Installed) bool { return x.Name == name })
+	w.mu.Unlock()
+	w.changed()
+}
+
+// LoseSkills 让那个文件夹读不出来。
+func (w *World) LoseSkills(why string) {
+	w.mu.Lock()
+	w.extras.unread = why
+	w.mu.Unlock()
+	w.changed()
+}
 
 func (b library) Skills() []skills.Skill {
 	b.w.mu.Lock()
@@ -100,18 +166,8 @@ func (b library) Text(id int64) (t skills.Text, err error) {
 	return t, errNotFound
 }
 
-// Teach 的话进小鲸的对话，它写成一份草稿。
-func (b library) Teach(text string) (skills.Place, error) {
-	w := b.w
-	w.mu.Lock()
-	e := w.add(Main, chat.Entry{Kind: chat.User, Text: text})
-	w.last(Main, text)
-	w.mu.Unlock()
-	w.emit(Main, chat.Event{What: chat.Added, Entry: e})
-	return skills.Place{Whale: Main, From: e.ID, To: e.ID}, b.Ask(Main, e.ID, e.ID, "", 0)
-}
-
-func (b library) Restore(was skills.Skill, t skills.Text) (int64, error) {
+// add 存下一个新的。
+func (b library) add(was skills.Skill, t skills.Text) (int64, error) {
 	b.w.mu.Lock()
 	k := skill{Skill: skills.Skill{ID: b.w.id(), Everyone: was.Everyone, From: was.From}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
 	k.fill(t, b.w.now())
@@ -130,20 +186,8 @@ func (b library) Update(id int64, t skills.Text) error {
 	return b.edit(id, func(k *skill) { k.fill(t, b.w.now()) })
 }
 
-func (b library) Delete(id int64) error {
-	b.w.mu.Lock()
-	b.w.extras.skills = slices.DeleteFunc(b.w.extras.skills, func(k skill) bool { return k.ID == id })
-	b.w.mu.Unlock()
-	b.w.changed()
-	return nil
-}
-
-func (b library) SetForEveryone(id int64, on bool) error {
-	return b.edit(id, func(k *skill) { k.Everyone = on })
-}
-
-// SetForWhale 刚打开时要等一会儿，dsh 说它拿到了才算在用。
-func (b library) SetForWhale(id, whale int64, on bool) error {
+// setForWhale 刚打开时要等一会儿，dsh 说它拿到了才算在用。
+func (b library) setForWhale(id, whale int64, on bool) error {
 	if on {
 		b.w.after(50, func() { b.edit(id, func(k *skill) { delete(k.state, whale) }) })
 	}
@@ -153,10 +197,6 @@ func (b library) SetForWhale(id, whale int64, on bool) error {
 		}
 		k.state[whale] = skills.Use{State: skills.Waiting}
 	})
-}
-
-func (b library) Follow(id, whale int64) error {
-	return b.edit(id, func(k *skill) { delete(k.switched, whale) })
 }
 
 func (b library) OfWhale(whale int64) skills.Shelf {
@@ -265,13 +305,13 @@ func (b library) accept(draft int64) error {
 	if id != 0 {
 		err = b.Update(id, d.Text)
 	} else {
-		id, err = b.Restore(skills.Skill{Everyone: true, From: skills.Place{Whale: d.Whale, From: d.From, To: d.To}}, d.Text)
+		id, err = b.add(skills.Skill{Everyone: true, From: skills.Place{Whale: d.Whale, From: d.From, To: d.To}}, d.Text)
 	}
 	if err != nil {
 		return err
 	}
 	b.settle(draft, approvals.Approved)
-	return b.SetForWhale(id, d.Whale, true)
+	return b.setForWhale(id, d.Whale, true)
 }
 
 func (b library) Drop(draft int64) error {
@@ -765,9 +805,24 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
 		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Release, Builds)
 	release.state[Builds] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
-	add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Accounts).
-		state[Accounts] = skills.Use{State: skills.Waiting}
+	bills := add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Accounts)
+	bills.state[Accounts] = skills.Use{State: skills.Waiting}
+	bills.From = skills.Place{Whale: Accounts, From: w.talks[Accounts][0].ID, To: w.talks[Accounts][0].ID}
 	w.extras.foreign = map[int64][]string{Tokyo: {"old-notes"}}
+	for _, k := range []skills.Installed{
+		{Name: "meeting-notes", When: "把录音稿或速记整理成会议纪要时用", Changed: ago(6 * day),
+			Body:  "先跑 `scripts/clean.py`，去掉语气词和重复的话，再照下面的顺序写。\n\n## 写什么\n\n1. 定下来的事，每件一行，写清谁做、哪天前。\n2. 还没定的，写清卡在哪。\n3. 有人反对的，记下理由。\n\n## 注意\n\n- 人名照原稿，不猜。\n- 数字对着录音再核一遍。\n\n格式见 `模板.md`。\n",
+			Files: []skills.Carried{{Path: "scripts/clean.py", Size: 2130, Script: true}, {Path: "模板.md", Size: 412}}},
+		{Name: "pdf-forms", When: "填 PDF 表单、合并或者拆开 PDF 时用", Changed: ago(20 * day),
+			Body: "1. 先用 `scripts/fields.py` 列出表单里有哪几格。\n2. 一格一格填，拿不准的留空，最后一起问。\n3. 填完转成图看一眼，字有没有出框。\n",
+			Files: []skills.Carried{{Path: "LICENSE.txt", Size: 1460}, {Path: "reference/fields.md", Size: 5210}, {Path: "reference/merge.md", Size: 3308}, {Path: "scripts/check.py", Size: 1822, Script: true}, {Path: "scripts/fields.py", Size: 2944, Script: true},
+				{Path: "scripts/fill.py", Size: 6120, Script: true}, {Path: "scripts/merge.py", Size: 1511, Script: true}, {Path: "scripts/split.py", Size: 1208, Script: true}, {Path: "scripts/to_image.sh", Size: 377, Script: true}}},
+		{Name: "review-writing", When: "逐句挑一篇稿子的毛病", ByName: true, Left: []string{"examples"}, Changed: ago(40 * day), Body: "一段一段看，只说问题，不替作者改。\n"},
+		{Name: "chart-kit", When: "画折线图、柱状图时用", Changed: ago(3 * day), Body: "先问清横轴是什么。\n", Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来", Fixable: true, Missed: []int64{Builds}},
+		{Name: "old-slides", Changed: ago(200 * day), Body: "做幻灯片。\n", Why: "SKILL.md 开头那几行写得不对，鲸鱼用不了", Detail: "SKILL.md does not begin with a head between two lines of ---"},
+	} {
+		w.Install(k)
+	}
 	w.extras.drafts = []skills.Draft{
 		{ID: 1051, Whale: Release, Hint: "写公告的办法", Phase: skills.Writing, At: ago(time.Minute), Edited: ago(time.Minute)},
 		{ID: 1052, Whale: Practice, Hint: "怎么归类错句", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},

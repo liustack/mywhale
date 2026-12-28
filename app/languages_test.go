@@ -71,24 +71,11 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			d.Key(ui.Cmd, ui.KeyF)
 			d.Type("zzz")
 		}),
-		"skill":       in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "发布前检查") }),
-		"skill-teach": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsTeach()) }),
-		"skill-edit": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
-			d.pick(t, "周报")
-			d.do(t, locales.SkillsEdit())
-		}),
-		"skill-leave": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
-			d.pick(t, "周报")
-			d.do(t, locales.SkillsEdit())
-			d.Type("0. ")
-			d.pick(t, "对账")
-		}),
-		"skill-unsaved": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
-			d.pick(t, "周报")
-			d.do(t, locales.SkillsEdit())
-			d.Type("0. ")
-			d.do(t, locales.CommonCancel())
-		}),
+		"skill":            in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "发布前检查") }),
+		"skill-installed":  in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "pdf-forms") }),
+		"skill-by-name":    in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "review-writing") }),
+		"skill-broken":     in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "old-slides") }),
+		"skills-unread":    in(skillsIn, 0, true, func(w *fake.World) { w.LoseSkills("permission denied") }),
 		"connectors-empty": in(connectorsIn, 0, false, (*fake.World).Bare),
 		"connector": in(connectorsIn, 1240, true, nil, func(t *testing.T, d *drawer) {
 			d.pick(t, "待办清单")

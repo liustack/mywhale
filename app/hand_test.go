@@ -152,7 +152,7 @@ func TestNoRoutinesStillOffersOne(t *testing.T) {
 // 右栏不推进来一页，也没有开关。
 func TestWhatAWhaleHasInHand(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Builds}, h: 1100, w: theme.WindowWidth})
-	for _, want := range []string{"「发布前检查」没生效", "「待办清单」少 1 个工具"} {
+	for _, want := range []string{"「chart-kit」没生效", "「待办清单」少 1 个工具"} {
 		if !d.HasText(want) {
 			t.Errorf("右栏里没有「%s」", want)
 		}
@@ -163,7 +163,7 @@ func TestWhatAWhaleHasInHand(t *testing.T) {
 	d.win.Connectors = func(at connectors.At) { plug = at }
 	d.tap(t, "技能")
 	d.tap(t, "连接器")
-	if skill != (skills.At{ID: 1002}) || plug != (connectors.At{ID: 1102}) {
+	if skill != (skills.At{ID: skills.InstalledID("chart-kit")}) || plug != (connectors.At{ID: 1102}) {
 		t.Errorf("技能那一行打开 %+v，连接器那一行打开 %+v", skill, plug)
 	}
 	if _, ok := d.starts("返回"); ok || slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleSwitch }) {
@@ -248,15 +248,23 @@ func TestDraftsShowUpWithTheSkills(t *testing.T) {
 	}
 }
 
-// 应用里一个技能都没有的时候，点技能那一行照样打开窗口，新建在窗口里。
+// 右栏数的是装着的加上以前存下、给了它的。别的鲸鱼没拿到的、技能自己写坏了的，不在这头鲸鱼这里说。
+func TestAHandCountsWhatIsInstalled(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}, h: 1100, w: theme.WindowWidth})
+	if _, ok := d.starts("技能"); !ok || !d.HasText("6 个") || d.HasText("「old-slides」没生效") || d.HasText("「chart-kit」没生效") {
+		t.Errorf("右栏是 %q", d.Texts())
+	}
+	d.world.Install(skills.Installed{Name: "budget", When: "排预算时用"})
+	d.Advance(time.Second)
+	if !d.HasText("7 个") {
+		t.Errorf("装了一个以后，右栏是 %q", d.Texts())
+	}
+}
+
+// 一个技能都没有的时候，点技能那一行照样打开窗口，那里说怎么才有。
 func TestEmptyHandOpensTheWindow(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}, h: 1100, w: theme.WindowWidth})
-	lib := d.world.Services().Skills
-	for _, k := range lib.Skills() {
-		if err := lib.Delete(k.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
+	d.world.Bare()
 	opened := false
 	d.win.Skills = func(to skills.At) { opened = to == skills.At{} }
 	d.Advance(time.Second)

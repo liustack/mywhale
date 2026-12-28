@@ -133,10 +133,8 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 
 // connect 让技能和连接器都好好地接着。
 func (w *World) connect() {
-	for i := range w.extras.skills {
-		w.extras.skills[i].state = map[int64]skills.Use{}
-	}
-	w.extras.drafts = nil
+	w.extras.installed = slices.DeleteFunc(w.extras.installed, func(k skills.Installed) bool { return k.Why != "" })
+	w.extras.skills, w.extras.drafts, w.extras.foreign = nil, nil, nil
 	w.extras.plugs = slices.DeleteFunc(w.extras.plugs, func(c connectors.Connector) bool { return c.Trial != connectors.Works })
 	w.extras.sockets = map[[2]int64]connectors.State{}
 }

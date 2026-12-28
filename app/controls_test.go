@@ -82,9 +82,6 @@ func controls() []control {
 		{name: "Area", draw: button(func() ui.Element {
 			return kit.Area(ui.NewSignal(""), "可以先空着", theme.HeightRegular).Label("目标")
 		})},
-		{name: "Told", high: 2 * cellH, draw: button(func() ui.Element {
-			return kit.Told(ui.NewSignal(""), "比如：先写结论", do).Label("教一件事")
-		})},
 		{name: "Title", draw: button(func() ui.Element { return kit.Title(ui.NewSignal("周报"), "名字").Style() })},
 		{name: "Words", draw: button(func() ui.Element {
 			return kit.Words(ui.NewSignal("写周报时用"), "什么时候用", s.Of(theme.Body, theme.Passage), true).Style()

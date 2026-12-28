@@ -26,9 +26,9 @@ import (
 // of the user.
 
 const (
-	// MaxInstalledFiles and maxInstalled, in bytes, bound one installed skill.
+	// MaxInstalledFiles and MaxInstalledBytes bound one installed skill.
 	MaxInstalledFiles = 2000
-	maxInstalled      = 32 << 20
+	MaxInstalledBytes = 32 << 20
 
 	// CatalogBytes is how much the names and descriptions of all installed skills may
 	// take, about 8000 tokens: a model sees them in every session, whatever it does.
@@ -168,7 +168,7 @@ func (k *Installed) gather(root string) error {
 		} else if !info.Mode().IsRegular() {
 			return nil // a pipe or the like
 		}
-		if size += info.Size(); size > maxInstalled {
+		if size += info.Size(); size > MaxInstalledBytes {
 			return errTooBig
 		}
 		b, err := os.ReadFile(full)

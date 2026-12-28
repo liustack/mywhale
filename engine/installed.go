@@ -141,12 +141,12 @@ func (e *Engine) InstalledSkills() []InstalledSkill {
 	return out
 }
 
-// SkillsUnread is why the folder of installed skills cannot be read, empty when it
-// can. InstalledSkills then gives what it held before.
-func (e *Engine) SkillsUnread() string {
+// SkillsFolder is where the installed skills lie. unread is why it cannot be read,
+// empty when it can. InstalledSkills then gives what it held before.
+func (e *Engine) SkillsFolder() (path, unread string) {
 	e.shelfMu.Lock()
 	defer e.shelfMu.Unlock()
-	return e.installed.unread
+	return e.cfg.Skills, e.installed.unread
 }
 
 // gesture is how a user calls a skill by its name anywhere in a message. dsh puts

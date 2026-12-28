@@ -289,20 +289,6 @@ func Words(value *ui.Signal[string], name string, face s.Attr, oneline bool) *ui
 	return a
 }
 
-// Told 是交给鲸鱼一段话的框，和 Area 一个样子，跟着字长高。回车就交，Shift 加回车换行，和对话的输入框一样。
-func Told(value *ui.Signal[string], placeholder string, give func()) *ui.TextAreaElement {
-	a := ui.TextArea(value).Lines(3, 9).Placeholder(placeholder).OnTextKey(func(k ui.TextKey) bool {
-		if k.Key != ui.KeyEnter || k.Mods != 0 {
-			return false
-		}
-		give()
-		return true
-	})
-	a.FocusRing(false).Style(s.Width(s.Fill), s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Well), s.BorderWidth(theme.Line), s.BorderColor(theme.Separator),
-		s.Padding(theme.RowInset, theme.SM), theme.Body, theme.Passage, s.PlaceholderColor(theme.Secondary), glow())
-	return a
-}
-
 // Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。
 // submit 是交这张表，停在哪一格按 ⌘Return 都算，没填齐由它自己拦。一行字的格子另外认回车，一段话的格子里回车是换行。
 func Fields(panel ui.Element, label string, submit, fn func()) {

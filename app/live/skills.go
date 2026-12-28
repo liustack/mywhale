@@ -4,15 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"math"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
@@ -21,7 +21,9 @@ import (
 
 // extras 是给鲸鱼添的本事：技能、连接器、操作电脑、日历。界面看过的才留着，变了重读。
 type extras struct {
-	skills lists[skills.Skill] // 整个库在 0 名下，草稿和连接器也是
+	here   lists[skills.Installed] // 装着的都在 0 名下，存下的、草稿和连接器也是
+	root   lists[skills.Root]      // 只有一份
+	skills lists[skills.Skill]
 	drafts lists[skills.Draft]
 	shelf  lists[skills.Shelf] // 每头鲸鱼一份
 	uses   lists[skills.Use]   // 按技能
@@ -33,6 +35,7 @@ type extras struct {
 }
 
 func (x *extras) init(l *Live) {
+	x.here, x.root = newLists(l, "installed skills", locales.ReadSkills, l.readInstalled), newLists(l, "folder of skills", locales.ReadSkills, l.readRoot)
 	x.skills, x.drafts = newLists(l, "skills", locales.ReadSkills, l.readSkills), newLists(l, "skill drafts", locales.ReadSkillDrafts, l.readSkillDrafts)
 	x.shelf, x.uses = newLists(l, "its skills", locales.ReadItsSkills, l.readShelf), newLists(l, "skill uses", locales.ReadSkillUsers, l.readUses)
 	x.plugs, x.sockets = newLists(l, "connectors", locales.ReadConnectors, l.readConnectors), newLists(l, "its connectors", locales.ReadItsConnectors, l.readSockets)
@@ -41,7 +44,7 @@ func (x *extras) init(l *Live) {
 }
 
 func (x *extras) refreshSkills() error {
-	return errors.Join(x.skills.refresh(anyone), x.drafts.refresh(anyone), x.shelf.refresh(anyone), x.uses.refresh(anyone))
+	return errors.Join(x.here.refresh(anyone), x.root.refresh(anyone), x.skills.refresh(anyone), x.drafts.refresh(anyone), x.shelf.refresh(anyone), x.uses.refresh(anyone))
 }
 
 func (x *extras) refreshPlugs() error {
@@ -65,12 +68,81 @@ func together(fn func(), of ...*signal) (stop func()) {
 
 type library struct{ l *Live }
 
-func (b library) Skills() []skills.Skill { return b.l.extras.skills.of(0) }
-func (b library) Drafts() []skills.Draft { return b.l.extras.drafts.of(0) }
+func (b library) Installed() []skills.Installed { return b.l.extras.here.of(0) }
+func (b library) Skills() []skills.Skill        { return b.l.extras.skills.of(0) }
+func (b library) Drafts() []skills.Draft        { return b.l.extras.drafts.of(0) }
+
+func (b library) Root() skills.Root {
+	if r := b.l.extras.root.of(0); len(r) > 0 {
+		return r[0]
+	}
+	return skills.Root{}
+}
+
+func (b library) Again() error {
+	return b.l.using(func() error { return b.l.eng.TryAgain(b.l.ctx, engine.SkillMissing) })
+}
+
+func (l *Live) readRoot(int64) ([]skills.Root, error) {
+	at, unread := l.eng.SkillsFolder()
+	return []skills.Root{{Path: at, Place: homely(at), Unread: unread}}, nil
+}
+
+// readInstalled 只算界面列着的那几头鲸鱼。
+func (l *Live) readInstalled(int64) ([]skills.Installed, error) {
+	shown := l.names()
+	of := func(ids []int64) []int64 {
+		return slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { _, ok := shown[id]; return !ok })
+	}
+	all := l.eng.InstalledSkills()
+	out := make([]skills.Installed, len(all))
+	for i, k := range all {
+		out[i] = skills.Installed{
+			ID: skills.InstalledID(k.Folder), Name: k.Name, When: k.Description, Body: k.Body, ByName: k.ByName, Left: k.Left,
+			Path: k.Path, Place: homely(k.Path), Changed: k.Changed, Missed: of(k.Missed), Waiting: of(k.Waiting),
+		}
+		for _, f := range k.Files {
+			out[i].Files = append(out[i].Files, skills.Carried(f))
+		}
+		if k.Cause == "" {
+			continue
+		}
+		out[i].Why, out[i].Detail = say(uninstalled, k.Cause, locales.ProblemUnknown), k.Why
+		switch k.Cause {
+		case engine.SkillNotTaken:
+			out[i].Detail, out[i].Fixable = locales.MissedNotTakenDetail(), true
+		case engine.SkillNotWritten, engine.SkillUnreadable:
+			out[i].Fixable = true
+		}
+	}
+	return out, nil
+}
+
+// uninstalled 是装着的技能为什么没到鲸鱼手上。
+var uninstalled = map[engine.SkillCause]func() string{
+	engine.SkillNoText: locales.MissedNoText, engine.SkillLostLink: locales.MissedLostLink, engine.SkillBadHead: locales.MissedBadHead,
+	engine.SkillSameName: locales.MissedSameName, engine.SkillUnreadable: locales.MissedUnreadable, engine.SkillNoRoom: locales.MissedNoRoom,
+	engine.SkillTooBig: func() string {
+		return locales.MissedTooBig(kit.Count1(skill.MaxInstalledFiles), kit.Bytes(skill.MaxInstalledBytes))
+	},
+	engine.SkillNotWritten: locales.MissedNotCopied, engine.SkillNotTaken: locales.MissedNotTaken,
+}
+
+// homely 把用户的文件夹写成 ~。
+func homely(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	if rest, ok := strings.CutPrefix(path, home+"/"); ok {
+		return "~/" + rest
+	}
+	return path
+}
 
 func (b library) Watch(fn func()) (stop func()) {
 	x := &b.l.extras
-	return together(fn, &x.skills.signal, &x.drafts.signal, &x.shelf.signal, &x.uses.signal)
+	return together(fn, &x.here.signal, &x.root.signal, &x.skills.signal, &x.drafts.signal, &x.shelf.signal, &x.uses.signal)
 }
 
 func (b library) OfWhale(whaleID int64) skills.Shelf {
@@ -148,34 +220,6 @@ func (b library) Text(id int64) (skills.Text, error) {
 	return textOf(k.Content), plain(err)
 }
 
-// teaching 是要教的那段话在 keys 里的位置。鲸鱼是正数，任务是负数，都到不了这里。
-const teaching = math.MinInt64
-
-// Teach 出错时那段话还在框里，再交一次是同一个号，不会说两遍。
-func (b library) Teach(text string) (at skills.Place, err error) {
-	d := chat.Draft{Text: text}
-	done, err := b.l.work.begin()
-	if err != nil {
-		return at, err
-	}
-	defer done()
-	m, err := b.l.eng.TeachSkill(b.l.ctx, b.l.keys.of(teaching, d), text)
-	if err != nil {
-		return at, plain(err)
-	}
-	b.l.keys.gone(teaching)
-	return skills.Place{Whale: m.WhaleID, From: m.ID, To: m.ID}, nil
-}
-
-func (b library) Restore(was skills.Skill, t skills.Text) (id int64, err error) {
-	from := engine.SkillSource{WhaleID: was.From.Whale, FromID: was.From.From, ToID: was.From.To}
-	return id, b.l.using(func() error {
-		k, err := b.l.eng.CreateSkill(b.l.ctx, engine.NewSkill{Content: contentOf(t), Everyone: was.Everyone, Source: from})
-		id = k.ID
-		return err
-	})
-}
-
 func (b library) Update(id int64, t skills.Text) error {
 	if err := check(t); err != nil {
 		return err
@@ -184,31 +228,6 @@ func (b library) Update(id int64, t skills.Text) error {
 		_, err := b.l.eng.UpdateSkill(b.l.ctx, id, contentOf(t))
 		return err
 	})
-}
-
-func (b library) Delete(id int64) error {
-	return b.l.using(func() error { return b.l.eng.DeleteSkill(b.l.ctx, id) })
-}
-
-func (b library) SetForEveryone(id int64, on bool) error {
-	return b.l.using(func() error { return b.l.eng.SetSkillForEveryone(b.l.ctx, id, on) })
-}
-
-func (b library) SetForWhale(id, whaleID int64, on bool) error {
-	return b.l.using(func() error {
-		k, err := b.l.eng.Skill(b.l.ctx, id)
-		switch {
-		case err != nil:
-			return err
-		case k.Everyone == on:
-			return b.l.eng.SkillFollowsEveryone(b.l.ctx, id, whaleID)
-		}
-		return b.l.eng.SetSkillForWhale(b.l.ctx, id, whaleID, on)
-	})
-}
-
-func (b library) Follow(id, whaleID int64) error {
-	return b.l.using(func() error { return b.l.eng.SkillFollowsEveryone(b.l.ctx, id, whaleID) })
 }
 
 var skillStates = map[engine.SkillState]skills.State{

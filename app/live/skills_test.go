@@ -3,6 +3,7 @@ package live_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,9 +13,9 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/skill"
 )
@@ -23,11 +24,17 @@ func weekly(body string) skills.Text {
 	return skills.Text{Name: "weekly", Title: "周报", When: "写周报时用", Body: body}
 }
 
+// skill 是以前存下的一个。界面上已经不能这样存了，所以走引擎。
 func (r *rig) skill(t skills.Text, everyone bool) int64 {
 	r.T.Helper()
-	id, err := r.sv.Skills.Restore(skills.Skill{Everyone: everyone}, t)
+	c := engine.SkillContent{Name: t.Name, Title: t.Title, Description: t.When, Body: t.Body}
+	for _, f := range t.Files {
+		c.Files = append(c.Files, engine.SkillFile{Path: f.Path, Content: f.Content})
+	}
+	k, err := r.Engine.CreateSkill(context.Background(), engine.NewSkill{Content: c, Everyone: everyone})
 	r.must(err)
-	return id
+	r.Settle()
+	return k.ID
 }
 
 // use 是一个技能在一头鲸鱼那里怎么样，从鲸鱼和从技能两边看要一样。
@@ -72,7 +79,7 @@ func TestSkillsAreKeptAndSwitched(t *testing.T) {
 		}
 		in := weekly("先列要点")
 		in.Files = []skills.File{{Path: "模板.md", Content: []byte("# 周报")}}
-		r.must(r.sv.Skills.Delete(k))
+		r.must(r.Engine.DeleteSkill(context.Background(), k))
 		k = r.skill(in, false)
 		if all := r.sv.Skills.Skills(); len(all) != 1 || all[0].Title != "周报" || all[0].Files != 1 || all[0].Everyone {
 			t.Errorf("库里是 %+v", all)
@@ -80,14 +87,12 @@ func TestSkillsAreKeptAndSwitched(t *testing.T) {
 		if got, err := r.sv.Skills.Text(k); err != nil || got.Body != in.Body || string(got.Files[0].Content) != "# 周报" {
 			t.Errorf("全文是 %+v，%v", got, err)
 		}
-		if _, err := r.sv.Skills.Restore(skills.Skill{}, weekly("另一个")); !errors.Is(err, skill.ErrNameTaken) {
-			t.Errorf("重名得到 %v", err)
-		}
 		if u := r.use(id, k); u.State != skills.Off {
 			t.Errorf("没开的是 %+v", u)
 		}
 		before := told.Load()
-		r.must(r.sv.Skills.SetForWhale(k, id, true))
+		r.must(r.Engine.SetSkillForWhale(context.Background(), k, id, true))
+		r.Settle()
 		if u := r.use(id, k); u.State != skills.Waiting {
 			t.Errorf("刚开、它还没开口：%+v", u)
 		}
@@ -106,7 +111,8 @@ func TestSkillsAreKeptAndSwitched(t *testing.T) {
 		if n := len(r.sv.Skills.Uses(k)); n != 1 {
 			t.Errorf("还说有 %d 头鲸鱼", n)
 		}
-		r.must(r.sv.Skills.Delete(k))
+		r.must(r.Engine.DeleteSkill(context.Background(), k))
+		r.Settle()
 		if len(r.sv.Skills.Skills()) != 0 || len(r.sv.Skills.OfWhale(id).Uses) != 0 || len(r.sv.Skills.Uses(k)) != 0 {
 			t.Error("删了还在")
 		}
@@ -118,7 +124,7 @@ func TestASkillThatIsNotThereSaysSo(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
 		r.send(id, "在吗")
-		r.Dsh.Faults.SkillsDrop = []string{"weekly"}
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = []string{"weekly"} })
 		k := r.skill(weekly("先列要点"), true)
 		r.Sleep(time.Minute)
 		if u := r.use(id, k); u.State != skills.Failed || u.Why != "没装上" || u.Detail == "" {
@@ -127,7 +133,7 @@ func TestASkillThatIsNotThereSaysSo(t *testing.T) {
 		if p := r.sv.Health.Problem(); p != health.NoSkill || !p.Alone() || health.Short(p) == "" {
 			t.Errorf("问题是 %q", p)
 		}
-		r.Dsh.Faults.SkillsDrop = nil
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = nil })
 		r.must(r.sv.Health.Fix(health.NoSkill))
 		r.Sleep(time.Minute)
 		if u := r.use(id, k); u.State != skills.InForce || r.sv.Health.Problem() != health.None {
@@ -213,34 +219,7 @@ func TestAskingForASkill(t *testing.T) {
 	})
 }
 
-// 单独关过的，拨回和大家一样，就又跟着大家了：以后大家怎么变，它也怎么变。
-func TestASkillFollowsEveryoneAgain(t *testing.T) {
-	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
-		k := r.skill(weekly("先列要点"), true)
-		r.must(r.sv.Skills.SetForWhale(k, id, false))
-		if u := r.use(id, k); !u.Own || u.State != skills.Off {
-			t.Errorf("单独关掉的是 %+v", u)
-		}
-		if u := r.sv.Skills.Uses(k); len(u) != 1 || !u[0].Own {
-			t.Errorf("单独关掉的是 %+v", u)
-		}
-		r.must(r.sv.Skills.SetForWhale(k, id, true))
-		if u := r.use(id, k); u.Own || u.State == skills.Off {
-			t.Errorf("拨回来以后是 %+v", u)
-		}
-		r.must(r.sv.Skills.SetForEveryone(k, false))
-		if u := r.use(id, k); u.State != skills.Off {
-			t.Errorf("大家都关了，它是 %+v", u)
-		}
-		r.must(r.sv.Skills.SetForWhale(k, id, true))
-		if u := r.use(id, k); !u.Own || u.State == skills.Off {
-			t.Errorf("只开给它，它是 %+v", u)
-		}
-	})
-}
-
-// 技能记得从哪段对话里来，删掉再放回来也还记得。那头鲸鱼删了，号还在，界面找不到它就不说。
+// 技能记得从哪段对话里来。
 func TestASkillKnowsTheChatItCameFrom(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -252,34 +231,96 @@ func TestASkillKnowsTheChatItCameFrom(t *testing.T) {
 		if said.Text != "存成技能" || k.From.Whale != id || k.From.From != said.ID {
 			t.Fatalf("从 %+v 来的，那句话是 %+v", k.From, said)
 		}
-		text, err := r.sv.Skills.Text(k.ID)
-		r.must(err)
-		r.must(r.sv.Skills.Delete(k.ID))
-		back, err := r.sv.Skills.Restore(k, text)
-		r.must(err)
-		now := r.sv.Skills.Skills()[0]
-		if now.ID != back || now.From != k.From || now.Everyone != k.Everyone || now.Name != k.Name {
-			t.Errorf("放回来是 %+v，原来是 %+v", now, k)
-		}
 	})
 }
 
-// 教的一件事说给主鲸鱼，在它的对话里看得见这句话。没交出去就说，再交一次不会说两遍。
-func TestTeachingGoesToTheFirstWhale(t *testing.T) {
+// 装着的技能原样给界面看，别的工具动了那个文件夹，界面跟着变。坏的说得出原因。
+func TestInstalledSkillsAreShown(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".agents", "skills")
+	install := func(name, text string) {
+		at := filepath.Join(dir, name)
+		if err := errors.Join(os.MkdirAll(at, 0o755), os.WriteFile(filepath.Join(at, "SKILL.md"), []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	install("coding", "---\nname: coding\ndescription: 写代码时用\nallowed-tools: Bash\n---\n先看一眼。\n")
 	run(t, func(r *rig) {
-		r.NewWhale("阿白", "")
-		id := r.NewWhale("小鲸", "")
-		r.must(r.Engine.SetPrimary(context.Background(), id))
+		id, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
+		r.send(id, "在吗")
 		r.Sleep(time.Minute)
-		at, err := r.sv.Skills.Teach("周报先写结论")
-		r.must(err)
-		all := r.sv.Conversations.Entries(id, 0, 100)
-		i := slices.IndexFunc(all, func(e chat.Entry) bool { return e.ID == at.From })
-		if at.Whale != id || i < 0 || all[i].Kind != chat.User || all[i].Text != "周报先写结论" {
-			t.Errorf("说在 %+v，它的对话是 %+v", at, all)
+		all := r.sv.Skills.Installed()
+		if len(all) != 1 || all[0].Name != "coding" || all[0].When != "写代码时用" || all[0].Body != "先看一眼。\n" || all[0].Path != filepath.Join(dir, "coding") || all[0].ID != skills.InstalledID("coding") {
+			t.Fatalf("装着 %+v", all)
 		}
-		if len(r.sv.Skills.Skills()) != 0 {
-			t.Error("还没写、没点头就有了")
+		if all[0].Why != "" || !slices.Equal(all[0].Waiting, []int64{other}) {
+			t.Errorf("一头拿到了，一头还没说过话：%+v", all[0])
 		}
-	})
+		if at := r.sv.Skills.Root(); at.Path != dir || at.Unread != "" {
+			t.Errorf("那个文件夹是 %+v", at)
+		}
+
+		var told atomic.Int32
+		defer r.sv.Skills.Watch(func() { told.Add(1) })()
+		install("broken", "没有开头")
+		install("later", "---\nname: later\ndescription: 以后用\n---\n先问。\n")
+		r.must(os.WriteFile(filepath.Join(dir, "later", "run.sh"), []byte("#!/bin/sh\n"), 0o700))
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = []string{"later"} })
+		r.Sleep(time.Minute)
+		all = r.sv.Skills.Installed()
+		if len(all) != 3 || told.Load() == 0 {
+			t.Fatalf("又装了两个，看到 %+v，叫了 %d 声", all, told.Load())
+		}
+		if k := all[0]; k.Name != "broken" || k.Why != "SKILL.md 开头那几行写得不对，鲸鱼用不了" || k.Detail == "" || k.Fixable {
+			t.Errorf("写坏了的是 %+v", k)
+		}
+		if k := all[2]; k.Why != "没装上" || !k.Fixable || !slices.Equal(k.Missed, []int64{id}) || len(k.Files) != 1 || !k.Files[0].Script {
+			t.Errorf("没列出来的是 %+v", k)
+		}
+		if here, kept := skills.Search(r.sv.Skills, "先看"); len(here) != 1 || here[0].Name != "coding" || len(kept) != 0 {
+			t.Errorf("搜到 %+v %+v", here, kept)
+		}
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = nil })
+		r.must(r.sv.Skills.Again())
+		r.Sleep(time.Minute)
+		if k := r.sv.Skills.Installed()[2]; k.Why != "" {
+			t.Errorf("再试以后 %+v", k)
+		}
+
+		r.must(os.Chmod(dir, 0))
+		defer os.Chmod(dir, 0o755)
+		r.Sleep(time.Minute)
+		r.Logged() // 引擎记了一笔，就该记
+		if r.sv.Skills.Root().Unread == "" || len(r.sv.Skills.Installed()) != 3 {
+			t.Errorf("读不出来的时候：%+v，%d 个", r.sv.Skills.Root(), len(r.sv.Skills.Installed()))
+		}
+	}, func(c *engine.Config) { c.Skills = dir })
+}
+
+// 每一种没生效的原因都有话说。
+func TestEveryCauseHasWords(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "skills")
+	put := func(name, text string) {
+		if err := errors.Join(os.MkdirAll(filepath.Join(dir, name), 0o755), os.WriteFile(filepath.Join(dir, name, "SKILL.md"), []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	good := "---\nname: one\ndescription: x\n---\nx\n"
+	put("a-one", good)
+	put("b-same", good)
+	put("d-locked", good)
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "c-empty"), 0o755), os.Symlink(filepath.Join(dir, "nowhere"), filepath.Join(dir, "e-link")),
+		os.Chmod(filepath.Join(dir, "d-locked", "SKILL.md"), 0)); err != nil {
+		t.Fatal(err)
+	}
+	run(t, func(r *rig) {
+		r.Sleep(time.Minute)
+		got := map[string]string{}
+		for _, k := range r.sv.Skills.Installed() {
+			got[filepath.Base(k.Path)] = k.Why
+		}
+		want := map[string]string{"a-one": "", "b-same": "和另一个技能重名，鲸鱼用的是那一个", "c-empty": "它的文件夹里没有 SKILL.md", "d-locked": "它的文件读不出来", "e-link": "它是个链接，指着的文件夹不在了"}
+		if !maps.Equal(got, want) {
+			t.Errorf("原因是 %q", got)
+		}
+	}, func(c *engine.Config) { c.Skills = dir })
 }

@@ -301,15 +301,6 @@
       }
     }
   },
-  "commonDeleted": "“{name}” deleted",
-  "@commonDeleted": {
-    "description": "Message after deleting, with an Undo button.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "commonFieldName": "Name",
   "@commonFieldName": {
     "description": "Label of the name field in a form."
@@ -1700,34 +1691,48 @@
   "@spendingPlaceOther": {
     "description": "At the end of a list of what the usage went to."
   },
-  "skillsTeach": "Teach Something",
-  "@skillsTeach": {
-    "description": "The plus button of the skills window, and the title of the page it opens: one box to write in. No ellipsis, it opens no other window."
-  },
-  "skillsEmpty": "Teach it once",
+  "skillsEmpty": "Others worked it out. Your whales can use it.",
   "@skillsEmpty": {
-    "description": "Title of the skills window when there are no skills yet, above the box to write in."
+    "description": "Title of the skills window when no skill is installed. Says what a skill is by what it gives."
   },
-  "skillsEmptyDetail": "Finish something with a whale and say “always do it this way”. You won’t have to explain it again. Something new? Write it below.",
+  "skillsEmptyDetail": "Put a skill in {folder}, and your whales can do it from your next message on.",
   "@skillsEmptyDetail": {
-    "description": "Below that title."
+    "description": "Below that title. folder is ~/.agents/skills, where other tools put skills too.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
   },
-  "skillsTeachHint": "For example: weekly reports start with the conclusion, then three key points, one page at most",
-  "@skillsTeachHint": {
-    "description": "Placeholder of the box to teach a whale something in."
+  "skillsKept": "Saved Earlier in MyWhale",
+  "@skillsKept": {
+    "description": "Heading in the skills window over those saved in the app before, below those installed on this computer."
   },
-  "skillsTeachGive": "Give to {name}",
-  "@skillsTeachGive": {
-    "description": "Button below that box. name is the first whale.",
+  "skillsByName": "Used only when you type /{name}",
+  "@skillsByName": {
+    "description": "On the page of a skill that a whale never picks up by itself. name is its name, as in /review.",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
-  "skillsEdit": "Edit",
-  "@skillsEdit": {
-    "description": "Button and menu item. The page itself becomes editable, so no ellipsis."
+  "skillsLeft": "{count, plural, one {A link in it leads somewhere else and was left out} other {# links in it lead somewhere else and were left out}}",
+  "@skillsLeft": {
+    "description": "On the page of a skill whose folder holds links to files outside of it. Whales do not get those. The links follow below.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillsRootUnread": "This folder can’t be read",
+  "@skillsRootUnread": {
+    "description": "Below the path of the folder with the skills, at the top of the list, and on its page."
+  },
+  "skillsRootKept": "Whales keep the skills they had.",
+  "@skillsRootKept": {
+    "description": "Below skillsRootUnread on its page."
   },
   "skillsFrom": "Saved from your chat with {name}",
   "@skillsFrom": {
@@ -1793,10 +1798,6 @@
       }
     }
   },
-  "skillsDelete": "Delete Skill",
-  "@skillsDelete": {
-    "description": "Button and menu item. Can be undone, so it does not ask."
-  },
   "skillsNotFor": "Not working for {name}",
   "@skillsNotFor": {
     "description": "The skill is on for a whale that didn’t get it.",
@@ -1846,14 +1847,6 @@
   "@skillsForeignDetail": {
     "description": "Under skillsForeignIn."
   },
-  "skillsWhen": "When to Use It",
-  "@skillsWhen": {
-    "description": "Label for screen readers of the line below the name of a skill, and its placeholder when it is empty."
-  },
-  "skillsHow": "Steps",
-  "@skillsHow": {
-    "description": "Label for screen readers of the text of a skill, and its placeholder when it is empty."
-  },
   "skillsUnreadable": "The text can’t be read",
   "@skillsUnreadable": {
     "description": "In place of the text. The reason follows below."
@@ -1861,6 +1854,19 @@
   "skillsFiles": "Included Files",
   "@skillsFiles": {
     "description": "Heading over the files of a skill."
+  },
+  "skillsFilesMany": "{count, plural, one {# Included File} other {# Included Files}}",
+  "@skillsFilesMany": {
+    "description": "Opens the list of the files of a skill, when there are many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillsScript": "Script",
+  "@skillsScript": {
+    "description": "Beside a file of a skill that can be run."
   },
   "connectorsNew": "New Connector…",
   "@connectorsNew": {
@@ -9554,6 +9560,46 @@
   "missedNotTakenDetail": "The file is in place, but DeepSeek Harness doesn’t list it",
   "@missedNotTakenDetail": {
     "description": "The same in full."
+  },
+  "missedNoText": "There’s no SKILL.md in its folder",
+  "@missedNoText": {
+    "description": "A skill installed on this computer that whales do not have. SKILL.md is a file name."
+  },
+  "missedLostLink": "It’s a link to a folder that’s gone",
+  "@missedLostLink": {
+    "description": "A skill installed on this computer that whales do not have. "
+  },
+  "missedBadHead": "The top of its SKILL.md isn’t written right, so whales can’t use it",
+  "@missedBadHead": {
+    "description": "A skill installed on this computer that whales do not have. What is wrong can be opened next to it."
+  },
+  "missedSameName": "Another skill has the same name, and whales use that one",
+  "@missedSameName": {
+    "description": "A skill installed on this computer that whales do not have. "
+  },
+  "missedTooBig": "It’s too big. A skill can have {files} files and {size} at most.",
+  "@missedTooBig": {
+    "description": "A skill installed on this computer that whales do not have. ",
+    "placeholders": {
+      "files": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "missedUnreadable": "Its files can’t be read",
+  "@missedUnreadable": {
+    "description": "A skill installed on this computer that whales do not have. The reason can be opened next to it."
+  },
+  "missedNoRoom": "You have more skills than whales can keep in mind, and this one didn’t fit. Move out a few you don’t use.",
+  "@missedNoRoom": {
+    "description": "A skill installed on this computer that whales do not have. It is not on the list a whale sees."
+  },
+  "missedNotCopied": "It couldn’t be handed to your whales",
+  "@missedNotCopied": {
+    "description": "A skill installed on this computer that whales do not have. Writing the copy they read failed. The reason can be opened next to it."
   },
   "plugNoProgram": "This program isn’t on this Mac",
   "@plugNoProgram": {
