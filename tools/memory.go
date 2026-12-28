@@ -129,6 +129,9 @@ func (s *Server) addMemoryTools() {
 				v.fail("job and full go together: what the job is called, and how it is done.")
 			case a.Full != "" && a.Kind != "agreement":
 				v.fail("full only goes with kind agreement.")
+			case a.Full != "" && a.AboutUser:
+				// Each whale learns its own ways. Only who the user is goes to all of them.
+				v.fail("how a job is done is your own: leave out about_user.")
 			case len(a.NotLike) > MaxNotLike:
 				v.fail("not_like has %d items, the most is %d.", len(a.NotLike), MaxNotLike)
 			}

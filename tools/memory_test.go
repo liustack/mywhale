@@ -75,6 +75,7 @@ func TestTheFullTextOfAMemory(t *testing.T) {
 		bad{"memory_write", args{"kind": "agreement", "content": "x", "full": "y"}, "job and full go together"},
 		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": "y"}, "job and full go together"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "job": "y", "full": "z"}, "only goes with kind agreement"},
+		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": "y", "full": "z", "about_user": true}, "how a job is done is your own"},
 		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": strings.Repeat("a", tools.MaxJob+1), "full": "z"}, "job is too long"},
 		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": "y", "full": strings.Repeat("a", tools.MaxFull+1)}, "full is too long"},
 	)
