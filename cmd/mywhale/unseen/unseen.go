@@ -196,6 +196,10 @@ func Tour() []string {
 	for _, f := range [][2]string{{"runs.pdf", "pdf"}, {"film.mov", "mov"}, {"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"发布会.pptx", "pptx"}, {"断网重发.mp4", "mp4"}} {
 		steps = append(steps, "goto:"+f[0], "wait:2", "hold:460,300,300,0", "wait:0.5", "look:"+f[1]+"-half", "lift:760,300", "wait:1", "goto:"+f[0], "wait:1", "reel:"+f[1]+",1", "wait:1", "shot:"+f[1]+"-next")
 	}
+	// Turned past, and pulled back in: the document shows as it comes.
+	for _, f := range [][2]string{{"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"发布会.pptx", "pptx"}} {
+		steps = append(steps, "goto:"+f[0], "wait:2", "turn:1", "wait:2", "hold:20,300,1190,0", "wait:0.05", "shot:"+f[1]+"-back", "lift:1200,300", "wait:1")
+	}
 	// A picture grown by a wheel, a pinch and two fingers going up, and a PDF by a pinch.
 	for _, by := range [][2]string{{"wheel:620,380,3", "wheel"}, {"rawpinch:620,380,1.6", "pinch"}, {"rawswipe:620,380,0,60", "fingers"}} {
 		steps = append(steps, "goto:photo.heic", "wait:1", by[0], "wait:1", "look:heic-"+by[1], "goto:runs.pdf", "wait:1")

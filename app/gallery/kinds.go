@@ -49,8 +49,9 @@ type Kind struct {
 	// and wheels do on it: only the strip and the arrows turn from it. Such
 	// a file can fill the window.
 	Whole bool
-	// Plain has the view come in over its bare paper: what it draws there
-	// is not where its still is. The still is the strip's alone.
+	// Plain has the view come in over what it drew of the file before, or over
+	// its bare paper (drew): what it draws is not where its still is. The still
+	// is the strip's alone.
 	Plain bool
 	// Crop is a picture of a marked part of the file, away from the UI thread,
 	// to go along to a whale. Nil for a kind one cannot mark parts of.

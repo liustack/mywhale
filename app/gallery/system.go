@@ -188,7 +188,10 @@ func light(v id) {
 }
 
 // lookView is Quick Look's view, of the documents and of what plays.
-type lookView struct{ view id }
+type lookView struct {
+	view id
+	turn int // counts what it was given to show
+}
 
 // quickLook makes Quick Look's views, which lie on white paper or on the
 // stage itself.
@@ -205,18 +208,22 @@ func quickLook(paper bool) func(ground s.Color) Live {
 			under = theme.Paper // white either way, so no pair of colors
 		}
 		v.Send(sel("layer")).Send(sel("setBackgroundColor:"), nscolor(under).Send(sel("CGColor")))
-		return &lookView{v}
+		return &lookView{view: v}
 	}
 }
 
 func (l *lookView) NativeView() uintptr { return uintptr(l.view) }
 
 func (l *lookView) Show(path string) error {
+	l.turn++
 	l.view.Send(sel("setPreviewItem:"), fileURL(path))
 	return nil
 }
 
-func (l *lookView) Clear() { l.view.Send(sel("setPreviewItem:"), id(0)) }
+func (l *lookView) Clear() {
+	l.turn++
+	l.view.Send(sel("setPreviewItem:"), id(0))
+}
 
 func (l *lookView) Close() {
 	parted(l)

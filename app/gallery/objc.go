@@ -118,6 +118,7 @@ var load = sync.OnceFunc(func() {
 	}
 	purego.RegisterLibFunc(&bitmapContext, cg, "CGBitmapContextCreate")
 	purego.RegisterLibFunc(&drawImage, cg, "CGContextDrawImage")
+	purego.RegisterLibFunc(&scaleContext, cg, "CGContextScaleCTM")
 	purego.RegisterLibFunc(&namedSpace, cg, "CGColorSpaceCreateWithName")
 	for name, s := range map[string]*id{"kCGColorSpaceSRGB": &srgb} {
 		p, err := purego.Dlsym(cg, name)
@@ -133,8 +134,12 @@ var (
 	bitmapContext func(data *uint8, w, h, bits, stride uint, space uintptr, info uint32) uintptr
 	drawImage     func(ctx uintptr, r rect, image uintptr)
 	namedSpace    func(name id) uintptr
+	scaleContext  func(ctx uintptr, x, y float64)
 	srgb          id
 )
+
+// RGBA in that order, as image.RGBA has it.
+const premultipliedLast, bigEndian = 1, 4 << 12
 
 // pixels draws a CGImage into an image of Go's, in sRGB.
 func pixels(cg uintptr) image.Image {
@@ -145,7 +150,6 @@ func pixels(cg uintptr) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, int(w), int(h)))
 	space := namedSpace(srgb)
 	defer letGo(space)
-	const premultipliedLast, bigEndian = 1, 4 << 12 // RGBA in that order, as image.RGBA has it
 	ctx := bitmapContext(&img.Pix[0], w, h, 8, uint(img.Stride), space, premultipliedLast|bigEndian)
 	if ctx == 0 {
 		return nil
