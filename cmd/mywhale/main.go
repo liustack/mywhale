@@ -58,6 +58,7 @@ func start(args []string) int {
 	if build.Released() && mygo.IsDev() {
 		return stop(locales.StartFailed(), errors.New(locales.StartBadPackage()))
 	}
+	unseen := rehearsal() // 换了名字，下面这一条就不会把用户开着的那个叫到前面
 	if !mygo.App.RequestSingleInstanceLock() {
 		fmt.Fprintln(os.Stderr, "mywhale is running already and was brought to the front")
 		return 0
@@ -73,7 +74,7 @@ func start(args []string) int {
 	}
 
 	d := newDesk(o.data.window())
-	d.gallery = o.gallery
+	d.gallery, d.unseen = o.gallery, unseen
 	mygo.Theme.SetSource(o.look)
 	if o.fake != "" {
 		world := fake.Calm(time.Now, o.history)
@@ -114,6 +115,9 @@ func start(args []string) int {
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
 		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
 		launch: &update.Launch{}, now: time.Now, finder: installedFinder(),
+	}
+	if unseen != nil {
+		p.show = nil // 不往用户的桌面上弹通知
 	}
 	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录，也不替用户打开访达右键菜单。
 	if build.Released() && o.data == home {

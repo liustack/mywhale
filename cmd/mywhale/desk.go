@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"math"
-	"os"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -55,6 +54,7 @@ type desk struct {
 	holding  bool         // 数据还在更新
 	leaving  bool         // 更新到一半时说了要退出
 	gallery  bool         // 点文件打开画廊，见 options
+	unseen   func(*desk)  // 谁也看不见地查一遍自己，见 rehearsal。平常是 nil
 }
 
 func newDesk(state string) *desk {
@@ -101,7 +101,11 @@ func (d *desk) start() int {
 			return
 		}
 		d.win = d.frame(d.model.View)
-		d.win.OnShow(sync.OnceFunc(d.begun))
+		begun := sync.OnceFunc(d.begun)
+		d.win.OnShow(begun)
+		if d.unseen != nil {
+			d.win.OnReadyToShow(begun) // 谁也看不见的窗口不算出来过
+		}
 		d.binds()
 	})
 }
@@ -149,6 +153,9 @@ func (d *desk) begun() {
 	}
 	d.hushed = nil
 	d.shown()
+	if d.unseen != nil {
+		go d.unseen(d)
+	}
 	for _, do := range d.pressed { // 在 shown 之后：要引擎动起来才办得了
 		do()
 	}
@@ -228,16 +235,12 @@ func (d *desk) looks() {
 	if !d.gallery {
 		return
 	}
-	v := d.model.UseGallery(gallery.Options{
+	d.model.UseGallery(gallery.Options{
 		Window:  func() uintptr { return d.win.NativeHandle() },
 		Forward: func(ev uintptr) bool { return d.win.ForwardEvent(ev) },
 		Open:    mygo.Shell.OpenPath, Reveal: mygo.Shell.RevealItem,
 		Trial: gallery.TrialFromEnv(),
 	})
-	if dir := os.Getenv("MYWHALE_GALLERY_PROBE"); dir != "" {
-		shown := d.shown
-		d.shown = func() { shown(); go probe(d.win, v, dir) }
-	}
 }
 
 // grow 为开一栏撑宽主窗口，返回它会是多宽。全屏时改不了。
@@ -270,8 +273,8 @@ func (d *desk) frame(view func()) *mygo.Window {
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title: "MyWhale", Width: int(theme.WindowWidth), Height: int(theme.WindowHeight), MinWidth: int(theme.WindowMinWidth), MinHeight: int(theme.WindowMinHeight),
 		TitleBarStyle: mygo.TitleBarHiddenInset,
-		StateKey:      "main",
-		Content:       ui.View(view),
+		StateKey:      "main", Unseen: d.unseen != nil,
+		Content: ui.View(view),
 	})
 	w.OnClose(func(e *mygo.CloseEvent) {
 		if e.Quitting {
@@ -293,6 +296,9 @@ func (d *desk) frame(view func()) *mygo.Window {
 
 // binds 做好小面板，注册叫它出来的全局快捷键。
 func (d *desk) binds() {
+	if d.unseen != nil {
+		return // 用户自己开着的那个正用着这个快捷键
+	}
 	d.quick = newQuickPanel(d, d.panels)
 	if k := d.model.Summon(); !k.IsZero() {
 		if err := d.bind(k); err != nil {

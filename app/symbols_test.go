@@ -30,7 +30,7 @@ func TestPagesNameNoSymbols(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			if slices.Contains([]string{"kit", "fake", "testdata", "gallery/spike", "gallery/appcheck", "gallery/stagecheck"}, path) {
+			if slices.Contains([]string{"kit", "fake", "testdata", "gallery/spike", "gallery/stagecheck"}, path) {
 				return filepath.SkipDir
 			}
 			return nil
