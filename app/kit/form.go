@@ -262,14 +262,32 @@ func glow() s.Attr {
 	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true}), s.Focused(s.BorderColor(theme.Halo)))
 }
 
+// Essay 是写好几段话的 Area，写技能怎么做用。它高多少跟着窗口走：平常的窗口整张表都放得下，不用滚，窗口高了写字的地方也大。
+func Essay(value *ui.Signal[string], placeholder string) *ui.TextAreaElement {
+	size := ui.Current().Size()
+	a := Area(value, placeholder, theme.AreaTall)
+	a.Style(s.Height(func() float32 {
+		return min(max(size.Get().Height*theme.AreaShare/100, theme.AreaMiddle), theme.AreaTall) * theme.Ratio()
+	}))
+	return a
+}
+
 // Fields 是填表小窗口中间的那几格。窗口矮，装不下就在里面滚，标题和按钮一直看得见。
 // submit 是交这张表，停在哪一格按 ⌘Return 都算，没填齐由它自己拦。一行字的格子另外认回车，一段话的格子里回车是换行。
 func Fields(panel ui.Element, label string, submit, fn func()) {
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, submit)
-	panel.Style(s.MaxHeight(s.Percent(94)))
-	// 往外让出一圈，聚焦的光晕才不会被切掉。装不下时滚动条一直在，看得出底下还有格子。
-	// 右边让得多一点，滚动条落在那儿，不压着格子。
-	ui.ScrollView().Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Margin(-theme.XS, -theme.MD, -theme.XS, -theme.XS), s.Padding(theme.XS, theme.MD, theme.XS, theme.XS)).KeepScrollbars(true).Children(fn)
+	at := ui.NewScrollState()
+	// 往外让出一圈，聚焦的光晕才不会被切掉。右边让得多一点，滚动条落在那儿，不压着格子。
+	ui.Column().Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Position(s.Relative), s.Margin(-theme.XS, -theme.MD, -theme.XS, -theme.XS)).Children(func() {
+		ui.ScrollView().TrackScroll(at).Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Padding(theme.XS, theme.MD, theme.XS, theme.XS)).Children(fn)
+		// 滚动条不滚就没了，上面下面还有格子靠边上淡出去看出来。
+		more := func(bottom bool, left func() float32) { // 最外面那圈留白不算还有
+			EdgeOn(func() float32 { return 0 }, bottom, func() s.Color { return theme.Raised }, theme.MD).
+				Style(ui.LiveOpacity(func() float32 { return min(max((left()-theme.XS)/theme.EdgeFade, 0), 1) }))
+		}
+		more(false, at.Y)
+		more(true, func() float32 { return at.MaxY() - at.Y() })
+	})
 }
 
 // Slot 是填表小窗口里的一格：名字在左边靠右对齐，要填的在右边。under 是底下的一句说明。

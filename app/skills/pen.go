@@ -135,7 +135,7 @@ func (p *pen) dialog(done func(id int64)) {
 				kit.Area(p.when, locales.SkillFormWhenHint(), theme.AreaShort).Label(locales.SkillFormWhen())
 			})
 			kit.Slot(locales.SkillFormHow(), "", func() {
-				kit.Area(p.body, locales.SkillFormHowHint(), theme.AreaTall).Label(locales.SkillFormHow())
+				kit.Essay(p.body, locales.SkillFormHowHint()).Label(locales.SkillFormHow())
 			})
 			p.enclosed()
 			kit.More(p.more, func() {

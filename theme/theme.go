@@ -187,7 +187,7 @@ const (
 	BubbleShare float32 = 78  // 你的话最宽占这一栏的百分之几
 	WhereShare  float32 = 50  // 卡片标题右边「在哪个文件夹」最宽占这一行的百分之几
 	WordShare   float32 = 60  // 定了以后那一行里，你的回答最宽占百分之几
-	SheetShare  float32 = 94  // 小窗口里的长列表最高占窗口的百分之几
+	SheetShare  float32 = 94  // 查找条最宽占那一块的百分之几
 	RowInset    float32 = 6   // 一行上下留多少：组里的行、气泡、多行的框。常规的控件 24 高，加两边正好是一行 36
 	ChipWidth   float32 = 300 // 随话带的文件最宽
 	CardPicture float32 = 280 // 卡片里的一张图最高
@@ -461,7 +461,8 @@ const (
 	EditorWidth float32 = 560 // 写技能、填连接器的小窗口
 	FormLabel   float32 = 76  // 小窗口里每一格前面的名字
 	AreaShort   float32 = 52  // 两行字
-	AreaTall    float32 = 200
+	AreaTall    float32 = 200 // 一整段做法最高到哪
+	AreaShare   float32 = 24  // 它占窗口高的百分之几，窗口矮了跟着矮，最矮 AreaMiddle
 	SecretName  float32 = 148 // 密钥那几格里，名称占多宽
 	TidyHeight  float32 = 420 // 整理记录最高到哪，再长就滚
 	BackHeight  float32 = 300 // 放回原样的单子最高到哪，再长就滚

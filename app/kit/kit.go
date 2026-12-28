@@ -429,13 +429,14 @@ func Arrow() ui.Element {
 		Children(func() { Icon("chevron.right", theme.IconTick, theme.Tertiary) })
 }
 
-// Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
-// open 比窗口活得久的，窗口关了要自己关掉，不然下次打开窗口它又弹出来。
+// Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。它总比窗口矮，上下都看得见窗口，
+// 里面放不下的自己滚。open 比窗口活得久的，窗口关了要自己关掉，不然下次打开窗口它又弹出来。
 func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
+	size := ui.Current().Size()
 	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, ExitDuration: theme.SheetAway, ExitEase: ui.Linear, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))
 		sheet(panel, width)
-		panel.Style(s.Width(theme.Pt(width))) // 字大了，一行还放得下一样多
+		panel.Style(s.Width(theme.Pt(width)), s.MaxHeight(func() float32 { return size.Get().Height - 2*theme.XL })) // 字大了，一行还放得下一样多
 		// 小窗口在压暗的那层里，收走时跟着它一起淡，自己只管往上走。
 		panel.Style(s.Padding(theme.LG), s.Gap(theme.LG), ui.Animate(&ui.Transition{Animation: theme.Sheet, ExitDuration: theme.SheetAway, ExitEase: ui.EaseInOut, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Y(-theme.LG)), s.Exit(s.Y(-theme.LG)))
 		fn(panel)

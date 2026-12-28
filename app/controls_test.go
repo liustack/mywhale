@@ -176,7 +176,7 @@ var offSheet = map[string]string{
 	"Icon": "是图标不是控件，全部图标由 TestEveryIconExists 看着", "Swap": "是图标换来换去的动画，静止的样子就是图标",
 	"Blank": "占满一整页，在主窗口的样图里", "Hinted": "只给按钮加提示，不画东西", "RingInside": "只改焦点圈画在哪，EntryButton 那一行看得到",
 	"Edge": "是滚动时的淡出，要有内容才看得出，在主窗口的样图里", "EdgeOn": "同 Edge", "Caption": "是设置里的一段说明，在设置的样图里",
-	"Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
+	"Essay": "就是 Area，只有高度跟着窗口走", "Switch": "就是 Toggle，多了存不成时拨回来", "Renamed": "只给会变的字加淡过去，静止的样子就是那行字",
 	"FindBar": "是搜索框、Stepper 和按钮排成一条，在查找的样图里", "PageHead": "占满一整条工具栏，在每一个推进来的页的样图里",
 	"PageFoot": "只管占住一页的底，画什么由里面定", "FlipTool": "就是 ToolButton，按一下换一个图标和名字", "FillTool": "是给定了两个图标的 FlipTool",
 }
