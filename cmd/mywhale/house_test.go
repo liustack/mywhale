@@ -282,7 +282,8 @@ func TestParse(t *testing.T) {
 		{"-fake -theme pink", "", "-theme"},
 		{"-fake what", "", "what"},
 		{"-fake -gallery", home + "-fake", ""},
-		{"-gallery", "", "-fake"},
+		{"-gallery", home, ""},
+		{"-gallery -harness fake -data /tmp/a", "/tmp/a", ""},
 	} {
 		o, err := parse(words(c.args), home)
 		switch {
@@ -294,6 +295,8 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q 的数据在 %s，应当在 %s", c.args, o.data, c.data)
 		case c.says == "" && (o.shared != "") != (c.data == home):
 			t.Errorf("%q 的鲸鱼在 %q 下面干活，只有用户真的数据才该挪到外面", c.args, o.shared)
+		case c.says == "" && o.gallery != strings.Contains(c.args, "-gallery"):
+			t.Errorf("%q 用画廊是 %v，只有说了才该用", c.args, o.gallery)
 		}
 	}
 }

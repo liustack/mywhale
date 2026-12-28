@@ -54,7 +54,7 @@ type desk struct {
 	opening  *app.Opening // 数据更新得久时先开的那个样子
 	holding  bool         // 数据还在更新
 	leaving  bool         // 更新到一半时说了要退出
-	gallery  bool         // 点文件打开画廊小样，见 options
+	gallery  bool         // 点文件打开画廊，见 options
 }
 
 func newDesk(state string) *desk {

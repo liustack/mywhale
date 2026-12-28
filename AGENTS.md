@@ -110,6 +110,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | --- | --- |
 | `go run ./cmd/mywhale` | 真的应用，要装好并登录 DeepSeek Harness，会花额度，用的是你真的数据 |
 | `go run ./cmd/mywhale -data <文件夹>` | 同上，数据放在别处 |
+| `go run ./cmd/mywhale -gallery` | 真的应用，点文件在画廊里看，不带就是系统的快速查看。后面几条也能带 |
 | `go run ./cmd/mywhale -fake` | 只看界面，数据是假的，平常的一天。`-fake=busy` 是各种状态都凑齐的一份 |
 | `go run -tags demo ./cmd/mywhale -harness fake -data <文件夹>` | 真引擎、真数据库，加一个假的 dsh。正式程序里没有这个假的 |
 
