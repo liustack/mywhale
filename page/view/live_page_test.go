@@ -268,3 +268,61 @@ func TestKeysThatLeave(t *testing.T) {
 		t.Errorf("%v, %v", got, err)
 	}
 }
+
+// rings is a page that wants to sound on its own, from the start and ever again,
+// and has a bell to press. Nobody hears it: it is a hundred thousandth as loud as
+// it could be, which WebKit takes for a sound all the same.
+const rings = `<h1>hello</h1><button id=bell>bell</button><script>
+const ring = (c, long) => { const o = c.createOscillator(), g = c.createGain(); g.gain.value = 1e-5; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + long); };
+const own = new AudioContext(); ring(own, 60);
+const b = new Uint8Array(44 + 16000).fill(128), v = new DataView(b.buffer);
+[["RIFF", 0], ["WAVEfmt ", 8], ["data", 36]].forEach(([s, at]) => [...s].forEach((c, i) => b[at + i] = c.charCodeAt(0)));
+v.setUint32(4, 16036, true); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); v.setUint32(40, 16000, true);
+const tune = new Audio(URL.createObjectURL(new Blob([b], {type: "audio/wav"})));
+window.played = 0; window.refused = "";
+setInterval(() => { own.resume(); tune.play().then(() => played++, (e) => refused = e.name); }, 100);
+bell.onclick = () => ring(new AudioContext(), .5);
+</script>`
+
+// A page is as quiet as in a browser until the user does something in it, and
+// what he does then he hears, the first time too.
+func TestAPageSoundsForTheUserAlone(t *testing.T) {
+	g := setStage(t)
+	g.run(write(t, rings))
+	g.waits(t, "drawn", openTime)
+	time.Sleep(2500 * time.Millisecond) // it is asked meanwhile whether it is there, which is no deed of his
+	in := g.view.Load().Page()
+	if in.IsAudible() || len(g.said) != 0 {
+		t.Errorf("it sounds on its own, and says %d things", len(g.said))
+	}
+	if in.IsAudioMuted() {
+		t.Error("it is muted before the user had a say")
+	}
+	if got, err := in.Eval(`return (own.state === "running") + " " + played + " " + refused`); err != nil || got != "false 0 NotAllowedError" {
+		t.Errorf("its own sound: %v, %v", got, err)
+	}
+	// WebKit takes what the application runs in a page for a deed of the user.
+	if _, err := in.Eval("bell.click()"); err != nil {
+		t.Fatal(err)
+	}
+	g.waits(t, "sounds true", 2*time.Second)
+	if in.IsAudioMuted() {
+		t.Error("nobody hears what the user did")
+	}
+}
+
+// A page that is muted stays so, also when that is said before it is there.
+func TestAPageIsMuted(t *testing.T) {
+	g := setStage(t)
+	g.run(write(t, rings))
+	g.live.Mute(true)
+	g.waits(t, "drawn", openTime)
+	in := g.view.Load().Page()
+	if !in.IsAudioMuted() {
+		t.Error("it forgot that it is muted")
+	}
+	mygo.RunOnMain(func() { g.live.Mute(false) })
+	if in.IsAudioMuted() {
+		t.Error("it does not sound again")
+	}
+}

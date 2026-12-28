@@ -72,7 +72,7 @@ func atLantern(t *testing.T, o setup, page func(path string) files.Page) *viewin
 		w.Pages.Looks = v.seer
 		w.Pages.Opens()
 		w.Pages.Run = func(path string, hear pages.Hear) pages.Running {
-			r := &runs{path: path, hear: hear, muted: true}
+			r := &runs{path: path, hear: hear}
 			v.ran = append(v.ran, r)
 			return r
 		}
@@ -354,22 +354,45 @@ func TestPageWantsToLeave(t *testing.T) {
 	}
 }
 
+// A page is heard from the start. The speaker comes with its first sound and stays,
+// a bell being over before one gets to it, and what it is turned to holds as the
+// page is read anew and as one comes back to it on its way out.
 func TestPageWithASound(t *testing.T) {
 	v := atLantern(t, setup{}, nil)
 	v.press1(t)
 	v.draws(t)
-	if _, ok := v.AccessNamed("打开声音"); ok {
+	if _, ok := v.AccessNamed("静音"); ok {
 		t.Error("there is a speaker without a sound")
 	}
+	if v.last().muted {
+		t.Error("the user does not hear what he does")
+	}
 	v.last().hear.Sounds(true)
-	v.Frame()
+	v.last().hear.Sounds(false)
+	v.Advance(settle)
+	v.shoot(t, "page-sound")
+	if err := v.Click("静音"); err != nil || !v.last().muted {
+		t.Fatalf("it is muted: %v, %v", v.last().muted, err)
+	}
+	if err := v.Click("重新载入"); err != nil {
+		t.Fatal(err)
+	}
+	v.draws(t)
+	if len(v.ran) != 2 || !v.last().muted {
+		t.Errorf("of %d pages, the last, read anew, is muted: %v", len(v.ran), v.last().muted)
+	}
 	if err := v.Click("打开声音"); err != nil || v.last().muted {
 		t.Errorf("it is muted: %v, %v", v.last().muted, err)
 	}
 	v.Frame()
-	v.shoot(t, "page-sound")
-	if err := v.Click("静音"); err != nil || !v.last().muted {
-		t.Errorf("it is muted: %v, %v", v.last().muted, err)
+	if err := v.Click("返回"); err != nil || !v.last().muted {
+		t.Errorf("it sounds on its way out: %v", err)
+	}
+	v.Frame()
+	v.win.Pages.Open(files.Opening{File: files.File{Path: v.last().path}})
+	v.Frame()
+	if len(v.ran) != 2 || v.last().muted {
+		t.Errorf("back again, of %d pages the last is muted: %v", len(v.ran), v.last().muted)
 	}
 }
 

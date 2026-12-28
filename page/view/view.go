@@ -151,7 +151,8 @@ type visit struct {
 }
 
 // enter is the only way in which a page gets to run, for a look and for the user
-// alike: open makes what it runs in, with the options given here and no others.
+// alike: open makes what it runs in, with the options given here and no others. A
+// look hears nothing, and Run says when the user does.
 // The page has not loaded yet. leave ends it.
 func (v *Viewer) enter(path string, body []byte, open func(mygo.PageOptions) (frame, error)) (*visit, error) {
 	rules, err := v.rules()
