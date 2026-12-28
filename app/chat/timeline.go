@@ -36,10 +36,10 @@ type Stage struct {
 	Held func(id int64) string
 	// Look 推进来一个任务自己的那一页，nil 就没有入口。
 	Look func(task int64)
-	// Learn 把到这一条为止的做法存成技能，nil 就没有入口。
-	Learn func(t *Thread, entry int64)
-	// Keep 把一件做成了的后台任务的做法存成技能，card 是它的卡片。Repeat 把它做成例行任务。nil 就没有入口。
-	Keep   func(t *Thread, card int64, k tasks.Task)
+	// Learn 让鲸鱼把到这一条为止的做法写成技能，nil 就没有入口。
+	Learn func(whale, entry int64)
+	// Keep 让鲸鱼把一件做成了的后台任务的做法写成技能，Repeat 把它做成例行任务。nil 就没有入口。
+	Keep   func(k tasks.Task)
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
 	Draft func(r approvals.Request, desk approvals.Desk, still func())
@@ -336,7 +336,7 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon(kit.SymCopy)).OnClick(func() { ui.Current().WriteClipboard(text) })
 		}
 		if v.Learn != nil && (l.kind == User || l.kind == Whale) {
-			m.Item(locales.ChatLearn()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t, l.id) })
+			m.Item(locales.SkillsAlways()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t.Whale, l.id) })
 		}
 	}
 }

@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/liustack/mywhale/app/approvals"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
@@ -81,7 +83,8 @@ func (b library) OfWhale(whaleID int64) skills.Shelf {
 func (b library) Uses(id int64) []skills.Use { return b.l.extras.uses.of(id) }
 
 func skillOf(k engine.SkillItem) skills.Skill {
-	return skills.Skill{ID: k.ID, Name: k.Name, Title: k.Title, When: k.Description, Everyone: k.Everyone, Files: k.Files, Changed: k.UpdatedAt}
+	return skills.Skill{ID: k.ID, Name: k.Name, Title: k.Title, When: k.Description, Everyone: k.Everyone, Files: k.Files, Changed: k.UpdatedAt,
+		From: skills.Place{Whale: k.Source.WhaleID, From: k.Source.FromID, To: k.Source.ToID}}
 }
 
 func (l *Live) readSkills(int64) ([]skills.Skill, error) { return skillsOf(l.eng.Skills(l.ctx)) }
@@ -130,8 +133,6 @@ func check(t skills.Text) error {
 	switch {
 	case strings.TrimSpace(t.Title) == "":
 		return &saying{locales.ErrorWhaleNameless}
-	case t.Name != "" && !shortName.MatchString(strings.TrimSpace(t.Name)):
-		return errShortName
 	case strings.TrimSpace(t.When) == "":
 		return &saying{locales.ErrorSkillWhen}
 	case strings.TrimSpace(t.Body) == "":
@@ -147,12 +148,29 @@ func (b library) Text(id int64) (skills.Text, error) {
 	return textOf(k.Content), plain(err)
 }
 
-func (b library) Create(t skills.Text, everyone bool) (id int64, err error) {
-	if err := check(t); err != nil {
-		return 0, err
+// teaching 是要教的那段话在 keys 里的位置。鲸鱼是正数，任务是负数，都到不了这里。
+const teaching = math.MinInt64
+
+// Teach 出错时那段话还在框里，再交一次是同一个号，不会说两遍。
+func (b library) Teach(text string) (at skills.Place, err error) {
+	d := chat.Draft{Text: text}
+	done, err := b.l.work.begin()
+	if err != nil {
+		return at, err
 	}
+	defer done()
+	m, err := b.l.eng.TeachSkill(b.l.ctx, b.l.keys.of(teaching, d), text)
+	if err != nil {
+		return at, plain(err)
+	}
+	b.l.keys.gone(teaching)
+	return skills.Place{Whale: m.WhaleID, From: m.ID, To: m.ID}, nil
+}
+
+func (b library) Restore(was skills.Skill, t skills.Text) (id int64, err error) {
+	from := engine.SkillSource{WhaleID: was.From.Whale, FromID: was.From.From, ToID: was.From.To}
 	return id, b.l.using(func() error {
-		k, err := b.l.eng.CreateSkill(b.l.ctx, engine.NewSkill{Content: contentOf(t), Everyone: everyone})
+		k, err := b.l.eng.CreateSkill(b.l.ctx, engine.NewSkill{Content: contentOf(t), Everyone: was.Everyone, Source: from})
 		id = k.ID
 		return err
 	})
@@ -273,19 +291,6 @@ func (b library) Ask(whaleID, from, to int64, hint string, improves int64) error
 	}
 	defer done()
 	_, err = b.l.eng.AskForSkill(b.l.ctx, whaleID, engine.SkillAsk{From: from, To: to, Hint: hint, Improves: improves})
-	return plain(err)
-}
-
-func (b library) Accept(draft int64, t skills.Text) error {
-	if err := check(t); err != nil {
-		return err
-	}
-	done, err := b.l.work.begin()
-	if err != nil {
-		return err
-	}
-	defer done()
-	_, err = b.l.eng.AcceptSkill(b.l.ctx, draft, contentOf(t))
 	return plain(err)
 }
 

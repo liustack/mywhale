@@ -159,57 +159,61 @@ func TestDecidingSendsFocusHome(t *testing.T) {
 	}
 }
 
-// 说技能的那一路：从对话里开始，写着的时候看得见，写好了能改，收下的是改过的。
+// 说技能的那一路：一按就办，不弹小窗口，在写的时候看得见，写好了一张卡片，点头以前谁也没有它。
 func TestSavingASkill(t *testing.T) {
 	d := open(t, setup{})
 	lib := d.world.Services().Skills
+	drafts, had := len(lib.Drafts()), len(lib.Skills())
 	if !d.command(t, "learn") {
 		t.Fatal("存不了技能")
 	}
 	d.Advance(time.Second)
-	d.Type("发布说明怎么写")
-	d.tap(t, "让它写")
-	if ds := lib.Drafts(); ds[0].Hint != "发布说明怎么写" || ds[0].From == 0 || ds[0].To < ds[0].From {
+	if (&drawer{desk: *d}).asked() {
+		t.Fatalf("弹出了小窗口：%q", d.Texts())
+	}
+	if ds := lib.Drafts(); len(ds) != drafts+1 || ds[0].Whale != fake.Main || ds[0].From == 0 || ds[0].To != ds[0].From {
 		t.Fatalf("让它写的是 %+v", ds[0])
 	}
-	if !d.HasText("正在写") {
-		t.Error("在写的时候右栏看不出来")
+	if !d.HasText("小鲸在写了，写好了等你收下") || !d.HasText("正在写") {
+		t.Errorf("按了以后看不出来：%q", d.Texts())
+	}
+	d.command(t, "learn") // 手快又按了一下
+	if n := len(lib.Drafts()); n != drafts+1 {
+		t.Errorf("同一段写了 %d 份", n-drafts)
 	}
 	d.step(80)
 	d.Advance(time.Second)
 	if _, ok := d.starts("收下"); !ok {
 		t.Fatalf("写好了没有卡片：%q", d.Texts())
 	}
-	d.tap(t, "编辑…")
-	d.Type("，三步")
-	d.tap(t, "存储")
-	if !d.HasText("你改过") {
-		t.Error("改过了卡片上看不出来")
+	if _, ok := d.starts("编辑"); ok {
+		t.Error("卡片上还有编辑")
+	}
+	if n := len(lib.Skills()); n != had {
+		t.Error("还没点头就有了")
 	}
 	d.press(ui.Cmd, ui.KeyEnter)
 	got := lib.Skills()
-	if !slices.ContainsFunc(got, func(k skills.Skill) bool { return k.Title == "发布说明怎么写，三步" }) {
-		t.Errorf("收下的不是改过的样子：%+v", got)
+	i := slices.IndexFunc(got, func(k skills.Skill) bool { return k.Title == "刚才这套做法" })
+	if i < 0 {
+		t.Fatalf("收下以后是 %+v", got)
 	}
-	k := got[slices.IndexFunc(got, func(k skills.Skill) bool { return k.Title == "发布说明怎么写，三步" })]
-	for _, u := range lib.Uses(k.ID) {
-		if !k.Everyone || u.State == skills.Off {
-			t.Errorf("收下的技能应当和手写的一样所有鲸鱼都有，%d 那里是 %+v", u.Whale, u)
+	for _, u := range lib.Uses(got[i].ID) {
+		if !got[i].Everyone || u.State == skills.Off {
+			t.Errorf("收下的技能应当所有鲸鱼都有，%d 那里是 %+v", u.Whale, u)
 		}
 	}
 }
 
 // 前面开着小窗口时，批准的快捷键不能定掉它后面那件事。
 func TestDialogHoldsTheVerdict(t *testing.T) {
-	for _, name := range []string{"routine", "learn"} {
-		d := open(t, setup{})
-		if !d.command(t, name) {
-			t.Fatalf("「%s」现在用不了", name)
-		}
-		d.Advance(time.Second)
-		if d.command(t, "approve") {
-			t.Errorf("开着「%s」的小窗口，还能批准后面的事", name)
-		}
+	d := open(t, setup{})
+	if !d.command(t, "routine") {
+		t.Fatal("现在建不了自动化")
+	}
+	d.Advance(time.Second)
+	if d.command(t, "approve") {
+		t.Error("开着小窗口，还能批准后面的事")
 	}
 }
 

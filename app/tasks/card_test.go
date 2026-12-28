@@ -89,7 +89,7 @@ func TestEveryStateOfATask(t *testing.T) {
 		fake.TaskSurvey:  {never: []string{"在看第 14 家", "在做", "停下这条支线", "1 小时 31 分钟"}},
 		fake.TaskAsking:  {never: []string{"等你批准", "批准", "拒绝", "find .cache/build -mtime +30 -delete"}},
 		fake.TaskStuck:   {says: []string{"停不掉，还在跑", "wget --mirror --wait=1 https://timetables.example.com/tokyo/2027-spring/"}, buttons: []string{"再停一次"}, never: []string{"接着做"}},
-		fake.TaskReadme:  {says: []string{"做完了，已核对：186 行都译了，数字都来自测试报告", "改了 2 个文件", "README.en.md"}, buttons: []string{"存成技能…", "设成自动化…"}, tones: []kit.Tone{kit.Checked}},
+		fake.TaskReadme:  {says: []string{"做完了，已核对：186 行都译了，数字都来自测试报告", "改了 2 个文件", "README.en.md"}, buttons: []string{"以后都照这样做", "设成自动化…"}, tones: []kit.Tone{kit.Checked}},
 		fake.TaskClaimed: {says: []string{"它说做完了，错句本.md 没核对上", "没找到这个文件", "41 句，按原因分成 5 类"}, buttons: []string{"让它再查一遍"}, never: []string{"已核对", "看经过"}},
 		fake.TaskFailed:  {says: []string{"没做成：对账单加了密码，打不开"}, buttons: []string{"给它一份新的…"}, never: []string{"接着做", "再做一次", "17 分钟"}},
 		fake.TaskStopped: {says: []string{"已停", "停之前做了", "读 截图清单.txt"}, never: []string{"接着做", "看经过"}},
@@ -192,7 +192,7 @@ func TestWhatComesNext(t *testing.T) {
 		t.Errorf("说的是 %q", h.said)
 	}
 	tt, _ = card(t, h, seeded(fake.TaskReadme), false)
-	press(t, tt, "存成技能…")
+	press(t, tt, "以后都照这样做")
 	press(t, tt, "设成自动化…")
 	if h.kept != fake.TaskReadme || h.repeated != fake.TaskReadme {
 		t.Errorf("存的是 %d，定时的是 %d", h.kept, h.repeated)

@@ -238,7 +238,7 @@ func (c *conversation) grant(r approval.Request) error {
 		if err != nil {
 			return err
 		}
-		if _, err := c.acceptDraft(&r, d, p.content()); err != nil {
+		if err := c.acceptDraft(r, d, p.content()); err != nil {
 			return err
 		}
 		c.next()

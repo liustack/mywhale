@@ -5,10 +5,9 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/liustack/mywhale/app/chat"
-	"github.com/liustack/mywhale/app/drafting"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -179,14 +178,17 @@ func (w *Window) filesPage() {
 	})
 }
 
-// learn 从一条往回找你说过的话，问清楚再让鲸鱼写成技能。
-func (w *Window) learn(t *chat.Thread, entry int64) { w.learnAs(t, entry, "") }
-
-// learnAs 同 learn，hint 是先替你填上的要点。
-func (w *Window) learnAs(t *chat.Thread, entry int64, hint string) {
-	var turns []drafting.Turn
-	for _, e := range t.Turns(entry, 8) {
-		turns = append(turns, drafting.Turn{Entry: e.ID, Text: e.Text})
+// learn 让鲸鱼把到这一条为止的做法写成技能，写好了在对话里等你收下。从哪句算起、写成新的还是改进旧的，
+// 它自己看。name 是做的这件事叫什么，不知道就空着。同一条正写着的，不再写一份。
+func (w *Window) learn(whale, entry int64, name string) {
+	lib := w.sv.Skills
+	if !slices.ContainsFunc(lib.Drafts(), func(d skills.Draft) bool {
+		return d.Whale == whale && d.To == entry && d.Phase == skills.Writing
+	}) {
+		if err := lib.Ask(whale, entry, entry, name, 0); err != nil {
+			kit.Tell(locales.CommonFailed(), err)
+			return
+		}
 	}
-	w.drafts.Learn(t.Whale, entry, turns, hint)
+	w.c.Toast(kit.Named(locales.SkillsAsked, w.Roster.Peek(whale).Name))
 }
