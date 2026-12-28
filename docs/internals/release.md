@@ -11,7 +11,7 @@ read_when:
 
 # 发布
 
-推一个 `v<版本>` 的标签，GitHub 的机器跑 `make release`：打包、签名、公证、检查，传到 GitHub Releases 留成草稿。你下载草稿里的 DMG 试过，再一条命令公开。密钥放在仓库的 Secrets 里。在一台有证书的 Mac 上直接跑 `make release` 也行，是同一个脚本。MyWhale 还没发过版。
+推一个 `v<版本>` 的标签，GitHub 的机器跑 `make release`：打包、签名、公证、检查，传到 GitHub Releases 留成草稿。你下载草稿里的 DMG 试过，再一条命令公开。密钥放在仓库的 Secrets 里。在一台有证书的 Mac 上直接跑 `make release` 也行，是同一个脚本。第一个版本是 0.1.0（2026-12-28）。
 
 ```mermaid
 flowchart LR
