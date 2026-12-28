@@ -2691,9 +2691,17 @@
   "@offerRemindersOff": {
     "description": "The same for Reminders."
   },
+  "offerComputerOff": "It’s off. Once it’s on, your whales click and type in your apps, and ask about each app first.",
+  "@offerComputerOff": {
+    "description": "The same for using this Mac."
+  },
   "offerBarred": "It’s on, but macOS doesn’t let it through yet.",
   "@offerBarred": {
     "description": "On that card when the switch is on and the permission is missing."
+  },
+  "offerComputerBarred": "It’s on, but you haven’t allowed all of it in System Settings yet.",
+  "@offerComputerBarred": {
+    "description": "The same for using this Mac, which takes two permissions."
   },
   "offerAddOnly": "It’s on, but you let it add events and nothing else.",
   "@offerAddOnly": {
@@ -2714,6 +2722,10 @@
   "offerRemindersReady": "Whales can use your reminders now",
   "@offerRemindersReady": {
     "description": "The same for Reminders."
+  },
+  "offerComputerReady": "Whales can use this Mac now",
+  "@offerComputerReady": {
+    "description": "The same for using this Mac."
   },
   "offerReadyAgain": "Ask again",
   "@offerReadyAgain": {
@@ -8365,6 +8377,10 @@
   "noticeConnectReminders": "To use your reminders, it needs you to allow that in Connectors.",
   "@noticeConnectReminders": {
     "description": "The same for the Reminders app of the Mac."
+  },
+  "noticeConnectComputer": "To use this Mac, it needs you to allow that in Connectors.",
+  "@noticeConnectComputer": {
+    "description": "The same for controlling this Mac."
   },
   "noticeTooLong": "This answer hit the length limit and stops here",
   "@noticeTooLong": {

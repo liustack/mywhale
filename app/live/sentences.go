@@ -89,8 +89,11 @@ func sentence(n engine.Notice) string {
 	case engine.NoticeOffLimits:
 		return locales.NoticeOffLimits(n.Detail)
 	case engine.NoticeConnect:
-		if engine.CalendarKind(n.Detail) == engine.CalendarReminders {
+		switch n.Detail {
+		case string(engine.CalendarReminders):
 			return locales.NoticeConnectReminders()
+		case engine.ConnectComputer:
+			return locales.NoticeConnectComputer()
 		}
 		return locales.NoticeConnectCalendar()
 	case engine.NoticeMatter:

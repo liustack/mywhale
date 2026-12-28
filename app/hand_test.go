@@ -198,6 +198,42 @@ func TestComputerNotAllowedShowsInHand(t *testing.T) {
 	d.tidy(t)
 }
 
+// 鲸鱼要操作电脑，却用不了：对话里的卡片说差哪一步，只带你去那一页。都好了收成一行，查不到就说查不到。
+func TestACardLeadsToTheComputerSwitch(t *testing.T) {
+	d := calm(t, setup{still: true}, fake.Tokyo)
+	went := connectors.At{}
+	d.win.Connectors = func(at connectors.At) { went = at }
+	for _, c := range []struct {
+		set      func(*computer.Use)
+		why, act string
+	}{
+		{func(u *computer.Use) { u.On = false }, "现在关着。打开以后它能在你的应用里点击和打字，每个应用先问你。", "去打开…"},
+		{func(u *computer.Use) { u.On, u.Everyone, u.Except = true, true, []int64{fake.Tokyo} }, "开着，没给这头鲸鱼。谁能用由你定。", "去看看"},
+		{func(u *computer.Use) { u.Except, u.Control, u.Screen = nil, computer.All, computer.None }, "开着，系统设置里还没允许全。", "去允许…"},
+		{func(u *computer.Use) { u.Screen = computer.Unknown }, "这会儿查不到你允许了没有。", "去看看"},
+	} {
+		d.world.Operate(c.set)
+		if went.ID == 0 {
+			d.world.Offer(fake.Tokyo, computer.Name)
+		}
+		d.Advance(time.Second)
+		if !d.HasText("让鲸鱼操作这台电脑") || !d.HasText(c.why) {
+			t.Fatalf("没写「%s」：%q", c.why, d.Texts())
+		}
+		went = connectors.At{}
+		d.tap(t, c.act)
+		if went.ID != connectors.ComputerID {
+			t.Errorf("「%s」去了 %+v", c.act, went)
+		}
+	}
+	d.world.Operate(func(u *computer.Use) { u.Screen = computer.All })
+	d.Advance(time.Second)
+	if !d.HasText("能操作这台电脑了") || !d.HasText("再跟它说一声") || d.HasText("去允许…") {
+		t.Errorf("都好了还写着 %q", d.Texts())
+	}
+	d.tidy(t)
+}
+
 // 写着的、没写成的草稿，右栏那一行也说，点一下打开技能窗口里的那一份。
 func TestDraftsShowUpWithTheSkills(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}, h: 1100, w: theme.WindowWidth, still: true})

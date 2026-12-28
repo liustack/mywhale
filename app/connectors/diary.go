@@ -284,42 +284,26 @@ func (d diary) why(l Leave) string {
 	return d.unasked()
 }
 
-// Offer 是对话里那张卡片：鲸鱼要用日历，开关却关着，或者系统没让。它只带你去那个开关，
-// 不替你打开。什么都不差了就收成一行，叫你再跟它说一声。
+// Offer 是鲸鱼要用日历或提醒事项，却用不了的那张卡片。
 func Offer(rack Rack, all Diaries, kind Diary, whale int64, open func()) {
 	d := kind.of()
 	beat := kit.NewBeat()
 	beat.Follow(rack.Watch)
 	beat.Follow(all.Watch)
-	type look struct {
-		on, has bool // 开着，这头鲸鱼也有
-		leave   Leave
-	}
-	ui.DynamicOn(func() look {
+	kit.Lead(d.icon, d.turn(), d.ready(), func() kit.Lack {
 		beat.Heed()
 		u := all.Diary(kind)
 		has := slices.ContainsFunc(rack.OfWhale(whale), func(x Use) bool { return x.Connector == u.Connector && x.State != Off })
-		return look{u.On, has, u.Leave}
-	}, func(l look) {
-		if l.has && l.leave == LeaveAll {
-			kit.Outcome("", false, d.ready(), locales.OfferReadyAgain(), func() {})
-			return
-		}
-		why, act := d.off(), locales.OfferSwitch()
 		switch {
-		case l.on && !l.has:
-			why, act = locales.OfferLeftOut(), locales.NoticesLook()
-		case l.on && l.leave == LeaveAddOnly:
-			why, act = locales.OfferAddOnly(), locales.ComputerAllow()
-		case l.on:
-			why, act = locales.OfferBarred(), locales.ComputerAllow()
+		case has && u.Leave == LeaveAll:
+			return kit.Lack{}
+		case !u.On:
+			return kit.Lack{Why: d.off(), Act: locales.OfferSwitch()}
+		case !has:
+			return kit.Lack{Why: locales.OfferLeftOut(), Act: locales.NoticesLook()}
+		case u.Leave == LeaveAddOnly:
+			return kit.Lack{Why: locales.OfferAddOnly(), Act: locales.ComputerAllow()}
 		}
-		kit.Card(func() {
-			kit.Head(d.icon, d.turn(), nil)
-			kit.Entry(theme.Row, func() {}, func() {
-				ui.Text(why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
-			})
-			kit.Foot(func() { kit.Button(act, kit.Prominent, open) })
-		}).Role(ui.RoleGroup).Label(d.turn())
-	})
+		return kit.Lack{Why: locales.OfferBarred(), Act: locales.ComputerAllow()}
+	}, open)
 }

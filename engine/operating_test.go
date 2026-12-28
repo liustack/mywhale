@@ -532,3 +532,50 @@ func TestAStoppedThreadSaysWhereThingsWereDoneAlready(t *testing.T) {
 		}
 	}, newSystem)
 }
+
+// The card that leads to the switch is the one of the calendar.
+func TestAWhaleWithoutTheComputerGetsACard(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		offer := func(id int64) (answer string) {
+			t.Helper()
+			w.Dsh.Play(id, func(t *enginetest.Turn) {
+				answer, _ = t.Ours("connector_offer", map[string]any{"which": "computer"})
+				t.Ours("connector_offer", map[string]any{"which": "computer"})
+				t.Say("要你打开一下")
+			})
+			w.Say(id, "帮我点一下")
+			w.Sleep(time.Minute)
+			return answer
+		}
+		cards := func(id int64) int {
+			n := 0
+			for _, x := range notices(t, w, id, engine.NoticeConnect) {
+				if x.Detail == engine.ConnectComputer {
+					n++
+				}
+			}
+			return n
+		}
+		if got := offer(a); !strings.Contains(got, "switched off") || cards(a) != 1 {
+			t.Errorf("off: %q, %d cards", got, cards(a))
+		}
+		if u, _ := operating(w); u.On {
+			t.Error("the whale switched it on itself")
+		}
+		w.Must(w.SetComputer(ctx, true))
+		w.Must(w.LetOperate(ctx, b, false))
+		w.Sleep(3 * time.Second)
+		if got := offer(b); !strings.Contains(got, "not let you") || cards(b) != 1 {
+			t.Errorf("left out: %q, %d cards", got, cards(b))
+		}
+		w.Operator.Allow("none", false)
+		if got := offer(a); !strings.Contains(got, "macOS does not allow") || cards(a) != 2 {
+			t.Errorf("barred: %q, %d cards", got, cards(a))
+		}
+		w.Operator.Allow("all", true)
+		if got := offer(a); !strings.Contains(got, "on already") || cards(a) != 2 {
+			t.Errorf("on: %q, %d cards", got, cards(a))
+		}
+	}, newSystem)
+}

@@ -200,7 +200,7 @@ func TestACardLeadsToTheCalendarSwitch(t *testing.T) {
 	sv := d.world.Services()
 	went := connectors.At{}
 	d.win.Connectors = func(at connectors.At) { went = at }
-	d.world.Offer(fake.Tokyo, connectors.Calendar)
+	d.world.Offer(fake.Tokyo, string(connectors.Calendar))
 	d.Advance(time.Second)
 	if !d.HasText(calendarSwitch) || !d.HasText("现在关着。打开以后它看得到你的日程，要加要改先问你。") {
 		t.Fatalf("没有卡片：%q", d.Texts())
@@ -300,7 +300,7 @@ func TestTourCalendar(t *testing.T) {
 
 		for name, leave := range map[string]connectors.Leave{"off": "", "barred": connectors.LeaveNone, "add-only": connectors.LeaveAddOnly, "ready": connectors.LeaveAll, "left-out": connectors.LeaveAll} {
 			d := calm(t, setup{still: true, dark: dark}, fake.Tokyo)
-			d.world.Offer(fake.Tokyo, connectors.Calendar)
+			d.world.Offer(fake.Tokyo, string(connectors.Calendar))
 			if leave != "" {
 				d.world.Diary(connectors.Calendar, func(u *connectors.DiaryUse) { u.Leave = leave })
 				if err := d.world.Services().Diaries.Set(connectors.Calendar, true); err != nil {

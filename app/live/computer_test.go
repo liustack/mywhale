@@ -239,3 +239,24 @@ func TestWhatStoppedItIsNamed(t *testing.T) {
 		}
 	}, on("27.3"))
 }
+
+// 鲸鱼要操作电脑，它却关着：和日历走同一条路，一张卡片，什么都没替你打开。
+func TestAskingForTheComputerShowsTheWay(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("connector_offer", map[string]any{"which": "computer"})
+			t.Say("还关着，上面那张卡片带你去打开。")
+		})
+		r.send(id, "帮我在备忘录里记一条")
+		var cards []string
+		for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
+			if e.Connect != "" {
+				cards = append(cards, e.Connect+"："+e.Text)
+			}
+		}
+		if !slices.Equal(cards, []string{page.Name + "：要操作这台电脑，得你在连接器里打开。"}) || r.sv.Computer.Computer().On {
+			t.Errorf("卡片是 %q，开着 %v", cards, r.sv.Computer.Computer().On)
+		}
+	}, on("27.3"))
+}

@@ -746,10 +746,10 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	w.extras.sockets = map[[2]int64]connectors.State{{1102, Release}: connectors.Lost, {1102, Builds}: connectors.Partly, {1102, Practice}: connectors.Waiting}
 }
 
-// Offer 演示鲸鱼要用日历，开关却关着：对话里一张带你去的卡片。
-func (w *World) Offer(whale int64, k connectors.Diary) {
+// Offer 演示鲸鱼要用日历这类东西，开关却关着：对话里一张带你去的卡片。
+func (w *World) Offer(whale int64, which string) {
 	w.mu.Lock()
-	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Connect: k, Text: k.Title()})
+	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Connect: which, Text: which})
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 	w.changed()

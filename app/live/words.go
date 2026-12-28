@@ -258,7 +258,7 @@ func notice(e *chat.Entry, n engine.Notice) {
 	case engine.NoticeReachedKept:
 		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeConnect:
-		e.Connect = connectors.Diary(n.Detail)
+		e.Connect = n.Detail
 	case engine.NoticeMatter:
 		if n.Matter != nil {
 			m := settled(*n.Matter)

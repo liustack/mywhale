@@ -8773,6 +8773,22 @@ func (msgs Messages) OfferRemindersOff() string {
 	return Catalog.Format(msgs.locale, "offerRemindersOff", nil)
 }
 
+// OfferComputerOff says "It’s off. Once it’s on, your whales click and type in your apps, and ask about each app first."
+// in the language the app shows.
+//
+// The same for using this Mac.
+func OfferComputerOff() string {
+	return Catalog.Say("offerComputerOff", nil)
+}
+
+// OfferComputerOff says "It’s off. Once it’s on, your whales click and type in your apps, and ask about each app first."
+// in the language of msgs.
+//
+// The same for using this Mac.
+func (msgs Messages) OfferComputerOff() string {
+	return Catalog.Format(msgs.locale, "offerComputerOff", nil)
+}
+
 // OfferBarred says "It’s on, but macOS doesn’t let it through yet."
 // in the language the app shows.
 //
@@ -8787,6 +8803,22 @@ func OfferBarred() string {
 // On that card when the switch is on and the permission is missing.
 func (msgs Messages) OfferBarred() string {
 	return Catalog.Format(msgs.locale, "offerBarred", nil)
+}
+
+// OfferComputerBarred says "It’s on, but you haven’t allowed all of it in System Settings yet."
+// in the language the app shows.
+//
+// The same for using this Mac, which takes two permissions.
+func OfferComputerBarred() string {
+	return Catalog.Say("offerComputerBarred", nil)
+}
+
+// OfferComputerBarred says "It’s on, but you haven’t allowed all of it in System Settings yet."
+// in the language of msgs.
+//
+// The same for using this Mac, which takes two permissions.
+func (msgs Messages) OfferComputerBarred() string {
+	return Catalog.Format(msgs.locale, "offerComputerBarred", nil)
 }
 
 // OfferAddOnly says "It’s on, but you let it add events and nothing else."
@@ -8867,6 +8899,22 @@ func OfferRemindersReady() string {
 // The same for Reminders.
 func (msgs Messages) OfferRemindersReady() string {
 	return Catalog.Format(msgs.locale, "offerRemindersReady", nil)
+}
+
+// OfferComputerReady says "Whales can use this Mac now"
+// in the language the app shows.
+//
+// The same for using this Mac.
+func OfferComputerReady() string {
+	return Catalog.Say("offerComputerReady", nil)
+}
+
+// OfferComputerReady says "Whales can use this Mac now"
+// in the language of msgs.
+//
+// The same for using this Mac.
+func (msgs Messages) OfferComputerReady() string {
+	return Catalog.Format(msgs.locale, "offerComputerReady", nil)
 }
 
 // OfferReadyAgain says "Ask again"
@@ -23613,6 +23661,22 @@ func NoticeConnectReminders() string {
 // The same for the Reminders app of the Mac.
 func (msgs Messages) NoticeConnectReminders() string {
 	return Catalog.Format(msgs.locale, "noticeConnectReminders", nil)
+}
+
+// NoticeConnectComputer says "To use this Mac, it needs you to allow that in Connectors."
+// in the language the app shows.
+//
+// The same for controlling this Mac.
+func NoticeConnectComputer() string {
+	return Catalog.Say("noticeConnectComputer", nil)
+}
+
+// NoticeConnectComputer says "To use this Mac, it needs you to allow that in Connectors."
+// in the language of msgs.
+//
+// The same for controlling this Mac.
+func (msgs Messages) NoticeConnectComputer() string {
+	return Catalog.Format(msgs.locale, "noticeConnectComputer", nil)
 }
 
 // NoticeTooLong says "This answer hit the length limit and stops here"

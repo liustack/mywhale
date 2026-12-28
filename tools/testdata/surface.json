@@ -611,7 +611,7 @@
   "tools_on_demand": [
     {
       "name": "connector_offer",
-      "description": "Use when you need the user's calendar or reminders and have no tool for it: it shows the user a card that leads to the switch.\nMyWhale can read and change the Calendar and Reminders apps of this Mac, once the user has switched that on. Only the user can. Do not look for another way to them, such as AppleScript or files of those apps.",
+      "description": "Use when you need the calendar, the reminders or to click and type in apps of this Mac, and have no tool for it: the user gets a card that leads to the switch.\nMyWhale can read and change the Calendar and Reminders apps, and control any other app as a person does, once the user has switched that on. Only the user can. Do not look for another way, such as AppleScript or files of those apps.",
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -619,7 +619,8 @@
             "description": "What you need.",
             "enum": [
               "calendar",
-              "reminders"
+              "reminders",
+              "computer"
             ],
             "type": "string"
           }

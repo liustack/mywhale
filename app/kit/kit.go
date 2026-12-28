@@ -356,6 +356,27 @@ func Outcome(icon string, fresh bool, word, what string, more func()) {
 	})
 }
 
+// Lack 是一样东西还差哪一步：差在哪，按钮上写什么。零值是什么都不差了。
+type Lack struct{ Why, Act string }
+
+// Lead 是对话里那张带你去开关的卡片：鲸鱼要用一样东西，它却用不了。卡片自己什么都不打开。
+// 什么都不差了收成一行 ready，叫你再跟鲸鱼说一声。
+func Lead(icon, title, ready string, lack func() Lack, open func()) {
+	ui.DynamicOn(lack, func(l Lack) {
+		if l == (Lack{}) {
+			Outcome("", false, ready, locales.OfferReadyAgain(), func() {})
+			return
+		}
+		Card(func() {
+			Head(icon, title, nil)
+			Entry(theme.Row, func() {}, func() {
+				ui.Text(l.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+			})
+			Foot(func() { Button(l.Act, Prominent, open) })
+		}).Role(ui.RoleGroup).Label(title)
+	})
+}
+
 // Foot 是卡片的按钮行，靠右，离右边和底边都是 MD，角上看着才匀。
 func Foot(fn func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD, theme.MD, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)

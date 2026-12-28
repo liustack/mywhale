@@ -192,7 +192,7 @@ func TestAskingForTheCalendarShowsTheWay(t *testing.T) {
 			t.Say("日历还关着，上面那张卡片带你去打开。")
 		})
 		r.send(id, "看看我明天的日程")
-		var cards []connectors.Diary
+		var cards []string
 		for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
 			if e.Connect != "" {
 				cards = append(cards, e.Connect)
@@ -201,7 +201,7 @@ func TestAskingForTheCalendarShowsTheWay(t *testing.T) {
 				}
 			}
 		}
-		if !slices.Equal(cards, []connectors.Diary{connectors.Calendar}) || r.sv.Diaries.Diary(connectors.Calendar).On {
+		if !slices.Equal(cards, []string{"calendar"}) || r.sv.Diaries.Diary(connectors.Calendar).On {
 			t.Errorf("卡片是 %v，开着 %v", cards, r.sv.Diaries.Diary(connectors.Calendar).On)
 		}
 	}, on("27.3"))

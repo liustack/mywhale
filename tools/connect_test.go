@@ -19,5 +19,15 @@ func TestConnectorOffer(t *testing.T) {
 		e.fake.connection = is
 		e.ok(s, "connector_offer", args{"which": "calendar"}, "OfferConnection", tools.Caller{WhaleID: 1}, "calendar", want)
 	}
-	e.rejects(s, bad{"connector_offer", args{"which": "browser"}, "must be one of calendar, reminders"})
+	for is, want := range map[tools.Connection]string{
+		tools.ConnectionOff:     "MyWhale can control the computer, but this is switched off. You cannot switch it on. The user sees a card that leads to the switch. Say so in one short sentence, and stop there: you have the tool with the next message after it is on.",
+		tools.ConnectionLeftOut: "Whales may control the computer, but the user has not let you do it. You cannot change that. The user sees a card that leads to where they can. Say so in one short sentence, and stop there.",
+		tools.ConnectionBarred:  "Whales may control the computer, but macOS does not allow it yet. The user sees a card that leads to where they can. Say so in one short sentence, and stop there.",
+		tools.ConnectionOn:      "That is on already. If you do not see the tool cua_run_code, it comes with the next message of the user: say so.",
+		tools.ConnectionNever:   "MyWhale cannot control the computer on this Mac. Tell the user, and go on without.",
+	} {
+		e.fake.connection = is
+		e.ok(s, "connector_offer", args{"which": "computer"}, "OfferConnection", tools.Caller{WhaleID: 1}, "computer", want)
+	}
+	e.rejects(s, bad{"connector_offer", args{"which": "browser"}, "must be one of calendar, reminders, computer"})
 }

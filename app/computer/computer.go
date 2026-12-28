@@ -3,6 +3,9 @@ package computer
 
 import "slices"
 
+// Name 是对话里那张卡片说的是操作电脑，不是日历。
+const Name = "computer"
+
 // Permission 是 macOS 要你给的一种权限，界面上说的是要它做什么。
 type Permission string
 
