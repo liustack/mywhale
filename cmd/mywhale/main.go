@@ -177,9 +177,6 @@ func failed(launch *update.Launch, err error) int {
 			err = errors.Join(err, undo)
 		}
 	}
-	if old := (*misplaced)(nil); errors.As(err, &old) {
-		return stop(locales.StartMoveFolders(), old)
-	}
 	if errors.Is(err, db.ErrNewer) {
 		return stop(locales.StartNewerData(), errors.New(locales.StartNewerDataDetail()))
 	}

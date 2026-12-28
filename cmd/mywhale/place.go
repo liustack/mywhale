@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/liustack/mywhale/engine"
@@ -18,33 +17,11 @@ import (
 // 文件夹在家目录里，路径里带着用户名，所以要另找一个地方。
 const sharedPlace = "/Users/Shared/mywhale"
 
-// misplaced 是鲸鱼的文件夹还在数据文件夹里。
-type misplaced struct {
-	old    []string
-	shared string
-}
-
-func (m *misplaced) Error() string {
-	return locales.StartMoveFoldersDetail(m.shared, strings.Join(m.old, "\n"))
-}
-
 // place 找好鲸鱼干活的文件夹：它们的工作目录、技能、连接器的资料和 dsh 自己的数据都在里面。shared 是空的
 // 就用数据文件夹。
 func place(ctx context.Context, d *sql.DB, data folder, shared string) (folder, error) {
 	if shared == "" {
 		return data, nil
-	}
-	moved := &misplaced{shared: shared}
-	for _, name := range []string{"whales", "dsh", "skills", "connectors"} {
-		old := filepath.Join(string(data), name)
-		if _, err := os.Lstat(old); err == nil {
-			moved.old = append(moved.old, old)
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
-	}
-	if len(moved.old) > 0 {
-		return "", moved
 	}
 	name, err := engine.WorkName(ctx, d)
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -183,35 +182,6 @@ func TestAPlaceThatIsNotOursIsRefused(t *testing.T) {
 		h.close()
 		t.Error("在一个链接指着的地方干活")
 	}
-}
-
-func TestOldWhaleFoldersAreNotMoved(t *testing.T) {
-	l := livesIn(t)
-	old := []string{filepath.Join(string(l.data), "whales"), filepath.Join(string(l.data), "dsh"), filepath.Join(string(l.data), "skills"), filepath.Join(string(l.data), "connectors")}
-	for _, dir := range old {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var work folder
-	_, err := open(t.Context(), l.plan(t, demo.New(), &work))
-	var at *misplaced
-	if !errors.As(err, &at) || !slices.Equal(at.old, old) {
-		t.Fatalf("旧文件夹还在时：%v", err)
-	}
-	for _, dir := range old {
-		if !strings.Contains(err.Error(), dir) {
-			t.Errorf("没说是 %s：%v", dir, err)
-		}
-		if err := os.Remove(dir); err != nil {
-			t.Fatal(err) // 也说明没动过它
-		}
-	}
-	h, err := open(t.Context(), l.plan(t, demo.New(), &work))
-	if err != nil {
-		t.Fatalf("移走以后：%v", err)
-	}
-	h.close()
 }
 
 // 应用放数据的地方不交给鲸鱼，鲸鱼搬出去以后也一样。
