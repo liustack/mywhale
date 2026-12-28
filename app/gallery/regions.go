@@ -122,7 +122,9 @@ func (sit *sitting) overlay(l *leaf) {
 		}
 	})
 	if l.kind.Live == nil {
-		ui.Show(func() bool { return sit.rests(l.i) && (!sit.growing.Get() || sit.grown.Settled() && sit.grown.Get() > 0) }, func() {
+		ui.Show(func() bool {
+			return sit.rests(l.i) && (!sit.growing.Get() || sit.grown.Settled() && sit.grown.Get() > 0)
+		}, func() {
 			ui.Dynamic(func() {
 				for _, m := range sit.marks(l.i) {
 					sit.outline(func() ui.Rect { return sit.over1(l, m.patch) }, m.n, m.patch.W == 0 && m.patch.H == 0)

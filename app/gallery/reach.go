@@ -194,7 +194,7 @@ func (t *textPage) Reach(p kit.Pointed) {
 	t.st.GoTo(t.st.Buffer.Pos(from)) // in the middle, and then all of it chosen
 	if ok {
 		t.st.Select(from, to)
-		t.pick.seen()
+		t.pick.Seen()
 	}
 }
 
@@ -220,7 +220,7 @@ func (t *tablePage) Reach(p kit.Pointed) {
 		rows = append(rows, r)
 	}
 	t.chosen.Replace(rows...)
-	t.pick.seen()
+	t.pick.Seen()
 }
 
 // touched are the columns a place is of.

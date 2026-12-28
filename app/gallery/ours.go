@@ -140,7 +140,7 @@ type markdownPage struct {
 	source1    bool             // the source shows at first: it did as the file last showed
 	source     *textPage
 	places     mdPlaces
-	pick       *choice
+	pick       *kit.Choice
 	view       *markdown.ViewElement
 	lit        *ui.Signal[lit]
 }
@@ -180,10 +180,10 @@ func (m *markdownPage) View(h Here) {
 		}}
 		m.places = mdPlaces{marks: map[int]ui.Element{}}
 		o.Block, o.AnchorBlock = m.places.mark, anchored
-		m.pick = &choice{
-			chosen: func() bool { return !m.view.Selecting() && len(m.view.SelectedTexts()) > 0 },
-			point:  func() ([]kit.Pointed, bool) { return m.passage(m.view.SelectedTexts()) },
-			anew:   func() { m.lit.Set(lit{}) },
+		m.pick = &kit.Choice{
+			Chosen: func() bool { return !m.view.Selecting() && len(m.view.SelectedTexts()) > 0 },
+			Point:  func() ([]kit.Pointed, bool) { return m.passage(m.view.SelectedTexts()) },
+			Anew:   func() { m.lit.Set(lit{}) },
 		}
 		h.beside(m.pick, func() {
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -214,7 +214,7 @@ func (m *markdownPage) Chosen() bool {
 	if m.ShowsSource() {
 		return m.source.Chosen()
 	}
-	return m.pick != nil && m.pick.ready()
+	return m.pick != nil && m.pick.Ready()
 }
 
 func (m *markdownPage) Point() {
@@ -222,7 +222,7 @@ func (m *markdownPage) Point() {
 		m.source.Point()
 		return
 	}
-	m.pick.do()
+	m.pick.Do()
 }
 
 func (m *markdownPage) ShowsSource() bool { return m.showing != nil && m.showing.Get() }
@@ -286,7 +286,7 @@ type textPage struct {
 	most       int
 	wrap       *ui.Signal[bool]
 	st         *editor.State
-	pick       *choice
+	pick       *kit.Choice
 	goal       *kit.Pointed // to go to as it is first laid out
 }
 
@@ -294,7 +294,7 @@ func (t *textPage) View(h Here) {
 	if t.wrap == nil {
 		t.wrap = ui.NewSignal(true)
 	}
-	t.pick = &choice{chosen: func() bool { return t.st != nil && strings.TrimSpace(t.st.SelectedText()) != "" }, point: t.passage}
+	t.pick = &kit.Choice{Chosen: func() bool { return t.st != nil && strings.TrimSpace(t.st.SelectedText()) != "" }, Point: t.passage}
 	h.beside(t.pick, func() { t.sheet() })
 	if p := t.goal; p != nil {
 		t.goal = nil
@@ -309,9 +309,9 @@ func (t *textPage) passage() ([]kit.Pointed, bool) {
 	return []kit.Pointed{{Path: t.path, Text: t.text, Raw: t.text[from:to], At: from, Where: linesOf(t.text, from, to)}}, true
 }
 
-func (t *textPage) Chosen() bool { return t.pick != nil && t.pick.ready() }
+func (t *textPage) Chosen() bool { return t.pick != nil && t.pick.Ready() }
 
-func (t *textPage) Point() { t.pick.do() }
+func (t *textPage) Point() { t.pick.Do() }
 
 func (t *textPage) sheet() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
@@ -407,7 +407,7 @@ type tablePage struct {
 	columns func() []string
 	grid    *ui.ListElement[int, int]
 	span    *ui.Signal[ui.ColumnRange]
-	pick    *choice
+	pick    *kit.Choice
 }
 
 // numeric reports whether the cells of a column that are filled are all
@@ -445,13 +445,13 @@ func (t *tablePage) View(h Here) {
 	if t.query == nil {
 		t.query, t.find, t.chosen, t.span = ui.NewSignal(""), ui.NewSignal(false), ui.NewSet[int](), ui.NewSignal(ui.ColumnRange{})
 	}
-	t.pick = &choice{chosen: func() bool { return t.chosen.Len() > 0 }, point: t.passages}
+	t.pick = &kit.Choice{Chosen: func() bool { return t.chosen.Len() > 0 }, Point: t.passages}
 	h.beside(t.pick, func() { t.sheet(h) })
 }
 
-func (t *tablePage) Chosen() bool { return t.pick != nil && t.pick.ready() }
+func (t *tablePage) Chosen() bool { return t.pick != nil && t.pick.Ready() }
 
-func (t *tablePage) Point() { t.pick.do() }
+func (t *tablePage) Point() { t.pick.Do() }
 
 func (t *tablePage) sheet(h Here) {
 	cols := []ui.TableColumn{{ID: "#", Width: theme.RowNumbers, Align: s.End, RowHeader: true, Frozen: true, Fixed: true}}

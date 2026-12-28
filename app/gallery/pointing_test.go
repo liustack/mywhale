@@ -213,7 +213,7 @@ func TestCellsArePointedAt(t *testing.T) {
 		if cols != "" {
 			page.columns = func() []string { return strings.Split(cols, " ") }
 		}
-		page.pick.again()
+		page.pick.Again()
 		d.rest()
 		return d.points()
 	}
