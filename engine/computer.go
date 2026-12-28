@@ -416,16 +416,20 @@ func (c *conversation) barredBySystem(t *turn, needs []computer.Permission) {
 		return
 	}
 	why := Notice{Kind: NoticeNoPermission, Needs: needs}
+	// The whale is cut off, so it hears of it with the next message, as with news.
+	tell := func() {
+		t.barred = true
+		c.notice(why, "")
+		c.check(c.e.store.addNews(c.e.ctx, c.whale, NoPermissionText(needs), false))
+	}
 	switch {
 	case c.turn != t && c.work != nil, c.stopping != nil:
 	case c.turn != t:
-		t.barred = true
-		c.notice(why, "") // it gave up by itself
+		tell() // it gave up by itself
 	case c.work != nil:
 		c.breakOff(task.Interrupted, why, false)
 	default:
-		t.barred = true
-		c.notice(why, "")
+		tell()
 		c.quiet = true
 		c.halt(&stopping{silent: true})
 	}

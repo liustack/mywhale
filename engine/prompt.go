@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/task"
@@ -595,6 +596,21 @@ func remindedText(def routine.Routine, r routine.Run, loc *time.Location) string
 	return fmt.Sprintf("- %s: the app reminded the user of the words below.%s That was %s. %s\n%s", at, late, from, often, quoted(def.Remind))
 }
 
+// barredHow is what a whale does once macOS has kept it from the computer.
+const barredHow = "The user has to allow that before it can go on, and saw where. The same again ends the same way: first ask connector_offer with computer whether macOS allows it by now. As long as it does not, say what is missing and stop there. What is on a website does not need it: use the browser for that."
+
+// NoPermissionText tells the whale why its last turn was cut off.
+func NoPermissionText(needs []computer.Permission) string {
+	what := make([]string, len(needs))
+	for i, p := range needs {
+		what[i] = "clicking and typing"
+		if p == computer.ScreenRecording {
+			what[i] = "seeing the screen"
+		}
+	}
+	return "- macOS did not let you control the computer, so the app stopped you. Not allowed: " + strings.Join(what, ", ") + ". " + barredHow
+}
+
 // OutcomeText says how a long task ended.
 func OutcomeText(o Outcome) string {
 	said := cmp.Or(o.Summary, "it did not say what came of it.")
@@ -644,7 +660,7 @@ func whyText(n Notice) string {
 	case NoticeUnapproved:
 		return "It did something the user had not agreed to, and was stopped: " + n.Detail
 	case NoticeNoPermission:
-		return "macOS did not let it go on controlling the computer. The user has to allow that again before it goes on."
+		return "macOS did not let it go on controlling the computer. " + barredHow
 	case NoticeFolderGone:
 		return "The folder it works in is not there any more: " + pathText(n.Detail) + ". Ask the user where it is now, and do not guess."
 	case NoticeOverLimit:
