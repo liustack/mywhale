@@ -58,7 +58,9 @@ func TestRealWhaleForwards(t *testing.T) {
 		if h := p.forwarded(books, m.ID); h != nil {
 			t.Fatalf("a line says it was forwarded: %+v", h)
 		}
-		if !strings.Contains(last.Text, "东京") || !strings.ContainsAny(last.Text, "?？") || !strings.Contains(last.Text, "这里") {
+		// It asks, or leaves the choice to the user in so many words.
+		asks := strings.ContainsAny(last.Text, "?？") || strings.Contains(last.Text, "如果你愿意") || strings.Contains(last.Text, "要不要")
+		if !strings.Contains(last.Text, "东京") || !asks || !strings.Contains(last.Text, "这里") {
 			t.Errorf("it does not say it could not forward to 东京 and ask whether to go on here: %q", last.Text)
 		}
 	})

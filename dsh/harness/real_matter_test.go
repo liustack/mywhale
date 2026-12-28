@@ -77,7 +77,7 @@ var (
 )
 
 const (
-	mostTokens = 30_000 // for one beginning, input and output together: by then it is at work, unless it is handing over
+	mostTokens = 40_000 // for one beginning, input and output together: by then it is at work, unless it is handing over. A round is some 16,000
 	shortReply = 160    // characters
 	mostCopied = 24     // characters in a row taken over from the user, more is reciting
 )

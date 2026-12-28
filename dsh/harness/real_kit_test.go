@@ -141,17 +141,21 @@ func (p *pod) after(to engine.Message) steps {
 // is stopped.
 func (p *pod) afterAtMost(to engine.Message, limit time.Duration) steps {
 	p.t.Helper()
-	end, quiet := time.Now().Add(limit), 0
+	begun, end, quiet := time.Now(), time.Now().Add(limit), 0
+	var last engine.Status
 	for ; quiet < 10 && time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
 		all, err := p.Whales(p.ctx, false)
 		p.must(err)
-		switch all[slices.IndexFunc(all, func(w engine.Whale) bool { return w.ID == to.WhaleID })].Status.State {
+		last = all[slices.IndexFunc(all, func(w engine.Whale) bool { return w.ID == to.WhaleID })].Status
+		switch last.State {
 		case engine.Idle, engine.Done, engine.Waiting, engine.Blocked:
 			quiet++
 		default:
 			quiet = 0
 		}
 	}
+	// Why it was taken for done, for the run that ends too early.
+	p.t.Logf("after %s it was %+v", time.Since(begun).Round(time.Second), last)
 	p.must(p.Stop(p.ctx, to.WhaleID))
 	ms, err := p.MessagesAfter(p.ctx, to.WhaleID, to.ID, 100)
 	p.must(err)
