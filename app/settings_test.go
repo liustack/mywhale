@@ -50,7 +50,7 @@ type prefsSetup struct {
 	world *fake.World
 	// updates 是能自动更新的那种装法。
 	updates bool
-	h       float32
+	w, h    float32              // 窗口多宽多高，空着是平常的
 	picks   []string             // 选文件和文件夹时选中的
 	at      *ui.Signal[app.Pane] // 停在哪一页记在哪，空的就只看 pane
 	lang    string               // 空的是中文

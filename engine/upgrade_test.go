@@ -60,9 +60,7 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 				exec(s)
 			}
 		}
-		exec(`ALTER TABLE skills ADD COLUMN source_thread_id INTEGER NOT NULL DEFAULT 0`)
-		exec(`ALTER TABLE skill_drafts ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`)
-		exec(`DELETE FROM schema_migrations WHERE id LIKE '%/%-no-threads' OR id = 'whale/0013-card'`)
+		exec(`DELETE FROM schema_migrations WHERE id LIKE '%/%-no-threads' AND id <> 'skill/0004-no-threads' OR id = 'whale/0013-card'`)
 		now := time.Now().UnixMilli()
 		for i, under := range []int64{root.ID, answer[0].ID} {
 			said, segment := int64(9001+10*i), int64(9001+i)
@@ -81,8 +79,6 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 			exec(`INSERT INTO approval (id, whale_id, task_id, thread_id, kind, tool, summary, detail, choices, call_id, standing, fingerprint, status, pre_approved, created_at, decided_at)
 				VALUES (?, ?, 0, ?, 'approval', 'whale_propose', '串里提的', '{"name":"x","duty":"y"}', 'null', '', 1, '', 'pending', 0, ?, 0)`, said, id, under, now)
 			exec(`INSERT INTO approval_grant (request_id, whale_id, task_id, thread_id, fingerprint) VALUES (?, ?, 0, ?, 'x')`, said, id, under)
-			exec(`INSERT INTO skill_drafts (whale_id, thread_id, from_id, to_id, hint, skill_id, revision, state, content, problem, created_at, updated_at)
-				VALUES (?, ?, ?, ?, '', 0, 0, 'ready', '{}', '', ?, ?)`, id, under, said, said, now, now)
 		}
 		exec(`UPDATE memories SET message_id = 9001`)
 		w.Restart()
@@ -98,9 +94,6 @@ func TestThreadsFromBeforeAreTakenOut(t *testing.T) {
 		}
 		if ms := memories(t, w, id); len(ms) != 1 || ms[0].MessageID != 0 {
 			t.Errorf("memories: %+v", ms)
-		}
-		if ds, err := w.SkillDrafts(ctx); err != nil || len(ds) != 0 {
-			t.Errorf("drafts: %+v, %v", ds, err)
 		}
 		s := whale.NewStore(w.DB, time.Now)
 		for text, want := range map[string]int{"串里": 0, "收据": 1, "方案": 2} {

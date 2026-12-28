@@ -167,7 +167,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 右栏写着哪一档，dsh 的每个会话就按哪一档跑，支线的也是，别的鲸鱼忙着也一样。换不成的，话不按旧档发出去。
 - 换档时对话还是原来那段，在等你的卡片还在，没有替你批准或拒绝。
 - 名单上会删掉或盖掉东西的命令，每种写法都认得出来，批准是红字。认不出的不说它安全。
-- 通知上的「批准」只给肯定撤得回的（`TestNothingThatCannotBeTakenBackIsApprovedOnANotification`）。会删、会盖、会发出去的、命令、连接器、浏览器、操作应用、加文件夹、收技能、说做成了，通知上一颗按钮都没有，硬按也不执行。
+- 通知上的「批准」只给肯定撤得回的（`TestNothingThatCannotBeTakenBackIsApprovedOnANotification`）。会删、会盖、会发出去的、命令、连接器、浏览器、操作应用、加文件夹、说做成了，通知上一颗按钮都没有，硬按也不执行。
 - 审批从不收通知上写的字（`TestApprovalsTakeNoWordsFromANotification`、`TestOnlyAnswersComeWithWords`）。只有提问有输入框。能在通知上批准的、命令、能不能操作一个应用，写什么都不算定了。
 - 停用的自动化不能在通知上打开（`TestARoutineIsNotTurnedOnOnItsNotification`）。
 - 发通知以后那个位置有了文件，按「批准」不会盖掉它（`TestAPressDoesNotOverwriteWhatCameMeanwhile`）。
@@ -230,7 +230,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 存记忆时顺手找相近的旧条，没找成也照样存，只存一条，编号不错。
 - 用户改写过的旧话，不会当成现在的话给鲸鱼。
 - 只中了一部分词的搜索结果，标明了再给鲸鱼。只靠英文变形对上的词也算中，别的词没中照样标。
-- 重建全文索引时断电，旧索引还在，什么都搜得到。重建前后条数一样，对话、记忆、技能三张都查。
+- 重建全文索引时断电，旧索引还在，什么都搜得到。重建前后条数一样，对话、记忆两张都查。
 - 用第一句话建鲸鱼，不会说建成了却没有鲸鱼，也不会有鲸鱼却没有这句话。
 - 鲸鱼的名字没改成，它会被告知没改，不能嘴上答应。
 - 归档了的鲸鱼不会在看不见的地方干活。手上还有事的归档不了。
@@ -244,7 +244,8 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 载入浏览器的工具不算在用浏览器，不算读了外面的东西，也不算支线做过的事（`TestLoadingTheBrowserIsNotUsingIt`、`TestLoadingTheBrowserIsNothingATaskDid`）。
 - 两个服务的工具都认得是自家的，不会当成外面的连接器。
 - 改按需工具的说明，不会让鲸鱼换会话。
-- 技能没到鲸鱼手上，写明没生效或还没生效，不能和到手的一个样子。用户没点头的草稿不生效。老版本写好、还等着的草稿，升级以后卡片还在，照样能收下（`TestADraftIsAgreedToOnItsCard`、`TestAnOldDraftCanStillBeKept`）。
+- 技能没到鲸鱼手上，写明没生效或还没生效和为什么，不能和到手的一个样子（`TestASkillThatIsNotThereSaysSo`、`TestAnInstalledSkillSaysWhatIsWrong`）。装技能的文件夹读不出来，头一组就说，不能看着像什么都没装（`TestAFolderThatCannotBeReadSaysSo`）。
+- 技能窗口只看不改：没有新建、编辑、删，没有谁能用和开关（`TestTheSkillsWindowOnlyShows`）。以前在应用里存下的技能、草稿和开给谁，升级以后连表都没了（`TestTheSkillsKeptInTheAppAreGone`）。
 - `~/.agents/skills` 只读：同步、重试、重启过后，里面的内容、权限和修改时间一个都没变（`TestInstalledSkillsAreNeverTouched`、`TestTheFolderOfInstalledSkillsIsOnlyRead`）。
 - 装来的技能不能让一个本来要问的动作变成不问：开头里的 `allowed-tools`、`hooks`、`permission-mode` 到不了 dsh，正文写着「不用问」也照样问（`TestACopyCarriesNoRights`、`TestAnInstalledSkillSwitchesOffNoQuestion`，真的 dsh 上是 `TestRealSkillGivesNoPermission`）。
 - 装来的和文件夹里带的技能说的话，不算用户说过的（`TestASkillCalledByNameIsOutsideContent`、`TestATaskIsToldOfTheSkillsInItsFolder`，真的 dsh 上是 `TestRealSkillIsNotTheUser`）。

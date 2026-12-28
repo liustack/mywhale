@@ -1,5 +1,5 @@
 {
-  "fingerprint": "45f829a679994360fc6fb03a780543df9fb8f3873f9ce03cde0965586dc69020",
+  "fingerprint": "5b74eba45064ad4c50dfb2c70f20fca2a1c253cd407feb9dda54e33452ad3538",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -355,15 +355,6 @@
         "required": [
           "id"
         ],
-        "type": "object"
-      }
-    },
-    {
-      "name": "skill_list",
-      "description": "List the skills kept in this app, with their numbers. Those installed on this computer are not among them. To use one, load it with the skill tool.",
-      "input": {
-        "additionalProperties": false,
-        "properties": {},
         "type": "object"
       }
     },

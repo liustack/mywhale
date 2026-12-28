@@ -349,6 +349,57 @@ func TestTheCopyFollows(t *testing.T) {
 	place(nil, []string{"a", "c"})
 }
 
+// The copy takes away only what it put there. What somebody else put in it stays, is
+// told of, and is not written over.
+func TestTheCopyRemovesOnlyItsOwn(t *testing.T) {
+	_, dir := home(t)
+	at := filepath.Join(t.TempDir(), "copy")
+	write(t, head("a", "d"), dir, "a", "SKILL.md")
+	write(t, head("b", "d"), dir, "b", "SKILL.md")
+	_, err := skill.PlaceInstalled(at, found(t, dir))
+	must(t, err)
+	write(t, "not ours", at, "stray", "SKILL.md")
+	write(t, "not ours", at, ".sly", "SKILL.md")
+	write(t, "", at, ".DS_Store")
+	must(t, os.RemoveAll(filepath.Join(dir, "b")))
+	p, err := skill.PlaceInstalled(at, found(t, dir))
+	must(t, err)
+	if want := (skill.Plan{Remove: []string{"b"}, Unknown: []string{".sly", "stray"}}); !reflect.DeepEqual(p, want) {
+		t.Fatalf("did %+v, want %+v", p, want)
+	}
+	if _, err := os.Stat(filepath.Join(at, "b")); !os.IsNotExist(err) {
+		t.Fatalf("b is still there: %v", err)
+	}
+	write(t, head("stray", "d"), dir, "stray", "SKILL.md")
+	_, err = skill.PlaceInstalled(at, found(t, dir))
+	wantErr(t, err, skill.ErrForeign)
+	if got := read(t, at, "stray", "SKILL.md"); got != "not ours" {
+		t.Fatalf("stray = %q", got)
+	}
+}
+
+// What a crash left half done is put in order the next time.
+func TestTheCopyTakesBackWhatACrashLeft(t *testing.T) {
+	_, dir := home(t)
+	at := filepath.Join(t.TempDir(), "copy")
+	write(t, head("a", "d"), dir, "a", "SKILL.md")
+	_, err := skill.PlaceInstalled(at, found(t, dir))
+	must(t, err)
+	must(t, os.Remove(filepath.Join(at, ".mywhale.json")))
+	write(t, "half", at, ".staging", "a", "SKILL.md")
+	_, err = skill.PlaceInstalled(at, found(t, dir))
+	must(t, err)
+	if _, err := os.Stat(filepath.Join(at, ".staging")); !os.IsNotExist(err) {
+		t.Fatalf("staging is still there: %v", err)
+	}
+	must(t, os.RemoveAll(filepath.Join(dir, "a")))
+	p, err := skill.PlaceInstalled(at, found(t, dir))
+	must(t, err)
+	if !slices.Equal(p.Remove, []string{"a"}) {
+		t.Fatalf("did %+v", p)
+	}
+}
+
 // More than fits is not dropped without a word: first the descriptions get shorter,
 // and only then are the oldest left out, by name.
 func TestTooManyInstalledSkills(t *testing.T) {

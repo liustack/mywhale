@@ -1,2 +1,0 @@
-The user agreed to the skill you wrote. It is skill #2, weekly-report, now, and you can load it. They may have changed its text.
-The user did not agree to the skill you wrote, weekly-report. Do not write it again unless they bring it up.

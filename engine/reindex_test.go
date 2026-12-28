@@ -18,7 +18,6 @@ import (
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
-	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -71,7 +70,6 @@ func TestThePowerGoesWhileTheIndexesAreMadeAgain(t *testing.T) {
 	}{
 		{"whale/0015-search-stem", "message_search", stems("message_search")},
 		{"memory/0008-search-stem", "memories_fts", stems("memories_fts")},
-		{"skill/0005-search-stem", "skills_fts", stems("skills_fts")},
 		{"memory/0009-aliases", "memories_fts", func(t *testing.T, d *sql.DB) bool {
 			rows, err := d.Query(`SELECT * FROM memories_fts LIMIT 0`)
 			must(t, err)
@@ -82,12 +80,12 @@ func TestThePowerGoesWhileTheIndexesAreMadeAgain(t *testing.T) {
 		}},
 	}
 	const said = 300
-	rows := map[string]int{"message_search": said, "memories_fts": said / 10, "skills_fts": said / 100}
+	rows := map[string]int{"message_search": said, "memories_fts": said / 10}
 	// old writes a database as it was before the migration id made table again.
 	old := func(t *testing.T, file, id, table string) {
 		d, err := db.Open(ctx, file, migrationsBefore(id, table)...)
 		must(t, err)
-		chat, skills := whale.NewStore(d, time.Now), skill.NewStore(d, time.Now)
+		chat := whale.NewStore(d, time.Now)
 		w, err := chat.CreateWhale(ctx, whale.NewWhale{Name: "小蓝"})
 		must(t, err)
 		for i := range said {
@@ -100,10 +98,6 @@ func TestThePowerGoesWhileTheIndexesAreMadeAgain(t *testing.T) {
 				_, err = d.Exec(`INSERT INTO memories (whale_id, kind, content, origin, message_id, quote, resident,
 					confirmed, importance, created_at, updated_at, superseded_by, deleted_at)
 					VALUES (?, 'fact', ?, 'user', 0, ?, 0, 1, 3, 1, 1, 0, 0)`, w.ID, text, text)
-				must(t, err)
-			}
-			if i%100 == 0 {
-				_, err = skills.Create(ctx, skill.New{Content: skill.Content{Name: fmt.Sprintf("s-%d", i), Title: text, Description: "要的时候用。", Body: "做。"}})
 				must(t, err)
 			}
 		}

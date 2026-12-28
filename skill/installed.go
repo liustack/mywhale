@@ -26,6 +26,9 @@ import (
 // of the user.
 
 const (
+	MaxDescription = 1024 // of the format, in characters
+	skillFile      = "SKILL.md"
+
 	// MaxInstalledFiles and MaxInstalledBytes bound one installed skill.
 	MaxInstalledFiles = 2000
 	MaxInstalledBytes = 32 << 20
@@ -37,6 +40,11 @@ const (
 	// placed says what each folder of the copy was made from.
 	placed = ".mywhale-from.json"
 )
+
+var namePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// reserved are the skills dsh brings along. One installed would hide them.
+var reserved = []string{"computer-use", "office"}
 
 // shorter are the lengths, in characters, descriptions are cut to until all fit.
 var shorter = []int{MaxDescription, 500, 200}
@@ -94,7 +102,7 @@ func ReadInstalled(dir string) ([]Installed, error) {
 			out = append(out, k)
 		}
 	}
-	NameClashes(out, nil)
+	nameClashes(out)
 	fit(out)
 	return out, nil
 }
@@ -337,10 +345,10 @@ func quote(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// NameClashes marks the skills whose name one before them has, or one in taken, or one
-// that comes with dsh. The others keep it.
-func NameClashes(all []Installed, taken []string) {
-	seen := slices.Concat(taken, reserved)
+// nameClashes marks the skills whose name one before them has, or one that comes
+// with dsh. The others keep it.
+func nameClashes(all []Installed) {
+	seen := slices.Clone(reserved)
 	for i := range all {
 		k := &all[i]
 		if k.Problem != "" && k.Problem != NoRoom {
@@ -421,7 +429,7 @@ func PlaceInstalled(at string, all []Installed) (Plan, error) {
 		}
 		all[i].tree = nil
 	}
-	return place(at, want, true)
+	return place(at, want)
 }
 
 // stamp tells one state of the files of a skill from another.

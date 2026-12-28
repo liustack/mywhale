@@ -7,7 +7,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
-	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -130,17 +129,6 @@ func (c scope) within(from, to, now time.Time) bool {
 // among 是要找的那几头鲸鱼，归档了的也在。
 func (w *Window) among(c scope) []whales.Whale {
 	return slices.DeleteFunc(w.Roster.Everyone(), func(k whales.Whale) bool { return c.whale != 0 && k.ID != c.whale })
-}
-
-// owns 报告以前存下的一个技能是不是给了那头鲸鱼。没限鲸鱼就都算。
-func (w *Window) owns(c scope) func(skill int64) bool {
-	if c.whale == 0 {
-		return func(int64) bool { return true }
-	}
-	uses := w.sv.Skills.OfWhale(c.whale).Uses
-	return func(skill int64) bool {
-		return slices.ContainsFunc(uses, func(u skills.Use) bool { return u.Skill == skill && u.State != skills.Off })
-	}
 }
 
 // scopes 画那一排。Tab 从输入框走过来，空格打开，挑完叫 done。

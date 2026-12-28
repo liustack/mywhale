@@ -71,7 +71,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			d.Key(ui.Cmd, ui.KeyF)
 			d.Type("zzz")
 		}),
-		"skill":            in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "发布前检查") }),
+		"skill":            in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "chart-kit") }),
 		"skill-installed":  in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "pdf-forms") }),
 		"skill-by-name":    in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "review-writing") }),
 		"skill-broken":     in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "old-slides") }),

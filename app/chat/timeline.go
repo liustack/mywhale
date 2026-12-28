@@ -42,8 +42,6 @@ type Stage struct {
 	// Keep 让鲸鱼记住一件做成了的后台任务是怎么做的，Repeat 把它做成例行任务。nil 就没有入口。
 	Keep   func(k tasks.Task)
 	Repeat func(k tasks.Task)
-	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
-	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Chore 打开一条自动化的那一页，nil 就没有入口。
 	Chore func(routine int64)
 	// Stopped 画一件被停用了的例行任务的卡片，nil 就照普通审批画。
@@ -72,7 +70,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -276,10 +274,6 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Approval:
 					if r := e.Request; r.PutOff() {
 						approvals.AwayCard(r.ID, r.Title, r.Later, v.Now(), v.Desk)
-						return
-					}
-					if v.Draft != nil && e.Request.Skill != 0 && e.Request.Verdict == approvals.Pending {
-						v.Draft(*e.Request, v.Desk, t.still)
 						return
 					}
 					if v.Stopped != nil && e.Request.Stopped != nil && e.Request.Verdict == approvals.Pending {

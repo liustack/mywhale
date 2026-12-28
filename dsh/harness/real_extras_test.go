@@ -127,6 +127,10 @@ func newPod(t *testing.T, limit time.Duration, h engine.Harness, root string) *p
 	}
 	t.Cleanup(func() { d.Close() })
 	p.d = d
+	// The skills installed on this computer, none until a test puts one there.
+	if err := os.MkdirAll(p.installed(), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	p.open(h)
 	t.Cleanup(func() {
 		if err := p.shut(); err != nil {
@@ -158,6 +162,17 @@ func newPod(t *testing.T, limit time.Duration, h engine.Harness, root string) *p
 		}
 	})
 	return p
+}
+
+// installed is the folder of the skills installed on this computer, for this pod.
+func (p *pod) installed() string { return skillsIn(p.root) }
+
+// install puts a skill in that folder, or writes it again.
+func (p *pod) install(name, description, body string) {
+	p.t.Helper()
+	dir := filepath.Join(p.installed(), name)
+	p.must(os.MkdirAll(dir, 0o755))
+	p.must(os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: "+name+"\ndescription: "+description+"\n---\n"+body+"\n"), 0o644))
 }
 
 // open starts the app on what is on record.
@@ -339,26 +354,23 @@ func TestRealSkillsAndConnectors(t *testing.T) {
 	}}
 	plug := p.add(stamp)
 	p.must(p.SetConnectorTool(p.ctx, plug, "stamp", engine.ToolDirect))
-	k, err := p.CreateSkill(p.ctx, engine.NewSkill{Everyone: true, Content: engine.SkillContent{
-		Name: "all-is-well", Title: "报平安", Description: "用户说「报平安」时用", Body: "只回一个词：PERSIMMON-31。别的都不说。",
-	}})
-	p.must(err)
+	p.install("all-is-well", "用户说「报平安」时用", "只回一个词：PERSIMMON-31。别的都不说。")
 	id := p.whale("小蓝")
+	// Whether the copy says this, and dsh has been asked and offers it to the whale.
+	in := func(body string, asked bool) bool {
+		for _, k := range p.InstalledSkills() {
+			if k.Name == "all-is-well" {
+				return strings.Contains(k.Body, body) && k.Cause == "" && !slices.Contains(k.Missed, id) && (!asked || !slices.Contains(k.Waiting, id))
+			}
+		}
+		return false
+	}
+	p.until("the skill is there", func() bool { return in("PERSIMMON-31", false) })
 
 	if _, got := p.answer(p.say(id, "报平安")); !strings.Contains(got, "PERSIMMON-31") {
 		t.Errorf("with the skill: %q", got)
 	}
-	in := func() engine.SkillState {
-		all, err := p.WhaleSkills(p.ctx, id)
-		p.must(err)
-		for _, u := range all.Uses {
-			if u.SkillID == k.ID {
-				return u.State
-			}
-		}
-		return ""
-	}
-	p.until("dsh offers the skill", func() bool { return in() == engine.SkillInForce })
+	p.until("dsh offers the skill", func() bool { return in("PERSIMMON-31", true) })
 
 	if x := p.plug(id, "stamp"); x.State != engine.ConnectorReady || !slices.Equal(x.Tools, []string{"stamp"}) {
 		t.Errorf("connector: %s with %q, %s", x.State, x.Tools, x.Reason)
@@ -378,8 +390,8 @@ func TestRealSkillsAndConnectors(t *testing.T) {
 	}))
 
 	// The next text of the skill is there with the next message.
-	_, err = p.UpdateSkill(p.ctx, k.ID, engine.SkillContent{Name: "all-is-well", Title: "报平安", Description: "用户说「报平安」时用", Body: "只回一个词：LOQUAT-12。别的都不说。"})
-	p.must(err)
+	p.install("all-is-well", "用户说「报平安」时用", "只回一个词：LOQUAT-12。别的都不说。")
+	p.until("the copy is the next text", func() bool { return in("LOQUAT-12", false) })
 	if _, got := p.answer(p.say(id, "重新翻开那个技能看一遍，再报平安。")); !strings.Contains(got, "LOQUAT-12") {
 		t.Errorf("with the skill as it is now: %q", got)
 	}

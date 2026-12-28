@@ -191,10 +191,6 @@ func (r refusing) SayStuck(context.Context, tools.Caller, tools.Stuck) error {
 	return r.no("SayStuck")
 }
 
-func (r refusing) ListSkills(context.Context, tools.Caller) ([]tools.Skill, error) {
-	return nil, r.no("ListSkills")
-}
-
 func (r refusing) OpenMemory(context.Context, tools.Caller, int64) (tools.Memory, error) {
 	return tools.Memory{}, r.no("OpenMemory")
 }

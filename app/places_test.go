@@ -49,7 +49,6 @@ func TestJumpFindsEverything(t *testing.T) {
 		}},
 		{"没有这个词", "", nil},
 		{"录音", "meeting-notes，", func(d *desk) bool { return item == skills.InstalledID("meeting-notes") }},
-		{"对账", "对账，", func(d *desk) bool { return item == 1003 }},
 		{"账本", "账本，", func(d *desk) bool { return item == 1103 }},
 		{"浏览器", "浏览器，", func(d *desk) bool { return item == connectors.BrowserID }},
 		{"日历", "日历，", func(d *desk) bool { return item == connectors.CalendarID }},

@@ -19,7 +19,7 @@ type PageTop struct {
 	Name, About func() string
 	// File 是说名字是个文件名：写不下截中间，留着扩展名。别的名字写不下折成两行，还不下才截尾。
 	File bool
-	// Back 离开这一页。
+	// Back 离开这一页。nil 是底下没有别的层：一扇窗口自己的头，左边没有按钮。
 	Back func()
 	// Shut 是底下没有上一层时怎么叫离开它（「关上产物列表」）：左边那颗就是叉，不是箭头，位置不变。
 	Shut string
@@ -69,7 +69,9 @@ func PageHead(h PageTop) ui.Element {
 		if h.Shut != "" {
 			symbol = SymClose
 		}
-		ToolButton(symbol, leave, h.Back).Tooltip(leave + " " + ui.ShortcutText(0, ui.KeyEscape))
+		if h.Back != nil {
+			ToolButton(symbol, leave, h.Back).Tooltip(leave + " " + ui.ShortcutText(0, ui.KeyEscape))
+		}
 		ui.Column().PassThrough(true).Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			name := ui.Text(h.Name).Style(theme.PageTitle).Role(ui.RoleHeading)
 			switch {

@@ -118,28 +118,26 @@ func (e *Engine) unplug(whaleID int64) {
 	delete(e.plugs.left, whaleID)
 }
 
-// sweepFolders removes what whales that are gone left with their skills and
-// connectors, such as a browser that is signed in. That is only possible once
-// the dsh that had them is gone too. The folders whales work in stay.
+// sweepFolders removes what whales that are gone left with their connectors, such
+// as a browser that is signed in. That is only possible once the dsh that had
+// them is gone too. The folders whales work in stay.
 func (e *Engine) sweepFolders(s Setup) {
-	for _, kind := range []string{"skills", "connectors"} {
-		root := filepath.Join(e.cfg.Dir, kind)
-		entries, err := os.ReadDir(root)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			e.log(fmt.Errorf("engine: %w", err))
+	root := filepath.Join(e.cfg.Dir, "connectors")
+	entries, err := os.ReadDir(root)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		e.log(fmt.Errorf("engine: %w", err))
+	}
+	for _, d := range entries {
+		id, err := strconv.ParseInt(d.Name(), 10, 64)
+		if err != nil || slices.ContainsFunc(s.Presets, func(p Preset) bool { return p.whale == id }) {
+			continue
 		}
-		for _, d := range entries {
-			id, err := strconv.ParseInt(d.Name(), 10, 64)
-			if err != nil || slices.ContainsFunc(s.Presets, func(p Preset) bool { return p.whale == id }) {
-				continue
-			}
-			// One made since the setup was read is there all the same.
-			if _, err := e.whales.Whale(e.ctx, id); !errors.Is(err, whale.ErrWhaleNotFound) {
-				continue
-			}
-			if err := os.RemoveAll(filepath.Join(root, d.Name())); err != nil {
-				e.log(fmt.Errorf("engine: %w", err))
-			}
+		// One made since the setup was read is there all the same.
+		if _, err := e.whales.Whale(e.ctx, id); !errors.Is(err, whale.ErrWhaleNotFound) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(root, d.Name())); err != nil {
+			e.log(fmt.Errorf("engine: %w", err))
 		}
 	}
 }

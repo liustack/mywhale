@@ -58,12 +58,6 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 		corner float32 // 0 是没有底，量不出角
 	}{
 		"审批卡": {talk(fake.Main, nil), []string{"拒绝", "批准"}, theme.HeightRegular, theme.RadiusControl},
-		"技能草稿": {talk(fake.Main, func(t *testing.T, d *desk) {
-			from := d.world.Services().Conversations.Entries(fake.Main, 0, 1)[0].ID
-			d.world.OldDraft(fake.Main, from, from, "", 0)
-			d.step(80)
-			d.Advance(time.Second)
-		}), []string{"不要", "收下"}, theme.HeightRegular, theme.RadiusControl},
 		"查找条": {talk(fake.Main, func(t *testing.T, d *desk) {
 			d.command(t, "find")
 			d.Advance(time.Second)

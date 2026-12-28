@@ -30,13 +30,7 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 	}
 	rows := []row{
 		{kit.Memory, locales.HandMemory, locales.HandCountMemories, func() int { return len(ms()) }, func() item { return item{} }, func(item) { w.into(bookLeaf, 0) }},
-		{kit.Skill, locales.HandSkills, locales.HandCount, func() int { return able().held() }, func() item { return able().loudest() }, func(x item) {
-			if x.draft {
-				w.toSkills(skills.At{Draft: x.id})
-				return
-			}
-			w.toSkills(skills.At{ID: x.id})
-		}},
+		{kit.Skill, locales.HandSkills, locales.HandCount, func() int { return able().held() }, func() item { return able().loudest() }, func(x item) { w.toSkills(skills.At{ID: x.id}) }},
 		{kit.Plug, locales.HandConnectors, locales.HandCount, func() int { return tools().held() }, func() item { return tools().loudest() }, func(x item) { w.toConnectors(connectors.At{ID: x.id}) }},
 	}
 	kit.Block(locales.HandTitle(), "", func() {
@@ -128,11 +122,11 @@ func (w *Window) chooseModel(id int64) {
 	})
 }
 
-// loudest 是最该先说的那一样：等你的，没成的，正在弄的。都好好的就是零值。
+// loudest 是最该先说的那一样：没成的，正在弄的。都好好的就是零值。
 func (h hand) loudest() item {
-	all := slices.DeleteFunc(slices.Concat(h.drafts, h.all), func(x item) bool { return x.short == "" })
+	all := slices.DeleteFunc(slices.Clone(h.all), func(x item) bool { return x.short == "" })
 	for _, is := range []func(x item) bool{
-		func(x item) bool { return x.waits }, func(x item) bool { return x.bad }, func(x item) bool { return x.busy },
+		func(x item) bool { return x.bad }, func(x item) bool { return x.busy },
 	} {
 		if i := slices.IndexFunc(all, is); i >= 0 {
 			return all[i]

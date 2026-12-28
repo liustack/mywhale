@@ -81,9 +81,6 @@ type Backend interface {
 	// what of a goal it keeps did not hold.
 	SayStuck(ctx context.Context, c Caller, s Stuck) error
 
-	// ListSkills returns the skills a whale has switched on.
-	ListSkills(ctx context.Context, c Caller) ([]Skill, error)
-
 	// Present gives what the app saw of the web pages among the files.
 	Present(ctx context.Context, c Caller, d Delivery) ([]PageLook, error)
 	// CheckPage opens a web page and says what came of it.
@@ -106,15 +103,6 @@ func Arguments(ctx context.Context) json.RawMessage {
 }
 
 type argumentsKey struct{}
-
-// Skill is a way of doing something that a whale has.
-type Skill struct {
-	ID          int64
-	Name        string // what it is loaded by
-	Title       string // for the user
-	Description string
-	InForce     bool // it can be loaded now
-}
 
 // MemoryQuery is a search of memories.
 type MemoryQuery struct {

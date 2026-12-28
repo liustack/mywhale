@@ -1,36 +1,25 @@
-// Package skill keeps the skills: ways of doing something the user wants done
-// the same way again. It owns their text and files, which whale has which one
-// switched on, the drafts made from a stretch of conversation, and how a skill
-// looks on disk for dsh.
+// Package skill reads the skills installed on this computer, in the folder all
+// agents share, and keeps the copy of them that dsh reads. It finds the skills a
+// folder of the user brings along too.
 //
 // A skill on disk follows the open Agent Skills format: a folder with the name
 // of the skill, SKILL.md in it, and any other files next to that.
 //
-// The package does not write drafts itself, does not talk to dsh and does not
-// choose where the files go: the engine asks the model, and hands in the
-// folder. It does not know whales or messages beyond their numbers.
+// The package does not talk to dsh and does not choose where the copy goes: the
+// engine hands in the folder.
 package skill
 
 import (
-	"context"
-	"database/sql"
 	"errors"
-	"time"
 
 	"github.com/liustack/mywhale/db"
 )
 
-var (
-	ErrNotFound   = errors.New("skill: no such skill or draft")
-	ErrContent    = errors.New("skill: this cannot be a skill")
-	ErrNameTaken  = errors.New("skill: another skill has this name")
-	ErrSource     = errors.New("skill: a draft comes from a stretch of one whale's conversation")
-	ErrDraftState = errors.New("skill: the state of the draft does not allow this")
-	ErrChanged    = errors.New("skill: the skill was changed after the draft was started")
-	ErrForeign    = errors.New("skill: the folder holds something of this name that is not ours")
-)
+// ErrForeign refuses to write over what somebody else put in the copy.
+var ErrForeign = errors.New("skill: the folder holds something of this name that is not ours")
 
-// Migrations make the tables of this package.
+// Migrations made the tables of the skills once kept in the app, and take them
+// away again. Nothing of them is carried over.
 var Migrations = []db.Migration{
 	{ID: "skill/0001-tables", Stmts: []string{
 		// AUTOINCREMENT: the number of a deleted skill is not used again.
@@ -116,56 +105,12 @@ var Migrations = []db.Migration{
 	}},
 	// The index again, so that decide finds decided too.
 	{ID: "skill/0005-search-stem", Stmts: db.Index("skills_fts", "title, name, description, body", "skills")},
-}
-
-// Store reads and writes the tables of this package.
-type Store struct {
-	db  *sql.DB
-	now func() time.Time
-}
-
-// NewStore takes a database opened with Migrations, and the clock.
-func NewStore(d *sql.DB, now func() time.Time) *Store {
-	return &Store{db: d, now: now}
-}
-
-type querier interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
-// write runs f in one transaction. The driver takes the write lock at BEGIN,
-// so what f reads cannot change before it writes.
-func (s *Store) write(ctx context.Context, f func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := f(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-// read runs f on one snapshot of the database, without the write lock.
-func (s *Store) read(ctx context.Context, f func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	return f(tx)
-}
-
-// affectOne turns a statement that changed no row into the error missing.
-func affectOne(res sql.Result, err error, missing error) error {
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err == nil && n == 0 {
-		return missing
-	}
-	return err
+	// The skills kept in the app, their drafts and who had them are no more.
+	{ID: "skill/0006-none-kept", Stmts: []string{
+		`DROP TABLE skills_fts`,
+		`DROP TABLE skill_drafts`,
+		`DROP TABLE skill_switches`,
+		`DROP TABLE skill_files`,
+		`DROP TABLE skills`,
+	}},
 }

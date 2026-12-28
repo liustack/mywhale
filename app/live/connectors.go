@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -107,6 +108,11 @@ func (l *Live) readSockets(whaleID int64) ([]connectors.Use, error) {
 	}
 	return out, nil
 }
+
+// shortName 是鲸鱼叫一个连接器用的短名：小写英文、数字和单个连字符。
+var shortName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+var errShortName = &saying{locales.ErrorShortName}
 
 // checkPlug 先说清最常见的几种没填好。别的由引擎拦。
 func checkPlug(d connectors.Definition) error {

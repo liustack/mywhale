@@ -20,7 +20,6 @@ import (
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
-	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
@@ -46,7 +45,6 @@ var ourVerbs = map[string]chat.Deed{
 	"routine_run_now": chat.DeedRoutineRun, "routine_delete": chat.DeedRoutineDelete,
 	"whale_list": chat.DeedWhales, "whale_ask": chat.DeedAskWhale, "whale_propose": chat.DeedPropose, "whale_take_on": chat.DeedTakeOn,
 	"present": chat.DeedPresent, "folder_request": chat.DeedFolder, "trash_put": chat.DeedTrash, "page_check": chat.DeedPage, "connector_offer": chat.DeedOffer,
-	"skill_list": chat.DeedSkills, "skill_draft": chat.DeedDraft,
 	"goal_reached": chat.DeedReached, "goal_stuck": chat.DeedStuck, "goal_missed": chat.DeedMissed,
 }
 
@@ -340,12 +338,6 @@ var said = []struct {
 	{engine.ErrNoBrowser, locales.BrowserNoWindow},
 	{engine.ErrNoOperator, locales.ErrorNoOperator},
 	{engine.ErrNoCalendar, locales.ErrorNoCalendar},
-	{skill.ErrContent, locales.ErrorSkillContent},
-	{skill.ErrNameTaken, locales.ErrorSkillName},
-	{skill.ErrSource, locales.ErrorSkillSource},
-	{skill.ErrDraftState, locales.ErrorDraftState},
-	{skill.ErrChanged, locales.ErrorSkillChanged},
-	{skill.ErrNotFound, locales.ErrorSkillGone},
 	{connector.ErrSecretLeft, locales.ErrorSecretLeft},
 	{connector.ErrPlainSecret, locales.ErrorPlainSecret},
 	{connector.ErrInsecure, locales.ErrorInsecure},

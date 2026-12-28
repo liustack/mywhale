@@ -61,8 +61,6 @@ type Request struct {
 	Verdict Verdict
 	// Again 是作废了还能再批准：它会照原样重做，做的事变了就再问你。
 	Again bool
-	// Skill 是一份技能草稿的号，别的审批是 0。要改了字再收下，去 skills.Library 的 Accept。
-	Skill int64
 	// NewWhale 是提议把一件事交给一头新鲸鱼。
 	NewWhale bool
 	// Stopped 是一件连着没做成、被停用了的例行任务，别的审批是 nil。批准是启用，拒绝是就让它停着。

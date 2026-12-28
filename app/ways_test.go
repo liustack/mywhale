@@ -35,11 +35,11 @@ func (d *desk) learned(whale int64) (out []memories.Memory) {
 	return out
 }
 
-// 点「以后都照这样做」是替你说一句，它记住了就在对话里说一行，不弹小窗口，不出草稿，也没有什么等你定。
+// 点「以后都照这样做」是替你说一句，它记住了就在对话里说一行，不弹小窗口，也没有什么等你定。
 func TestAlwaysLikeThisIsRemembered(t *testing.T) {
 	d := open(t, setup{})
 	sv := d.world.Services()
-	drafts, waiting := len(sv.Skills.Drafts()), len(sv.Pending.Items())
+	waiting := len(sv.Pending.Items())
 	if !d.command(t, "learn") {
 		t.Fatal("菜单里没有「以后都照这样做」")
 	}
@@ -64,8 +64,8 @@ func TestAlwaysLikeThisIsRemembered(t *testing.T) {
 	if !d.HasText("记住了「周报」怎么做") || len(d.learned(fake.Main)) != 1 {
 		t.Fatalf("没说记住了：%q", d.Texts())
 	}
-	if len(sv.Skills.Drafts()) != drafts || len(sv.Pending.Items()) != waiting {
-		t.Error("多了一份草稿，或者多了一件等你定的")
+	if len(sv.Pending.Items()) != waiting {
+		t.Error("多了一件等你定的")
 	}
 	d.openKept(t)
 	if !d.HasText(firstWay) || !d.HasText("你今天说的，它写下来的") {

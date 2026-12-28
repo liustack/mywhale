@@ -73,7 +73,7 @@ func TestWhaleListSaysWhereTheKeysAre(t *testing.T) {
 	}
 }
 
-// 技能和连接器窗口的左列和左栏一个做法：选中的那行一直是灰底，点了也不变蓝，字照旧。
+// 连接器窗口的左列和左栏一个做法：选中的那行一直是灰底，点了也不变蓝，字照旧。
 // 键盘从 Tab 走进这一列时那行里画一圈，用鼠标点的不画。
 func TestShelvesSayWhereTheKeysAre(t *testing.T) {
 	for _, c := range []struct {
@@ -81,7 +81,6 @@ func TestShelvesSayWhereTheKeysAre(t *testing.T) {
 		open   func() *drawer
 		chosen string // 换到的那一行
 	}{
-		{"技能", func() *drawer { return skillsIn(t, prefsSetup{still: true}) }, "meeting-notes"},
 		{"连接器", func() *drawer { return connectorsIn(t, prefsSetup{still: true}) }, "操作电脑"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

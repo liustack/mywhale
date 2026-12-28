@@ -57,7 +57,6 @@ func TestWhatIsSaidOfACardIsPinned(t *testing.T) {
 		approvalOf("bash", "", "清理"),
 		approvalOf(engine.AskNewWhale, `{"name":"阿白","duty":"管账","message":"管账"}`, "管账"),
 		approvalOf(engine.AskFolder, `{"path":"/a/发票"}`, "发票在那里"),
-		approvalOf(engine.AskSkill, `{"draft_id":3,"improves":2,"title":"周报","name":"weekly-report","description":"写周报时用","body":"`+strings.Repeat("先列要点。", 60)+`","files":[{"path":"a","text":"b"}]}`, "写周报时用"),
 		ledger(`{"to":"阿白","amount":5.50,"paid":true,"note":null,"lines":[{"a":1},{"b":2}],"more":{"x":1}}`),
 		ledger(`{}`),
 		ledger(`{"a":"1","b":"2","c":"3","d":"4","e":"5","f":"6","g":"7","h":"8","i":"9","j":"10","k":"11","l":"12"}`),

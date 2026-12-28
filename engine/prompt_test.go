@@ -151,12 +151,6 @@ func TestDecisionsArePinned(t *testing.T) {
 	}, "\n")+"\n")
 }
 
-func TestSkillPromptsArePinned(t *testing.T) {
-	pinned(t, "skill.txt", strings.Join([]string{
-		engine.SkillMadeText(engine.Skill{ID: 2, Content: engine.SkillContent{Name: "weekly-report"}}), engine.SkillTurnedDownText("weekly-report"),
-	}, "\n")+"\n")
-}
-
 func TestNoteIsPinned(t *testing.T) {
 	was := memory.Memory{ID: 4, Content: "周报用英文", Resident: true}
 	now := was

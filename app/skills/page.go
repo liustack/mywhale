@@ -3,8 +3,6 @@ package skills
 import (
 	"hash/fnv"
 	"slices"
-	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -15,22 +13,11 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// At 是打开技能窗口时停在哪：一个技能，或者一份草稿。都没说就停在上次那个。
-type At struct {
-	ID    int64
-	Draft int64
-}
+// At 是打开技能窗口时去哪。ID 是零就停在原处，不然直接推进来那一个的一页。
+type At struct{ ID int64 }
 
-// 左边那一列里的几种行。装着的从 installedFirst 往上编，以前存下的是库里的号，小的正数。
-// 别的都是负的，有了才出现：几个分组的标题，草稿，别处来的，和文件夹读不出来时的那一行。
-const (
-	installedFirst int64 = 1 << 62
-	draftsHead     int64 = -1 << 40
-	foreignHead    int64 = draftsHead - 1
-	keptHead       int64 = draftsHead - 2
-	unreadRow      int64 = draftsHead - 3
-	foreignFirst   int64 = -1 << 41 // 别处来的第 i 个是 foreignFirst - i
-)
+// installedFirst 起是装着的技能的号。
+const installedFirst int64 = 1 << 62
 
 // InstalledID 是装着的一个技能的号，照它的文件夹名算，应用关了再开还是它。
 func InstalledID(folder string) int64 {
@@ -39,32 +26,33 @@ func InstalledID(folder string) int64 {
 	return installedFirst + int64(h.Sum64()&(1<<48-1))
 }
 
-func isHead(id int64) bool { return id == draftsHead || id == foreignHead || id == keptHead }
+// toSearch 是回到那一列以后键盘落在搜索框里。
+const toSearch int64 = -1
 
-// draftKey 是一份草稿在左边那一列里的编号。
-func draftKey(id int64) int64 { return -id }
-
-// Cupboard 是技能窗口里的东西，只看不改：左边是这台电脑上装着的，右边是选中的那一个。
-// 以前在应用里存下的、还没写好的草稿和别处来的，有了才跟在后面。
+// Cupboard 是技能窗口里的东西，只看不改。照系统设置的一页：居中一列，没生效的一组在前，
+// 再是好好的，底下一行说它们在哪。点一行推进来它那一页，返回又是这一列，还在原来滚到的地方。
 type Cupboard struct {
 	Doors
 	lib   Library
 	query *ui.Signal[string]
-	at    *ui.Signal[int64]
+	want  *ui.Signal[int64] // 该推进来哪一个，0 是没有
+	drawn *ui.Signal[int64] // 正画着哪一个，退回去的路上还画着它
+	land  *ui.Signal[int64] // 回到那一列以后键盘落在哪：一行的号，或者 toSearch，0 是不用管
 	beat  kit.Beat
+	rows  map[int64]ui.Element // 这会儿画着的每一行，键盘在行间走
+	field ui.Element
 }
 
 // Doors 是技能窗口要问外面的和能去的地方。
 type Doors struct {
 	Pod    func() []whales.Whale   // 左栏里的那些，归档了的也在
-	Card   func(Draft)             // 去对话里看一份写好的草稿的卡片
-	Talk   func(Place)             // 去对话里的一处
 	Reveal func(path string) error // 在访达里显示
 }
 
 // NewCupboard 做一个。
 func NewCupboard(lib Library, doors Doors) *Cupboard {
-	return &Cupboard{Doors: doors, lib: lib, query: ui.NewSignal(""), at: ui.NewSignal[int64](0), beat: kit.NewBeat()}
+	return &Cupboard{Doors: doors, lib: lib, query: ui.NewSignal(""), want: ui.NewSignal[int64](0), drawn: ui.NewSignal[int64](0), land: ui.NewSignal[int64](0),
+		beat: kit.NewBeat(), rows: map[int64]ui.Element{}}
 }
 
 // pod 是还在左栏里的，谁能用说的是它们。
@@ -73,181 +61,289 @@ func (b *Cupboard) pod() []whales.Whale { return whales.Here(b.Pod()) }
 // 下面几样同 Library 里的，绑定里读会跟着变。
 func (b *Cupboard) installed() []Installed { b.beat.Heed(); return b.lib.Installed() }
 func (b *Cupboard) root() Root             { b.beat.Heed(); return b.lib.Root() }
-func (b *Cupboard) all() []Skill           { b.beat.Heed(); return b.lib.Skills() }
-func (b *Cupboard) uses(id int64) []Use    { b.beat.Heed(); return b.lib.Uses(id) }
-func (b *Cupboard) drafts() []Draft        { b.beat.Heed(); return b.lib.Drafts() }
 
-// Show 停在一个技能或一份草稿上。正搜着别的就先清掉，左边才看得见它。
+// Show 推进来一个技能的一页，窗口开没开都能叫。正搜着别的就先清掉，返回时那一列里有它。
 func (b *Cupboard) Show(at At) {
-	id := at.ID
-	if id == 0 && at.Draft != 0 {
-		id = draftKey(at.Draft)
-	}
-	if id != 0 {
+	if at.ID != 0 {
 		b.query.Set("")
-		b.at.Set(id)
+		b.want.Set(at.ID)
 	}
 }
 
-// stranger 是别人放进鲸鱼技能文件夹里的一个，应用不认识也不动，鲸鱼读得到。
-type stranger struct {
-	name   string
-	whales []string // 在哪几头的文件夹里
+// leave 退回那一列，键盘回到刚才那一行上。
+func (b *Cupboard) leave() {
+	if id := b.want.Peek(); id != 0 {
+		b.land.Set(id)
+		b.want.Set(0)
+	}
 }
 
-// strangers 照名字排，同名的算一个。
-func (b *Cupboard) strangers() []stranger {
-	b.beat.Heed()
-	var out []stranger
-	for _, w := range b.pod() {
-		for _, name := range b.lib.OfWhale(w.ID).Strangers {
-			i := slices.IndexFunc(out, func(x stranger) bool { return x.name == name })
-			if i < 0 {
-				out, i = append(out, stranger{name: name}), len(out)
-			}
-			out[i].whales = append(out[i].whales, w.Name)
-		}
-	}
-	slices.SortFunc(out, func(a, b stranger) int { return strings.Compare(a.name, b.name) })
-	return out
+// find 去搜索框，开着一页就先退回来。
+func (b *Cupboard) find() {
+	b.land.Set(toSearch)
+	b.want.Set(0)
 }
 
-// rows 是左边从上到下：装着的，以前存下的，草稿，别处来的。搜的时候只有搜到的技能。
-func (b *Cupboard) rows(heads bool) []int64 {
-	var out []int64
-	add := func(head int64, ids []int64) {
-		if heads && head != 0 && len(ids) > 0 {
-			out = append(out, head)
-		}
-		out = append(out, ids...)
-	}
-	if query := b.query.Get(); heads && query != "" {
-		b.beat.Heed()
-		here, kept := Search(b.lib, query)
-		add(0, ids(here, installedID))
-		add(keptHead, ids(kept, keptID))
-		return out
-	}
-	if b.root().Unread != "" {
-		add(0, []int64{unreadRow})
-	}
-	add(0, ids(b.installed(), installedID))
-	add(keptHead, ids(b.all(), keptID))
-	add(draftsHead, ids(b.drafts(), func(d Draft) int64 { return draftKey(d.ID) }))
-	var foreign []int64
-	for i := range b.strangers() {
-		foreign = append(foreign, foreignFirst-int64(i))
-	}
-	add(foreignHead, foreign)
-	return out
-}
-
-func installedID(k Installed) int64 { return k.ID }
-func keptID(k Skill) int64          { return k.ID }
-
-func ids[T any](all []T, id func(T) int64) []int64 {
-	out := make([]int64, len(all))
-	for i, k := range all {
-		out[i] = id(k)
-	}
-	return out
-}
-
-// View 画整个窗口的内容。
+// View 画整个窗口的内容：底下一层是那一列，上面推进来的一页从右边滑进来。
 func (b *Cupboard) View() {
 	b.beat.Follow(b.lib.Watch)
-	kit.Shelf{
-		Label: locales.SettingsSkills, At: b.at, High: theme.RowTall,
-		All:  func() []int64 { return b.rows(false) },
-		Rows: func() []int64 { return b.rows(true) },
-		Head: isHead,
-		Look: b.look,
-		Menu: func(id int64, m *ui.Menu) {
-			if path := b.path(id); path != "" {
-				m.Item(locales.FilesReveal()).Icon(kit.MenuIcon(kit.SymFolder)).OnClick(func() { b.reveal(path) })
-			}
-			if d, ok := b.draft(id); ok {
-				for _, a := range b.doings(d) {
-					m.Item(a.label).OnClick(a.do)
+	c := ui.Current()
+	size := c.Size()
+	in := ui.NewAnimated(0, theme.Slide)
+	if id := b.want.Peek(); id != 0 { // 开窗口时就叫它去一页，不用滑
+		b.drawn.Set(id)
+		in.Jump(1)
+	}
+	ui.Watch(b.want.Get, func(now, _ int64) {
+		if now != 0 {
+			b.drawn.Set(now)
+			in.Set(1)
+			return
+		}
+		in.Set(0)
+	})
+	ui.Watch(func() bool { return b.want.Get() == 0 && in.Get() < 0.002 }, func(out, _ bool) {
+		if out {
+			b.drawn.Set(0)
+		}
+	})
+	// 开着的那一个被别的工具拿走了，退回去。
+	ui.Watch(func() bool { id := b.want.Get(); return id != 0 && b.here(id).ID == 0 }, func(lost, _ bool) {
+		if lost {
+			b.leave()
+		}
+	})
+	opened := func() bool { return b.want.Get() != 0 }
+	covered := func() bool { return b.drawn.Get() != 0 && in.Get() > 0.998 }
+	// 那一列露出来了，键盘落回该去的地方。
+	ui.Watch(func() int64 {
+		if covered() || opened() {
+			return 0
+		}
+		return b.land.Get()
+	}, func(id, _ int64) {
+		if id == 0 {
+			return
+		}
+		b.land.Set(0)
+		c.Post(func() { // 等它真的露出来，藏着的接不了键盘
+			if id == toSearch {
+				if b.field.Valid() {
+					b.field.Focus()
 				}
+				return
 			}
-		},
-		Query: b.query, Find: locales.SkillsSearch, Lost: func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) },
-		Action: func(id int64) {
-			if path := ui.Untrack(func() string { return b.path(id) }); path != "" {
-				kit.Button(locales.FilesReveal(), kit.Plain, func() { b.reveal(path) })
+			if el, ok := b.rows[id]; ok && el.Valid() {
+				el.Focus()
 			}
-		},
-		Page: func(id int64) {
-			kit.Leaf(ui.NewScrollState(), locales.SettingsSkills(), func() {
-				switch {
-				case id >= installedFirst:
-					b.open(id)
-				case id > 0:
-					b.kept(id)
-				case id == unreadRow:
-					b.unread()
-				case id > foreignFirst:
-					b.drafted(id)
-				default:
-					b.foreign(int(foreignFirst - id))
+		})
+	})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Background(theme.Canvas)).Children(func() {
+		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0)).Hidden(covered).AccessHidden(opened).Children(b.list)
+		ui.Column().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Background(theme.Canvas),
+			s.X(func() float32 { return (1 - in.Get()) * size.Get().Width })).
+			Hidden(func() bool { return b.drawn.Get() == 0 }).AccessHidden(func() bool { return !opened() }).Children(func() {
+			ui.DynamicOn(b.drawn.Get, func(id int64) {
+				if id != 0 {
+					b.page(id)
 				}
 			})
-		},
-		Blank: func() {
-			kit.Blank(kit.Skill, locales.SkillsEmpty(), locales.SkillsEmptyDetail(b.lib.Root().Place), nil)
-		},
-	}.View()
+		})
+	})
+	ui.Show(opened, func() {
+		ui.Shortcut(0, ui.KeyEscape, b.leave)
+		ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, b.leave)
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyF, b.find)
 }
 
-// path 是右边这一个在盘上的哪里，装着的才有。
-func (b *Cupboard) path(id int64) string {
-	switch {
-	case id == unreadRow:
-		return b.root().Path
-	case id >= installedFirst:
-		return b.here(id).Path
+// margins 是头上左右两边空出多宽：头上的东西跟着那一列走，不跟着窗口边。返回和标题从那一列的左边起，
+// 右上角的按钮到那一列的右边止。窗口窄到那一列挤着红绿灯了，左边才让开红绿灯。
+func margins() (lead, trail func() float32) {
+	c := ui.Current()
+	size, bar, widest := c.Size(), c.TitleBar(), theme.Pt(theme.SkillsColumn)
+	trail = func() float32 { // 那一列居中，最宽 widest，两边至少留 LG，同 column
+		w := size.Get().Width
+		return (w - min(widest(), w-2*theme.LG)) / 2
 	}
-	return ""
+	return func() float32 { return max(theme.SM+bar.Get().Left, trail()) }, trail
+}
+
+// column 是居中的那一列，最宽 SkillsColumn，跟着字号走。头上的东西照它摆，见 margins。
+func column(fn func()) {
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SkillsColumn)), s.AlignSelf(s.Center), s.Gap(theme.LG), s.Shrink(0)).Children(fn)
+}
+
+// list 是那一列：搜索框，没生效的，好好的，它们在哪。读不出来的话在最上面。
+func (b *Cupboard) list() {
+	some := func() bool { return len(b.installed()) > 0 }
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.PaddingTop(theme.BarHeight)).Children(func() {
+		ui.Show(some, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.LG, theme.SM, theme.LG), s.Shrink(0), s.Justify(s.Center)).Children(func() {
+				f := kit.SearchField(b.query, locales.SkillsSearch()).AutoFocus() // 一进来光标就在这里，下键到第一行
+				f.OnKey(func(k ui.KeyEvent) bool {
+					if k.Key == ui.KeyDown && k.Mods == 0 {
+						b.step(toSearch, 1)
+						return true
+					}
+					return false
+				})
+				f.Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SkillsColumn)))
+				b.field = f
+			})
+		})
+		// 一个都没装、文件夹也好好的，整页是正中那一句话，没有能滚的东西。
+		ui.Show(func() bool { return !some() && b.root().Unread == "" }, b.blank, func() { b.scroller(some) })
+	})
+	lead, _ := margins()
+	kit.PageHead(kit.PageTop{Lead: lead, Name: locales.SettingsSkills})
+}
+
+// found 是搜到的，没在搜就是装着的全部。
+func (b *Cupboard) found() []Installed {
+	if q := b.query.Get(); q != "" {
+		b.beat.Heed()
+		return Search(b.lib, q)
+	}
+	return b.installed()
+}
+
+// bad 是搜到的里没生效的，fine 是好好的。
+func (b *Cupboard) bad() []Installed {
+	return slices.DeleteFunc(slices.Clone(b.found()), func(k Installed) bool { return !b.failed(k) })
+}
+func (b *Cupboard) fine() []Installed { return slices.DeleteFunc(slices.Clone(b.found()), b.failed) }
+
+// step 把键盘从 from 那一行挪到上一行（-1）或下一行（1），和画出来的顺序一样：没生效的在前。
+// 第一行再往上是搜索框，最后一行再往下不动。
+func (b *Cupboard) step(from int64, way int) {
+	all := ui.Untrack(func() []int64 { return append(ids(b.bad()), ids(b.fine())...) })
+	i := slices.Index(all, from) + way
+	switch {
+	case i < 0 && b.field.Valid():
+		b.field.Focus()
+	case i >= 0 && i < len(all):
+		if el, ok := b.rows[all[i]]; ok && el.Valid() {
+			el.Focus()
+			el.ScrollIntoView(ui.ScrollIntoViewOptions{})
+		}
+	}
+}
+
+// scroller 是那一列里能滚的部分。
+func (b *Cupboard) scroller(some func() bool) {
+	scroll := ui.NewScrollState()
+	ui.Box().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Position(s.Relative), s.Direction(s.Vertical)).Children(func() {
+		ui.ScrollView().TrackScroll(scroll).Label(locales.SettingsSkills).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(theme.SM, theme.LG, theme.LG, theme.LG)).Children(func() {
+			column(func() {
+				ui.Show(func() bool { return b.root().Unread != "" }, b.unread)
+				ui.Show(func() bool { return b.query.Get() != "" && len(b.found()) == 0 }, func() {
+					kit.None(func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) })
+				})
+				// 再试一次是把没到鲸鱼手上的都再送一次，不分是哪一个，所以放在这一组的标题上。要去改文件才好的不算，
+				// 文件夹读不出来时上面已经有一颗，做的是同一件事。
+				retry := func() bool {
+					return b.root().Unread == "" && slices.ContainsFunc(b.bad(), func(k Installed) bool { return k.Fixable })
+				}
+				ui.Show(func() bool { return len(b.bad()) > 0 }, func() {
+					kit.GroupWith(locales.StateNotInForce(), "", func() {
+						ui.Show(retry, func() { kit.Button(locales.CommonTryAgain(), kit.Quiet, b.again) })
+					}, func() { b.rowsOf(b.bad) })
+				})
+				ui.Show(func() bool { return len(b.fine()) > 0 }, func() {
+					kit.Group("", "", func() { b.rowsOf(b.fine) })
+				})
+				ui.Show(func() bool { return some() && b.query.Get() == "" }, b.footer) // 搜的时候只看搜到的
+			})
+		})
+		kit.Edge(func() float32 { return 0 }, false).Style(ui.LiveOpacity(func() float32 { return min(max(scroll.Y()/theme.EdgeFade, 0), 1) }))
+	})
+}
+
+func ids(all []Installed) []int64 {
+	out := make([]int64, len(all))
+	for i, k := range all {
+		out[i] = k.ID
+	}
+	return out
+}
+
+// rowsOf 是一组里的行。
+func (b *Cupboard) rowsOf(of func() []Installed) {
+	ui.For(ui.NewMemoFunc(func() []int64 { return ids(of()) }, slices.Equal), func(id int64) int64 { return id }, b.row)
+}
+
+// row 是一行：名字，底下灰字是什么时候用，没生效的写为什么。点名才用的行尾一个记号，最后是箭头。
+// 整行是一颗按钮，推进来它那一页，所以里面不再放按钮：读屏念不到按钮里的按钮。
+func (b *Cupboard) row(id int64) {
+	k := func() Installed { return b.here(id) }
+	under := func() string {
+		if b.failed(k()) {
+			return k().Why
+		}
+		return k().When
+	}
+	said := func() string {
+		named := ""
+		if k().ByName {
+			named = locales.SkillsByName(k().Name)
+		}
+		return kit.Say(k().Name, under(), named)
+	}
+	el := kit.Line("", theme.Row, func() { b.want.Set(id) }, func() {
+		kit.Two(func() {
+			ui.Text(func() string { return k().Name }).Style(theme.Body, theme.OneLine, s.TextColor(theme.Label))
+		}, func() {
+			ui.Show(func() bool { return under() != "" }, func() {
+				ui.Text(under).Style(note, s.MaxLines(2))
+			})
+		})
+		// 和底下那行说明同一种灰字。和箭头一起在整行的正中：两样都是行尾的附件，竖着对齐在一条线上才稳，
+		// 名字底下那一行长短不一，跟着名字的基线走，两行的和一行的就不在一个高度上了。
+		ui.Show(func() bool { return k().ByName }, func() {
+			ui.Text(locales.SkillsByNameTag).Style(note, theme.OneLine, s.Shrink(0)).Tooltip(func() string { return locales.SkillsByName(k().Name) })
+		})
+		kit.Arrow()
+	}).Label(said).Style(kit.TallWhen(func() bool { return under() != "" }))
+	el.OnKey(func(e ui.KeyEvent) bool {
+		switch {
+		case e.Key == ui.KeyDown && e.Mods == 0:
+			b.step(id, 1)
+		case e.Key == ui.KeyUp && e.Mods == 0:
+			b.step(id, -1)
+		default:
+			return false
+		}
+		return true
+	})
+	b.rows[id] = el
+	ui.OnCleanup(func() {
+		if b.rows[id] == el {
+			delete(b.rows, id)
+		}
+	})
+}
+
+// footer 是那一列底下一行灰字，说它们装在哪，后面跟着在访达中显示。
+func (b *Cupboard) footer() {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Gap(theme.SM), s.Wrap(true), s.Align(s.Baseline)).Children(func() {
+		ui.Text(func() string { return locales.SkillsWhere(b.root().Place) }).Style(theme.Note, s.MinWidth(0))
+		kit.Button(locales.FilesReveal(), kit.Quiet, func() { b.reveal(b.root().Path) })
+	})
+}
+
+// blank 是一个都没装：正中一句话说放到哪，文件夹已经在了就能去看。
+func (b *Cupboard) blank() {
+	ui.DynamicOn(b.root, func(r Root) {
+		var more func()
+		if !r.Absent {
+			more = func() { kit.Button(locales.FilesReveal(), kit.Plain, func() { b.reveal(r.Path) }) }
+		}
+		kit.Blank(kit.Skill, "", locales.SkillsEmptyDetail(r.Place), more)
+	})
 }
 
 func (b *Cupboard) reveal(path string) { kit.Tell(locales.CommonNotOpened(), b.Reveal(path)) }
-
-// look 是左边一行的样子，出了事才在行尾写两三个字。
-func (b *Cupboard) look(id int64) kit.ShelfLook {
-	bad := func(l kit.ShelfLook, is bool) kit.ShelfLook {
-		if is {
-			l.State = kit.NotInForce()
-		}
-		return l
-	}
-	switch {
-	case id == keptHead:
-		return kit.ShelfLook{Title: locales.SkillsKept()}
-	case id == draftsHead:
-		return kit.ShelfLook{Title: locales.HandDrafts()}
-	case id == foreignHead:
-		return kit.ShelfLook{Title: locales.HandForeign()}
-	case id == unreadRow:
-		return kit.ShelfLook{Title: b.root().Place, Under: locales.SkillsRootUnread()}
-	case id >= installedFirst:
-		k := b.here(id)
-		return bad(kit.ShelfLook{Title: k.Name, Under: k.When}, b.failed(k))
-	case id > 0:
-		k, _ := b.find(id)
-		return bad(kit.ShelfLook{Title: k.Title, Under: k.When}, len(b.missed(id)) > 0)
-	case id > foreignFirst:
-		d, _ := b.draft(id)
-		l := kit.ShelfLook{Title: DraftName(d), Under: whales.Named(d.Whale, b.pod())}
-		l.State, l.Busy = PhaseWord(d.Phase), d.Phase == Writing
-		return l
-	}
-	all := b.strangers()
-	if i := int(foreignFirst - id); i < len(all) {
-		return kit.ShelfLook{Title: all[i].name, Under: kit.List(all[i].whales...)}
-	}
-	return kit.ShelfLook{}
-}
 
 // here 是装着的一个，刚被拿走的就是零值。
 func (b *Cupboard) here(id int64) Installed {
@@ -268,45 +364,22 @@ func (b *Cupboard) names(of []int64) []string {
 	return whales.Names(b.pod(), func(w int64) bool { return slices.Contains(of, w) })
 }
 
-func (b *Cupboard) find(id int64) (Skill, bool) {
-	all := b.all()
-	if i := slices.IndexFunc(all, func(k Skill) bool { return k.ID == id }); i >= 0 {
-		return all[i], true
-	}
-	return Skill{}, false
+// page 是推进来的一页：头上左边返回，名字是标题，右边在访达中显示。
+func (b *Cupboard) page(id int64) {
+	k := func() Installed { return b.here(id) }
+	name := func() string { return k().Name }
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(name).Children(func() {
+		kit.Leaf(ui.NewScrollState(), ui.Untrack(name), func() {
+			column(func() { b.open(id) })
+		})
+		lead, trail := margins()
+		kit.PageHead(kit.PageTop{Lead: lead, Trail: trail, Name: name, Back: b.leave, Tools: func() {
+			kit.Button(locales.FilesReveal(), kit.Plain, func() { b.reveal(ui.Untrack(k).Path) })
+		}})
+	})
 }
 
-func (b *Cupboard) draft(key int64) (Draft, bool) {
-	all := b.drafts()
-	if i := slices.IndexFunc(all, func(d Draft) bool { return draftKey(d.ID) == key }); i >= 0 {
-		return all[i], true
-	}
-	return Draft{}, false
-}
-
-// missed 是开着它却没拿到的那几头。归档了的不算，它们这会儿用不着。
-func (b *Cupboard) missed(id int64) []int64 { return b.in(id, Failed) }
-
-// in 是这会儿在 state 的那几头，归档了的不算。
-func (b *Cupboard) in(id int64, state State) (out []int64) {
-	pod := b.pod()
-	for _, u := range b.uses(id) {
-		if u.State == state && slices.ContainsFunc(pod, func(k whales.Whale) bool { return k.ID == u.Whale }) {
-			out = append(out, u.Whale)
-		}
-	}
-	return out
-}
-
-func (b *Cupboard) use(id, whale int64) Use {
-	all := b.uses(id)
-	if i := slices.IndexFunc(all, func(u Use) bool { return u.Whale == whale }); i >= 0 {
-		return all[i]
-	}
-	return Use{Skill: id, Whale: whale, State: Off}
-}
-
-// open 是装着的一个，一篇从上读到下的东西：标题在工具栏里，底下是它说的什么时候用，再是正文。
+// open 是装着的一个，一篇从上读到下的东西：标题在头上，底下是它说的什么时候用，再是正文。
 // 出了事夹在中间说。随带的文件和它在哪跟在后面。
 func (b *Cupboard) open(id int64) {
 	k := func() Installed { return b.here(id) }
@@ -328,15 +401,6 @@ func (b *Cupboard) ails(id int64) {
 			return kit.List(named...)
 		}
 		return ""
-	}
-	bad := func() string {
-		switch who := some(k().Missed); {
-		case !b.failed(k()):
-			return ""
-		case who != "":
-			return kit.Named(locales.SkillsNotFor, who)
-		}
-		return kit.NotInForce()
 	}
 	waits := func() string {
 		switch who := some(k().Waiting); {
@@ -368,14 +432,17 @@ func (b *Cupboard) ails(id int64) {
 		})
 	}
 	nothing := func() kit.Mark { return kit.Mark{} }
-	ui.Show(func() bool { return bad()+waits()+named()+left() != "" }, func() {
+	failed := func() bool { return b.failed(k()) }
+	ui.Show(func() bool { return failed() || waits()+named()+left() != "" }, func() {
 		kit.Group("", "", func() {
-			line(bad, func() kit.Mark {
-				m := kit.Mark{Why: k().Why, Raw: k().Detail}
-				if k().Fixable {
-					m.Fix, m.Do = locales.CommonTryAgain(), b.again
+			ui.Show(failed, func() {
+				who := func() string {
+					if who := some(k().Missed); who != "" {
+						return kit.Named(locales.SkillsNotFor, who)
+					}
+					return ""
 				}
-				return m
+				b.fault(k, who)
 			})
 			line(waits, nothing)
 			line(named, nothing)
@@ -384,41 +451,42 @@ func (b *Cupboard) ails(id int64) {
 	})
 }
 
+// fault 是没生效的那一行，照系统设置里出了错的一项：为什么写在前面，只对几头没生效的，底下一行灰字是哪几头。
+// 看原话、再试一次在同一行的右端，和整行的正中对齐。原话点开在这一行底下。
+func (b *Cupboard) fault(k func() Installed, who func() string) {
+	open := ui.NewSignal(false)
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		kit.Still(theme.Row, func() {
+			// 同 kit.Two。上下多留一点，长的原因折成两行也不贴着边。
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair), s.Padding(theme.XS, 0)).Children(func() {
+				ui.Text(func() string { return k().Why }).Style(theme.Body, theme.Passage, s.MinWidth(0))
+				ui.Show(func() bool { return who() != "" }, func() { ui.Text(who).Style(note, s.MinWidth(0)) })
+			})
+			ui.Show(func() bool { return k().Detail != "" }, func() {
+				verb := func() string {
+					if open.Get() {
+						return locales.CommonHideOriginal()
+					}
+					return locales.CommonSeeOriginal()
+				}
+				kit.Turning(verb, func() { open.Set(!open.Peek()) }).Expanded(open)
+			})
+			ui.Show(func() bool { return k().Fixable }, func() { kit.Button(locales.CommonTryAgain(), kit.Plain, b.again) })
+		}).Style(kit.TallWhen(func() bool { return who() != "" }))
+		kit.Reveal(open.Get, func() {
+			ui.Text(func() string { return k().Detail }).Style(theme.Code, s.TextColor(theme.Secondary), s.Padding(0, theme.MD, theme.MD, theme.MD)).Selectable()
+		})
+	})
+}
+
 func (b *Cupboard) again() { kit.Tell(locales.CommonFailed(), b.lib.Again()) }
 
-// unread 是装技能的文件夹这会儿读不出来。
+// unread 是装技能的文件夹这会儿读不出来，在那一列的最上面。
 func (b *Cupboard) unread() {
 	kit.Group("", "", func() {
 		kit.Still(theme.Row, func() { ui.Text(locales.SkillsRootUnread()).Style(theme.Body, s.MinWidth(0)) })
 		kit.Explained(theme.MD, func() kit.Mark {
 			return kit.Mark{Why: locales.SkillsRootKept(), Raw: b.root().Unread, Fix: locales.CommonTryAgain(), Do: b.again}
-		})
-	})
-}
-
-// kept 是以前在应用里存下的一个，和装着的一样排，另外说得出从哪段对话来。
-func (b *Cupboard) kept(id int64) {
-	k := func() Skill { k, _ := b.find(id); return k }
-	when(func() string { return k().When })
-	b.trouble(id)
-	// 全文另外读，变过了再读一遍。
-	ui.DynamicOn(func() time.Time { return k().Changed }, func(time.Time) {
-		t, err := b.lib.Text(id)
-		if err != nil {
-			kit.Group("", "", func() { kit.Fact(kit.SymTrouble, locales.SkillsUnreadable(), err.Error(), nil) })
-			return
-		}
-		text(t.Body)
-		var all []Carried
-		for _, f := range t.Files {
-			all = append(all, Carried{Path: f.Path, Size: int64(len(f.Content))})
-		}
-		files(all)
-	})
-	from := func() string { return whales.Named(k().From.Whale, b.Pod()) } // 那头不在了就没有名字，也就不说
-	ui.Show(func() bool { return from() != "" }, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD)).Children(func() {
-			kit.Trail(func() string { return kit.Named(locales.SkillsFrom, from()) }, func() { b.Talk(ui.Untrack(k).From) })
 		})
 	})
 }
@@ -456,145 +524,15 @@ func files(all []Carried) {
 	}
 }
 
+// note 是一行里名字底下的灰字，行尾的点名才用也是它。
+var note = s.Of(theme.Note, s.LineHeight(theme.LeadPassage))
+
 // used 是标题底下那一行，什么时候用。
 var used = s.Of(theme.Body, theme.Passage, s.TextColor(theme.Secondary))
 
-// passage 是直接写在纸面上的一段，左边和工具栏里的标题对齐。
+// passage 是直接写在纸面上的一段，左边和组里的字对齐。
 func passage(fn func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Shrink(0)).Children(fn)
-}
-
-// trouble 是这个技能在哪几头那里没到手，好好的就什么都没有。没拿到的能再试，要等下次说话的照实写。
-func (b *Cupboard) trouble(id int64) {
-	waiting := func() []string {
-		return whales.Names(b.pod(), func(w int64) bool { return slices.Contains(b.in(id, Waiting), w) })
-	}
-	ui.Show(func() bool { return len(b.missed(id))+len(waiting()) > 0 }, func() {
-		kit.Group("", "", func() {
-			ui.For(func() []int64 { return b.missed(id) }, func(whale int64) int64 { return whale }, func(whale int64) {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() {
-					kit.Still(theme.Row, func() {
-						ui.Text(func() string { return kit.Named(locales.SkillsNotFor, whales.Named(whale, b.pod())) }).Style(theme.Body, s.MinWidth(0))
-					})
-					kit.Explained(theme.MD, func() kit.Mark {
-						u := b.use(id, whale)
-						return kit.Mark{Why: u.Why, Raw: u.Detail, Fix: locales.CommonTryAgain(), Do: b.again}
-					})
-				})
-			})
-			ui.Show(func() bool { return len(waiting()) > 0 }, func() {
-				kit.Still(theme.Row, func() {
-					ui.Text(func() string { return kit.Named(locales.AccessNextTalk, kit.List(waiting()...)) }).Style(theme.Body, s.MinWidth(0))
-				})
-			})
-		})
-	})
-}
-
-// doing 是对一份草稿能做的一件事。
-type doing struct {
-	label string
-	do    func()
-	main  bool
-}
-
-// doings 是一份草稿这会儿能做的：写好了去看卡片，正在写的能不写了，没写成的能再写或者不要。
-func (b *Cupboard) doings(d Draft) []doing {
-	drop := func() { kit.Tell(locales.CommonFailed(), b.lib.Drop(d.ID)) }
-	switch d.Phase {
-	case Ready:
-		return []doing{{locales.FilesGoChat(), func() { b.Card(d) }, true}}
-	case Writing:
-		return []doing{{locales.HandDraftStop(), drop, false}}
-	}
-	var out []doing
-	if d.From != 0 {
-		out = append(out, doing{locales.HandDraftRewrite(), func() {
-			err := b.lib.Ask(d.Whale, d.From, d.To, d.Hint, d.Improves)
-			if err == nil {
-				err = b.lib.Drop(d.ID)
-			}
-			kit.Tell(locales.CommonFailed(), err)
-		}, false})
-	}
-	return append(out, doing{locales.HandDraftDrop(), drop, false})
-}
-
-// drafted 是一份还没写好的草稿：谁在写、写到哪了，能做什么。写好的在对话里那张卡片上收下。
-func (b *Cupboard) drafted(key int64) {
-	d := func() Draft { d, _ := b.draft(key); return d }
-	kit.Group("", "", func() {
-		mark := func() kit.Mark {
-			d := d()
-			who := whales.Named(d.Whale, b.pod())
-			switch d.Phase {
-			case Writing:
-				return kit.Mark{Text: kit.Named(locales.SkillsDraftWriting, who), Busy: true}
-			case Ready:
-				return kit.Mark{Text: kit.Named(locales.SkillsDraftReady, who)}
-			}
-			return kit.Mark{Text: kit.Named(locales.SkillsDraftFailed, who), Why: d.Why}
-		}
-		ui.DynamicOn(func() bool { return mark().Busy }, func(busy bool) {
-			words := func() {
-				ui.Text(func() string { return mark().Text }).Style(theme.Body, s.Grow(1), s.MinWidth(0))
-			}
-			if busy {
-				kit.Entry(theme.Row, func() { kit.Busy(theme.SpinSmall) }, words).Role(ui.RoleStatus)
-				return
-			}
-			kit.Still(theme.Row, words)
-		})
-		kit.Explained(theme.MD, mark)
-	})
-	ui.DynamicOn(func() Phase { return d().Phase }, func(Phase) {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Justify(s.End)).Children(func() {
-			for _, a := range b.doings(ui.Untrack(d)) {
-				look := kit.Plain
-				if a.main {
-					look = kit.Prominent
-				}
-				kit.Button(a.label, look, a.do)
-			}
-		})
-	})
-}
-
-// foreign 是别处来的一个：只说它在哪，应用不改也不删。
-func (b *Cupboard) foreign(i int) {
-	x := func() stranger {
-		if all := b.strangers(); i < len(all) {
-			return all[i]
-		}
-		return stranger{}
-	}
-	kit.Group("", "", func() {
-		ui.DynamicOn(func() string { return kit.List(x().whales...) }, func(names string) {
-			kit.Fact(kit.SymFolder, kit.Named(locales.SkillsForeignIn, names), locales.SkillsForeignDetail(), nil)
-		})
-	})
-}
-
-// DraftName 是一份草稿叫什么：写好了有名字，没写好就用你当时说的那句。
-func DraftName(d Draft) string {
-	switch {
-	case d.Text.Title != "":
-		return d.Text.Title
-	case d.Hint != "":
-		return d.Hint
-	}
-	return locales.HandDraftNew()
-}
-
-// PhaseWord 是一份草稿写到哪了，两三个字。
-func PhaseWord(p Phase) string {
-	switch p {
-	case Writing:
-		return locales.HandDraftWriting()
-	case Ready:
-		return locales.HandDraftReady()
-	}
-	return locales.HandDraftFailed()
 }
 
 // attached 是随带的一个文件。

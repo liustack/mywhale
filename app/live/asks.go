@@ -88,7 +88,6 @@ var verdicts = map[engine.AskStatus]approvals.Verdict{
 // still 是一张等着定的审批要改的东西，头一次见到时是什么样就一直是什么样。
 type still struct {
 	files map[string]content
-	skill *oldSkill
 }
 
 // content 是一个文件的内容，had 说有没有这个文件。
@@ -96,12 +95,6 @@ type content struct {
 	text string
 	had  bool
 	err  error
-}
-
-// oldSkill 是要改的那个技能原来的样子。
-type oldSkill struct {
-	engine.Skill
-	err error
 }
 
 func (s *still) read(path string) (text string, had bool, err error) {
@@ -295,9 +288,6 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		take("message", &message) // 建好以后在它的输入框里，发不发由你
 		take("duty", &duty)       // 就是理由那一段
 		r.Title, r.NewWhale = locales.ApprovalNewWhale(name), true
-	case engine.AskSkill:
-		l.laySkill(&r, a, now)
-		args = nil
 	case engine.AskReached:
 		args = nil
 		if g := a.Reached; g != nil {

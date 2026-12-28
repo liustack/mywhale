@@ -23,7 +23,6 @@ import (
 	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/putback"
 	"github.com/liustack/mywhale/routine"
-	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
@@ -178,7 +177,6 @@ type Engine struct {
 	stopTending func()
 	store       store
 
-	skills     *skill.Store
 	connectors *connector.Store
 	relay      *connector.Relay
 	gates      gates
@@ -261,7 +259,6 @@ func New(cfg Config) (*Engine, error) {
 	e.artifacts = artifact.NewStore(cfg.DB, now)
 	e.pages = page.NewStore(cfg.DB, now)
 	e.originals, e.stopTending = putback.NewStore(cfg.DB, now, cfg.originalsDir()), func() {}
-	e.skills = skill.NewStore(cfg.DB, now)
 	e.connectors = connector.NewStore(cfg.DB, connector.Config{
 		Now: now, Secrets: cfg.Secrets, Env: cfg.ConnectorEnv, HTTP: cfg.ConnectorHTTP, Browser: cfg.Browser, Own: e.ownTools,
 	})

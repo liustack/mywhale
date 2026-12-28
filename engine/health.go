@@ -41,8 +41,8 @@ const (
 	// NoWebSearch says that the account has no web search. Whales work all the
 	// same.
 	NoWebSearch Problem = "no_web_search"
-	// SkillMissing says that a whale does not have skills that are switched on
-	// for it, by name. ConnectorMissing is the same for connectors. Whales work
+	// SkillMissing says that a whale does not have skills that are installed,
+	// by name. ConnectorMissing is the same for connectors. Whales work
 	// all the same.
 	SkillMissing     Problem = "skill_missing"
 	ConnectorMissing Problem = "connector_missing"

@@ -6,52 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/skills"
 )
 
 func steps(w *fake.World, n int) {
 	for range n {
 		w.Step()
-	}
-}
-
-func TestADraftBecomesASkillOnlyWithAYes(t *testing.T) {
-	w := world(t)
-	sv := w.Services()
-	before := len(sv.Skills.Skills())
-	w.OldDraft(fake.Newborn, 1, 2, "口语练习", 0)
-	steps(w, 100)
-	card := last(w, fake.Newborn)
-	if card.Request == nil || card.Request.Skill == 0 || len(sv.Skills.Skills()) != before {
-		t.Fatalf("最后一条是 %+v", card)
-	}
-	if err := sv.Desk.Approve(card.Request.ID); err != nil {
-		t.Fatal(err)
-	}
-	all := sv.Skills.Skills()
-	if len(all) != before+1 || last(w, fake.Newborn).Request.Verdict != approvals.Approved {
-		t.Fatalf("点头以后 %+v", all)
-	}
-	state := func() skills.State {
-		for _, u := range sv.Skills.OfWhale(fake.Newborn).Uses {
-			for _, k := range all {
-				if k.ID == u.Skill && k.Title == "口语练习" {
-					return u.State
-				}
-			}
-		}
-		return ""
-	}
-	if got := state(); got != skills.Waiting {
-		t.Errorf("刚收下是 %q", got)
-	}
-	steps(w, 100)
-	if got := state(); got != skills.InForce {
-		t.Errorf("过一会儿是 %q", got)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -1007,4 +1008,45 @@ func TestTourConnectors(t *testing.T) {
 		d.more(t)
 		d.shoot(t, "connector-new-more"+tag)
 	}
+}
+
+// who 是「谁能用」那一格写着的字。
+func (d *drawer) who(t *testing.T) string {
+	t.Helper()
+	for _, a := range d.AccessAll() {
+		if words, ok := strings.CutPrefix(a.Name, "谁能用，"); ok {
+			return words
+		}
+	}
+	t.Fatalf("没有「谁能用」：%q", d.Texts())
+	return ""
+}
+
+// more 打开「更多」，已经开着就不动。有小窗口开着时是小窗口里的那个，它在最后。
+func (d *drawer) more(t testing.TB) {
+	t.Helper()
+	var a ui.AccessInfo
+	ok := false
+	for _, b := range d.AccessAll() {
+		if b.Role == ui.RoleButton && b.Name == locales.CommonMore() {
+			a, ok = b, true
+		}
+	}
+	if !ok {
+		t.Fatalf("没有「更多」：%q", d.Texts())
+	}
+	if !a.Expanded {
+		d.ClickAt(center(a.Bounds))
+		d.Advance(settle)
+	}
+}
+
+// give 点开「谁能用」，点里面的一项。
+func (d *drawer) give(t *testing.T, item string) {
+	t.Helper()
+	d.do(t, "谁能用，"+d.who(t))
+	if err := d.ChooseMenuItem(item); err != nil {
+		t.Fatalf("%v：%q", err, d.Menu())
+	}
+	d.Advance(settle)
 }

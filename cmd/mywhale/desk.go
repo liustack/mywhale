@@ -518,8 +518,11 @@ type shelf[T interface {
 	win *mygo.Window
 }
 
-// open 打开这个窗口，do 在里面翻到该停的地方。它记得自己上次多大、在哪。unseen 是开了也谁都看不见，见 rehearsal。
-func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
+// frame 是一扇窗口平常多大，最小多大。
+type frame struct{ width, height, least, short float32 }
+
+// open 打开这个窗口，do 在里面翻到该停的地方。它记得自己上次多大、在哪，记在 key 名下。unseen 是开了也谁都看不见，见 rehearsal。
+func (k *shelf[T]) open(key string, size frame, lib *app.Library, unseen bool, do func()) {
 	if k.win != nil {
 		k.win.Update(do)
 		if unseen { // 叫到前面来就让人看见了
@@ -531,7 +534,7 @@ func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
 	}
 	do()
 	k.win = mygo.NewWindow(mygo.WindowOptions{
-		Title: lib.Name(), Width: int(theme.LibraryWidth), Height: int(theme.LibraryHeight), MinWidth: int(theme.LibraryLeast), MinHeight: int(theme.LibraryShort),
+		Title: lib.Name(), Width: int(size.width), Height: int(size.height), MinWidth: int(size.least), MinHeight: int(size.short),
 		TitleBarStyle: mygo.TitleBarHiddenInset, StateKey: key, Unseen: unseen, Content: ui.View(k.in.View),
 	})
 	lib.Title = k.win.SetTitle
@@ -547,13 +550,9 @@ func (d *desk) openSkills(at skills.At) {
 	if k.in == nil {
 		k.in = app.NewSkillsWindow(d.sv, d.model.Text)
 		k.in.Reveal = mygo.Shell.RevealItem
-		k.in.Talk = func(p skills.Place) { d.visit(spot{whale: p.Whale, message: p.From}) }
-		k.in.Card = func(dr skills.Draft) { // 写好的草稿去主窗口里那张卡片上收下
-			d.summon()
-			d.win.Update(func() { d.model.ShowDraft(dr) })
-		}
 	}
-	k.open("skills", k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
+	// 换成一列以后另记一份：以前那扇宽窗口的大小不拿来用。
+	k.open("skill-list", frame{theme.SkillsWidth, theme.SkillsHeight, theme.SkillsLeast, theme.SkillsShort}, k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
 }
 
 // openConnectors 打开连接器的窗口。
@@ -562,7 +561,7 @@ func (d *desk) openConnectors(at connectors.At) {
 	if k.in == nil {
 		k.in = app.NewConnectorsWindow(d.sv, d.model.Text)
 	}
-	k.open("connectors", k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
+	k.open("connectors", frame{theme.LibraryWidth, theme.LibraryHeight, theme.LibraryLeast, theme.LibraryShort}, k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
 }
 
 // language 是选定的语言，没选过是空的。在「系统设置」里选的带着地区，比如 zh-Hans-CN，

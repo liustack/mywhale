@@ -109,12 +109,13 @@ func TestLookOfSettings(t *testing.T) {
 	}
 }
 
-// 技能的窗口：左边一列，右边是装着的一个，从头到尾。
+// 技能的窗口：居中一列，没生效的在前。点一个推进来它那一页，从头到尾。
 func TestLookOfSkills(t *testing.T) {
 	onTheDevMac(t)
 	for tag, dark := range map[string]bool{"light": false, "dark": true} {
 		t.Run(tag, func(t *testing.T) {
 			d := skillsIn(t, prefsSetup{dark: dark, still: true})
+			apptest.Match(t, d.Tester, "testdata/skills-list-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 			d.pick(t, "meeting-notes")
 			apptest.Match(t, d.Tester, "testdata/skills-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 		})
