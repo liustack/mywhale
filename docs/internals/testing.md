@@ -70,10 +70,11 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealKitLooksAtPages` | 做一个网页、改一个网页，交回来没有，有没有人看过。这里网页只读一遍，不真的打开 |
 | `TestRealKitCommands` | 给鲸鱼的命令在有沙箱和没有沙箱两档下都找得到、跑得起来、不问用户 |
 | `TestRealKitBuildsPages` | 做三维网页前读说明、合成一个文件。做纯文字网页时不白合一遍 |
+| `TestRealBrowserIsUsedFromTheStart`、`TestRealWebsitesTakeTheBrowser` | 每句放三次，头一次是主鲸鱼。什么开关都没碰时说「操作浏览器给我看看」，用的是浏览器。浏览器和操作电脑都开着时，网站用浏览器，备忘录用操作电脑，要它动用户自己开着的窗口就先问。浏览器关着时出卡片，查个日子不出。被系统挡过以后不原样再撞。操作电脑的调用一次都不真的开始，浏览器不开窗。后一个要先 `make computer` |
 | `TestRealTrialIsUnderstood` | 试运行里从头走到尾，要写的文件和要跑的命令都用 `would_do` 说了，文件夹没变 |
 | `TestRealWhaleChangesWhatIsPointedAt` | 指着小文档里三个一样的数中的一个说「这个数不对，应该是 42」，只改了指着的那一个，别的一个字没动 |
 
-改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
 
 ### 记忆题库（`make test-memory`）
 
