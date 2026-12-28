@@ -134,3 +134,57 @@ func TestAskingToAlwaysDoItLikeThis(t *testing.T) {
 		}
 	})
 }
+
+// about 是对话里说周报怎么做的行：卡片，和记忆改动的那一行。
+func (r *rig) about(whale int64) (out []chat.Entry) {
+	for _, e := range r.sv.Conversations.Entries(whale, 0, 100) {
+		if e.Kind == chat.Way || e.Kind == chat.Notice && e.Notice == chat.NoticeMemory {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// once 查说这件事的恰好一行，再聊一轮、关掉重开也还是这一行。
+func (r *rig) once(whale int64, is func(chat.Entry) bool) {
+	r.T.Helper()
+	check := func(when string) {
+		r.T.Helper()
+		if es := r.about(whale); len(es) != 1 || !is(es[0]) {
+			r.T.Fatalf("%s，说这件事的有 %d 行：%+v", when, len(es), es)
+		}
+	}
+	check("刚定下")
+	r.send(whale, "好的")
+	check("又聊了一轮")
+	r.again(r.Restart)
+	check("关掉重开")
+}
+
+// 鲸鱼问以后都照这次来，你点「以后都这样」：卡片收成记住了的那一行，没有再多出一行。
+func TestTakingAWayIsOneLine(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("memory_write", noted("", nil)) })
+		r.send(id, "写这周的周报")
+		o := r.last(id).Way
+		if o == nil {
+			t.Fatalf("没有卡片：%+v", r.last(id))
+		}
+		r.must(r.sv.Memories.Take(o.ID))
+		r.once(id, func(e chat.Entry) bool { return e.Kind == chat.Way && e.Way.Status == memories.OfferTaken })
+	})
+}
+
+// 你亲口说以后都这么做，它直接记下：对话里一行。
+func TestSayingAWayIsOneLine(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		const say = "以后周报都这么做"
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("memory_write", noted(say, nil)) })
+		r.send(id, say)
+		r.once(id, func(e chat.Entry) bool {
+			return e.Notice == chat.NoticeMemory && e.Text == "记住了「周报」怎么做" && e.Undo
+		})
+	})
+}
