@@ -457,9 +457,9 @@ func (b *Cupboard) fault(k func() Installed, who func() string) {
 	open := ui.NewSignal(false)
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		kit.Still(theme.Row, func() {
-			kit.Two(func() {
-				ui.Text(func() string { return k().Why }).Style(theme.Body, s.MinWidth(0))
-			}, func() {
+			// 同 kit.Two。上下多留一点，长的原因折成两行也不贴着边。
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.Hair), s.Padding(theme.XS, 0)).Children(func() {
+				ui.Text(func() string { return k().Why }).Style(theme.Body, theme.Passage, s.MinWidth(0))
 				ui.Show(func() bool { return who() != "" }, func() { ui.Text(who).Style(note, s.MinWidth(0)) })
 			})
 			ui.Show(func() bool { return k().Detail != "" }, func() {

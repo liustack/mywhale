@@ -509,6 +509,9 @@ func TestTourSkills(t *testing.T) {
 			}
 			at("page-largest", prefsSetup{text: ui.NewSignal[float32](20)}, nil, func(d *drawer) { d.pick(t, "meeting-notes") })
 			at("page-narrowest", prefsSetup{w: theme.SkillsLeast, h: theme.SkillsShort}, nil, func(d *drawer) { d.pick(t, "chart-kit") })
+			at("list-wide", prefsSetup{w: 1000}, nil, nil)
+			at("page-wide", prefsSetup{w: 1000}, nil, func(d *drawer) { d.pick(t, "chart-kit") })
+			at("page-chart-kit-original", prefsSetup{}, nil, func(d *drawer) { d.pick(t, "chart-kit"); d.do(t, locales.CommonSeeOriginal()) })
 		}
 	}
 }
