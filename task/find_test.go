@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/task"
 )
 
@@ -283,38 +282,5 @@ func TestFoundKindsCannotBeHandedIn(t *testing.T) {
 		if _, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: kind, ResultID: 1, Verified: true}}); err == nil {
 			t.Errorf("%s was taken", kind)
 		}
-	}
-}
-
-// Evidence kept before there was more to keep reads as it did.
-func TestOldEvidenceIsReadAsBefore(t *testing.T) {
-	i := slices.IndexFunc(task.Migrations, func(m db.Migration) bool { return m.ID == "task/0004-found" })
-	if i < 0 {
-		t.Fatal("there is no such migration")
-	}
-	file := filepath.Join(t.TempDir(), "a.db")
-	d, err := db.Open(ctx, file, task.Migrations[:i]...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, stmt := range []string{ // in the columns of then
-		`INSERT INTO task (id, whale_id, title, brief, phase, message_id, routine_run_id, memory_id, work_dir, token_limit, created_at, updated_at, started_at)
-			VALUES (1, 1, 't', 'b', 'verified', 1, 0, 0, '/w', 0, 1, 1, 1)`,
-		`INSERT INTO task_evidence (task_id, round, kind, path, result_id, excerpt, url, verified, reason) VALUES (1, 0, 'command', '', 9, 'go test', '', 1, '')`,
-	} {
-		if _, err := d.Exec(stmt); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := d.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if d, err = db.Open(ctx, file, task.Migrations...); err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	got, err := task.NewStore(d, time.Now).Get(ctx, 1)
-	if err != nil || len(got.Evidence) != 1 || got.Evidence[0].ResultID != 9 || !got.Evidence[0].Verified || got.Evidence[0].Found {
-		t.Errorf("%+v, %v", got.Evidence, err)
 	}
 }

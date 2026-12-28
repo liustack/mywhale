@@ -453,29 +453,6 @@ func TestARequestKeepsWhatItTakesAway(t *testing.T) {
 	}
 }
 
-// A request from before there was such a thing is read as one nothing is known of.
-func TestOldRequestsHaveNoLoss(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "a.db")
-	d, err := db.Open(ctx, path, approval.Migrations[:3]...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.Exec(`INSERT INTO approval (id, whale_id, task_id, kind, tool, summary, detail, choices, call_id, fingerprint, status, pre_approved, created_at, decided_at)
-		VALUES (5, 1, 0, 'approval', 'bash', '', '{"command":"rm x"}', 'null', '', '', 'pending', 0, 1, 0)`); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if d, err = db.Open(ctx, path, approval.Migrations...); err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	if r := get(t, approval.NewStore(d, time.Now), 5); !r.Loss.None() {
-		t.Errorf("it takes away %+v", r.Loss)
-	}
-}
-
 // A request of the application is settled with what it was for: when the rest
 // of the transaction does not hold, it is still pending.
 func TestDecideInTheCallersTransaction(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +17,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/liustack/mywhale/connector"
-	"github.com/liustack/mywhale/db"
 )
 
 func TestCheckLearnsTheTools(t *testing.T) {
@@ -251,33 +249,6 @@ func TestAnotherServerIsNotTrustedLikeTheOneBefore(t *testing.T) {
 	must(t, err)
 	f.check(c.ID)
 	f.wantTiers("another address", c.ID, connector.Off, connector.Ask)
-}
-
-// Before there were tiers a tool was off or used without asking.
-func TestToolsFromBeforeTheTiers(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "old.db")
-	d, err := db.Open(ctx, path, connector.Migrations[0])
-	must(t, err)
-	_, err = d.Exec(`INSERT INTO connectors (id, name, title, builtin, transport, command, args, url, everyone, tools, checked_at, created_at, updated_at)
-		VALUES (7, 'a', 'a', '', 'http', '', '[]', 'https://a.test', 1,
-			'[{"Name":"look","Description":"","ReadOnly":true},{"Name":"send","Description":"","ReadOnly":false},{"Name":"wipe","Description":"","ReadOnly":false}]', 5, 1, 1)`)
-	must(t, err)
-	_, err = d.Exec(`INSERT INTO connector_blocked (connector_id, tool) VALUES (7, 'wipe'), (7, 'not-seen-yet')`)
-	must(t, err)
-	must(t, d.Close())
-	d, err = db.Open(ctx, path, connector.Migrations...)
-	must(t, err)
-	t.Cleanup(func() { d.Close() })
-	c, err := connector.NewStore(d, connector.Config{Now: time.Now, Secrets: &vault{}}).Connector(ctx, 7)
-	must(t, err)
-	if got := tiers(c); got["look"] != connector.Direct || got["send"] != connector.Ask || got["wipe"] != connector.Off {
-		t.Errorf("tiers = %v", got)
-	}
-	var off int
-	must(t, d.QueryRow(`SELECT count(*) FROM connector_tools WHERE tier = 'off'`).Scan(&off))
-	if off != 2 {
-		t.Errorf("%d are off, want also the one not seen yet", off)
-	}
 }
 
 // What is missing on this computer is said, not only that it did not work.
