@@ -118,6 +118,16 @@ func TestWhatIsCachedAndWhatIsEstimated(t *testing.T) {
 	}
 }
 
+func TestTheBooksNameTheModel(t *testing.T) {
+	s, _, d := open(t)
+	record(t, s, spend.New{WhaleID: 1, Input: 5, Output: 1, Model: "pro", Kind: spend.KindTurn})
+	record(t, s, spend.New{WhaleID: 1, Input: 5, Output: 1, Estimated: true, Kind: spend.KindTurn})
+	var pro, unnamed int
+	if err := d.QueryRow(`SELECT sum(model = 'pro'), sum(model = '') FROM spend`).Scan(&pro, &unnamed); err != nil || pro != 1 || unnamed != 1 {
+		t.Errorf("%d with the model, %d without, %v", pro, unnamed, err)
+	}
+}
+
 func TestADayFollowsTheTimeZone(t *testing.T) {
 	s, c, _ := open(t)
 	shanghai := zone(t, "Asia/Shanghai") // UTC+8: its 25th starts on the 24th at 16:00 UTC
