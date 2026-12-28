@@ -28,9 +28,22 @@ func Opener(label string, open func() bool, do, fn func()) ui.Element {
 	})
 }
 
-// More 是填表小窗口底下的「更多」：多半用不着的那几格收在里面，点开才有。
+// More 是填表小窗口底下的「更多」：多半用不着的那几格收在里面，点开才有。它在最底下，表单装不下时
+// 摊开的那几格多半在看不见的地方，长出来以后滚过去。一打开就摊开着的不滚。
 func More(open *ui.Signal[bool], fn func()) {
-	fold(open, locales.CommonMore(), func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD }, theme.MD, fn)
+	c := ui.Current()
+	var in ui.Element
+	first := true
+	ui.Watch(open.Get, func(on, _ bool) {
+		if on && !first {
+			ui.OnCleanup(c.After(theme.Quick.Spring.Duration, func() { in.ScrollIntoView(ui.ScrollIntoViewOptions{Animation: &theme.Quick, NearestContainer: true}) }))
+		}
+		first = false
+	})
+	fold(open, locales.CommonMore(), func() float32 { return theme.FormLabel*theme.Ratio() + theme.MD }, theme.MD, func() {
+		in = ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD))
+		in.Children(fn)
+	})
 }
 
 // Unfold 是一页里收着的一段，title 说清里面是什么，点开才有。

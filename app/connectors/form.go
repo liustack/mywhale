@@ -34,7 +34,7 @@ type form struct {
 	given               *ui.Signal[map[int64]bool] // 和 everyone 不一样的那几头
 	raise               func()                     // 把光标放进名字那一格，窗口画出来才有
 	next                int64
-	kept                bool
+	kept                bool            // 没有要接着填的：存下了，或者关掉时问过了
 	stored              map[string]bool // 钥匙串里已经有的，按名称
 }
 
@@ -66,7 +66,7 @@ const (
 
 func newForm(rack Rack, pod func() []whales.Whale) *form {
 	text := func() *ui.Signal[string] { return ui.NewSignal("") }
-	return &form{rack: rack, pod: pod, everyone: ui.NewSignal(true), given: ui.NewSignalFunc(map[int64]bool(nil), nil), open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
+	return &form{rack: rack, pod: pod, kept: true, everyone: ui.NewSignal(true), given: ui.NewSignalFunc(map[int64]bool(nil), nil), open: ui.NewSignal(false), config: text(), known: ui.NewSignal(false), more: ui.NewSignal(false), way: ui.NewSignal(byWeb), title: text(), url: text(), command: text(), name: text(), failed: text(), values: ui.NewSignalFunc([]*value(nil), nil)}
 }
 
 // fresh 新接一个，默认给所有鲸鱼，以后新建的也有。
@@ -249,16 +249,30 @@ func (f *form) source() {
 
 func blank(text string) bool { return strings.TrimSpace(text) == "" }
 
+// offer 有填了没存的，给一条能回来接着填的提示。
+func (f *form) offer(c *ui.Context) {
+	if f.kept || !f.changed() {
+		return
+	}
+	id, was, now := f.id, f.was, f.definition()
+	c.ToastAction(locales.ConnectorFormUnsaved(), locales.ConnectorFormResume(), func() { f.start(id, was, now) })
+}
+
 // dialog 画这个窗口，done 收到存下的那个。
 func (f *form) dialog(done func(id int64)) {
 	c := ui.Current()
 	// 没存就关了，不拦着问，给一条能回来接着填的提示。
 	ui.Watch(f.open.Get, func(on, shown bool) {
-		if on || !shown || f.kept || !f.changed() {
-			return
+		if !on && shown {
+			f.offer(c)
+			f.kept = true
 		}
-		id, was, now := f.id, f.was, f.definition()
-		c.ToastAction(locales.ConnectorFormUnsaved(), locales.ConnectorFormResume(), func() { f.start(id, was, now) })
+	})
+	// 填着的时候窗口关了，再打开也给这一条。没理它，下次打开还有，直到又填起来。
+	c.Post(func() {
+		if !f.open.Peek() {
+			f.offer(c)
+		}
 	})
 	kit.Dialog(f.open, theme.EditorWidth, func(panel ui.Element) {
 		title, verb := locales.ConnectorFormNew(), locales.ConnectorFormCreate()

@@ -45,6 +45,9 @@
 //	deep                all the views of the window and their layers, into the results
 //	watch:<seconds>     how the system's views show, as it changes, for a while
 //	ax:<name>           what the window says it shows, <name>.txt
+//	windows             the windows of the app that are open and their sizes, into the results
+//	on:<title>          the steps after go to the window titled so, as Skills; on:MyWhale is the first
+//	close               closes the window the steps go to, as its red button does, and goes back to the first
 //
 // The window is one of mygo's that nobody sees (WindowOptions.Unseen): it
 // starts clear and goes under the desktop's picture before it turns opaque.
@@ -158,7 +161,8 @@ var load = sync.OnceFunc(func() {
 })
 
 type check struct {
-	win    *mygo.Window
+	win    *mygo.Window // the one the steps go to
+	first  *mygo.Window // the app's main one
 	model  *app.Window
 	sv     app.Services
 	out    string
@@ -222,7 +226,7 @@ func Run(w *mygo.Window, m *app.Window, sv app.Services, out string, steps []str
 		mygo.App.Quit()
 		return
 	}
-	ck := &check{win: w, model: m, sv: sv, out: out}
+	ck := &check{win: w, first: w, model: m, sv: sv, out: out}
 	ck.run(steps)
 }
 
@@ -250,11 +254,7 @@ func (ck *check) run(steps []string) {
 		}
 		mygo.App.Quit()
 	}()
-	onMain(func() {
-		w := ck.nswin()
-		w.Send(sel("setLevel:"), int(windowLevel(2))-1) // under the desktop's picture: kCGDesktopWindowLevelKey
-		w.Send(sel("setAlphaValue:"), 1.0)
-	})
+	ck.sink()
 	time.Sleep(2 * time.Second)
 	for _, step := range steps {
 		if ck.over {
@@ -363,6 +363,13 @@ func (ck *check) run(steps []string) {
 			ck.watch(time.Duration(nums()[0] * float64(time.Second)))
 		case "ax":
 			ck.dumpAX(arg)
+		case "windows":
+			ck.windows()
+		case "on":
+			ck.turnTo(arg)
+		case "close":
+			ck.win.Close()
+			ck.win = ck.first
 		default:
 			ck.say("STOP: no step %q", step)
 			return
@@ -371,6 +378,42 @@ func (ck *check) run(steps []string) {
 	if ck.active() {
 		ck.say("STOP: the app came to the front")
 	}
+}
+
+// sink puts the window the steps go to under the desktop's picture, and
+// turns it opaque there.
+func (ck *check) sink() {
+	onMain(func() {
+		w := ck.nswin()
+		w.Send(sel("setLevel:"), int(windowLevel(2))-1) // kCGDesktopWindowLevelKey
+		w.Send(sel("setAlphaValue:"), 1.0)
+	})
+}
+
+// title is what a window is called.
+func title(w *mygo.Window) (name string) {
+	onMain(func() { name = text(id(w.NativeHandle()).Send(sel("title"))) })
+	return name
+}
+
+// windows says which windows of the app are open.
+func (ck *check) windows() {
+	for _, w := range mygo.Windows() {
+		b := w.Bounds()
+		ck.say("window %q %dx%d", title(w), b.Width, b.Height)
+	}
+}
+
+// turnTo has the steps after go to the window titled name.
+func (ck *check) turnTo(name string) {
+	for _, w := range mygo.Windows() {
+		if title(w) == name {
+			ck.win = w
+			ck.sink()
+			return
+		}
+	}
+	ck.stop("no window %q", name)
 }
 
 // active reports whether the app is the one in front: it must never be.

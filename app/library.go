@@ -13,7 +13,7 @@ import (
 )
 
 // Library 是放一批东西的一个窗口，技能和连接器各开一个。它比窗口长命，关了再开还停在上次那一个，
-// 写到一半的也还在。
+// 写到一半的能接着写。
 type Library struct {
 	Name func() string // 窗口的标题
 	// Title 在标题该换了的时候叫，换了语言会换。
@@ -70,6 +70,9 @@ func NewSkillsWindow(sv Services, text *ui.Signal[float32], pick func() []string
 // Show 停在一个技能上，或者弹出表单新写一个，窗口开没开都能叫。
 func (v *SkillsWindow) Show(at skills.At) { v.cupboard.Show(at) }
 
+// Closed 在窗口关了以后叫，开着的表单跟着关。
+func (v *SkillsWindow) Closed() { v.cupboard.Closed() }
+
 // ConnectorsWindow 是连接器窗口，自带的也在里面。
 type ConnectorsWindow struct {
 	*Library
@@ -86,3 +89,6 @@ func NewConnectorsWindow(sv Services, text *ui.Signal[float32]) *ConnectorsWindo
 
 // Show 停在一个连接器或自带的一样上，或者弹出表单新接一个，窗口开没开都能叫。
 func (v *ConnectorsWindow) Show(at connectors.At) { v.sockets.Show(at) }
+
+// Closed 在窗口关了以后叫，开着的表单跟着关。
+func (v *ConnectorsWindow) Closed() { v.sockets.Closed() }

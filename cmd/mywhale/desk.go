@@ -500,16 +500,22 @@ func pick(o mygo.OpenDialogOptions) []string {
 	return paths
 }
 
-// shelf 是技能或连接器的窗口，和里面的东西。里面的一直留着，窗口关了再开，写到一半的还在。
-type shelf[T interface{ View() }] struct {
+// shelf 是技能或连接器的窗口，和里面的东西。里面的一直留着，窗口关了再开，写到一半的能接着写。
+type shelf[T interface {
+	View()
+	Closed()
+}] struct {
 	in  T
 	win *mygo.Window
 }
 
-// open 打开这个窗口，do 在里面翻到该停的地方。它记得自己上次多大、在哪。
-func (k *shelf[T]) open(key string, lib *app.Library, do func()) {
+// open 打开这个窗口，do 在里面翻到该停的地方。它记得自己上次多大、在哪。unseen 是开了也谁都看不见，见 rehearsal。
+func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
 	if k.win != nil {
 		k.win.Update(do)
+		if unseen { // 叫到前面来就让人看见了
+			return
+		}
 		k.win.Show()
 		k.win.Focus()
 		return
@@ -517,10 +523,13 @@ func (k *shelf[T]) open(key string, lib *app.Library, do func()) {
 	do()
 	k.win = mygo.NewWindow(mygo.WindowOptions{
 		Title: lib.Name(), Width: int(theme.LibraryWidth), Height: int(theme.LibraryHeight), MinWidth: int(theme.LibraryLeast), MinHeight: int(theme.LibraryShort),
-		TitleBarStyle: mygo.TitleBarHiddenInset, StateKey: key, Content: ui.View(k.in.View),
+		TitleBarStyle: mygo.TitleBarHiddenInset, StateKey: key, Unseen: unseen, Content: ui.View(k.in.View),
 	})
 	lib.Title = k.win.SetTitle
-	k.win.OnClosed(func() { k.win, lib.Title = nil, nil })
+	k.win.OnClosed(func() {
+		k.win, lib.Title = nil, nil
+		k.in.Closed()
+	})
 }
 
 // openSkills 打开技能的窗口。
@@ -535,7 +544,7 @@ func (d *desk) openSkills(at skills.At) {
 			d.win.Update(func() { d.model.ShowDraft(dr) })
 		}
 	}
-	k.open("skills", k.in.Library, func() { k.in.Show(at) })
+	k.open("skills", k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
 }
 
 // openConnectors 打开连接器的窗口。
@@ -544,7 +553,7 @@ func (d *desk) openConnectors(at connectors.At) {
 	if k.in == nil {
 		k.in = app.NewConnectorsWindow(d.sv, d.model.Text)
 	}
-	k.open("connectors", k.in.Library, func() { k.in.Show(at) })
+	k.open("connectors", k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
 }
 
 // language 是选定的语言，没选过是空的。在「系统设置」里选的带着地区，比如 zh-Hans-CN，

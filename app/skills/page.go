@@ -33,7 +33,7 @@ const (
 func draftKey(id int64) int64 { return -id }
 
 // Cupboard 是技能窗口里的东西：左边一列技能，还没写好的草稿和别处来的跟在后面，右边是选中的那一个。
-// 它比窗口长命，写到一半关了窗口，再打开还在写。
+// 它比窗口长命，写到一半关了窗口，再打开能接着写。
 type Cupboard struct {
 	lib   Library
 	pod   func() []whales.Whale
@@ -69,6 +69,9 @@ func (b *Cupboard) Show(at At) {
 		b.pen.fresh()
 	}
 }
+
+// Closed 在窗口关了以后叫：盖在它上面的表单跟着关，下次打开只有窗口。换语言时画面也会重画，那时表单还开着。
+func (b *Cupboard) Closed() { b.pen.open.Set(false) }
 
 // stranger 是别人放进鲸鱼技能文件夹里的一个，应用不认识也不动，鲸鱼读得到。
 type stranger struct {

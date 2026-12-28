@@ -268,7 +268,7 @@ func (d *Desk) fixForm(panel ui.Element) {
 		kit.Slot(locales.DraftWhenField(), locales.SkillsWhenDetail(), func() {
 			kit.Area(when, locales.DraftWhenHint(), theme.AreaShort).Label(locales.DraftWhenField())
 		})
-		kit.Slot(locales.DraftHow(), files(len(was.Files)), func() { kit.Area(body, locales.DraftHowHint(), theme.AreaTall).Label(locales.DraftHow()) })
+		kit.Slot(locales.DraftHow(), files(len(was.Files)), func() { kit.Essay(body, locales.DraftHowHint()).Label(locales.DraftHow()) })
 	})
 	kit.Choices(func(big kit.Large) {
 		big.Button(locales.CommonCancel(), kit.Plain, func() { d.fixing.Set(false) })

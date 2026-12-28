@@ -114,9 +114,13 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 	}
 }
 
-// sized 查小窗口底下那一排：都是大号，没有不带底的文字按钮。
-func (d *desk) sized(t *testing.T) {
+// sized 查小窗口底下那一排：都是大号，没有不带底的文字按钮，两边不出留白。整张比窗口小，上下看得见窗口。
+func (d *desk) sized(t *testing.T) { t.Helper(); d.sizedAt(t, theme.SizeBody) }
+
+// sizedAt 是 sized，正文的字是 body 那么大。
+func (d *desk) sizedAt(t *testing.T, body float32) {
 	t.Helper()
+	tall := theme.HeightLarge * body / theme.SizeBody
 	all := d.AccessAll()
 	for _, box := range all {
 		if box.Role != ui.RoleDialog && box.Role != ui.RoleAlertDialog {
@@ -125,11 +129,17 @@ func (d *desk) sized(t *testing.T) {
 		foot := box.Bounds.Y + box.Bounds.H - theme.LG
 		for _, b := range all {
 			mid := b.Bounds.Y + b.Bounds.H/2
-			if b.Role != ui.RoleButton || b.Bounds.X < box.Bounds.X || b.Bounds.X > box.Bounds.X+box.Bounds.W || abs(mid-(foot-theme.HeightLarge/2)) > 2 {
+			if b.Role != ui.RoleButton || b.Bounds.X < box.Bounds.X || b.Bounds.X > box.Bounds.X+box.Bounds.W || abs(mid-(foot-tall/2)) > 2 {
 				continue
 			}
-			if b.Bounds.H != theme.HeightLarge {
-				t.Errorf("小窗口「%s」底下的「%s」高 %v，应当是 %v", box.Name, b.Name, b.Bounds.H, theme.HeightLarge)
+			if abs(b.Bounds.H-tall) > 0.01 {
+				t.Errorf("小窗口「%s」底下的「%s」高 %v，应当是 %v", box.Name, b.Name, b.Bounds.H, tall)
+			}
+			if at, in := b.UnclippedBounds, box.UnclippedBounds; at.X < in.X+theme.LG-0.5 || at.X+at.W > in.X+in.W-theme.LG+0.5 {
+				t.Errorf("小窗口「%s」从 %v 到 %v，底下的「%s」却从 %v 到 %v", box.Name, in.X, in.X+in.W, b.Name, at.X, at.X+at.W)
+			}
+			if in, high := box.UnclippedBounds, float32(d.Image().Bounds().Dy())/2; in.Y < theme.XL-0.5 || in.Y+in.H > high-theme.XL+0.5 {
+				t.Errorf("小窗口「%s」从 %v 到 %v，窗口才 %v 高", box.Name, in.Y, in.Y+in.H, high)
 			}
 		}
 	}

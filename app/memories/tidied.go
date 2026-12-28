@@ -13,7 +13,7 @@ import (
 // Tidied 是一头鲸鱼的整理记录：什么时候自己整理过记忆，改了哪几条，不对的整批撤销。画在小窗口里。
 func Tidied(panel ui.Element, whale int64, name string, book Book, now func() time.Time, done func()) {
 	title := kit.Named(locales.CleanupTitle, name)
-	panel.Label(title).Style(s.MaxHeight(s.Percent(theme.SheetShare)))
+	panel.Label(title)
 	all := kit.Follow(book.Watch, func() []Tidy { return book.Tidies(whale) })
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)

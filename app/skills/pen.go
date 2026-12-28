@@ -26,12 +26,12 @@ type pen struct {
 	files             *ui.Signal[[]File]
 	failed            *ui.Signal[string]
 	more              *ui.Signal[bool]
-	kept              bool // 存下了，或者说好不要了
+	kept              bool // 没有要接着写的：存下了，或者关掉时问过了
 }
 
 func newPen(lib Library, pick func() []string) *pen {
 	text := func() *ui.Signal[string] { return ui.NewSignal("") }
-	return &pen{lib: lib, pick: pick, open: ui.NewSignal(false), more: ui.NewSignal(false), title: text(), when: text(), body: text(), name: text(), failed: text(), files: ui.NewSignalFunc([]File(nil), nil)}
+	return &pen{lib: lib, pick: pick, kept: true, open: ui.NewSignal(false), more: ui.NewSignal(false), title: text(), when: text(), body: text(), name: text(), failed: text(), files: ui.NewSignalFunc([]File(nil), nil)}
 }
 
 func (p *pen) fresh() { p.start(0, Text{}, Text{}) }
@@ -73,16 +73,30 @@ func (p *pen) changed() bool {
 	return !reflect.DeepEqual(now, was)
 }
 
+// offer 有写了没存的，给一条能回来接着写的提示。
+func (p *pen) offer(c *ui.Context) {
+	if p.kept || !p.changed() {
+		return
+	}
+	id, was, now := p.id, p.was, p.text()
+	c.ToastAction(locales.SkillFormUnsaved(), locales.SkillFormResume(), func() { p.start(id, was, now) })
+}
+
 // dialog 画这个窗口，done 收到存下的那个。
 func (p *pen) dialog(done func(id int64)) {
 	c := ui.Current()
 	// 没存就关了，不拦着问，给一条能回来接着写的提示。
 	ui.Watch(p.open.Get, func(on, shown bool) {
-		if on || !shown || p.kept || !p.changed() {
-			return
+		if !on && shown {
+			p.offer(c)
+			p.kept = true
 		}
-		id, was, now := p.id, p.was, p.text()
-		c.ToastAction(locales.SkillFormUnsaved(), locales.SkillFormResume(), func() { p.start(id, was, now) })
+	})
+	// 写着的时候窗口关了，再打开也给这一条。没理它，下次打开还有，直到又写起来。
+	c.Post(func() {
+		if !p.open.Peek() {
+			p.offer(c)
+		}
 	})
 	kit.Dialog(p.open, theme.EditorWidth, func(panel ui.Element) {
 		title, verb := locales.SkillFormNew(), locales.CommonCreate()
@@ -121,7 +135,7 @@ func (p *pen) dialog(done func(id int64)) {
 				kit.Area(p.when, locales.SkillFormWhenHint(), theme.AreaShort).Label(locales.SkillFormWhen())
 			})
 			kit.Slot(locales.SkillFormHow(), "", func() {
-				kit.Area(p.body, locales.SkillFormHowHint(), theme.AreaTall).Label(locales.SkillFormHow())
+				kit.Essay(p.body, locales.SkillFormHowHint()).Label(locales.SkillFormHow())
 			})
 			p.enclosed()
 			kit.More(p.more, func() {

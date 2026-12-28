@@ -257,7 +257,7 @@ func share(at update.Status) float64 {
 
 // Dialogs 是点开看的那一张，和打开时要你知道的那一张。
 func (d *Desk) Dialogs() {
-	kit.Dialog(d.open, theme.SheetWidth, d.notes)
+	kit.Dialog(d.open, theme.NotesWidth, d.notes)
 	kit.Dialog(d.told, theme.SheetWidth, d.tell)
 }
 

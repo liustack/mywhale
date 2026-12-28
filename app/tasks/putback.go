@@ -343,11 +343,15 @@ func lines(plan []Change) (out []line) {
 // many 是到这么多行就只画看得见的。
 const many = 60
 
-// roll 是一列行，短的有多高占多高，长的滚。
+// first 是单子比底下那几句小字先缩多少倍，等于单子缩到头了才轮到它们。
+const first = 1000
+
+// roll 是一列行，短的有多高占多高，长的滚。窗口矮了先缩它，缩到还看得见一行为止：看不见要动哪些就不该按得下去。
 func roll(all []line, label string, row func(l line)) {
 	in := s.Of(s.Width(s.Fill), s.Background(theme.Group), s.Radius(theme.RadiusCard)) // 不能再加 Overflow，加了就滚不动
+	one := func() float32 { return theme.Row*theme.Ratio() + 2*theme.XS }
 	if len(all) <= many {
-		ui.ScrollView().Label(label).Style(in, s.MaxHeight(theme.BackHeight), s.MinHeight(0), s.Shrink(1), s.Padding(theme.XS, 0)).Children(func() {
+		ui.ScrollView().Label(label).Style(in, s.MaxHeight(theme.BackHeight), s.MinHeight(one), s.Shrink(first), s.Padding(theme.XS, 0)).Children(func() {
 			for _, l := range all {
 				row(l)
 			}
@@ -355,7 +359,7 @@ func roll(all []line, label string, row func(l line)) {
 		return
 	}
 	ui.List(all, func(l line) string { return l.key }, func(l line, _ ui.ListRow) { row(l) }).EstimatedRowHeight(theme.Row).Label(label).
-		Style(in, s.Height(theme.BackHeight), s.Shrink(1), s.MinHeight(0), s.Padding(theme.XS, 0))
+		Style(in, s.Height(theme.BackHeight), s.Shrink(first), s.MinHeight(one), s.Padding(theme.XS, 0))
 }
 
 // dialog 画那个窗口。
@@ -432,7 +436,7 @@ func (b *back) list() {
 		}
 		roll(lines(plan), locales.PutBackTitle(), func(l line) { b.row(plan, l) })
 	})
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
+	ui.ScrollView().Label(locales.PutBackAbout).Style(s.Width(s.Fill), s.Gap(theme.XS), s.MinHeight(0), s.Shrink(1)).Children(func() {
 		note := func(text string) { ui.Text(text).Style(theme.Note, theme.Figures, s.LineHeight(theme.LeadPassage)) }
 		ui.Show(func() bool { return b.later() > 0 }, func() { // 单子长的时候那一组在底下，这里先说一声
 			ui.Text(func() string { return locales.PutBackLater(b.later()) }).Style(theme.Note, theme.Figures, s.LineHeight(theme.LeadPassage))
