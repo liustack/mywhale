@@ -1742,15 +1742,6 @@
   "@skillsAlways": {
     "description": "Button on a thread that is done, and menu item of a message and of the Chat menu. The whale writes down how it was done, to do it the same way next time. No ellipsis, it asks nothing."
   },
-  "skillsAsked": "{name} is writing it down. It will wait for your OK.",
-  "@skillsAsked": {
-    "description": "Shown for a moment after skillsAlways.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "skillsUnsaved": "What you wrote wasn’t saved",
   "@skillsUnsaved": {
     "description": "Shown after leaving an edit with changes, next to the button to take it up again."

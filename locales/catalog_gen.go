@@ -5645,22 +5645,6 @@ func (msgs Messages) SkillsAlways() string {
 	return Catalog.Format(msgs.locale, "skillsAlways", nil)
 }
 
-// SkillsAsked says "{name} is writing it down. It will wait for your OK."
-// in the language the app shows.
-//
-// Shown for a moment after skillsAlways.
-func SkillsAsked(name string) string {
-	return Catalog.Say("skillsAsked", map[string]any{"name": name})
-}
-
-// SkillsAsked says "{name} is writing it down. It will wait for your OK."
-// in the language of msgs.
-//
-// Shown for a moment after skillsAlways.
-func (msgs Messages) SkillsAsked(name string) string {
-	return Catalog.Format(msgs.locale, "skillsAsked", map[string]any{"name": name})
-}
-
 // SkillsUnsaved says "What you wrote wasn’t saved"
 // in the language the app shows.
 //
