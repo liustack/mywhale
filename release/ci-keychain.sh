@@ -21,8 +21,11 @@ for name in MAC_CERT_P12 MAC_CERT_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD 
 	}
 done
 
-# A secret pasted or piped in may end in a newline.
-UPDATE_KEY=$(tr -d '[:space:]' <<<"$UPDATE_KEY")
+# A secret pasted or piped in may end in a newline, and none of these has a
+# blank in it.
+for name in APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID UPDATE_KEY; do
+	printf -v "$name" %s "$(tr -d '[:space:]' <<<"${!name}")"
+done
 keychain=$RUNNER_TEMP/release.keychain-db
 password=$(openssl rand -hex 24)
 security create-keychain -p "$password" "$keychain"
@@ -46,7 +49,10 @@ security find-identity -v -p codesigning "$keychain" | grep -q '"Developer ID Ap
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
 
 xcrun notarytool store-credentials "$NOTARY_PROFILE" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
-	--password "$APPLE_APP_SPECIFIC_PASSWORD" --keychain "$keychain" >/dev/null
+	--password "$APPLE_APP_SPECIFIC_PASSWORD" --keychain "$keychain" >/dev/null || {
+	echo "ci-keychain: Apple took none of APPLE_ID (${#APPLE_ID} characters), APPLE_APP_SPECIFIC_PASSWORD (${#APPLE_APP_SPECIFIC_PASSWORD}, one is 19 with its dashes) and APPLE_TEAM_ID (${#APPLE_TEAM_ID}, one is 10)." >&2
+	exit 1
+}
 
 # Through a pipe, as release/feed does: on a command line other programs could read it.
 security -i >/dev/null <<EOF2
