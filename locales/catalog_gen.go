@@ -23350,7 +23350,7 @@ func (msgs Messages) UpdateUndoneDetail(version string) string {
 // UpdateDetails says "Details"
 // in the language the app shows.
 //
-// Button that shows the exact error.
+// Name of a part of a dialog that opens in place and shows the exact error.
 func UpdateDetails() string {
 	return Catalog.Say("updateDetails", nil)
 }
@@ -23358,7 +23358,7 @@ func UpdateDetails() string {
 // UpdateDetails says "Details"
 // in the language of msgs.
 //
-// Button that shows the exact error.
+// Name of a part of a dialog that opens in place and shows the exact error.
 func (msgs Messages) UpdateDetails() string {
 	return Catalog.Format(msgs.locale, "updateDetails", nil)
 }

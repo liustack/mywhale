@@ -8284,7 +8284,7 @@
   },
   "updateDetails": "Details",
   "@updateDetails": {
-    "description": "Button that shows the exact error."
+    "description": "Name of a part of a dialog that opens in place and shows the exact error."
   },
   "updateGotIt": "Got It",
   "@updateGotIt": {

@@ -34,10 +34,11 @@ func folded(t *testing.T, calm bool, draw func(open *ui.Signal[bool])) (d *ui.Te
 func TestUnfoldingGrowsIntoPlace(t *testing.T) {
 	inside := func() { ui.Box().Style(s.Width(s.Fill), s.Height(100)) }
 	for name, draw := range map[string]func(open *ui.Signal[bool]){
-		"Unfold": func(open *ui.Signal[bool]) { kit.Unfold(open, "逐个设置", inside) },
-		"More":   func(open *ui.Signal[bool]) { kit.More(open, inside) },
-		"Tuck":   func(open *ui.Signal[bool]) { kit.Tuck(open, "怎么算做成", inside) },
-		"Reveal": func(open *ui.Signal[bool]) { kit.Reveal(open.Get, inside) },
+		"Unfold":  func(open *ui.Signal[bool]) { kit.Unfold(open, "逐个设置", inside) },
+		"Details": func(open *ui.Signal[bool]) { kit.Details(open, "详情", inside) },
+		"More":    func(open *ui.Signal[bool]) { kit.More(open, inside) },
+		"Tuck":    func(open *ui.Signal[bool]) { kit.Tuck(open, "怎么算做成", inside) },
+		"Reveal":  func(open *ui.Signal[bool]) { kit.Reveal(open.Get, inside) },
 		"Section": func(open *ui.Signal[bool]) {
 			kit.Section("支线", func() []int { return []int{1, 2, 3, 4, 5} }, func(i int) int64 { return int64(i) },
 				func(int) string { return "全部" }, func(int) { kit.Still(theme.Row, func() {}) })

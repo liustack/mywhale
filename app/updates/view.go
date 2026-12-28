@@ -311,14 +311,14 @@ func (d *Desk) tell(panel ui.Element) {
 	}
 	panel.Role(ui.RoleAlertDialog).Label(title)
 	more := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+	// 原因长了就在里面滚，「知道了」一直看得见。两边让出一点，焦点环和滚动条不被切掉。
+	ui.ScrollView().Label(title).Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Margin(0, -theme.MD), s.Padding(0, theme.MD)).Children(func() {
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
 		ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.PaddingTop(theme.SM)).Selectable()
-		kit.Reveal(more.Get, func() { ui.Text(reason).Style(theme.Code, s.PaddingTop(theme.SM)).Selectable() })
+		ui.Box().Style(s.Height(theme.SM), s.Shrink(0))
+		kit.Details(more, locales.UpdateDetails(), func() { ui.Text(reason).Style(theme.Code).Selectable() })
 	})
 	kit.Choices(func(big kit.Large) {
-		big.Button(locales.UpdateDetails(), kit.Plain, func() { more.Set(!more.Peek()) }).Expanded(more)
-		ui.Spacer()
 		big.Button(locales.UpdateGotIt(), kit.Prominent, func() { d.told.Set(false) }).AutoFocus()
 	})
 }

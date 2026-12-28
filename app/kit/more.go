@@ -51,6 +51,11 @@ func Unfold(open *ui.Signal[bool], title string, fn func()) {
 	fold(open, title, func() float32 { return theme.MD }, theme.LG, fn)
 }
 
+// Details 是小窗口里一句话底下收着的一段，多半是原因的原文。箭头和那句话的左边对齐，和 Unfold 同一个样子。
+func Details(open *ui.Signal[bool], title string, fn func()) {
+	fold(open, title, func() float32 { return 0 }, theme.XS, fn)
+}
+
 // Tuck 是一组底板里收着的几行字，点开才有。标题和组里的行一样高，字和标题的字对齐。
 func Tuck(open *ui.Signal[bool], title string, fn func()) {
 	Opener(title, open.Get, func() { open.Set(!open.Peek()) }, func() {
