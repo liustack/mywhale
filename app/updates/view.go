@@ -271,9 +271,9 @@ func (d *Desk) notes(panel ui.Element) {
 	title := "MyWhale " + at.Version
 	panel.Label(title)
 	ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-	if at.Notes != "" {
+	if notes := inLanguage(at.Notes); notes != "" {
 		ui.ScrollView().Label(locales.UpdateNotes).Style(s.Width(s.Fill), s.MaxHeight(theme.NotesHeight), s.Shrink(1)).Children(func() {
-			markdown.View(at.Notes, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
+			markdown.View(notes, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 		})
 	}
 	kit.Choices(func(big kit.Large) {

@@ -136,7 +136,7 @@ func (s *Server) Publish(t testing.TB, version string, archive []byte, changes .
 	sum := sha256.Sum256(archive)
 	m := update.Manifest{
 		App: AppID, Version: version, Target: update.Target(), MinimumOS: "13.0",
-		Published: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), Notes: "notes of " + version,
+		Published: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC), Notes: map[string]string{"en": "notes of " + version, "zh-Hans": version + " 的说明"},
 		URL: s.URL + "/app.zip", Size: int64(len(archive)), SHA256: hex.EncodeToString(sum[:]),
 	}
 	for _, c := range changes {

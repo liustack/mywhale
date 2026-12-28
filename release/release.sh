@@ -24,6 +24,8 @@
 #   UPLOADER         program that uploads, called with the version and the folder
 #   UPDATE_KEYCHAIN  keychain file with the update key (the login keychain)
 #   UPDATE_KEYS      file with the public update keys
+#   NOTES            folder with the release notes, one file for each language of the
+#                    app, such as en.md
 #   ICON, OUT        icon file and output folder
 set -euo pipefail
 # A release is built from go.mod as it is committed, never from a go.work that
@@ -83,7 +85,13 @@ menu=$app/Contents/PlugIns/FinderMenu.appex
 zip=$out/$name.zip
 dmg=$out/$name.dmg
 feed=$out/update-$target.json
-notes=${NOTES:-$here/notes/$version.md}
+notes=${NOTES:-$here/notes/$version}
+# One for each language of the app, English first.
+notes_files=("$notes/en.md")
+for catalog in "$root"/locales/*.json; do
+	tag=$(basename "$catalog" .json)
+	[ "$tag" = en ] || notes_files+=("$notes/$tag.md")
+done
 plist() { /usr/libexec/PlistBuddy -c "Print :$1" "${2:-$app}/Contents/Info.plist"; }
 
 feedtool() { (cd "$root" && go run ./release/feed "$@"); }
@@ -121,7 +129,9 @@ all | build | trial)
 	elif ! with_update_key check-key -keys "$UPDATE_KEYS" >/dev/null 2>&1; then
 		missing+=("The secret key '$UPDATE_KEY_ITEM' that belongs to $UPDATE_KEYS: the one in the keychain is another.")
 	fi
-	[ -s "$notes" ] || missing+=("Release notes in $notes, what this version changes for the user.")
+	for f in "${notes_files[@]}"; do
+		grep -qs '[^[:space:]]' "$f" || missing+=("Release notes in $f, what this version changes for the user.")
+	done
 	;;
 esac
 case "$mode" in
@@ -489,7 +499,11 @@ fi
 step "Update information"
 with_update_key sign -feed "$feed" -archive "$zip" -version "$version" -app "$(plist CFBundleIdentifier)" \
 	-target "$target" -minimum-os "$(plist LSMinimumSystemVersion)" -url "$DOWNLOAD_BASE/$name.zip" -notes "$notes"
-cp "$notes" "$out/notes.md"
+# The page of the release on GitHub has them all, one after the other.
+for f in "${notes_files[@]}"; do
+	[ "$f" = "${notes_files[0]}" ] || echo
+	printf '%s\n' "$(cat "$f")"
+done >"$out/notes.md"
 check_files
 
 case "$mode" in

@@ -82,7 +82,7 @@ gh secret list
 ## 每次发版
 
 1. 改 `release/version`。写成 `1.2.3`，只能往上加。
-2. 写 `release/notes/<版本>.md`。用户在更新提示里看到的就是它，写他会感觉到的变化，不写改了哪些代码。
+2. 写 `release/notes/<版本>/en.md` 和 `release/notes/<版本>/zh-Hans.md`，两份都要有。用户在更新提示里看到的是界面那种语言的一份，GitHub 的 Releases 页上两份都放，英文在前。写他会感觉到的变化，不写改了哪些代码。
 3. 有迁移数据库的改动，拿一份真实的旧数据试一遍升级。迁移发出去以后不能再改，只能往后加。
 4. 跑 `make check`、`make test-update`（用真证书签的小应用走一遍换包和退回）、`make test-memory`、`make test-page`、`make test-browser`。
 5. 提交，推到 GitHub。
@@ -130,7 +130,7 @@ gh secret list
 | 命令 | 得到什么 |
 | --- | --- |
 | `make app` | 只能在这台电脑上用的应用（`dist/<版本>/MyWhale.app`），不要证书。开发版，不查更新 |
-| `make release TRIAL=1` | 真的签名和打包，不公证，不能上传。改完打包脚本用它试。要证书、更新密钥和版本说明 |
+| `make release TRIAL=1` | 真的签名和打包，不公证，不能上传。改完打包脚本用它试。要证书、更新密钥和两种语言的发布说明 |
 | `make helpers` | 只编给鲸鱼的命令，放进 `build/helpers/`，`go run ./cmd/mywhale` 时用它 |
 
 入口程序在别处时用 `MAIN=<目录>`。能从外面改的变量都列在 `release/release.sh` 开头。默认只出苹果芯片版，`ARCH=amd64` 能打出 Intel 版，但一次发版只带一种芯片。

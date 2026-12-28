@@ -3,6 +3,7 @@ package update_test
 import (
 	"crypto/ed25519"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func manifest() update.Manifest {
 		Target:    "darwin-arm64",
 		MinimumOS: "13.0",
 		Published: time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC),
-		Notes:     "修好了一件事",
+		Notes:     map[string]string{"en": "- Fixed a thing", "zh-Hans": "- 修好了一件事"},
 		URL:       "https://example.com/mywhale-1.1.0-arm64.zip",
 		Size:      42,
 		SHA256:    strings.Repeat("ab", 32),
@@ -68,7 +69,7 @@ func TestSignedManifestOpensWithItsKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenManifest: %v", err)
 	}
-	if got != manifest() {
+	if !reflect.DeepEqual(got, manifest()) {
 		t.Fatalf("manifest = %+v, want %+v", got, manifest())
 	}
 }

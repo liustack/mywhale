@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/update"
 )
@@ -151,7 +152,7 @@ func (d *desk) command(t testing.TB, id string) bool {
 }
 
 func waits(s *update.Status) {
-	s.Phase, s.Version, s.Notes = update.Ready, "1.1.0", "鲸鱼记得**更牢**了"
+	s.Phase, s.Version, s.Notes = update.Ready, "1.1.0", map[string]string{"en": "Whales remember **better**", "zh-Hans": "鲸鱼记得**更牢**了"}
 }
 
 // 有新版只在角落里放一行，不弹窗。点开看得到改了什么，三个选择都到得了更新器。
@@ -194,6 +195,54 @@ func (d *desk) named(role ui.AccessRole, name string) []ui.Point {
 		}
 	}
 	return out
+}
+
+// 改了什么用界面这种语言说。没有这种语言的说英文，英文也没有就不留空的一块。
+func TestNotesAreInTheLanguageOfTheInterface(t *testing.T) {
+	const english, chinese = "Whales remember better", "鲸鱼记得更牢了"
+	both := map[string]string{"en": english, "zh-Hans": chinese}
+	for name, c := range map[string]struct {
+		lang  string
+		notes map[string]string
+		want  string // 空的是一块都没有
+	}{
+		"中文":      {"zh-CN", both, chinese},
+		"英文":      {"en-GB", both, english},
+		"没有中文的那份": {"zh-CN", map[string]string{"en": english}, english},
+		"没有英文的那份": {"en-GB", map[string]string{"zh-Hans": chinese}, ""},
+		"一份都没有":   {"zh-CN", nil, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := &updater{}
+			u.set(func(s *update.Status) { s.Phase, s.Version, s.Notes = update.Ready, "1.1.0", c.notes })
+			d := updatingIn(t, c.lang, u, updates.News{})
+			d.click(t, locales.UpdateRestart())
+			if !d.HasText("MyWhale 1.1.0") {
+				t.Fatalf("没点开：%q", d.Texts())
+			}
+			for _, text := range both {
+				if d.HasText(text) != (text == c.want) {
+					t.Errorf("要的是 %q，窗口里是 %q", c.want, d.Texts())
+				}
+			}
+			if shown := slices.ContainsFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Name == locales.UpdateNotes() }); shown != (c.want != "") {
+				t.Errorf("说明那一块在不在：%v，要的是 %q", shown, c.want)
+			}
+		})
+	}
+}
+
+// 开着的时候换了语言，说明跟着换。
+func TestNotesFollowAChangeOfLanguage(t *testing.T) {
+	u := &updater{}
+	u.set(waits)
+	d := updating(t, u, updates.News{})
+	d.click(t, locales.UpdateRestart())
+	d.SetLocale("en")
+	d.Advance(time.Second)
+	if !d.HasText("Whales remember better") || d.HasText("更牢") {
+		t.Errorf("换成了英文，窗口里是 %q", d.Texts())
+	}
 }
 
 func TestPostponedVersionStaysQuiet(t *testing.T) {

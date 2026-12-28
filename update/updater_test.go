@@ -3,6 +3,7 @@ package update_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -32,7 +33,7 @@ func TestNewVersionIsDownloadedAndWaits(t *testing.T) {
 
 	u.Tick(ctx)
 	s := want(t, u, update.Ready, "1.1.0")
-	if s.Notes != "notes of 1.1.0" || s.Err != nil || !s.LastCheck.Equal(f.now()) {
+	if !maps.Equal(s.Notes, map[string]string{"en": "notes of 1.1.0", "zh-Hans": "1.1.0 的说明"}) || s.Err != nil || !s.LastCheck.Equal(f.now()) {
 		t.Fatalf("status = %+v", s)
 	}
 	if !slices.Equal(seen, []update.Phase{update.Idle, update.Checking, update.Downloading, update.Ready}) {
