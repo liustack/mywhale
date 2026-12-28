@@ -171,7 +171,7 @@ func (c *conversation) heard(o Outgoing) (m Message, fresh bool, err error) {
 	if err != nil {
 		return m, false, err
 	}
-	n := c.here(whale.NewMessage{Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{Spots: o.Spots}.raw(), ClientKey: o.Key, Attachments: o.Attachments})
+	n := c.here(whale.NewMessage{Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: spotsData(o.Spots), ClientKey: o.Key, Attachments: o.Attachments})
 	got, err := e.whales.Append(e.ctx, n)
 	if err != nil {
 		return m, false, err

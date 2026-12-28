@@ -1,18 +1,15 @@
 package live_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -25,7 +22,7 @@ func weekly(body string) skills.Text {
 
 func (r *rig) skill(t skills.Text, everyone bool) int64 {
 	r.T.Helper()
-	id, err := r.sv.Skills.Restore(skills.Skill{Everyone: everyone}, t)
+	id, err := r.sv.Skills.Create(t, everyone)
 	r.must(err)
 	return id
 }
@@ -57,30 +54,29 @@ func TestSkillsAreKeptAndSwitched(t *testing.T) {
 		}
 		var told atomic.Int32
 		defer r.sv.Skills.Watch(func() { told.Add(1) })()
-		k := r.skill(skills.Text{Title: "草稿", When: "x", Body: "x"}, false)
 		for _, c := range []struct {
 			in   skills.Text
 			want string
 		}{
 			{skills.Text{When: "x", Body: "x"}, "还没起名字"}, {skills.Text{Title: "x", Body: "x"}, "还没写什么时候用它"}, {skills.Text{Title: "x", When: "x"}, "还没写怎么做"},
-			{skills.Text{Title: "x", When: "x", Body: strings.Repeat("长", skill.MaxBody)}, "写得太长了，留下要紧的几步"},
-			{skills.Text{Name: "office", Title: "x", When: "x", Body: "x"}, "有的地方写得不对，或者太长"},
+			{skills.Text{Name: "周报", Title: "x", When: "x", Body: "x"}, "短名只能用小写英文字母、数字和中间的短横线"},
+			{skills.Text{Title: "x", When: "x", Body: strings.Repeat("长", skill.MaxBody)}, "写得太长了，细节挪到随带的文件里"},
+			{skills.Text{Name: "office", Title: "x", When: "x", Body: "x"}, "有一格填得不对，或者内容太长"},
 		} {
-			if err := r.sv.Skills.Update(k, c.in); err == nil || err.Error() != c.want {
+			if _, err := r.sv.Skills.Create(c.in, false); err == nil || err.Error() != c.want {
 				t.Errorf("%+v 得到 %v，期望 %s", c.in.Title, err, c.want)
 			}
 		}
 		in := weekly("先列要点")
 		in.Files = []skills.File{{Path: "模板.md", Content: []byte("# 周报")}}
-		r.must(r.sv.Skills.Delete(k))
-		k = r.skill(in, false)
+		k := r.skill(in, false)
 		if all := r.sv.Skills.Skills(); len(all) != 1 || all[0].Title != "周报" || all[0].Files != 1 || all[0].Everyone {
 			t.Errorf("库里是 %+v", all)
 		}
 		if got, err := r.sv.Skills.Text(k); err != nil || got.Body != in.Body || string(got.Files[0].Content) != "# 周报" {
 			t.Errorf("全文是 %+v，%v", got, err)
 		}
-		if _, err := r.sv.Skills.Restore(skills.Skill{}, weekly("另一个")); !errors.Is(err, skill.ErrNameTaken) {
+		if _, err := r.sv.Skills.Create(weekly("另一个"), false); !errors.Is(err, skill.ErrNameTaken) {
 			t.Errorf("重名得到 %v", err)
 		}
 		if u := r.use(id, k); u.State != skills.Off {
@@ -183,8 +179,10 @@ func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 		if q.Title != "改技能：周报" || len(q.Changes) != 2 || q.Changes[0].Before != "先列要点" || q.Changes[0].New || !q.Changes[1].New {
 			t.Errorf("卡片是 %+v", q)
 		}
-		r.must(r.sv.Desk.Approve(q.ID))
-		if got, _ := r.sv.Skills.Text(all[0].ID); got.Body != "先问重点" || len(r.sv.Pending.Items()) != 0 {
+		text := r.sv.Skills.Drafts()[0].Text
+		text.Body = "先问重点，再列"
+		r.must(r.sv.Skills.Accept(q.Skill, text))
+		if got, _ := r.sv.Skills.Text(all[0].ID); got.Body != "先问重点，再列" || len(r.sv.Pending.Items()) != 0 {
 			t.Errorf("收下以后 %+v", got)
 		}
 	})
@@ -236,50 +234,6 @@ func TestASkillFollowsEveryoneAgain(t *testing.T) {
 		r.must(r.sv.Skills.SetForWhale(k, id, true))
 		if u := r.use(id, k); !u.Own || u.State == skills.Off {
 			t.Errorf("只开给它，它是 %+v", u)
-		}
-	})
-}
-
-// 技能记得从哪段对话里来，删掉再放回来也还记得。那头鲸鱼删了，号还在，界面找不到它就不说。
-func TestASkillKnowsTheChatItCameFrom(t *testing.T) {
-	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
-		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("skill_draft", draft("先列要点")); t.Say("写好了") })
-		r.send(id, "存成技能")
-		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
-		k := r.sv.Skills.Skills()[0]
-		said := r.sv.Conversations.Entries(id, 0, 100)[0]
-		if said.Text != "存成技能" || k.From.Whale != id || k.From.From != said.ID {
-			t.Fatalf("从 %+v 来的，那句话是 %+v", k.From, said)
-		}
-		text, err := r.sv.Skills.Text(k.ID)
-		r.must(err)
-		r.must(r.sv.Skills.Delete(k.ID))
-		back, err := r.sv.Skills.Restore(k, text)
-		r.must(err)
-		now := r.sv.Skills.Skills()[0]
-		if now.ID != back || now.From != k.From || now.Everyone != k.Everyone || now.Name != k.Name {
-			t.Errorf("放回来是 %+v，原来是 %+v", now, k)
-		}
-	})
-}
-
-// 教的一件事说给主鲸鱼，在它的对话里看得见这句话。没交出去就说，再交一次不会说两遍。
-func TestTeachingGoesToTheFirstWhale(t *testing.T) {
-	run(t, func(r *rig) {
-		r.NewWhale("阿白", "")
-		id := r.NewWhale("小鲸", "")
-		r.must(r.Engine.SetPrimary(context.Background(), id))
-		r.Sleep(time.Minute)
-		at, err := r.sv.Skills.Teach("周报先写结论")
-		r.must(err)
-		all := r.sv.Conversations.Entries(id, 0, 100)
-		i := slices.IndexFunc(all, func(e chat.Entry) bool { return e.ID == at.From })
-		if at.Whale != id || i < 0 || all[i].Kind != chat.User || all[i].Text != "周报先写结论" {
-			t.Errorf("说在 %+v，它的对话是 %+v", at, all)
-		}
-		if len(r.sv.Skills.Skills()) != 0 {
-			t.Error("还没写、没点头就有了")
 		}
 	})
 }

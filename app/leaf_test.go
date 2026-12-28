@@ -69,10 +69,25 @@ func TestTourLeaves(t *testing.T) {
 		d = at(fake.Main, 0)
 		d.command(t, "learn")
 		d.Advance(time.Second)
+		d.shoot(t, "skill-ask"+tag)
+		d.tap(t, "让它写")
 		d.shoot(t, "skill-writing"+tag)
 		d.step(80)
 		d.Advance(time.Second)
 		d.shoot(t, "skill-draft"+tag)
+		d.tap(t, "编辑…")
+		d.shoot(t, "skill-fix"+tag)
+		d = at(fake.Release, 0)
+		d.command(t, "learn")
+		d.Advance(time.Second)
+		d.tap(t, "写成")
+		if err := d.ChooseMenuItem("改进「周报」"); err != nil {
+			t.Fatal(err)
+		}
+		d.tap(t, "让它写")
+		d.step(80)
+		d.Advance(time.Second)
+		d.shoot(t, "skill-improve"+tag)
 	})
 }
 

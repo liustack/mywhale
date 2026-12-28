@@ -72,7 +72,7 @@ func keep(t Task, h Hands) {
 		return
 	}
 	foot(func() {
-		kit.Button(locales.SkillsAlways(), kit.Plain, func() { h.Keep(t) })
+		kit.Button(locales.TaskKeep(), kit.Plain, func() { h.Keep(t) })
 		kit.Button(locales.TaskRepeat(), kit.Plain, func() { h.Repeat(t) })
 	})
 }

@@ -62,7 +62,7 @@ type prefsSetup struct {
 // filled 补上没写的。
 func (o prefsSetup) filled() prefsSetup {
 	if o.world == nil {
-		o.world = worldIn(o.lang, 0)
+		o.world = fake.New(func() time.Time { return noon }, 0)
 	}
 	if o.text == nil {
 		o.text = ui.NewSignal[float32](theme.SizeBody)

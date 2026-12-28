@@ -178,15 +178,6 @@ func (d *desk) leave(e *mygo.QuitEvent) {
 		}
 		return
 	}
-	if k := &d.skills; k.win != nil && k.in.Unsaved() && !e.SessionEnding { // 正改着一个技能，先问存不存，答完再退
-		e.PreventDefault()
-		if d.unseen == nil {
-			k.win.Show()
-			k.win.Focus()
-		}
-		k.win.Update(func() { k.in.Leave(mygo.App.Quit) })
-		return
-	}
 	d.settle()
 	d.keep()
 }
@@ -319,7 +310,7 @@ func (d *desk) binds() {
 }
 
 func (d *desk) summon() {
-	if d.win != nil && d.unseen == nil { // 谁也看不见的那个，叫出来就让人看见了
+	if d.win != nil {
 		d.win.Show()
 		d.win.Focus()
 	}
@@ -522,8 +513,6 @@ func pick(o mygo.OpenDialogOptions) []string {
 type shelf[T interface {
 	View()
 	Closed()
-	Unsaved() bool
-	Leave(then func())
 }] struct {
 	in  T
 	win *mygo.Window
@@ -546,13 +535,6 @@ func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
 		TitleBarStyle: mygo.TitleBarHiddenInset, StateKey: key, Unseen: unseen, Content: ui.View(k.in.View),
 	})
 	lib.Title = k.win.SetTitle
-	k.win.OnClose(func(e *mygo.CloseEvent) {
-		if e.Quitting || !k.in.Unsaved() { // 退出在 leave 里问过了
-			return
-		}
-		e.PreventDefault()
-		k.win.Update(func() { k.in.Leave(k.win.Close) })
-	})
 	k.win.OnClosed(func() {
 		k.win, lib.Title = nil, nil
 		k.in.Closed()
@@ -563,8 +545,9 @@ func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
 func (d *desk) openSkills(at skills.At) {
 	k := &d.skills
 	if k.in == nil {
-		k.in = app.NewSkillsWindow(d.sv, d.model.Text)
-		k.in.Talk = func(p skills.Place) { d.visit(spot{whale: p.Whale, message: p.From}) }
+		k.in = app.NewSkillsWindow(d.sv, d.model.Text, func() []string {
+			return pick(mygo.OpenDialogOptions{Parent: k.win, ButtonLabel: locales.PickAdd()})
+		})
 		k.in.Card = func(dr skills.Draft) { // 写好的草稿去主窗口里那张卡片上收下
 			d.summon()
 			d.win.Update(func() { d.model.ShowDraft(dr) })

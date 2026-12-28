@@ -66,27 +66,18 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			w.Spend(fake.Tokyo, "把近几年的东京游记全部读一遍", 21_300_000, 1_250_000)
 		}),
 		"skills":       in(skillsIn, 0, true, nil),
-		"skills-empty": in(skillsIn, 0, true, (*fake.World).Bare),
+		"skills-empty": in(skillsIn, 0, false, (*fake.World).Bare),
 		"skills-none": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
 			d.Key(ui.Cmd, ui.KeyF)
 			d.Type("zzz")
 		}),
-		"skill":       in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "发布前检查") }),
-		"skill-teach": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsTeach()) }),
-		"skill-edit": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
-			d.pick(t, "周报")
-			d.do(t, locales.SkillsEdit())
-		}),
-		"skill-leave": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
-			d.pick(t, "周报")
-			d.do(t, locales.SkillsEdit())
-			d.Type("0. ")
-			d.pick(t, "对账")
-		}),
+		"skill":     in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.pick(t, "发布前检查") }),
+		"skill-new": in(skillsIn, 900, true, nil, func(t *testing.T, d *drawer) { d.do(t, locales.SkillsNew(), locales.CommonMore()) }),
 		"skill-unsaved": in(skillsIn, 0, true, nil, func(t *testing.T, d *drawer) {
 			d.pick(t, "周报")
-			d.do(t, locales.SkillsEdit())
-			d.Type("0. ")
+			d.do(t, locales.CommonEdit())
+			d.Key(ui.Cmd, ui.KeyA)
+			d.Type("周报和月报")
 			d.do(t, locales.CommonCancel())
 		}),
 		"connectors-empty": in(connectorsIn, 0, false, (*fake.World).Bare),
@@ -119,7 +110,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"computer-old":  in(connectorsIn, 900, true, (*fake.World).AgeSystem, func(t *testing.T, d *drawer) { d.pick(t, locales.SettingsComputer()) }),
 		"folders":       pane(app.PaneFolders, 0, true, nil),
 		"folders-empty": pane(app.PaneFolders, 0, true, (*fake.World).Bare),
-		"skill-asked": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+		"skill-ask": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			d := open(t, setup{lang: tag})
 			d.command(t, "learn")
 			return d.Tester
@@ -127,7 +118,19 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		"skill-draft": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			d := open(t, setup{lang: tag})
 			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
 			d.step(80)
+			return d.Tester
+		}},
+		"skill-fix": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := open(t, setup{lang: tag})
+			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
+			d.step(80)
+			d.Advance(time.Second)
+			d.tap(t, locales.CommonEdit())
 			return d.Tester
 		}},
 		"main": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {

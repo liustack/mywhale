@@ -872,11 +872,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		}
 		p.Text = m.Body
 		p.Attachments, n.Pointed, n.Looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
-		d, err := userDataOf(m)
-		if err != nil {
+		if n.Spots, err = spotsOf(m); err != nil {
 			return p, nil, err
 		}
-		n.Spots, n.Teaches = d.Spots, d.Teaches
 		p.Attachments = append(p.Attachments, cropsOf(n.Spots)...)
 		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0 || slices.ContainsFunc(n.Spots, func(s Spot) bool { return s.Path != "" })
 		n.Correction = m.Replaces != 0
@@ -1173,8 +1171,6 @@ type Outgoing struct {
 	// SpotsError. Rewrite keeps those of the message it rewrites, as they were,
 	// in front of these.
 	Spots []Spot
-	// teaches is for TeachSkill. Rewrite keeps it.
-	teaches bool
 }
 
 var (
@@ -1217,7 +1213,7 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 	}
 	var out Message
 	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.teaches}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: spotsData(spots), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {
@@ -1226,12 +1222,11 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 			if last.ClientKey != o.Key && last.ID != amends {
 				return ErrNotLast
 			}
-			old, err := userDataOf(last)
+			old, err := spotsOf(last)
 			if err != nil {
 				return err
 			}
-			old.Spots = append(old.Spots, spots...)
-			n.Replaces, n.Data = amends, old.raw()
+			n.Replaces, n.Data = amends, spotsData(append(old, spots...))
 			if last.ClientKey != o.Key {
 				c.stop()
 			}

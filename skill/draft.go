@@ -76,26 +76,14 @@ func (s *Store) StartDraft(ctx context.Context, n NewDraft) (d Draft, err error)
 }
 
 // FillDraft takes what the model wrote. When that cannot be a skill, the error
-// says all that is wrong and the draft waits for another try. improves is the
-// skill the model says it is a new text for, 0 for none. It counts only for a
-// draft that was not started for one.
-func (s *Store) FillDraft(ctx context.Context, id int64, c Content, improves int64) (d Draft, err error) {
+// says all that is wrong and the draft waits for another try.
+func (s *Store) FillDraft(ctx context.Context, id int64, c Content) (d Draft, err error) {
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		if d, _, err = getDraft(ctx, tx, id); err != nil {
 			return err
 		}
 		if d.State != DraftWriting {
 			return ErrDraftState
-		}
-		if improves != 0 && d.SkillID == 0 {
-			k, err := get(ctx, tx, `id = ?`, improves)
-			if err != nil {
-				return err
-			}
-			d.SkillID = k.ID
-			if _, err := tx.ExecContext(ctx, `UPDATE skill_drafts SET skill_id = ?, revision = ? WHERE id = ?`, k.ID, k.UpdatedAt.UnixMilli(), id); err != nil {
-				return err
-			}
 		}
 		if err := c.Check(); err != nil {
 			return err
@@ -138,7 +126,7 @@ func (s *Store) setDraft(ctx context.Context, tx *sql.Tx, id int64, state DraftS
 }
 
 // AcceptDraft makes the draft a skill, or the new text of the one it improves,
-// and forgets the draft. c is the text the user agreed to. everyone is for a
+// and forgets the draft. c is the text as the user left it. everyone is for a
 // new skill only, one improved keeps its switches.
 func (s *Store) AcceptDraft(ctx context.Context, id int64, c Content, everyone bool) (k Skill, err error) {
 	err = s.write(ctx, func(tx *sql.Tx) error {

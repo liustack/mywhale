@@ -97,13 +97,25 @@ func abs(v float32) float32 { return max(v, -v) }
 // under 报告一样东西滚到了工具栏底下，点它点到的是工具栏。
 func under(a ui.AccessInfo) bool { return a.Bounds.Y < theme.BarHeight && a.Bounds.H > theme.Tool }
 
-// drafted 是一张写好的技能草稿，做法是 body。
+// drafted 是一张写好的技能草稿，怎么做那一格换成 body。
 func drafted(t *testing.T, o setup, body string) *desk {
 	t.Helper()
 	d := open(t, o)
-	d.world.Steps(body)
 	d.command(t, "learn")
+	d.Advance(time.Second)
+	d.tap(t, locales.DraftWrite())
 	d.step(80)
+	d.Advance(time.Second)
+	d.tap(t, locales.CommonEdit())
+	for range 20 {
+		if a, ok := d.focused(); ok && strings.HasPrefix(a.Value, "1. ") {
+			break
+		}
+		d.press(0, ui.KeyTab)
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type(body)
+	d.press(ui.Cmd, ui.KeyEnter)
 	d.Advance(time.Second)
 	return d
 }

@@ -293,7 +293,7 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	at := func(d *desk) {
 		t.Helper()
 		for range 12 { // 卡片在上面，滚到看得见
-			if _, ok := d.starts("以后都照这样做"); ok {
+			if _, ok := d.starts("存成技能…"); ok {
 				return
 			}
 			for _, a := range d.AccessAll() {
@@ -314,9 +314,10 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 		t.Errorf("没打开填好的表：%q", d.Texts())
 	}
 	d.press(0, ui.KeyEscape)
-	d.tap(t, "以后都照这样做")
+	d.tap(t, "存成技能…")
+	d.tap(t, "让它写")
 	if got := d.world.Services().Skills.Drafts()[0].Hint; got != "把 README 译成英文" {
-		t.Errorf("说成是 %q", got)
+		t.Errorf("要点填的是 %q", got)
 	}
 
 	d = open(t, setup{saved: app.Saved{Whale: fake.Accounts}})

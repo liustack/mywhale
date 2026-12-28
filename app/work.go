@@ -72,7 +72,7 @@ func (w *Window) workPage(id int64) {
 	v.CanPoint = func() bool { return k.Get().Phase != tasks.Stopped } // 停下的没有输入框
 	h := tasks.Hands{Board: w.sv.Tasks, Now: w.sv.Now, Say: t.Tell, Give: t.Fill, Repeat: v.Repeat, Peek: w.Peek, Aside: w.Peek.Aside,
 		Files: func() []files.File { return ui.Untrack(k.Get).Files() },
-		Keep:  func(k tasks.Task) { w.learn(k.Whale, k.Card, k.Title) }}
+		Keep:  func(k tasks.Task) { w.learnAs(w.threadOf(k.Whale), k.Card, k.Title) }}
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
 	root := ui.Box().Style(fill, s.Background(theme.Canvas), s.Overflow(s.Clip)).Role(ui.RoleGroup).Label(func() string { return locales.LeafTaskChat(k.Get().Title) })
 	root.Children(func() {

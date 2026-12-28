@@ -11,12 +11,8 @@ type Skill struct {
 	When     string // 什么时候用它，鲸鱼只凭这一句决定要不要翻开
 	Everyone bool   // 所有鲸鱼都有，除了单独关掉的
 	Files    int    // 随带几个文件
-	From     Place  // 从哪段对话里存下的
 	Changed  time.Time
 }
-
-// Place 是一头鲸鱼的对话里的一段，从哪条到哪条。零值是没有，或者说不清。
-type Place struct{ Whale, From, To int64 }
 
 // File 是随技能带的一个文件：脚本、参考、模板。
 type File struct {
@@ -90,11 +86,7 @@ type Library interface {
 	// Watch 在技能、草稿或哪头鲸鱼拿没拿到有变化时叫一声 fn，可能来自任何协程。
 	Watch(fn func()) (stop func())
 
-	// Teach 把你教的一件事照原话说给主鲸鱼，它写成草稿等你收下，不清楚的会在对话里问你。
-	// 给回这句话在哪。
-	Teach(text string) (Place, error)
-	// Restore 把删掉的一个照原样放回来，来处和给不给所有鲸鱼也照原样。
-	Restore(k Skill, t Text) (int64, error)
+	Create(t Text, everyone bool) (int64, error)
 	// Update 换掉全文，用着它的鲸鱼下一轮起照新的做。
 	Update(id int64, t Text) error
 	Delete(id int64) error
@@ -113,6 +105,8 @@ type Library interface {
 	// Ask 让鲸鱼把对话里从 from 到 to 的做法写成技能。写好了才有卡片，写的过程看 Drafts。
 	// improves 是改进已有的哪个技能，0 是新写一个。
 	Ask(whale, from, to int64, hint string, improves int64) error
+	// Accept 照你改过的样子收下一份草稿，和手写的一样所有鲸鱼从此都有了。改进已有的，谁能用照原来的。
+	Accept(draft int64, t Text) error
 	// Drop 不要一份草稿。
 	Drop(draft int64) error
 }

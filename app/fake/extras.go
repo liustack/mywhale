@@ -20,7 +20,6 @@ import (
 type extras struct {
 	skills    []skill
 	drafts    []skills.Draft
-	steps     string             // 草稿里的做法，空的就是平常那几条
 	foreign   map[int64][]string // 别人放进鲸鱼技能文件夹里的
 	plugs     []connectors.Connector
 	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
@@ -100,20 +99,16 @@ func (b library) Text(id int64) (t skills.Text, err error) {
 	return t, errNotFound
 }
 
-// Teach 的话进小鲸的对话，它写成一份草稿。
-func (b library) Teach(text string) (skills.Place, error) {
-	w := b.w
-	w.mu.Lock()
-	e := w.add(Main, chat.Entry{Kind: chat.User, Text: text})
-	w.last(Main, text)
-	w.mu.Unlock()
-	w.emit(Main, chat.Event{What: chat.Added, Entry: e})
-	return skills.Place{Whale: Main, From: e.ID, To: e.ID}, b.Ask(Main, e.ID, e.ID, "", 0)
-}
-
-func (b library) Restore(was skills.Skill, t skills.Text) (int64, error) {
+func (b library) Create(t skills.Text, everyone bool) (int64, error) {
+	if t.Title == "" || t.When == "" || t.Body == "" {
+		return 0, errors.New("名字、什么时候用、怎么做都要写")
+	}
 	b.w.mu.Lock()
-	k := skill{Skill: skills.Skill{ID: b.w.id(), Everyone: was.Everyone, From: was.From}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
+	if slices.ContainsFunc(b.w.extras.skills, func(k skill) bool { return k.Name == t.Name }) {
+		b.w.mu.Unlock()
+		return 0, errors.New("已经有一个技能用这个短名了")
+	}
+	k := skill{Skill: skills.Skill{ID: b.w.id(), Everyone: everyone}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
 	k.fill(t, b.w.now())
 	b.w.extras.skills = append(b.w.extras.skills, k)
 	b.w.mu.Unlock()
@@ -190,13 +185,6 @@ func (b library) Drafts() []skills.Draft {
 	return slices.Clone(b.w.extras.drafts)
 }
 
-// Steps 定下以后写的草稿里做法是什么。
-func (w *World) Steps(body string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.extras.steps = body
-}
-
 // Ask 写一会儿就写好，对话里多一张卡片。
 func (b library) Ask(whale, from, to int64, hint string, improves int64) error {
 	w := b.w
@@ -208,7 +196,6 @@ func (b library) Ask(whale, from, to int64, hint string, improves int64) error {
 	w.after(60, func() {
 		text := skills.Text{Name: "from-chat", Title: cmp.Or(hint, "刚才这套做法"), When: "再碰到同样的事时用", Body: "1. 先列要点。\n2. 每一点配一个数字，数字都来自原始资料。\n3. 写完念一遍，念不顺的改短。"}
 		w.mu.Lock()
-		text.Body = cmp.Or(w.extras.steps, text.Body)
 		i := slices.IndexFunc(w.extras.drafts, func(x skills.Draft) bool { return x.ID == d.ID })
 		if i < 0 {
 			w.mu.Unlock()
@@ -249,8 +236,7 @@ func (b library) settle(draft int64, v approvals.Verdict) {
 	})
 }
 
-// accept 收下一份草稿，照卡片上的样子。
-func (b library) accept(draft int64) error {
+func (b library) Accept(draft int64, t skills.Text) error {
 	b.w.mu.Lock()
 	i := slices.IndexFunc(b.w.extras.drafts, func(d skills.Draft) bool { return d.ID == draft && d.Phase == skills.Ready })
 	var d skills.Draft
@@ -263,9 +249,9 @@ func (b library) accept(draft int64) error {
 	}
 	id, err := d.Improves, error(nil)
 	if id != 0 {
-		err = b.Update(id, d.Text)
+		err = b.Update(id, t)
 	} else {
-		id, err = b.Restore(skills.Skill{Everyone: true, From: skills.Place{Whale: d.Whale, From: d.From, To: d.To}}, d.Text)
+		id, err = b.Create(t, true)
 	}
 	if err != nil {
 		return err
@@ -285,7 +271,12 @@ func (w *World) decided(draft int64, v approvals.Verdict) error {
 	if v != approvals.Approved {
 		return b.Drop(draft)
 	}
-	return b.accept(draft)
+	for _, d := range b.Drafts() {
+		if d.ID == draft {
+			return b.Accept(draft, d.Text)
+		}
+	}
+	return errNotFound
 }
 
 // 连接器。
@@ -760,8 +751,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		return &w.extras.skills[len(w.extras.skills)-1]
 	}
 	add(1001, true, 9*day, skills.Text{Name: "weekly-report", Title: "周报", When: "写周报或者汇总一周进展时用",
-		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从待办清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}}).
-		From = skills.Place{Whale: Main, From: w.talks[Main][0].ID, To: w.talks[Main][0].ID}
+		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从待办清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}})
 	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
 		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Release, Builds)
 	release.state[Builds] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}

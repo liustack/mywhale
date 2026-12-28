@@ -460,9 +460,11 @@ const (
 
 // 填表的小窗口和里面的格子。
 const (
-	EditorWidth float32 = 560 // 填连接器的小窗口
+	EditorWidth float32 = 560 // 写技能、填连接器的小窗口
 	FormLabel   float32 = 76  // 小窗口里每一格前面的名字
 	AreaShort   float32 = 52  // 两行字
+	AreaTall    float32 = 200 // 一整段做法最高到哪
+	AreaShare   float32 = 24  // 它占窗口高的百分之几，窗口矮了跟着矮，最矮 AreaMiddle
 	SecretName  float32 = 148 // 密钥那几格里，名称占多宽
 	TidyHeight  float32 = 420 // 整理记录最高到哪，再长就滚
 	BackHeight  float32 = 300 // 放回原样的单子最高到哪，再长就滚

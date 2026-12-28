@@ -29,12 +29,6 @@ func newLibrary(sv Services, text *ui.Signal[float32], name func() string) *Libr
 	return &Library{Name: name, sv: sv, text: text, pod: ui.NewSignalFunc(sv.Whales.Whales(), nil)}
 }
 
-// Unsaved 报告有没有写了没存、走之前要问的，在主线程上叫。连接器的没有：填到一半走了，回来给一条提示接着填。
-func (v *Library) Unsaved() bool { return false }
-
-// Leave 是要关窗口或者退出了，能走了就做 then。
-func (v *Library) Leave(then func()) { then() }
-
 // here 是左栏里的那些，谁能用挑的是它们。
 func (v *Library) here() []whales.Whale { return whales.Here(v.pod.Get()) }
 
@@ -60,28 +54,23 @@ func (v *Library) View() {
 type SkillsWindow struct {
 	*Library
 	cupboard *skills.Cupboard
-	// Card 去主窗口里一份写好的草稿的卡片，Talk 去主窗口的对话里的一处。真窗口里才接上。
+	// Card 去主窗口里一份写好的草稿的卡片，真窗口里才接上。
 	Card func(skills.Draft)
-	Talk func(skills.Place)
 }
 
-// NewSkillsWindow 做一个。
-func NewSkillsWindow(sv Services, text *ui.Signal[float32]) *SkillsWindow {
+// NewSkillsWindow 做一个。pick 打开系统的选文件窗口，不是在真窗口里就是 nil。
+func NewSkillsWindow(sv Services, text *ui.Signal[float32], pick func() []string) *SkillsWindow {
 	v := newLibrary(sv, text, locales.SettingsSkills)
 	k := &SkillsWindow{Library: v}
-	k.cupboard = skills.NewCupboard(sv.Skills, skills.Doors{Pod: v.pod.Get, Card: func(d skills.Draft) { k.Card(d) }, Talk: func(p skills.Place) { k.Talk(p) }})
+	k.cupboard = skills.NewCupboard(sv.Skills, v.here, sv.Now, pick, func(d skills.Draft) { k.Card(d) })
 	v.body = k.cupboard.View
 	return k
 }
 
-// Show 停在一个技能上，或者去教一件事，窗口开没开都能叫。
+// Show 停在一个技能上，或者弹出表单新写一个，窗口开没开都能叫。
 func (v *SkillsWindow) Show(at skills.At) { v.cupboard.Show(at) }
 
-// Unsaved 和 Leave 同 Library，说的是正就地改着的那个技能。
-func (v *SkillsWindow) Unsaved() bool     { return v.cupboard.Unsaved() }
-func (v *SkillsWindow) Leave(then func()) { v.cupboard.Leave(then) }
-
-// Closed 在窗口关了以后叫，开着的小窗口跟着关。
+// Closed 在窗口关了以后叫，开着的表单跟着关。
 func (v *SkillsWindow) Closed() { v.cupboard.Closed() }
 
 // ConnectorsWindow 是连接器窗口，自带的也在里面。

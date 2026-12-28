@@ -67,7 +67,7 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 	}
 	world := o.world
 	if world == nil {
-		world = worldIn(o.lang, o.history)
+		world = fake.New(func() time.Time { return noon }, o.history)
 	}
 	d := &desk{world: world, win: app.NewWindow(world.Services(), o.saved)}
 	d.win.Peek.Aside = func(f func()) { f() } // 查盘当场做完，画面不看运气
@@ -98,28 +98,6 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 		d.Close()
 	})
 	return d
-}
-
-// 前一个测试停在英文，中文的窗口里也还是中文的假数据，不然句子长短不一样，量出来的位置就不对。
-func TestFakeDataSpeaksTheLanguageOfTheWindow(t *testing.T) {
-	for _, show := range map[string]func(lang string) *fake.World{
-		"主窗口": func(lang string) *fake.World { return open(t, setup{lang: lang}).world },
-		"小窗口": func(lang string) *fake.World { return skillsIn(t, prefsSetup{lang: lang}).world },
-	} {
-		duty := func(lang string) string { return show(lang).Services().Whales.Whales()[0].Duty }
-		if en, zh := duty("en"), duty(""); en == zh {
-			t.Errorf("英文窗口后面开中文窗口，里面还是「%s」", zh)
-		}
-	}
-}
-
-// worldIn 是一份说 lang 的假数据，空的是中文。它造出来那一刻是什么语言，里面的话就是什么语言，
-// 而语言整个进程只有一份，不先定好，用的就是前一个测试留下的。
-func worldIn(lang string, history int) *fake.World {
-	tt := ui.NewTester(func() {}, 1, 1)
-	defer tt.Close()
-	tt.SetLocale(cmp.Or(lang, "zh-CN"))
-	return fake.New(func() time.Time { return noon }, history)
 }
 
 // enter 开一个窗口。语言、标题栏和倍率都定好了才画 view，和真的应用一样。不然每一样定一次，

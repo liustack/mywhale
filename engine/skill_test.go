@@ -235,7 +235,7 @@ func TestADraftedSkillTakesEffectOnlyWhenTheUserAgrees(t *testing.T) {
 	})
 }
 
-func TestTheUserAsksForASkill(t *testing.T) {
+func TestTheUserAsksForASkillAndEditsTheDraft(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		first := w.Say(id, "周报先列要点再展开")
@@ -248,22 +248,17 @@ func TestTheUserAsksForASkill(t *testing.T) {
 			}
 			turn.Say("写好了")
 		})
-		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: first.ID, To: last.ID, Hint: "写周报"})
+		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: first.ID, To: last.ID, Hint: "写周报的办法"})
 		w.Must(err)
 		p := w.Dsh.Chat(id)[2].Text
-		contains(t, "the whale is asked", p, "skill_draft", "写周报", "messages #1 to #3", "draft_id 1")
+		contains(t, "the whale is asked", p, "skill_draft", "写周报的办法", "messages #1 to #3", "draft_id 1")
 		if d, _ = draft(w, d.ID); d.State != skill.DraftReady {
 			t.Fatalf("draft: %+v", d)
 		}
-		w.Must(w.Approve(ctx, w.Waits().ID))
-		all, err := w.Skills(ctx)
+		k, err := w.AcceptSkill(ctx, d.ID, weekly("先列要点，再展开"))
 		w.Must(err)
-		if len(all) != 1 || !all[0].Everyone {
-			t.Fatalf("skills: %+v", all)
-		}
-		k := all[0]
-		if want := (skill.Source{WhaleID: id, FromID: first.ID, ToID: last.ID}); k.Source != want {
-			t.Errorf("it comes from %+v, want %+v", k.Source, want)
+		if !k.Everyone || k.Body != "先列要点，再展开" {
+			t.Errorf("skill: %+v", k)
 		}
 		if ws, err := w.Waiting(ctx); err != nil || len(ws) != 0 {
 			t.Errorf("still waiting: %+v, %v", ws, err)
@@ -278,94 +273,6 @@ func TestTheUserAsksForASkill(t *testing.T) {
 		w.Must(w.DropSkillDraft(ctx, d.ID))
 		if _, ok := draft(w, d.ID); ok {
 			t.Error("the draft is still there")
-		}
-	})
-}
-
-// Nobody asks the user whether it is a new skill or a better one: the whale
-// sees that itself, for a draft the app asked for too.
-func TestTheWhaleImprovesASkillWhenAskedForADraft(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小蓝", "")
-		k := newSkill(w, weekly("先列要点"), false)
-		said := w.Say(id, "周报结论放最前面")
-		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			a := draftOf("结论放最前面")
-			a["draft_id"] = 1
-			if answer, refused := turn.Ours("skill_draft", a); !refused {
-				t.Errorf("a second skill of that name: %s", answer)
-			}
-			a["improves"] = 99
-			if answer, refused := turn.Ours("skill_draft", a); !refused || !strings.Contains(answer, "no skill #99") {
-				t.Errorf("a skill that is not there: %s", answer)
-			}
-			a["improves"] = k.ID
-			if answer, refused := turn.Ours("skill_draft", a); refused {
-				t.Error(answer)
-			}
-			turn.Say("写好了")
-		})
-		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: said.ID})
-		w.Must(err)
-		w.Settle()
-		if d, _ = draft(w, d.ID); d.State != skill.DraftReady || d.SkillID != k.ID {
-			t.Fatalf("draft: %+v", d)
-		}
-		w.Must(w.Approve(ctx, w.Waits().ID))
-		got, err := w.Skill(ctx, k.ID)
-		w.Must(err)
-		if all, err := w.Skills(ctx); err != nil || len(all) != 1 || got.Body != "结论放最前面" || got.Everyone {
-			t.Errorf("skills: %+v, %+v, %v", all, got, err)
-		}
-	})
-}
-
-// What the user writes in the window of the skills is said to the main whale,
-// word for word. It makes no skill: that takes the yes on the card as ever.
-func TestTeachingIsSaidToTheMainWhale(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		w.NewWhale("小蓝", "")
-		id := w.NewWhale("阿白", "")
-		w.Must(w.SetPrimary(ctx, id))
-		w.Sleep(time.Minute)
-		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			if answer, refused := turn.Ours("skill_draft", draftOf("结论放最前面")); refused {
-				t.Error(answer)
-			}
-			turn.Say("写好了")
-		})
-		const words = "周报先写结论，不超过一页"
-		m, err := w.TeachSkill(ctx, "key", words)
-		w.Must(err)
-		w.Settle()
-		if m.WhaleID != id || m.Kind != whale.KindUser || m.Text != words {
-			t.Errorf("in the chat: %+v", m)
-		}
-		told := lastTold(w, id)
-		contains(t, "the whale is told", told, "<mywhale-note>", "skill_draft", "</mywhale-note>\n\n"+words)
-		if all, err := w.Skills(ctx); err != nil || len(all) != 0 {
-			t.Errorf("before a yes: %+v, %v", all, err)
-		}
-		w.Must(w.Approve(ctx, w.Waits().ID))
-		all, err := w.Skills(ctx)
-		w.Must(err)
-		if len(all) != 1 || all[0].Source.WhaleID != id || all[0].Source.FromID != m.ID {
-			t.Errorf("skills: %+v, taught in #%d", all, m.ID)
-		}
-
-		// Said once more in other words, it is still teaching.
-		again, err := w.TeachSkill(ctx, "other", "月报也一样")
-		w.Must(err)
-		_, err = w.Rewrite(ctx, again.ID, engine.Outgoing{Key: "third", Text: "月报不超过两页"})
-		w.Must(err)
-		w.Settle()
-		contains(t, "after it is rewritten", lastTold(w, id), "skill_draft", "月报不超过两页")
-		w.Say(id, "在吗")
-		if told := lastTold(w, id); strings.Contains(told, "skill_draft") {
-			t.Errorf("the next message is teaching too: %s", told)
-		}
-		if _, err := w.TeachSkill(ctx, "empty", " \n"); !errors.Is(err, engine.ErrEmpty) {
-			t.Errorf("nothing to teach: %v", err)
 		}
 	})
 }

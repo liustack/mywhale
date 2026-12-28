@@ -60,9 +60,11 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 		"审批卡": {talk(fake.Main, nil), []string{"拒绝", "批准"}, theme.HeightRegular, theme.RadiusControl},
 		"技能草稿": {talk(fake.Main, func(t *testing.T, d *desk) {
 			d.command(t, "learn")
+			d.Advance(time.Second)
+			d.tap(t, locales.DraftWrite())
 			d.step(80)
 			d.Advance(time.Second)
-		}), []string{"不要", "收下"}, theme.HeightRegular, theme.RadiusControl},
+		}), []string{"编辑…", "不要", "收下"}, theme.HeightRegular, theme.RadiusControl},
 		"查找条": {talk(fake.Main, func(t *testing.T, d *desk) {
 			d.command(t, "find")
 			d.Advance(time.Second)
@@ -74,9 +76,8 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 			d.tap(t, "已命名为「学做面包」")
 			return d
 		}, []string{"取消", "存储"}, theme.HeightRegular, theme.RadiusControl},
-		"技能窗口顶上":  {in(skillsIn, nil, "发布前检查"), []string{"编辑"}, theme.HeightRegular, theme.RadiusControl},
-		"原地改一个技能": {in(skillsIn, nil, "发布前检查", "编辑"), []string{"取消", "存储"}, theme.HeightRegular, theme.RadiusControl},
-		"窗口的一行里":  {in(connectorsIn, (*fake.World).LoseChrome, ""), []string{"再试一次", "去下载"}, theme.HeightRegular, theme.RadiusControl},
+		"技能窗口顶上": {in(skillsIn, nil, "发布前检查"), []string{"编辑…"}, theme.HeightRegular, theme.RadiusControl},
+		"窗口的一行里": {in(connectorsIn, (*fake.World).LoseChrome, ""), []string{"再试一次", "去下载"}, theme.HeightRegular, theme.RadiusControl},
 		"一条记忆底下": {talk(fake.Main, func(t *testing.T, d *desk) {
 			d.tap(t, "记忆")
 			d.tap(t, "预算上限 ¥12,000，超出要重新批")

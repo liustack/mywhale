@@ -429,14 +429,6 @@ func Arrow() ui.Element {
 		Children(func() { Icon("chevron.right", theme.IconTick, theme.Tertiary) })
 }
 
-// Trail 是一行灰字，说一样东西从哪来，点了去那里。
-func Trail(label func() string, do func()) ui.Element {
-	return ui.ButtonBase().Label(label).OnClick(do).Style(s.Padding(theme.XS), s.Margin(-theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusControl), s.MaxWidth(s.Fill), s.Pressed(s.Background(theme.Held))).Children(func() {
-		ui.Text(label).Style(theme.Note, theme.OneLine, s.MinWidth(0))
-		Arrow()
-	})
-}
-
 // Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。它总比窗口矮，上下都看得见窗口，
 // 里面放不下的自己滚。open 比窗口活得久的，窗口关了要自己关掉，不然下次打开窗口它又弹出来。
 func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
