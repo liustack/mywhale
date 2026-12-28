@@ -33,10 +33,15 @@ security unlock-keychain -p "$password" "$keychain"
 security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
 security default-keychain -s "$keychain"
 
-p12=$(mktemp)
+# security tells what a file is by its name, unless told.
+p12=$RUNNER_TEMP/certificate.p12
 trap 'rm -f "$p12"' EXIT
 base64 --decode <<<"$MAC_CERT_P12" >"$p12"
-security import "$p12" -k "$keychain" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+security import "$p12" -f pkcs12 -k "$keychain" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+security find-identity -v -p codesigning "$keychain" | grep -q '"Developer ID Application: ' || {
+	echo "ci-keychain: MAC_CERT_P12 holds no Developer ID Application certificate with its key." >&2
+	exit 1
+}
 # Without this codesign asks in a window nobody sees, and waits.
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
 
