@@ -206,10 +206,10 @@ flowchart TB
 
 | 服务 | 怎么载入 |
 | --- | --- |
-| `mywhale` | 常驻，每回合带完整说明 |
-| `mywhale-kit` | 按需。系统提示里只有名字和说明第一行，鲸鱼先调 `load_tools` 再用。重启 dsh 后、支线刚开始时要重新载入 |
+| `mywhale` | 常驻，18 个，每回合带完整说明 |
+| `mywhale-kit` | 按需，10 个。系统提示里只有名字和说明第一行，鲸鱼先调 `load_tools` 再用。重启 dsh 后、支线刚开始时要重新载入 |
 
-两个服务的名字只在 `tools/toolname` 里定，别处认自家工具都问它。为什么分两个见 [decisions.md](decisions.md)。
+两个服务的名字只在 `tools/toolname` 里定，别处认自家工具都问它。各有几个，`tools/count_test.go` 照真注册的数，和这里、根目录 AGENTS.md 对不上就失败。为什么分两个见 [decisions.md](decisions.md)。
 
 ### 自检
 
