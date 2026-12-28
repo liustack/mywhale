@@ -226,7 +226,7 @@ func (d *desk) dress() {
 	}
 }
 
-// looks 接上看文件：系统的快速查看，带 -gallery 时换成画廊。
+// looks 接上看文件：画廊，带 -gallery=false 时是系统的快速查看。
 func (d *desk) looks() {
 	d.model.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
 		return d.win.PreviewFiles(mygo.PreviewOptions{Files: paths, Index: at, Source: func(i int) (mygo.Rectangle, bool) {

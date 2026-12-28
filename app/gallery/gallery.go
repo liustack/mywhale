@@ -364,6 +364,7 @@ type sitting struct {
 	way        int          // the way it turned last, or the fingers pull: 1 on, -1 back
 	near       map[int]bool // the files whose views of the system's are to be
 	left       int          // the file that slides off, until the pages rest, -1 for none
+	picked     bool         // the pages went to a file at once, and the window has yet to draw it
 
 	g     gesture
 	pages map[int]*leaf
@@ -490,8 +491,32 @@ func (sit *sitting) turn(by int) {
 	sit.go_(to)
 }
 
-// go_ heads the pages for the file to.
+// go_ slides the pages to the file to, as fingers and arrows turn them.
 func (sit *sitting) go_(to int) {
+	sit.become(to)
+	sit.pos.Animate(float32(to), theme.Slide)
+	if sit.pos.Settled() {
+		sit.rested() // with less motion asked for, it is there
+	}
+}
+
+// pick shows the file to at once, as a click on its thumbnail does. The pages do
+// not slide there: only those next to the file are laid out, so the one that
+// showed would go, and the one beside the file pass by before it. A view of the
+// system's keeps its file until the window drew this one (soon): emptied now, it
+// would leave the stage bare for that long.
+func (sit *sitting) pick(to int) {
+	if sit.leaving.Peek() {
+		return
+	}
+	sit.become(to)
+	sit.pos.Jump(float32(to))
+	sit.picked = true
+}
+
+// become makes the file to the one that shows. The one that did keeps its view
+// until the pages rest.
+func (sit *sitting) become(to int) {
 	if was := sit.at.Peek(); to != was {
 		if p := sit.player(was); p != nil {
 			p.Pause() // what plays stops as it turns away
@@ -510,10 +535,6 @@ func (sit *sitting) go_(to int) {
 		sit.near1()
 		sit.c.Announce(locales.GalleryTurned(filepath.Base(sit.paths[to]), to+1, len(sit.paths)))
 		sit.trace("turn to %d", to)
-	}
-	sit.pos.Animate(float32(to), theme.Slide)
-	if sit.pos.Settled() {
-		sit.rested() // with less motion asked for, it is there
 	}
 }
 
@@ -550,14 +571,14 @@ func (sit *sitting) rests(i int) bool {
 
 // near1 has the files near the one that shows ready, and lets go of those
 // far from it: stills two either way, the system's view of the file that
-// shows and of the next, the way it turns. While one slides off, it
-// keeps its view, and the next one waits. A document the other way that never
+// shows and of the next, the way it turns. While one slides off, or a click
+// just went away from it, it keeps its view, and the next one waits. A document the other way that never
 // showed gets a view for as long as it takes to leave a picture (drew), after the
 // next one left its own, if there are no views for both.
 func (sit *sitting) near1() {
 	at := sit.at.Peek()
 	for i, l := range sit.pages {
-		if i < at-3 || i > at+3 {
+		if (i < at-3 || i > at+3) && i != sit.left {
 			sit.drop(l)
 			delete(sit.pages, i)
 		}
@@ -606,9 +627,14 @@ func (sit *sitting) near1() {
 	}
 }
 
-// soon wakes a file waiting for its view of the system's, once a frame, and
+// soon wakes a file waiting for its view of the system's, once a frame, has the
+// view of a file a click went away from given back, now that another drew, and
 // lets go of the pixels of the still that drew.
 func (sit *sitting) soon() {
+	if sit.picked {
+		sit.picked = false
+		sit.rested()
+	}
 	sit.keep()
 	sit.arrive()
 	for len(sit.later) > 0 {

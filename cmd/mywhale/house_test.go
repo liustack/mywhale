@@ -308,6 +308,8 @@ func TestParse(t *testing.T) {
 		{"-fake -gallery", home + "-fake", ""},
 		{"-gallery", home, ""},
 		{"-gallery -harness fake -data /tmp/a", "/tmp/a", ""},
+		{"-gallery=false", home, ""},
+		{"-gallery=false -harness fake -data /tmp/a", "/tmp/a", ""},
 	} {
 		o, err := parse(words(c.args), home)
 		switch {
@@ -319,8 +321,17 @@ func TestParse(t *testing.T) {
 			t.Errorf("%q 的数据在 %s，应当在 %s", c.args, o.data, c.data)
 		case c.says == "" && (o.shared != "") != (c.data == home):
 			t.Errorf("%q 的鲸鱼在 %q 下面干活，只有用户真的数据才该挪到外面", c.args, o.shared)
-		case c.says == "" && o.gallery != strings.Contains(c.args, "-gallery"):
-			t.Errorf("%q 用画廊是 %v，只有说了才该用", c.args, o.gallery)
+		case c.says == "" && o.gallery == strings.Contains(c.args, "-gallery=false"):
+			t.Errorf("%q 用画廊是 %v，只有说了不用才不用", c.args, o.gallery)
+		}
+	}
+}
+
+// 平常的一天里没有那套每种一个的文件，要看得说出来。
+func TestTheDemoShowsEveryKindOfFileWhenTold(t *testing.T) {
+	for args, want := range map[string]bool{"-fake": false, "-fake=busy": false, "-fake -gallery": true, "-gallery -fake=busy": true, "-fake -gallery=false": false, "-gallery": false, "": false} {
+		if o, err := parse(words(args), folder("/Users/x/mywhale")); err != nil || o.exhibit != want {
+			t.Errorf("%q 摆出每种文件是 %v，应当是 %v，%v", args, o.exhibit, want, err)
 		}
 	}
 }

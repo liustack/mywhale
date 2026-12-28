@@ -8,7 +8,7 @@
 // application, in a build with -tags demo and nowhere else, on the engine and
 // the database as they are:
 //
-//	MYWHALE_UNSEEN=<folder> go run -tags demo ./cmd/mywhale -harness fake -data <a new folder> -gallery
+//	MYWHALE_UNSEEN=<folder> go run -tags demo ./cmd/mywhale -harness fake -data <a new folder>
 //
 // What it does is a list of steps, apart by spaces, from MYWHALE_UNSEEN_STEPS,
 // or Tour:
@@ -214,6 +214,8 @@ func Tour() []string {
 	for _, f := range [][2]string{{"行程说明.docx", "docx"}, {"预算.xlsx", "xlsx"}, {"发布会.pptx", "pptx"}} {
 		steps = append(steps, "goto:"+f[0], "wait:2", "turn:1", "wait:2", "hold:20,300,1190,0", "wait:0.05", "shot:"+f[1]+"-back", "lift:1200,300", "wait:1")
 	}
+	// A click on a thumbnail far from the file that shows: that file and no other.
+	steps = append(steps, "goto:runs.pdf", "wait:2", "click:上一版.png", "film:pick,0.6")
 	// A picture grown by a wheel, a pinch and two fingers going up, and a PDF by a pinch.
 	for _, by := range [][2]string{{"wheel:620,380,3", "wheel"}, {"rawpinch:620,380,1.6", "pinch"}, {"rawswipe:620,380,0,60", "fingers"}} {
 		steps = append(steps, "goto:photo.heic", "wait:1", by[0], "wait:1", "look:heic-"+by[1], "goto:runs.pdf", "wait:1")
@@ -574,10 +576,25 @@ func (ck *check) reel(name string, by int) {
 }
 
 // film takes pictures one after another for so long, each named by when it was taken.
+// They are written once all are taken: writing one takes longer than most of what
+// happens between two.
 func (ck *check) film(name string, long time.Duration) {
-	start := time.Now()
-	for i := 0; time.Since(start) < long; i++ {
-		ck.shoot(fmt.Sprintf("%s-%02d-%03dms", name, i, time.Since(start).Milliseconds()))
+	type frame struct {
+		img *image.RGBA
+		at  time.Duration
+	}
+	var taken []frame
+	for start := time.Now(); time.Since(start) < long; {
+		at := time.Since(start)
+		img, err := ck.picture()
+		if err != nil {
+			ck.say("no picture %s: %v", name, err)
+			return
+		}
+		taken = append(taken, frame{img, at})
+	}
+	for i, f := range taken {
+		ck.write(fmt.Sprintf("%s-%02d-%03dms", name, i, f.at.Milliseconds()), f.img)
 	}
 }
 
@@ -1057,11 +1074,17 @@ func (ck *check) views() {
 // shoot takes a picture of the window alone.
 func (ck *check) shoot(name string) {
 	img, err := ck.picture()
+	if err != nil {
+		ck.say("no picture %s: %v", name, err)
+		return
+	}
+	ck.write(name, img)
+}
+
+func (ck *check) write(name string, img *image.RGBA) {
+	f, err := os.Create(filepath.Join(ck.out, name+".png"))
 	if err == nil {
-		var f *os.File
-		if f, err = os.Create(filepath.Join(ck.out, name+".png")); err == nil {
-			err = errors.Join(png.Encode(f, img), f.Close())
-		}
+		err = errors.Join(png.Encode(f, img), f.Close())
 	}
 	if err != nil {
 		ck.say("no picture %s: %v", name, err)

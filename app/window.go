@@ -45,7 +45,7 @@ type Window struct {
 	Grow func(width float32) float32
 	// Peek 是看文件，真窗口里要接上快速查看、默认应用和访达。
 	Peek *files.Peek
-	// Gallery 是一个个看文件的画廊（UseGallery），推进来一页盖住中栏和右栏。只有演示程序加 -gallery 时有，平常是 nil，看文件走快速查看。
+	// Gallery 是一个个看文件的画廊（UseGallery），推进来一页盖住中栏和右栏。真应用里都有，带 -gallery=false 开的才是 nil，看文件走快速查看。
 	Gallery *gallery.Viewer
 	// Pages 是看网页，真窗口里要接上怎么跑、浏览器。
 	Pages *pages.Viewer

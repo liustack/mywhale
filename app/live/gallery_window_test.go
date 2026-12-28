@@ -25,7 +25,7 @@ type ran struct{}
 func (ran) Mute(bool) {}
 func (ran) Close()    {}
 
-// browse 让看文件走画廊，像真应用带着 -gallery 那样。每个文件都是一张白图，不碰系统的视图。
+// browse 让看文件走画廊，像真应用那样。每个文件都是一张白图，不碰系统的视图。
 func browse(w *app.Window) {
 	w.Pages.Run = func(string, pages.Hear) pages.Running { return ran{} }
 	w.UseGallery(gallery.Options{Kinds: func(string) gallery.Kind {
