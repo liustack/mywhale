@@ -70,8 +70,10 @@
 // a pinch shows only past the monitors (rawpinch). PDFView does not scroll
 // for two fingers made in the program, past the monitors too; a mouse's
 // wheel it does. And WebKit has a web page know that it is hidden, so what
-// moves in it by itself stands still at its first frame. Those stay for a
-// person to try.
+// moves in it by itself stands still at its first frame. And the keys a page
+// that has the keyboard has no use for WebKit hands back by way of the key
+// window, which this is not: after a click in a page the arrows turn nothing.
+// Those stay for a person to try.
 package unseen
 
 import (
