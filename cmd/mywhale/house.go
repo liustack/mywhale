@@ -21,6 +21,7 @@ import (
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/page/view"
+	"github.com/liustack/mywhale/release/notes"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -162,9 +163,8 @@ func (h *house) build(up db.Upgrade) error {
 	c := live.Config{Engine: h.engine, Now: h.now, Open: h.plan.open, Relaunch: h.again, Updates: updates.None()}
 	c.News = updates.News{Undone: h.launch.Undone, Problem: h.launch.Problem, Backups: h.data.backups()}
 	if h.updates != nil {
-		if h.launch.Updated != "" {
-			c.News.Updated = h.updates.Build.Version
-		}
+		now := h.updates.Build.Version
+		c.News.Version, c.News.Notes, c.News.Updated = now, notes.Of(now), h.launch.Updated != ""
 		o := *h.updates
 		// 更新器先有，界面服务后有。真要问忙不忙时两边都齐了。
 		o.Hold = func() (func(), string) { return h.live.Hold() }

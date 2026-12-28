@@ -153,37 +153,32 @@ func TestTheEditWindowIsAForm(t *testing.T) {
 	}
 }
 
-// 等着重启时只有提示条在说，按钮写的是具体的动作。提示条收走以后，点工具栏上那颗又出来。
+// 在等谁只说一遍：小窗口开着在小窗口上，收起来了在右上角那一颗上，不再另开提示条。
 func TestWaitingToRestartIsSaidOnce(t *testing.T) {
 	u := &updater{}
 	u.set(waits)
 	d := updating(t, u, updates.News{})
 	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "每月对账正在回话" })
 	d.Advance(time.Second)
-	once := func(when string) {
-		t.Helper()
-		if n := d.says("每月对账正在回话"); n != 1 {
-			t.Errorf("%s，说了 %d 遍", when, n)
-		}
+	if n := d.says("每月对账正在回话"); n != 0 || d.toasts() != 0 {
+		t.Errorf("小窗口收着，应当只有右上角那一颗，又说了 %d 遍", n)
 	}
-	once("刚开始等")
 	pill := "每月对账正在回话，完了就重启"
 	d.ClickAt(d.named(ui.RoleButton, pill)[0])
 	d.Advance(time.Second)
-	once("又点了一次")
-	d.Advance(time.Minute)
-	if d.says("每月对账正在回话") != 0 {
-		t.Error("提示条一直不走")
+	if n := d.says("每月对账正在回话"); n != 1 {
+		t.Errorf("点开以后，说了 %d 遍", n)
 	}
-	d.ClickAt(d.named(ui.RoleButton, pill)[0])
-	d.Advance(time.Second)
-	once("收走以后再点")
+	d.Advance(time.Minute)
+	if d.says("每月对账正在回话") != 1 {
+		t.Error("还在等，自己收走了")
+	}
 	d.click(t, "取消重启")
 	d.until(t, "反悔", func() bool { return u.did("cancel") })
 	u.set(waits)
 	d.Advance(time.Second)
 	if d.says("每月对账正在回话") != 0 {
-		t.Error("不等了，提示条还在")
+		t.Error("不等了，还在说")
 	}
 }
 

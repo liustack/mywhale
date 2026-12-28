@@ -515,6 +515,20 @@ go run ./cmd/mywhale
 
 **算没过的：** 大图那块是空的，或者一直转圈。翻的时候 PDF、Office、视频停在原地、慢半拍、盖住头或缩略图。捏开没反应，或者没围着手指放大。放大以后移不动。缩略图是空格子。翻过以后窗口底下还留着上一个文件的画面。看着文件时应用退了。记下是哪个文件、第几步，带上那个文件。
 
+## 检查更新
+
+改了 `app/updates` 或 `update` 报的状态，除了 `go test ./app ./cmd/mywhale`，在没人看见的窗口里走一遍。更新器是真的，更新服务是本机假的，装的是一个空壳，不碰你电脑上的 MyWhale：
+
+```sh
+MYWHALE_UNSEEN=<放图的文件夹> MYWHALE_UNSEEN_UPDATE=next \
+MYWHALE_UNSEEN_STEPS="wait:1 do:update wait:1 shot:checking wait:6 shot:downloading wait:8 say:慢慢说 wait:1 shot:ready click:重启更新 wait:2 shot:waiting" \
+go run -tags demo ./cmd/mywhale -harness fake -data <空文件夹>
+```
+
+- `MYWHALE_UNSEEN_UPDATE` 是演哪一种：`next` 有新版，`latest` 没有，`off` 连不上，`done` 刚更新上来。界面语言用 `MYGO_LOCALE=en` 或 `zh-Hans`，深浅色用 `-theme`。
+- 谁也看不见的窗口不自己重画，画面停住不动的那几步先拍一张不要的，再拍要的。
+- 点菜单时窗口出来的样子、真的换包和重开，这里看不到，在签过名的包上看：关掉主窗口，从菜单栏点「检查更新…」，窗口出来时小窗口已经在上面。
+
 ## 每一期的回归清单
 
 每期做完，除了验收这一期的新东西，固定重跑：

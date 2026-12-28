@@ -440,6 +440,10 @@
   "@menuCheckUpdates": {
     "description": "Menu item."
   },
+  "menuRestartToUpdate": "Restart to Update…",
+  "@menuRestartToUpdate": {
+    "description": "Menu item in the place of Check for Updates… once a version is downloaded. Opens the window that says what is new, where you restart."
+  },
   "menuSettings": "Settings…",
   "@menuSettings": {
     "description": "Menu item, opens the Settings window."
@@ -8160,9 +8164,25 @@
   },
   "updateReadyMessage": "{version} is ready",
   "@updateReadyMessage": {
-    "description": "Message after the user looked for updates.",
+    "description": "Message when the update window was put away before the download ended. Also read out by VoiceOver.",
     "placeholders": {
       "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReadyNow": "Downloaded. Restart to switch to it.",
+  "@updateReadyNow": {
+    "description": "Below what is new in the version, over the buttons Skip This Version, Later and Restart to Update."
+  },
+  "updateNotYet": "{title}: {reason}",
+  "@updateNotYet": {
+    "description": "In the place of updateReadyNow after a restart that did not work. title is updateFailed, reason one of the updateError… sentences.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "reason": {
         "type": "String"
       }
     }
@@ -8174,6 +8194,15 @@
   "updateCheckFailed": "Couldn’t check for updates",
   "@updateCheckFailed": {
     "description": "Title of a message."
+  },
+  "updateDownloadFailed": "Couldn’t download {version}",
+  "@updateDownloadFailed": {
+    "description": "Title of a message. The reason follows below.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
   },
   "updateNeedsOS": "There’s a new version, but it needs macOS {version}",
   "@updateNeedsOS": {
@@ -8187,6 +8216,15 @@
   "updateLatest": "MyWhale is up to date",
   "@updateLatest": {
     "description": "Message."
+  },
+  "updateCurrent": "You have {version}",
+  "@updateCurrent": {
+    "description": "Below the title of the update window, while it looks, when there is nothing newer, and below the name of the new version.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
   },
   "updateImpossible": "This copy can’t update itself",
   "@updateImpossible": {
@@ -8230,7 +8268,7 @@
   },
   "updateNotes": "What’s New",
   "@updateNotes": {
-    "description": "VoiceOver name of the text about the new version."
+    "description": "VoiceOver name of the text about the new version. Also the line that unfolds it for the version you have."
   },
   "updateSkip": "Skip This Version",
   "@updateSkip": {
@@ -8254,7 +8292,7 @@
   },
   "updateHide": "Hide",
   "@updateHide": {
-    "description": "Closes the window that shows how far an update is. The update goes on."
+    "description": "Puts the update window away. The update goes on, in the pill in the toolbar."
   },
   "updateBroken": "Something went wrong with the update",
   "@updateBroken": {

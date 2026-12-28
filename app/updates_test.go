@@ -28,6 +28,7 @@ type updater struct {
 	until time.Time
 	fail  error                  // 下一次 Restart 或 Check 返回它
 	then  []func(*update.Status) // Check 走过的几步
+	hold  chan struct{}          // 不是 nil 的话，Check 等它关上才回来
 }
 
 func (u *updater) Status() update.Status {
@@ -73,6 +74,9 @@ func (u *updater) Check(context.Context) error {
 		u.set(fn)
 	}
 	err := u.called("check")
+	if u.hold != nil {
+		<-u.hold
+	}
 	u.set(func(s *update.Status) { s.Err = err })
 	return err
 }
@@ -176,12 +180,49 @@ func TestNewVersionWaitsQuietly(t *testing.T) {
 			buttons := d.named(ui.RoleButton, c.button)
 			d.ClickAt(buttons[len(buttons)-1])
 			d.until(t, c.call, func() bool { return u.did(c.call) })
+			if c.call == "restart" { // 接着在这一张上说
+				if !d.HasText("更牢") || !d.HasText("正在重启") {
+					t.Fatalf("点了重启，那张小窗口没接着说：%q", d.Texts())
+				}
+				return
+			}
 			d.until(t, "小窗口收起来", func() bool { return !d.HasText("更牢") })
 			if c.call == "postpone" && !u.until.Equal(noon.Add(24*time.Hour)) {
 				t.Errorf("推迟到了 %v，应当是明天这时候", u.until)
 			}
 		})
 	}
+}
+
+// sheets 是开着的小窗口。
+func (d *desk) sheets() (out []ui.AccessInfo) {
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleDialog || a.Role == ui.RoleAlertDialog {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// toasts 是此刻有几条说更新的提示条。
+func (d *desk) toasts() (n int) {
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleAlert || a.Role == ui.RoleStatus {
+			n++
+		}
+	}
+	return n
+}
+
+// pressLast 按叫这个名字的最后一颗按钮：小窗口开着时，前一颗是工具栏上的。
+func (d *desk) pressLast(t *testing.T, name string) {
+	t.Helper()
+	all := d.named(ui.RoleButton, name)
+	if len(all) == 0 {
+		t.Fatalf("没有「%s」这颗按钮：%q", name, d.Texts())
+	}
+	d.ClickAt(all[len(all)-1])
+	d.Advance(300 * time.Millisecond)
 }
 
 // named 是叫这个名字的东西的正中，按读到的顺序。
@@ -260,19 +301,196 @@ func TestPostponedVersionStaysQuiet(t *testing.T) {
 	}
 }
 
-// 点了重启但还有鲸鱼在忙：说在等谁，能反悔。
-func TestRestartWaitsForWork(t *testing.T) {
-	u := &updater{}
-	u.set(waits)
-	d := updating(t, u, updates.News{})
-	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "每月对账正在回话" })
-	d.Advance(time.Second)
-	if !d.HasText("每月对账正在回话") {
-		t.Fatalf("没说在等谁：%q", d.Texts())
+// 从点菜单到重启，都在同一张小窗口上说，不换地方：在查什么、发现了哪一版、改了什么、下载到哪、什么时候重启。
+func TestAskingIsAnsweredInOnePlace(t *testing.T) {
+	u := &updater{s: update.Status{Phase: update.Idle}, hold: make(chan struct{})}
+	d := updating(t, u, updates.News{Version: "1.0.0"})
+	sheet := func(when string, words ...string) {
+		t.Helper()
+		d.Advance(time.Second)
+		if n := len(d.sheets()); n != 1 {
+			t.Fatalf("%s，有 %d 张小窗口：%q", when, n, d.Texts())
+		}
+		if n := d.toasts(); n != 0 {
+			t.Errorf("%s，又在提示条里说：%q", when, d.Texts())
+		}
+		for _, w := range words {
+			if !d.HasText(w) {
+				t.Errorf("%s，没说「%s」：%q", when, w, d.Texts())
+			}
+		}
 	}
-	d.shoot(t, "update-waiting")
+	d.command(t, "update")
+	sheet("还没开始查", "正在检查更新", "现在用的是 1.0.0")
+	u.set(func(s *update.Status) { s.Phase = update.Checking })
+	sheet("在查", "正在检查更新", "现在用的是 1.0.0")
+	d.shoot(t, "update-1-checking")
+
+	both := map[string]string{"en": "Whales remember **better**", "zh-Hans": "鲸鱼记得**更牢**了"}
+	u.set(func(s *update.Status) {
+		s.Phase, s.Version, s.Notes, s.Downloaded, s.Total = update.Downloading, "1.1.0", both, 42, 100
+	})
+	sheet("在下载", "MyWhale 1.1.0", "现在用的是 1.0.0", "更牢", "正在下载 1.1.0，42%")
+	heading := func() ui.Rect {
+		a, _ := d.AccessByRole(ui.RoleHeading, "MyWhale 1.1.0")
+		return a.Bounds
+	}
+	title := heading()
+	d.shoot(t, "update-2-downloading")
+
+	u.set(waits)
+	close(u.hold)
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启就换上") })
+	sheet("下载好了", "MyWhale 1.1.0", "现在用的是 1.0.0", "更牢")
+	if d.HasText("42%") {
+		t.Error("下载好了，进度还在")
+	}
+	if at := heading(); at.X != title.X || at.W != title.W {
+		t.Errorf("下载好了，标题从 %v 挪到了 %v", title, at)
+	}
+	d.shoot(t, "update-3-ready")
+
+	d.pressLast(t, "重启更新")
+	sheet("点了重启", "正在重启", "更牢")
+	d.until(t, "去重启", func() bool { return u.did("restart") })
+	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "每月对账正在回话" })
+	sheet("在等鲸鱼", "每月对账正在回话，完了就重启", "MyWhale 1.1.0", "更牢")
+	d.shoot(t, "update-4-waiting")
 	d.click(t, "取消重启")
 	d.until(t, "反悔", func() bool { return u.did("cancel") })
+	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Ready, "" })
+	sheet("反悔了", "下载好了，重启就换上")
+
+	u.set(func(s *update.Status) { s.Phase = update.Restarting })
+	sheet("要退出了", "正在重启")
+	d.shoot(t, "update-5-restarting")
+}
+
+// 用读屏的人，每换一步都听得到，进度不一格一格地念。
+func TestEachStepIsReadOut(t *testing.T) {
+	u := &updater{s: update.Status{Phase: update.Idle}, hold: make(chan struct{})}
+	defer close(u.hold)
+	d := updating(t, u, updates.News{Version: "1.0.0"})
+	d.command(t, "update")
+	d.Advance(time.Second)
+	d.Announcements()
+	hears := func(step string, want []string, fn func(*update.Status)) {
+		t.Helper()
+		u.set(fn)
+		d.Advance(time.Second)
+		if got := d.Announcements(); !slices.Equal(got, want) {
+			t.Errorf("%s，念的是 %q，应当是 %q", step, got, want)
+		}
+	}
+	hears("开始下载", []string{"正在下载 1.1.0，0%"}, func(s *update.Status) { s.Phase, s.Version, s.Total = update.Downloading, "1.1.0", 100 })
+	hears("下载到一半", nil, func(s *update.Status) { s.Downloaded = 50 })
+	hears("下载好了", []string{"1.1.0 下载好了"}, waits)
+	hears("在等", []string{"小鲸正在回话，完了就重启"}, func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "小鲸正在回话" })
+}
+
+// 收起小窗口不耽误更新，缩回右上角那一颗。点那一颗，回到同一张。
+func TestThePutAwaySheetGoesOnInThePill(t *testing.T) {
+	u := &updater{s: update.Status{Phase: update.Idle}}
+	u.then = []func(*update.Status){func(s *update.Status) {
+		s.Phase, s.Version, s.Downloaded, s.Total = update.Downloading, "1.1.0", 42, 100
+	}}
+	d := updating(t, u, updates.News{Version: "1.0.0"})
+	d.command(t, "update")
+	d.until(t, "在下载", func() bool { return d.HasText("正在下载 1.1.0，42%") })
+	if n := len(d.named(ui.RoleButton, "正在下载 1.1.0，42%")); n != 0 {
+		t.Error("小窗口开着，右上角又说一遍")
+	}
+	d.click(t, "收起")
+	if len(d.sheets()) != 0 || !d.HasText("42%") {
+		t.Fatalf("收起以后，右上角应当看得到进度：%q", d.Texts())
+	}
+	d.click(t, "正在下载 1.1.0，42%")
+	if len(d.sheets()) != 1 {
+		t.Fatalf("点右上角那一颗，没回到小窗口：%q", d.Texts())
+	}
+	d.click(t, "收起")
+	u.set(waits)
+	d.Advance(time.Second)
+	if !d.HasText("更新") || len(d.sheets()) != 0 || d.toasts() != 0 {
+		t.Fatalf("收起以后下载好了，只该是右上角那一颗换了字：%q", d.Texts())
+	}
+
+	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Waiting, "每月对账正在回话" })
+	d.Advance(time.Second)
+	d.click(t, "每月对账正在回话，完了就重启")
+	if len(d.sheets()) != 1 || !d.HasText("取消重启") {
+		t.Fatalf("点「等着重启」，没回到小窗口：%q", d.Texts())
+	}
+}
+
+// 收起以后才查完的，没有新版、没查成也要有个回话。
+func TestTheAnswerComesEvenWhenTheSheetIsPutAway(t *testing.T) {
+	for name, c := range map[string]struct {
+		end  func(*update.Status)
+		says string
+	}{
+		"没有新版":     {func(s *update.Status) { s.Phase = update.Idle }, "已经是最新的"},
+		"没查成":      {func(s *update.Status) { s.Phase, s.Err = update.Idle, update.ErrNetwork }, "没查成"},
+		"说过稍后的那一版": {func(s *update.Status) { waits(s); s.Postponed = true }, "1.1.0 下载好了"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := &updater{s: update.Status{Phase: update.Idle}, hold: make(chan struct{})}
+			t.Cleanup(func() { close(u.hold) })
+			d := updating(t, u, updates.News{Version: "1.0.0"})
+			d.command(t, "update")
+			u.set(func(s *update.Status) { s.Phase = update.Checking })
+			d.Advance(time.Second)
+			d.click(t, "收起")
+			u.set(c.end)
+			d.Advance(time.Second)
+			if !d.HasText(c.says) || len(d.sheets()) != 0 {
+				t.Errorf("应当在提示条里说「%s」：%q", c.says, d.Texts())
+			}
+		})
+	}
+}
+
+// 已经是最新的，说出是哪一版，这一版改了什么点开看得到。
+func TestTheLatestVersionIsNamed(t *testing.T) {
+	d := updating(t, &updater{s: update.Status{Phase: update.Idle}}, updates.News{Version: "1.0.0", Notes: map[string]string{"zh-Hans": "鲸鱼学会了**等**"}})
+	d.command(t, "update")
+	d.until(t, "说已经最新", func() bool { return d.HasText("已经是最新的") })
+	if !d.HasText("现在用的是 1.0.0") || d.HasText("学会了") {
+		t.Fatalf("应当写着版本，说明先收着：%q", d.Texts())
+	}
+	d.shoot(t, "update-latest")
+	d.click(t, "改了什么")
+	if !d.HasText("学会了") {
+		t.Errorf("点开看不到这一版改了什么：%q", d.Texts())
+	}
+	d.click(t, "完成")
+	if len(d.sheets()) != 0 {
+		t.Error("点了完成还不收")
+	}
+}
+
+// 没成的在原地说，查和下载分得清，能再试。
+func TestAFailureIsToldWhereItWasAsked(t *testing.T) {
+	u := &updater{s: update.Status{Phase: update.Idle}, fail: fmt.Errorf("%w: no route", update.ErrNetwork)}
+	d := updating(t, u, updates.News{Version: "1.0.0"})
+	d.command(t, "update")
+	d.until(t, "说没查成", func() bool { return d.HasText("没查成") && d.HasText("连不上更新服务器") })
+	if d.HasText("no route") || d.toasts() != 0 {
+		t.Errorf("把英文说给了用户，或者说到别处去了：%q", d.Texts())
+	}
+	d.shoot(t, "update-failed")
+	d.click(t, "再试一次")
+	d.until(t, "说已经最新", func() bool { return d.HasText("已经是最新的") })
+
+	u.hold = make(chan struct{})
+	defer close(u.hold)
+	d.command(t, "update")
+	u.set(func(s *update.Status) { s.Phase, s.Version, s.Total = update.Downloading, "1.1.0", 100 })
+	u.set(func(s *update.Status) { *s = update.Status{Phase: update.Idle, Err: update.ErrArchive} })
+	d.Advance(time.Second)
+	if !d.HasText("1.1.0 没下载成") || !d.HasText("核对不上") || d.HasText("没查成") {
+		t.Errorf("没下载成，说的是 %q", d.Texts())
+	}
 }
 
 // 等的时候出了错，当场说出来，还能再点。
@@ -286,14 +504,48 @@ func TestFailedRestartIsTold(t *testing.T) {
 	if !d.HasText("没更新成") || !d.HasText("重启更新") {
 		t.Fatalf("没退成却没说：%q", d.Texts())
 	}
+	d.Advance(time.Minute)
 
 	u.fail = fmt.Errorf("%w: other team", update.ErrSigner)
 	d.click(t, "重启更新")
-	buttons := d.named(ui.RoleButton, "重启更新")
-	d.ClickAt(buttons[len(buttons)-1])
+	d.pressLast(t, "重启更新")
 	d.until(t, "说核对不上", func() bool { return d.HasText("核对不上") })
 	if d.HasText("other team") {
 		t.Error("把给开发看的英文说给了用户")
+	}
+	if len(d.sheets()) != 1 || d.toasts() != 0 || d.HasText("正在重启") {
+		t.Errorf("应当在同一张小窗口上说：%q", d.Texts())
+	}
+	d.shoot(t, "update-not-restarted")
+	d.pressLast(t, "重启更新") // 还能再点
+	d.Advance(time.Second)
+	if d.HasText("核对不上") {
+		t.Errorf("又点了一次，上次的错还在：%q", d.Texts())
+	}
+}
+
+// 菜单里那一项跟着变：下载好了，写的是重启更新，点了看得到改了什么。
+func TestTheMenuSaysThatAVersionWaits(t *testing.T) {
+	u := &updater{s: update.Status{Phase: update.Idle}}
+	d := updating(t, u, updates.News{})
+	says := func() string {
+		for _, g := range d.win.Commands() {
+			for _, c := range g.Commands {
+				if c.ID == "update" {
+					return ui.Untrack(c.Title)
+				}
+			}
+		}
+		return ""
+	}
+	if says() != "检查更新…" {
+		t.Errorf("平常写的是 %q", says())
+	}
+	u.set(waits)
+	u.set(func(s *update.Status) { s.Postponed = true }) // 说了稍后，菜单里还找得到
+	d.Advance(time.Second)
+	if says() != "重启更新…" {
+		t.Errorf("有一版等着，写的是 %q", says())
 	}
 }
 
@@ -329,7 +581,7 @@ func TestOnlyAskedChecksSpeak(t *testing.T) {
 	u.s.NeedsOS = ""
 	u.then = []func(*update.Status){waits}
 	d.command(t, "update")
-	d.until(t, "说下载好了", func() bool { return d.HasText("1.1.0 下载好了") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启就换上") })
 }
 
 func TestAskedDownloadShowsProgress(t *testing.T) {
@@ -341,9 +593,8 @@ func TestAskedDownloadShowsProgress(t *testing.T) {
 	}}
 	d.command(t, "update")
 	d.until(t, "看得到进度", func() bool { return d.HasText("42%") })
-	d.shoot(t, "update-downloading")
 	u.set(waits)
-	d.until(t, "说下载好了", func() bool { return d.HasText("1.1.0 下载好了") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启就换上") })
 }
 
 // 不能更新的地方说清怎么办。没有更新器的，菜单里那一项是灰的。
@@ -376,8 +627,21 @@ func TestALongReasonLeavesTheButtonInReach(t *testing.T) {
 
 // 刚更新完、退回去了、退也退不回，打开时各说一次。
 func TestLaunchNews(t *testing.T) {
-	d := updating(t, &updater{}, updates.News{Updated: "1.1.0"})
+	news := updates.News{Version: "1.1.0", Notes: map[string]string{"zh-Hans": "鲸鱼记得**更牢**了"}, Updated: true}
+	d := updating(t, &updater{s: update.Status{Phase: update.Idle}}, news)
 	d.until(t, "说更新到了哪", func() bool { return d.HasText("已更新到 1.1.0") })
+	if len(d.sheets()) != 0 || d.HasText("更牢") {
+		t.Fatalf("一打开就迎面弹了一张：%q", d.Texts())
+	}
+	d.shoot(t, "update-done")
+	d.click(t, "看看")
+	if len(d.sheets()) != 1 || !d.HasText("更牢") || !d.HasText("已更新到 1.1.0") {
+		t.Fatalf("点了看看，没看到改了什么：%q", d.Texts())
+	}
+	d.shoot(t, "update-whats-new")
+	d.click(t, "完成")
+	d.command(t, "update") // 看过了，再点就是检查
+	d.until(t, "说已经最新", func() bool { return d.HasText("已经是最新的") })
 
 	d = updating(t, &updater{}, updates.News{Undone: &update.Undone{Version: "1.1.0", Reason: "migration 12 failed"}})
 	if !d.HasText("换回来") || d.HasText("migration 12") {
