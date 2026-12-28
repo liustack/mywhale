@@ -16,6 +16,40 @@ func start(t *testing.T, s *skill.Store, n skill.NewDraft) skill.Draft {
 	return d
 }
 
+// A draft that names no skill can turn out to improve one. A bad try decides
+// nothing, and one that was started for a skill stays with it.
+func TestTheWriterSaysWhichSkillADraftImproves(t *testing.T) {
+	s, _ := openStore(t)
+	old, other := create(t, s, content("report")), create(t, s, content("other"))
+	better := content("report")
+	better.Body = "结论放最前面"
+	d := start(t, s, skill.NewDraft{})
+	_, err := s.FillDraft(ctx, d.ID, skill.Content{Name: "report"}, old.ID)
+	wantErr(t, err, skill.ErrContent)
+	if d, err = s.Draft(ctx, d.ID); err != nil || d.SkillID != 0 {
+		t.Fatalf("after a bad try: %+v, %v", d, err)
+	}
+	_, err = s.FillDraft(ctx, d.ID, better, 99)
+	wantErr(t, err, skill.ErrNotFound)
+	d, err = s.FillDraft(ctx, d.ID, better, old.ID)
+	must(t, err)
+	if d.SkillID != old.ID {
+		t.Fatalf("got %+v", d)
+	}
+	k, err := s.AcceptDraft(ctx, d.ID, d.Content, true)
+	must(t, err)
+	if k.ID != old.ID || k.Body != better.Body {
+		t.Errorf("got %+v", k)
+	}
+
+	d = start(t, s, skill.NewDraft{SkillID: old.ID})
+	d, err = s.FillDraft(ctx, d.ID, better, other.ID)
+	must(t, err)
+	if d.SkillID != old.ID {
+		t.Errorf("it was started for %d and is now for %d", old.ID, d.SkillID)
+	}
+}
+
 func TestDraftBecomesASkill(t *testing.T) {
 	s, _ := openStore(t)
 	d := start(t, s, skill.NewDraft{Hint: "只要流程"})
@@ -26,17 +60,17 @@ func TestDraftBecomesASkill(t *testing.T) {
 	wantErr(t, err, skill.ErrDraftState)
 
 	// What the model writes is judged. A bad try leaves the draft open.
-	_, err = s.FillDraft(ctx, d.ID, skill.Content{Name: "../x"})
+	_, err = s.FillDraft(ctx, d.ID, skill.Content{Name: "../x"}, 0)
 	wantErr(t, err, skill.ErrContent)
 	taken := create(t, s, content("taken"))
-	_, err = s.FillDraft(ctx, d.ID, content("taken"))
+	_, err = s.FillDraft(ctx, d.ID, content("taken"), 0)
 	wantErr(t, err, skill.ErrNameTaken)
-	d, err = s.FillDraft(ctx, d.ID, content("report"))
+	d, err = s.FillDraft(ctx, d.ID, content("report"), 0)
 	must(t, err)
 	if d.State != skill.DraftReady || d.Content.Name != "report" {
 		t.Fatalf("got %+v", d)
 	}
-	_, err = s.FillDraft(ctx, d.ID, content("again"))
+	_, err = s.FillDraft(ctx, d.ID, content("again"), 0)
 	wantErr(t, err, skill.ErrDraftState)
 	if items, _ := s.List(ctx); len(items) != 1 || items[0].ID != taken.ID {
 		t.Fatalf("a draft is already a skill: %+v", items)
@@ -60,7 +94,7 @@ func TestDraftImprovesASkill(t *testing.T) {
 	d := start(t, s, skill.NewDraft{SkillID: k.ID})
 	c := content("a")
 	c.Body = "更好"
-	d, err := s.FillDraft(ctx, d.ID, c)
+	d, err := s.FillDraft(ctx, d.ID, c, 0)
 	must(t, err)
 	got, err := s.AcceptDraft(ctx, d.ID, d.Content, false)
 	must(t, err)
@@ -71,7 +105,7 @@ func TestDraftImprovesASkill(t *testing.T) {
 	// The user changed the skill while the draft was written: do not write
 	// over that.
 	d = start(t, s, skill.NewDraft{SkillID: k.ID})
-	d, err = s.FillDraft(ctx, d.ID, c)
+	d, err = s.FillDraft(ctx, d.ID, c, 0)
 	must(t, err)
 	_, err = s.Update(ctx, k.ID, content("a"))
 	must(t, err)
@@ -95,7 +129,7 @@ func TestDraftsThatEndBadly(t *testing.T) {
 	failed, cut, ready := start(t, s, skill.NewDraft{}), start(t, s, skill.NewDraft{}), start(t, s, skill.NewDraft{})
 	must(t, s.FailDraft(ctx, failed.ID, "no answer"))
 	wantErr(t, s.FailDraft(ctx, failed.ID, "again"), skill.ErrDraftState)
-	_, err := s.FillDraft(ctx, ready.ID, content("a"))
+	_, err := s.FillDraft(ctx, ready.ID, content("a"), 0)
 	must(t, err)
 	ids, err := s.Reconcile(ctx)
 	must(t, err)

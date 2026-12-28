@@ -317,18 +317,6 @@ func (t *Thread) Newest(can func(Entry) bool) int64 {
 	return 0
 }
 
-// Turns 是到 entry 为止你说过的那几句，新的在前，最多 n 句。存技能时从里面挑从哪儿算起。
-func (t *Thread) Turns(entry int64, n int) []Entry {
-	ls := t.lines.Peek()
-	var out []Entry
-	for i := slices.IndexFunc(ls, func(l *line) bool { return l.id == entry }); i >= 0 && len(out) < n; i-- {
-		if ls[i].kind == User {
-			out = append(out, ls[i].entry.Peek())
-		}
-	}
-	return out
-}
-
 // Stop 让鲸鱼停下。
 func (t *Thread) Stop() {
 	if t.Pace.Peek().CanStop() {

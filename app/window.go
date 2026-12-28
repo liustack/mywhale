@@ -98,7 +98,7 @@ type Window struct {
 	replies  *approvals.Replies
 	inbox    *pending.Page
 	chores   *routines.Desk
-	drafts   *drafting.Desk
+	drafts   *drafting.Cards
 	gone     *ui.Signal[map[int64]bool] // 正在删的鲸鱼
 	doubts   *ui.Signal[int]            // 后台任务变过几次，见 doubt
 	away     health.Problem             // 去外面办这件事了，回来替你试一次
@@ -178,13 +178,13 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
-	w.drafts, w.chores = drafting.New(sv.Desk, sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
-	w.replies = approvals.NewReplies(deciding{w.drafts, w}, func(fn func()) { w.c.Post(fn) })
+	w.drafts, w.chores = drafting.New(sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
+	w.replies = approvals.NewReplies(deciding{sv.Desk, w}, func(fn func()) { w.c.Post(fn) })
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
 		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
-	w.inbox = pending.NewPage(w.items, deciding{w.drafts, w}, w.replies, sv.Tasks, w.Roster)
+	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Work, w.inbox.Draft, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.drafts.Card, w.halted, w.Peek
 	w.leaf = newSheaf()
 	w.work = work{id: ui.NewSignal[int64](0)}
@@ -206,9 +206,9 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.jump = newJump()
 	w.unsaid = ui.NewSignalFunc[[]func()](nil, nil)
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
-	w.stage = &chat.Stage{Desk: deciding{w.drafts, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
+	w.stage = &chat.Stage{Desk: deciding{sv.Desk, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Due: w.due, Settle: w.settle,
+		Look: w.openWork, Learn: func(whale, entry int64) { w.learn(whale, entry, "") }, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Due: w.due, Settle: w.settle,
 		CanPoint: func() bool { return true },
 		Connect: func(whale int64, which string) {
 			switch which {
@@ -222,7 +222,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 			d := connectors.Diary(which)
 			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) })
 		},
-		Keep: func(t *chat.Thread, card int64, k tasks.Task) { w.learnAs(t, card, k.Title) },
+		Keep: func(k tasks.Task) { w.learn(k.Whale, k.Card, k.Title) },
 		Repeat: func(k tasks.Task) {
 			w.chores.Like(k.Whale, routines.Spec{Title: k.Title, Prompt: cmp.Or(k.Brief, k.Title)})
 		}}
@@ -1305,7 +1305,6 @@ func (w *Window) overlays() {
 	whales.EditDialog(w.editing, w.Roster, w.actions())
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
 	w.chores.Dialogs()
-	w.drafts.Dialogs()
 	kit.Dialog(w.tidied, theme.EditorWidth, func(panel ui.Element) {
 		k := w.Roster.Peek(w.whale.Peek())
 		memories.Tidied(panel, k.ID, k.Name, w.sv.Memories, w.sv.Now, func() { w.tidied.Set(false) })

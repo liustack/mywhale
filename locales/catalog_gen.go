@@ -1595,22 +1595,6 @@ func (msgs Messages) MenuEditLast() string {
 	return Catalog.Format(msgs.locale, "menuEditLast", nil)
 }
 
-// MenuLearnLatest says "Save Recent Steps as Skill…"
-// in the language the app shows.
-//
-// Menu item that has the whale write down how the last thing was done.
-func MenuLearnLatest() string {
-	return Catalog.Say("menuLearnLatest", nil)
-}
-
-// MenuLearnLatest says "Save Recent Steps as Skill…"
-// in the language of msgs.
-//
-// Menu item that has the whale write down how the last thing was done.
-func (msgs Messages) MenuLearnLatest() string {
-	return Catalog.Format(msgs.locale, "menuLearnLatest", nil)
-}
-
 // MenuAttach says "Add Files…"
 // in the language the app shows.
 //
@@ -5525,52 +5509,258 @@ func (msgs Messages) SpendingPlaceOther() string {
 	return Catalog.Format(msgs.locale, "spendingPlaceOther", nil)
 }
 
-// SkillsNew says "New Skill…"
+// SkillsTeach says "Teach Something"
 // in the language the app shows.
 //
-// Button.
-func SkillsNew() string {
-	return Catalog.Say("skillsNew", nil)
+// The plus button of the skills window, and the title of the page it opens:
+// one box to write in. No ellipsis, it opens no other window.
+func SkillsTeach() string {
+	return Catalog.Say("skillsTeach", nil)
 }
 
-// SkillsNew says "New Skill…"
+// SkillsTeach says "Teach Something"
 // in the language of msgs.
 //
-// Button.
-func (msgs Messages) SkillsNew() string {
-	return Catalog.Format(msgs.locale, "skillsNew", nil)
+// The plus button of the skills window, and the title of the page it opens:
+// one box to write in. No ellipsis, it opens no other window.
+func (msgs Messages) SkillsTeach() string {
+	return Catalog.Format(msgs.locale, "skillsTeach", nil)
 }
 
-// SkillsNone says "No skills yet"
+// SkillsEmpty says "Teach it once"
 // in the language the app shows.
 //
-// On the empty page.
-func SkillsNone() string {
-	return Catalog.Say("skillsNone", nil)
+// Title of the skills window when there are no skills yet, above the box to
+// write in.
+func SkillsEmpty() string {
+	return Catalog.Say("skillsEmpty", nil)
 }
 
-// SkillsNone says "No skills yet"
+// SkillsEmpty says "Teach it once"
 // in the language of msgs.
 //
-// On the empty page.
-func (msgs Messages) SkillsNone() string {
-	return Catalog.Format(msgs.locale, "skillsNone", nil)
+// Title of the skills window when there are no skills yet, above the box to
+// write in.
+func (msgs Messages) SkillsEmpty() string {
+	return Catalog.Format(msgs.locale, "skillsEmpty", nil)
 }
 
-// SkillsNoneDetail says "Save how something is done, and whales do it the same way next time. Good for weekly reports, monthly accounts or che…"
+// SkillsEmptyDetail says "Finish something with a whale and say “always do it this way”. You won’t have to explain it again. Something ne…"
 // in the language the app shows.
 //
 // Below that title.
-func SkillsNoneDetail() string {
-	return Catalog.Say("skillsNoneDetail", nil)
+func SkillsEmptyDetail() string {
+	return Catalog.Say("skillsEmptyDetail", nil)
 }
 
-// SkillsNoneDetail says "Save how something is done, and whales do it the same way next time. Good for weekly reports, monthly accounts or che…"
+// SkillsEmptyDetail says "Finish something with a whale and say “always do it this way”. You won’t have to explain it again. Something ne…"
 // in the language of msgs.
 //
 // Below that title.
-func (msgs Messages) SkillsNoneDetail() string {
-	return Catalog.Format(msgs.locale, "skillsNoneDetail", nil)
+func (msgs Messages) SkillsEmptyDetail() string {
+	return Catalog.Format(msgs.locale, "skillsEmptyDetail", nil)
+}
+
+// SkillsTeachHint says "For example: weekly reports start with the conclusion, then three key points, one page at most"
+// in the language the app shows.
+//
+// Placeholder of the box to teach a whale something in.
+func SkillsTeachHint() string {
+	return Catalog.Say("skillsTeachHint", nil)
+}
+
+// SkillsTeachHint says "For example: weekly reports start with the conclusion, then three key points, one page at most"
+// in the language of msgs.
+//
+// Placeholder of the box to teach a whale something in.
+func (msgs Messages) SkillsTeachHint() string {
+	return Catalog.Format(msgs.locale, "skillsTeachHint", nil)
+}
+
+// SkillsTeachGive says "Give to {name}"
+// in the language the app shows.
+//
+// Button below that box. name is the first whale.
+func SkillsTeachGive(name string) string {
+	return Catalog.Say("skillsTeachGive", map[string]any{"name": name})
+}
+
+// SkillsTeachGive says "Give to {name}"
+// in the language of msgs.
+//
+// Button below that box. name is the first whale.
+func (msgs Messages) SkillsTeachGive(name string) string {
+	return Catalog.Format(msgs.locale, "skillsTeachGive", map[string]any{"name": name})
+}
+
+// SkillsEdit says "Edit"
+// in the language the app shows.
+//
+// Button and menu item. The page itself becomes editable, so no ellipsis.
+func SkillsEdit() string {
+	return Catalog.Say("skillsEdit", nil)
+}
+
+// SkillsEdit says "Edit"
+// in the language of msgs.
+//
+// Button and menu item. The page itself becomes editable, so no ellipsis.
+func (msgs Messages) SkillsEdit() string {
+	return Catalog.Format(msgs.locale, "skillsEdit", nil)
+}
+
+// SkillsFrom says "Saved from your chat with {name}"
+// in the language the app shows.
+//
+// Gray line on the page of a skill. Takes you to that chat.
+func SkillsFrom(name string) string {
+	return Catalog.Say("skillsFrom", map[string]any{"name": name})
+}
+
+// SkillsFrom says "Saved from your chat with {name}"
+// in the language of msgs.
+//
+// Gray line on the page of a skill. Takes you to that chat.
+func (msgs Messages) SkillsFrom(name string) string {
+	return Catalog.Format(msgs.locale, "skillsFrom", map[string]any{"name": name})
+}
+
+// SkillsAlways says "Always Do It This Way"
+// in the language the app shows.
+//
+// Button on a thread that is done, and menu item of a message and of the
+// Chat menu. The whale writes down how it was done, to do it the same way
+// next time. No ellipsis, it asks nothing.
+func SkillsAlways() string {
+	return Catalog.Say("skillsAlways", nil)
+}
+
+// SkillsAlways says "Always Do It This Way"
+// in the language of msgs.
+//
+// Button on a thread that is done, and menu item of a message and of the
+// Chat menu. The whale writes down how it was done, to do it the same way
+// next time. No ellipsis, it asks nothing.
+func (msgs Messages) SkillsAlways() string {
+	return Catalog.Format(msgs.locale, "skillsAlways", nil)
+}
+
+// SkillsAsked says "{name} is writing it down. It will wait for your OK."
+// in the language the app shows.
+//
+// Shown for a moment after skillsAlways.
+func SkillsAsked(name string) string {
+	return Catalog.Say("skillsAsked", map[string]any{"name": name})
+}
+
+// SkillsAsked says "{name} is writing it down. It will wait for your OK."
+// in the language of msgs.
+//
+// Shown for a moment after skillsAlways.
+func (msgs Messages) SkillsAsked(name string) string {
+	return Catalog.Format(msgs.locale, "skillsAsked", map[string]any{"name": name})
+}
+
+// SkillsUnsaved says "What you wrote wasn’t saved"
+// in the language the app shows.
+//
+// Shown after leaving an edit with changes, next to the button to take it
+// up again.
+func SkillsUnsaved() string {
+	return Catalog.Say("skillsUnsaved", nil)
+}
+
+// SkillsUnsaved says "What you wrote wasn’t saved"
+// in the language of msgs.
+//
+// Shown after leaving an edit with changes, next to the button to take it
+// up again.
+func (msgs Messages) SkillsUnsaved() string {
+	return Catalog.Format(msgs.locale, "skillsUnsaved", nil)
+}
+
+// SkillsResume says "Keep Writing"
+// in the language the app shows.
+//
+// Button next to that.
+func SkillsResume() string {
+	return Catalog.Say("skillsResume", nil)
+}
+
+// SkillsResume says "Keep Writing"
+// in the language of msgs.
+//
+// Button next to that.
+func (msgs Messages) SkillsResume() string {
+	return Catalog.Format(msgs.locale, "skillsResume", nil)
+}
+
+// SkillsNotSaved says "Couldn’t save it"
+// in the language the app shows.
+//
+// Title of the message shown when the changes to a skill could not be
+// saved. The reason follows below it.
+func SkillsNotSaved() string {
+	return Catalog.Say("skillsNotSaved", nil)
+}
+
+// SkillsNotSaved says "Couldn’t save it"
+// in the language of msgs.
+//
+// Title of the message shown when the changes to a skill could not be
+// saved. The reason follows below it.
+func (msgs Messages) SkillsNotSaved() string {
+	return Catalog.Format(msgs.locale, "skillsNotSaved", nil)
+}
+
+// SkillsChangedMeanwhile says "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing."
+// in the language the app shows.
+//
+// Reason below skillsNotSaved. Quotes commonCancel and skillsResume.
+func SkillsChangedMeanwhile() string {
+	return Catalog.Say("skillsChangedMeanwhile", nil)
+}
+
+// SkillsChangedMeanwhile says "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing."
+// in the language of msgs.
+//
+// Reason below skillsNotSaved. Quotes commonCancel and skillsResume.
+func (msgs Messages) SkillsChangedMeanwhile() string {
+	return Catalog.Format(msgs.locale, "skillsChangedMeanwhile", nil)
+}
+
+// SkillsLeaveTitle says "Save your changes to “{name}”?"
+// in the language the app shows.
+//
+// Title of the question asked when the page, the window or the app is left
+// with changes not saved.
+func SkillsLeaveTitle(name string) string {
+	return Catalog.Say("skillsLeaveTitle", map[string]any{"name": name})
+}
+
+// SkillsLeaveTitle says "Save your changes to “{name}”?"
+// in the language of msgs.
+//
+// Title of the question asked when the page, the window or the app is left
+// with changes not saved.
+func (msgs Messages) SkillsLeaveTitle(name string) string {
+	return Catalog.Format(msgs.locale, "skillsLeaveTitle", map[string]any{"name": name})
+}
+
+// SkillsLeaveDrop says "Don’t Save"
+// in the language the app shows.
+//
+// Button of that question.
+func SkillsLeaveDrop() string {
+	return Catalog.Say("skillsLeaveDrop", nil)
+}
+
+// SkillsLeaveDrop says "Don’t Save"
+// in the language of msgs.
+//
+// Button of that question.
+func (msgs Messages) SkillsLeaveDrop() string {
+	return Catalog.Format(msgs.locale, "skillsLeaveDrop", nil)
 }
 
 // SkillsSearch says "Search Skills"
@@ -5726,7 +5916,8 @@ func (msgs Messages) SkillsForeignDetail() string {
 // SkillsWhen says "When to Use It"
 // in the language the app shows.
 //
-// Heading and field label.
+// Label for screen readers of the line below the name of a skill, and its
+// placeholder when it is empty.
 func SkillsWhen() string {
 	return Catalog.Say("skillsWhen", nil)
 }
@@ -5734,31 +5925,17 @@ func SkillsWhen() string {
 // SkillsWhen says "When to Use It"
 // in the language of msgs.
 //
-// Heading and field label.
+// Label for screen readers of the line below the name of a skill, and its
+// placeholder when it is empty.
 func (msgs Messages) SkillsWhen() string {
 	return Catalog.Format(msgs.locale, "skillsWhen", nil)
-}
-
-// SkillsWhenDetail says "Whales decide whether to open the skill from this sentence alone."
-// in the language the app shows.
-//
-// Below that heading.
-func SkillsWhenDetail() string {
-	return Catalog.Say("skillsWhenDetail", nil)
-}
-
-// SkillsWhenDetail says "Whales decide whether to open the skill from this sentence alone."
-// in the language of msgs.
-//
-// Below that heading.
-func (msgs Messages) SkillsWhenDetail() string {
-	return Catalog.Format(msgs.locale, "skillsWhenDetail", nil)
 }
 
 // SkillsHow says "Steps"
 // in the language the app shows.
 //
-// Heading over the text of the skill.
+// Label for screen readers of the text of a skill, and its placeholder when
+// it is empty.
 func SkillsHow() string {
 	return Catalog.Say("skillsHow", nil)
 }
@@ -5766,7 +5943,8 @@ func SkillsHow() string {
 // SkillsHow says "Steps"
 // in the language of msgs.
 //
-// Heading over the text of the skill.
+// Label for screen readers of the text of a skill, and its placeholder when
+// it is empty.
 func (msgs Messages) SkillsHow() string {
 	return Catalog.Format(msgs.locale, "skillsHow", nil)
 }
@@ -5801,230 +5979,6 @@ func SkillsFiles() string {
 // Heading over the files of a skill.
 func (msgs Messages) SkillsFiles() string {
 	return Catalog.Format(msgs.locale, "skillsFiles", nil)
-}
-
-// SkillFormNew says "New Skill"
-// in the language the app shows.
-//
-// Title of the dialog.
-func SkillFormNew() string {
-	return Catalog.Say("skillFormNew", nil)
-}
-
-// SkillFormNew says "New Skill"
-// in the language of msgs.
-//
-// Title of the dialog.
-func (msgs Messages) SkillFormNew() string {
-	return Catalog.Format(msgs.locale, "skillFormNew", nil)
-}
-
-// SkillFormUnsaved says "What you wrote wasn’t saved"
-// in the language the app shows.
-//
-// Message after closing the dialog, with a button to go on.
-func SkillFormUnsaved() string {
-	return Catalog.Say("skillFormUnsaved", nil)
-}
-
-// SkillFormUnsaved says "What you wrote wasn’t saved"
-// in the language of msgs.
-//
-// Message after closing the dialog, with a button to go on.
-func (msgs Messages) SkillFormUnsaved() string {
-	return Catalog.Format(msgs.locale, "skillFormUnsaved", nil)
-}
-
-// SkillFormResume says "Keep Writing"
-// in the language the app shows.
-//
-// That button.
-func SkillFormResume() string {
-	return Catalog.Say("skillFormResume", nil)
-}
-
-// SkillFormResume says "Keep Writing"
-// in the language of msgs.
-//
-// That button.
-func (msgs Messages) SkillFormResume() string {
-	return Catalog.Format(msgs.locale, "skillFormResume", nil)
-}
-
-// SkillFormNameHint says "Weekly report"
-// in the language the app shows.
-//
-// Placeholder.
-func SkillFormNameHint() string {
-	return Catalog.Say("skillFormNameHint", nil)
-}
-
-// SkillFormNameHint says "Weekly report"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) SkillFormNameHint() string {
-	return Catalog.Format(msgs.locale, "skillFormNameHint", nil)
-}
-
-// SkillFormWhen says "When"
-// in the language the app shows.
-//
-// Label of a field, at most about ten letters wide.
-func SkillFormWhen() string {
-	return Catalog.Say("skillFormWhen", nil)
-}
-
-// SkillFormWhen says "When"
-// in the language of msgs.
-//
-// Label of a field, at most about ten letters wide.
-func (msgs Messages) SkillFormWhen() string {
-	return Catalog.Format(msgs.locale, "skillFormWhen", nil)
-}
-
-// SkillFormWhenDetail says "Whales decide whether to open the skill from this alone, so say exactly what it’s for."
-// in the language the app shows.
-//
-// Below that field.
-func SkillFormWhenDetail() string {
-	return Catalog.Say("skillFormWhenDetail", nil)
-}
-
-// SkillFormWhenDetail says "Whales decide whether to open the skill from this alone, so say exactly what it’s for."
-// in the language of msgs.
-//
-// Below that field.
-func (msgs Messages) SkillFormWhenDetail() string {
-	return Catalog.Format(msgs.locale, "skillFormWhenDetail", nil)
-}
-
-// SkillFormWhenHint says "When writing the weekly report or summing up the week"
-// in the language the app shows.
-//
-// Placeholder.
-func SkillFormWhenHint() string {
-	return Catalog.Say("skillFormWhenHint", nil)
-}
-
-// SkillFormWhenHint says "When writing the weekly report or summing up the week"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) SkillFormWhenHint() string {
-	return Catalog.Format(msgs.locale, "skillFormWhenHint", nil)
-}
-
-// SkillFormHow says "Steps"
-// in the language the app shows.
-//
-// Label of a field.
-func SkillFormHow() string {
-	return Catalog.Say("skillFormHow", nil)
-}
-
-// SkillFormHow says "Steps"
-// in the language of msgs.
-//
-// Label of a field.
-func (msgs Messages) SkillFormHow() string {
-	return Catalog.Format(msgs.locale, "skillFormHow", nil)
-}
-
-// SkillFormHowHint says "Step by step. Markdown works."
-// in the language the app shows.
-//
-// Placeholder.
-func SkillFormHowHint() string {
-	return Catalog.Say("skillFormHowHint", nil)
-}
-
-// SkillFormHowHint says "Step by step. Markdown works."
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) SkillFormHowHint() string {
-	return Catalog.Format(msgs.locale, "skillFormHowHint", nil)
-}
-
-// SkillFormShortHint says "weekly-report"
-// in the language the app shows.
-//
-// Placeholder.
-func SkillFormShortHint() string {
-	return Catalog.Say("skillFormShortHint", nil)
-}
-
-// SkillFormShortHint says "weekly-report"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) SkillFormShortHint() string {
-	return Catalog.Format(msgs.locale, "skillFormShortHint", nil)
-}
-
-// SkillFormFiles says "Files"
-// in the language the app shows.
-//
-// Label over the files that come with the skill.
-func SkillFormFiles() string {
-	return Catalog.Say("skillFormFiles", nil)
-}
-
-// SkillFormFiles says "Files"
-// in the language of msgs.
-//
-// Label over the files that come with the skill.
-func (msgs Messages) SkillFormFiles() string {
-	return Catalog.Format(msgs.locale, "skillFormFiles", nil)
-}
-
-// SkillFormAddFiles says "Add Files…"
-// in the language the app shows.
-//
-// Button.
-func SkillFormAddFiles() string {
-	return Catalog.Say("skillFormAddFiles", nil)
-}
-
-// SkillFormAddFiles says "Add Files…"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) SkillFormAddFiles() string {
-	return Catalog.Format(msgs.locale, "skillFormAddFiles", nil)
-}
-
-// SkillFormFileUnreadable says "“{name}” can’t be read"
-// in the language the app shows.
-//
-// Under the files.
-func SkillFormFileUnreadable(name string) string {
-	return Catalog.Say("skillFormFileUnreadable", map[string]any{"name": name})
-}
-
-// SkillFormFileUnreadable says "“{name}” can’t be read"
-// in the language of msgs.
-//
-// Under the files.
-func (msgs Messages) SkillFormFileUnreadable(name string) string {
-	return Catalog.Format(msgs.locale, "skillFormFileUnreadable", map[string]any{"name": name})
-}
-
-// SkillFormNotOpened says "Couldn’t open it"
-// in the language the app shows.
-//
-// Title of the message shown when a skill cannot be opened to change it.
-func SkillFormNotOpened() string {
-	return Catalog.Say("skillFormNotOpened", nil)
-}
-
-// SkillFormNotOpened says "Couldn’t open it"
-// in the language of msgs.
-//
-// Title of the message shown when a skill cannot be opened to change it.
-func (msgs Messages) SkillFormNotOpened() string {
-	return Catalog.Format(msgs.locale, "skillFormNotOpened", nil)
 }
 
 // ConnectorsNew says "New Connector…"
@@ -10173,22 +10127,6 @@ func ChatCopy() string {
 // Item of the shortcut menu of a message.
 func (msgs Messages) ChatCopy() string {
 	return Catalog.Format(msgs.locale, "chatCopy", nil)
-}
-
-// ChatLearn says "Save These Steps as Skill…"
-// in the language the app shows.
-//
-// Item of the shortcut menu of a message.
-func ChatLearn() string {
-	return Catalog.Say("chatLearn", nil)
-}
-
-// ChatLearn says "Save These Steps as Skill…"
-// in the language of msgs.
-//
-// Item of the shortcut menu of a message.
-func (msgs Messages) ChatLearn() string {
-	return Catalog.Format(msgs.locale, "chatLearn", nil)
 }
 
 // ChatUnknown says "This can’t be shown yet"
@@ -16057,150 +15995,6 @@ func (msgs Messages) QuestionFailed() string {
 	return Catalog.Format(msgs.locale, "questionFailed", nil)
 }
 
-// DraftHeading says "Save These Steps as a Skill"
-// in the language the app shows.
-//
-// Title of the dialog that has the whale write down how something was done.
-func DraftHeading() string {
-	return Catalog.Say("draftHeading", nil)
-}
-
-// DraftHeading says "Save These Steps as a Skill"
-// in the language of msgs.
-//
-// Title of the dialog that has the whale write down how something was done.
-func (msgs Messages) DraftHeading() string {
-	return Catalog.Format(msgs.locale, "draftHeading", nil)
-}
-
-// DraftFrom says "Starting at"
-// in the language the app shows.
-//
-// Label of a choice between messages.
-func DraftFrom() string {
-	return Catalog.Say("draftFrom", nil)
-}
-
-// DraftFrom says "Starting at"
-// in the language of msgs.
-//
-// Label of a choice between messages.
-func (msgs Messages) DraftFrom() string {
-	return Catalog.Format(msgs.locale, "draftFrom", nil)
-}
-
-// DraftFromOnly says "Only this message"
-// in the language the app shows.
-//
-// Choice.
-func DraftFromOnly() string {
-	return Catalog.Say("draftFromOnly", nil)
-}
-
-// DraftFromOnly says "Only this message"
-// in the language of msgs.
-//
-// Choice.
-func (msgs Messages) DraftFromOnly() string {
-	return Catalog.Format(msgs.locale, "draftFromOnly", nil)
-}
-
-// DraftPoint says "Focus"
-// in the language the app shows.
-//
-// Label of a field.
-func DraftPoint() string {
-	return Catalog.Say("draftPoint", nil)
-}
-
-// DraftPoint says "Focus"
-// in the language of msgs.
-//
-// Label of a field.
-func (msgs Messages) DraftPoint() string {
-	return Catalog.Format(msgs.locale, "draftPoint", nil)
-}
-
-// DraftPointHint says "Optional: a name, or the step that matters most"
-// in the language the app shows.
-//
-// Placeholder.
-func DraftPointHint() string {
-	return Catalog.Say("draftPointHint", nil)
-}
-
-// DraftPointHint says "Optional: a name, or the step that matters most"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) DraftPointHint() string {
-	return Catalog.Format(msgs.locale, "draftPointHint", nil)
-}
-
-// DraftInto says "Save as"
-// in the language the app shows.
-//
-// Label of a choice.
-func DraftInto() string {
-	return Catalog.Say("draftInto", nil)
-}
-
-// DraftInto says "Save as"
-// in the language of msgs.
-//
-// Label of a choice.
-func (msgs Messages) DraftInto() string {
-	return Catalog.Format(msgs.locale, "draftInto", nil)
-}
-
-// DraftIntoNew says "A new skill"
-// in the language the app shows.
-//
-// Choice.
-func DraftIntoNew() string {
-	return Catalog.Say("draftIntoNew", nil)
-}
-
-// DraftIntoNew says "A new skill"
-// in the language of msgs.
-//
-// Choice.
-func (msgs Messages) DraftIntoNew() string {
-	return Catalog.Format(msgs.locale, "draftIntoNew", nil)
-}
-
-// DraftIntoOld says "An improved “{name}”"
-// in the language the app shows.
-//
-// Choice: change a skill there is.
-func DraftIntoOld(name string) string {
-	return Catalog.Say("draftIntoOld", map[string]any{"name": name})
-}
-
-// DraftIntoOld says "An improved “{name}”"
-// in the language of msgs.
-//
-// Choice: change a skill there is.
-func (msgs Messages) DraftIntoOld(name string) string {
-	return Catalog.Format(msgs.locale, "draftIntoOld", map[string]any{"name": name})
-}
-
-// DraftWrite says "Write Skill"
-// in the language the app shows.
-//
-// Button.
-func DraftWrite() string {
-	return Catalog.Say("draftWrite", nil)
-}
-
-// DraftWrite says "Write Skill"
-// in the language of msgs.
-//
-// Button.
-func (msgs Messages) DraftWrite() string {
-	return Catalog.Format(msgs.locale, "draftWrite", nil)
-}
-
 // DraftTitleNew says "New skill: {name}"
 // in the language the app shows.
 //
@@ -16247,22 +16041,6 @@ func DraftTitlePlain() string {
 // Title of such a card when the name can’t be read.
 func (msgs Messages) DraftTitlePlain() string {
 	return Catalog.Format(msgs.locale, "draftTitlePlain", nil)
-}
-
-// DraftEdited says "Edited by you"
-// in the language the app shows.
-//
-// Beside that title.
-func DraftEdited() string {
-	return Catalog.Say("draftEdited", nil)
-}
-
-// DraftEdited says "Edited by you"
-// in the language of msgs.
-//
-// Beside that title.
-func (msgs Messages) DraftEdited() string {
-	return Catalog.Format(msgs.locale, "draftEdited", nil)
 }
 
 // DraftWhen says "When to use it"
@@ -16345,22 +16123,6 @@ func (msgs Messages) DraftLabel(name string) string {
 	return Catalog.Format(msgs.locale, "draftLabel", map[string]any{"name": name})
 }
 
-// DraftNameHint says "The name you’ll see"
-// in the language the app shows.
-//
-// Placeholder.
-func DraftNameHint() string {
-	return Catalog.Say("draftNameHint", nil)
-}
-
-// DraftNameHint says "The name you’ll see"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) DraftNameHint() string {
-	return Catalog.Format(msgs.locale, "draftNameHint", nil)
-}
-
 // DraftHow says "Steps"
 // in the language the app shows.
 //
@@ -16377,70 +16139,6 @@ func DraftHow() string {
 // the steps on the card, which opens them all.
 func (msgs Messages) DraftHow() string {
 	return Catalog.Format(msgs.locale, "draftHow", nil)
-}
-
-// DraftWhenField says "When"
-// in the language the app shows.
-//
-// Label of a field, at most about ten letters wide.
-func DraftWhenField() string {
-	return Catalog.Say("draftWhenField", nil)
-}
-
-// DraftWhenField says "When"
-// in the language of msgs.
-//
-// Label of a field, at most about ten letters wide.
-func (msgs Messages) DraftWhenField() string {
-	return Catalog.Format(msgs.locale, "draftWhenField", nil)
-}
-
-// DraftWhenHint says "When writing the weekly report"
-// in the language the app shows.
-//
-// Placeholder.
-func DraftWhenHint() string {
-	return Catalog.Say("draftWhenHint", nil)
-}
-
-// DraftWhenHint says "When writing the weekly report"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) DraftWhenHint() string {
-	return Catalog.Format(msgs.locale, "draftWhenHint", nil)
-}
-
-// DraftHowHint says "Step by step"
-// in the language the app shows.
-//
-// Placeholder.
-func DraftHowHint() string {
-	return Catalog.Say("draftHowHint", nil)
-}
-
-// DraftHowHint says "Step by step"
-// in the language of msgs.
-//
-// Placeholder.
-func (msgs Messages) DraftHowHint() string {
-	return Catalog.Format(msgs.locale, "draftHowHint", nil)
-}
-
-// DraftFiles says "{count, plural, one {It comes with # file, which stays as it is.} other {It comes with # files, which stay as they ar…"
-// in the language the app shows.
-//
-// Below that field.
-func DraftFiles(count int) string {
-	return Catalog.Say("draftFiles", map[string]any{"count": count})
-}
-
-// DraftFiles says "{count, plural, one {It comes with # file, which stays as it is.} other {It comes with # files, which stay as they ar…"
-// in the language of msgs.
-//
-// Below that field.
-func (msgs Messages) DraftFiles(count int) string {
-	return Catalog.Format(msgs.locale, "draftFiles", map[string]any{"count": count})
 }
 
 // DraftOldUnreadable says "The skill as it is now can’t be read. Below is only the new one: {reason}"
@@ -17203,22 +16901,6 @@ func TaskRecheckItem(name string, reason string) string {
 // A piece of proof and why it did not check out.
 func (msgs Messages) TaskRecheckItem(name string, reason string) string {
 	return Catalog.Format(msgs.locale, "taskRecheckItem", map[string]any{"name": name, "reason": reason})
-}
-
-// TaskKeep says "Save as Skill…"
-// in the language the app shows.
-//
-// Button on a thread that is done.
-func TaskKeep() string {
-	return Catalog.Say("taskKeep", nil)
-}
-
-// TaskKeep says "Save as Skill…"
-// in the language of msgs.
-//
-// Button on a thread that is done.
-func (msgs Messages) TaskKeep() string {
-	return Catalog.Format(msgs.locale, "taskKeep", nil)
 }
 
 // TaskRepeat says "Make It an Automation…"
@@ -26325,7 +26007,7 @@ func (msgs Messages) ErrorNoCalendar() string {
 	return Catalog.Format(msgs.locale, "errorNoCalendar", nil)
 }
 
-// ErrorSkillContent says "Something in the form isn’t right, or it’s too long."
+// ErrorSkillContent says "Something in the skill isn’t right, or it’s too long."
 // in the language the app shows.
 //
 // Saving a skill.
@@ -26333,7 +26015,7 @@ func ErrorSkillContent() string {
 	return Catalog.Say("errorSkillContent", nil)
 }
 
-// ErrorSkillContent says "Something in the form isn’t right, or it’s too long."
+// ErrorSkillContent says "Something in the skill isn’t right, or it’s too long."
 // in the language of msgs.
 //
 // Saving a skill.
@@ -26341,7 +26023,7 @@ func (msgs Messages) ErrorSkillContent() string {
 	return Catalog.Format(msgs.locale, "errorSkillContent", nil)
 }
 
-// ErrorSkillName says "Another skill already has this short name."
+// ErrorSkillName says "There’s already a skill much like this one."
 // in the language the app shows.
 //
 // Saving a skill.
@@ -26349,7 +26031,7 @@ func ErrorSkillName() string {
 	return Catalog.Say("errorSkillName", nil)
 }
 
-// ErrorSkillName says "Another skill already has this short name."
+// ErrorSkillName says "There’s already a skill much like this one."
 // in the language of msgs.
 //
 // Saving a skill.
@@ -27311,7 +26993,7 @@ func (msgs Messages) ErrorSkillHow() string {
 	return Catalog.Format(msgs.locale, "errorSkillHow", nil)
 }
 
-// ErrorSkillLong says "This is too long. Move the details into a file that comes with it."
+// ErrorSkillLong says "This is too long. Keep the steps that matter."
 // in the language the app shows.
 //
 // Saving a skill.
@@ -27319,7 +27001,7 @@ func ErrorSkillLong() string {
 	return Catalog.Say("errorSkillLong", nil)
 }
 
-// ErrorSkillLong says "This is too long. Move the details into a file that comes with it."
+// ErrorSkillLong says "This is too long. Keep the steps that matter."
 // in the language of msgs.
 //
 // Saving a skill.

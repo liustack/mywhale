@@ -69,7 +69,7 @@ func (w *Window) Commands() []Group {
 		if !w.c.WindowActive().Get() || w.Roster.Amending.Get() {
 			return false
 		}
-		if w.pushed() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {
+		if w.pushed() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() {
 			return false
 		}
 		if waiting() {
@@ -97,7 +97,7 @@ func (w *Window) Commands() []Group {
 				now.Ask(id)
 				return
 			}
-			desk := deciding{w.drafts, w}
+			desk := deciding{w.sv.Desk, w}
 			do := desk.Deny
 			if yes {
 				do = desk.Approve
@@ -158,9 +158,9 @@ func (w *Window) Commands() []Group {
 		{id: menuChat, Title: locales.MenuChat, Commands: []Command{
 			{ID: "stop", Icon: kit.SymStop, Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get().CanStop() }, Do: func() { ui.Untrack(t).Stop() }},
 			{ID: "amend", Icon: kit.SymUndo, Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.Pages.Leave(); ui.Untrack(t).Amend() }},
-			{ID: "learn", Icon: kit.Skill, Title: locales.MenuLearnLatest, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
+			{ID: "learn", Icon: kit.Skill, Title: locales.SkillsAlways, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
-				w.learn(now, ui.Untrack(func() int64 { return now.Newest(told) }))
+				w.learn(now.Whale, ui.Untrack(func() int64 { return now.Newest(told) }), "")
 			}},
 			{ID: "attach", Icon: kit.SymAttach, Title: locales.MenuAttach, Key: key(ui.Cmd|ui.Shift, ui.KeyA), Ready: func() bool { return w.canWrite() && w.PickFiles != nil }, Do: func() { w.attachPicked(w.writing()) }},
 			{ID: "peek", Icon: kit.SymLook, Title: locales.MenuPeek, Key: key(ui.Cmd, ui.KeyY), Ready: func() bool { return w.hasTalk() && w.Peek.Ready() && len(w.made.Get()) > 0 }, Do: func() { w.Peek.Latest(artifacts.Looks(w.made.Peek())) }},
