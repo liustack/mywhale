@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/golden"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
@@ -488,7 +489,7 @@ func TestQuickPanelLooks(t *testing.T) {
 					v.Advance(settle)
 					v.shoot(t, "quick-"+name+"-"+lang+"-"+tag)
 					if lang == "zh-Hans" {
-						golden.Match(t, v.Tester, "testdata/quick-"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+						apptest.Match(t, v.Tester, "testdata/quick-"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 					}
 				})
 			}

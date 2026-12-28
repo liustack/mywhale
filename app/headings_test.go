@@ -49,13 +49,23 @@ func inkIn(img *image.RGBA, r ui.Rect, scale float32) inked {
 // faceOf 说一个标题是哪一种字样，都不是就是空的。
 func faceOf(text string, got inked) string {
 	for _, f := range headingFaces {
-		want := faceInk(text, f.style)
+		want, ok := faces[f.name][text]
+		if !ok {
+			want = faceInk(text, f.style)
+			if faces[f.name] == nil {
+				faces[f.name] = map[string]inked{}
+			}
+			faces[f.name][text] = want
+		}
 		if math.Abs(got.high-want.high) <= 2 && math.Abs(got.sum-want.sum) <= 0.1*want.sum { // 贴着滚动淡出的那条会浅一点，常规和半粗差两成
 			return f.name
 		}
 	}
 	return ""
 }
+
+// faces 是已经画过的，按字样和字记。同一个标题在几十屏里都有，每次都要和几种字样比。
+var faces = map[string]map[string]inked{}
 
 // faceInk 把这句话照一种字样单独画一遍。
 func faceInk(text string, style s.Attr) inked {

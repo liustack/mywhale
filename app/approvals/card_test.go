@@ -276,7 +276,7 @@ func TestApprovalButtonsAreTheRegularSize(t *testing.T) {
 			if a.Bounds.H != theme.HeightRegular {
 				t.Errorf("%s：「%s」高 %v，应当是 %v", name, b, a.Bounds.H, theme.HeightRegular)
 			}
-			if got := kittest.Corner(tt, a.Bounds); got < theme.RadiusControl-0.6 || got > theme.RadiusControl+0.6 {
+			if got := kittest.Corners(tt, a.Bounds)[0]; got < theme.RadiusControl-0.6 || got > theme.RadiusControl+0.6 {
 				t.Errorf("%s：「%s」的圆角是 %.1f，应当是 %v", name, b, got, theme.RadiusControl)
 			}
 		}

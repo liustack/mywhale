@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"cmp"
+	"image"
 	"image/color"
 	"image/png"
 	"os"
@@ -25,6 +26,18 @@ type desk struct {
 	*ui.Tester
 	world *fake.World
 	win   *app.Window
+
+	drawn *image.RGBA // 第 frame 帧画出来的样子
+	frame int
+}
+
+// Image 是这一帧画出来的样子，一帧只画一次，拿到的不能改。整个窗口几百万个点，查竞争时
+// 每个点都要记一笔，画一张要一两秒，同一帧量两处就别画两遍。
+func (d *desk) Image() *image.RGBA {
+	if n := d.Stats().Frames; d.drawn == nil || d.frame != n {
+		d.drawn, d.frame = d.Tester.Image(), n
+	}
+	return d.drawn
 }
 
 type setup struct {
@@ -83,7 +96,9 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 // 整个画面就要重新排字、重画一遍，这里的测试开几百个窗口，时间大半花在这上面。lang 空的是中文。
 func enter(view func(), w, h float32, lang string, o ui.TesterOptions) *ui.Tester {
 	ready := ui.NewSignal(false)
+	var size ui.Reader[ui.Size]
 	tt := ui.NewTesterWith(func() {
+		size = ui.Current().Size()
 		ui.DynamicOn(ready.Get, func(ready bool) {
 			if ready {
 				view()
@@ -94,7 +109,22 @@ func enter(view func(), w, h float32, lang string, o ui.TesterOptions) *ui.Teste
 	tt.SetTitleBar(ui.TitleBar{Height: 52, Left: 78, Bottom: 34, ControlsLeft: 20})
 	tt.SetScale(2)
 	ready.Set(true)
+	newest.Tester, newest.size = tt, size
 	return tt
+}
+
+// newest 是最后用 enter 开的那个窗口，和它此刻多大。
+var newest struct {
+	*ui.Tester
+	size ui.Reader[ui.Size]
+}
+
+// tall 是窗口多高。不是刚用 enter 开的，就得画一张来量，慢得多。
+func (d *desk) tall() float32 {
+	if d.Tester == newest.Tester {
+		return newest.size.Peek().Height
+	}
+	return float32(d.Image().Bounds().Dy()) / 2
 }
 
 // step 让假数据往前走 n 步，每步一帧。

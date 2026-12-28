@@ -343,19 +343,19 @@ func TestInboxRingIsForTheKeyboard(t *testing.T) {
 		return ui.AccessInfo{}
 	}
 	first := now().Bounds
-	plain := d.around(first)
+	plain := d.around(first, 2)
 	d.press(0, ui.KeyDown)
 	d.press(0, ui.KeyUp)
 	d.Advance(settle)
 	if now().Bounds != first {
 		t.Fatalf("下去又上来，当前那张在 %v，原来在 %v", now().Bounds, first)
 	}
-	if bytes.Equal(d.around(first), plain) {
+	if bytes.Equal(d.around(first, 2), plain) {
 		t.Error("鼠标来的时候就画着一圈，或者键盘走到了也没画")
 	}
 	d.ClickAt(ui.Point{X: first.X + first.W/2, Y: first.Y + 8})
 	d.Advance(settle)
-	if !bytes.Equal(d.around(first), plain) {
+	if !bytes.Equal(d.around(first, 2), plain) {
 		t.Error("鼠标点过以后那一圈还在")
 	}
 }

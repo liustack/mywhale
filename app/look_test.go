@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/golden"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
 )
 
@@ -73,7 +74,7 @@ func TestLook(t *testing.T) {
 					sc.do(d)
 				}
 				d.Advance(settle)
-				golden.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+				apptest.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 			})
 		}
 	}
@@ -88,7 +89,7 @@ func TestLookOfConnectors(t *testing.T) {
 				d := connectorsIn(t, prefsSetup{dark: dark, still: true})
 				d.pick(t, "待办清单")
 				d.do(t, steps...)
-				golden.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+				apptest.Match(t, d.Tester, "testdata/"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 			})
 		}
 	}
@@ -101,7 +102,7 @@ func TestLookOfSettings(t *testing.T) {
 		for tag, dark := range map[string]bool{"light": false, "dark": true} {
 			t.Run(string(p)+"-"+tag, func(t *testing.T) {
 				d := prefs(t, prefsSetup{dark: dark, still: true, pane: p, updates: true})
-				golden.Match(t, d.Tester, "testdata/settings-"+string(p)+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+				apptest.Match(t, d.Tester, "testdata/settings-"+string(p)+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 			})
 		}
 	}
@@ -114,7 +115,7 @@ func TestLookOfSkills(t *testing.T) {
 		t.Run(tag, func(t *testing.T) {
 			d := skillsIn(t, prefsSetup{dark: dark, still: true})
 			d.pick(t, "发布前检查")
-			golden.Match(t, d.Tester, "testdata/skills-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+			apptest.Match(t, d.Tester, "testdata/skills-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 		})
 	}
 }
