@@ -97,9 +97,7 @@ type NewWhale struct {
 	Name       string
 	Duty       string
 	ByWhale    bool // the name and the duty are a whale's words and not the user's
-	// DutyOfApp says that the duty is in the words of the application, as that
-	// of the first whale is, and not the user's.
-	DutyOfApp bool
+	DutyOfApp  bool // the duty is in the words of the application, as that of the first whale
 	Look       Look
 	Seed       string
 	Key        string // of what it is made for, the same one again gives the whale there is
