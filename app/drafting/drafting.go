@@ -153,7 +153,7 @@ func (d *Desk) find(r approvals.Request) *draft {
 	return k
 }
 
-// long 是做法多少个字就先收着，只露头几行。
+// long 是做法多少个字就多半放不下。只在还没量出来的头一帧用，量出来以后照真的高度算。
 const long = 160
 
 // Card 画一份写好的草稿：什么时候用、怎么做，都看得见。能改了再收下。
@@ -190,9 +190,7 @@ func (d *Desk) Card(r approvals.Request, desk approvals.Desk, still func()) {
 				})
 			}
 		} else {
-			kit.Inset(func() {
-				ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) { method(body, still) })
-			})
+			ui.DynamicOn(func() string { return k.text.Get().Body }, func(body string) { method(body, still) })
 			for _, c := range r.Changes[min(1, len(r.Changes)):] {
 				approvals.ChangePart(c, false, still)
 			}
@@ -214,23 +212,10 @@ func ended(text string) string {
 	return text + "\n"
 }
 
-// method 是怎么做，照排好的样子给你看。太长的先收着，点一下全展开。
+// method 是怎么做，照排好的样子给你看。太长的先露头几行。
 func method(body string, still func()) {
-	more := ui.NewSignal(utf8.RuneCountInString(body) <= long)
-	lead := kit.Start(theme.Lead) // 在 Inset 里，块自己已经让出 MD
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Padding(theme.MD, theme.MD, theme.MD, 0), s.PaddingLeft(func() float32 { return lead() - theme.MD })).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip), s.Dynamic(func() s.Attr {
-			if more.Get() {
-				return s.Of()
-			}
-			return s.MaxHeight(theme.Pt(theme.FoldHeight))
-		})).Children(func() {
-			markdown.View(body, &markdown.Options{PreserveLineBreaks: true, Theme: theme.Markdown()}).Style(s.Width(s.Fill))
-			ui.Show(func() bool { return !more.Get() }, func() { kit.EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Inset }, 0) })
-		})
-		ui.Show(func() bool { return !more.Get() }, func() {
-			kit.Button(locales.DraftShowAll(), kit.Quiet, func() { still(); more.Set(true) }).Style(s.AlignSelf(s.Start))
-		})
+	kit.Excerpt(ui.NewSignal(false), locales.DraftHow(), utf8.RuneCountInString(body) > long, theme.FoldHeight, still, func() {
+		markdown.View(body, &markdown.Options{PreserveLineBreaks: true, Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 	})
 }
 

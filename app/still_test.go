@@ -3,10 +3,12 @@ package app_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -91,3 +93,74 @@ func abs(v float32) float32 { return max(v, -v) }
 
 // under 报告一样东西滚到了工具栏底下，点它点到的是工具栏。
 func under(a ui.AccessInfo) bool { return a.Bounds.Y < theme.BarHeight && a.Bounds.H > theme.Tool }
+
+// drafted 是一张写好的技能草稿，怎么做那一格换成 body。
+func drafted(t *testing.T, o setup, body string) *desk {
+	t.Helper()
+	d := open(t, o)
+	d.command(t, "learn")
+	d.Advance(time.Second)
+	d.tap(t, locales.DraftWrite())
+	d.step(80)
+	d.Advance(time.Second)
+	d.tap(t, locales.CommonEdit())
+	for range 20 {
+		if a, ok := d.focused(); ok && strings.HasPrefix(a.Value, "1. ") {
+			break
+		}
+		d.press(0, ui.KeyTab)
+	}
+	d.press(ui.Cmd, ui.KeyA)
+	d.Type(body)
+	d.press(ui.Cmd, ui.KeyEnter)
+	d.Advance(time.Second)
+	return d
+}
+
+// 技能草稿的做法放不下，先露几行，头上一行和别处就地展开的一样：箭头在左，读屏听得到收着还是开着，点完它还在鼠标底下，再点收回去。
+// 放不放得下照真的高度算：两行英文字数再多，也没有东西可以展开。
+func TestTheStepsOfADraftOpenInPlace(t *testing.T) {
+	long := strings.Repeat("1. 先列要点，每一点配一个数字，数字都来自原始资料。\n", 12)
+	for lang, short := range map[string]string{"zh-CN": "1. 先列要点。", "en": strings.Repeat("Read the notes and write it down. ", 6)} {
+		d := drafted(t, setup{lang: lang}, long)
+		card := func() ui.Rect {
+			for _, a := range d.AccessAll() {
+				if a.Role == ui.RoleGroup && strings.HasPrefix(a.Name, locales.DraftLabel("")) {
+					return a.UnclippedBounds
+				}
+			}
+			t.Fatalf("没有草稿的卡片：%q", d.Texts())
+			return ui.Rect{}
+		}
+		head := func() ui.AccessInfo {
+			a, ok := d.AccessByRole(ui.RoleButton, locales.DraftHow())
+			if !ok {
+				t.Fatalf("%s：没有「%s」那一行：%q", lang, locales.DraftHow(), d.Texts())
+			}
+			return a
+		}
+		was, shut := card(), head()
+		d.shoot(t, "draft-long-shut-"+lang)
+		d.ClickAt(center(shut.Bounds))
+		d.Advance(time.Second)
+		if now := head(); shut.Expanded || !now.Expanded || !near(center(now.Bounds), center(shut.Bounds)) {
+			t.Errorf("%s：展开前 %v 在 %v，展开后 %v 在 %v", lang, shut.Expanded, shut.Bounds, now.Expanded, now.Bounds)
+		}
+		if now := card(); now.H < was.H+50 {
+			t.Errorf("%s：展开以后卡片从 %v 高到 %v", lang, was.H, now.H)
+		}
+		d.shoot(t, "draft-long-open-"+lang)
+		d.ClickAt(center(head().Bounds))
+		d.Advance(time.Second)
+		if now := card(); now.H != was.H || head().Expanded {
+			t.Errorf("%s：收起来以后卡片 %v 高，原来 %v", lang, now.H, was.H)
+		}
+		d.tidy(t)
+
+		d = drafted(t, setup{lang: lang}, short)
+		if _, ok := d.AccessByRole(ui.RoleButton, locales.DraftHow()); ok {
+			t.Errorf("%s：都看得见了还能展开", lang)
+		}
+		d.shoot(t, "draft-short-"+lang)
+	}
+}

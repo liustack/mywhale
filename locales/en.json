@@ -5548,17 +5548,13 @@
       }
     }
   },
-  "draftShowAll": "Show All",
-  "@draftShowAll": {
-    "description": "Button under a long text."
-  },
   "draftNameHint": "The name you’ll see",
   "@draftNameHint": {
     "description": "Placeholder."
   },
   "draftHow": "Steps",
   "@draftHow": {
-    "description": "Label of a field, at most about ten letters wide."
+    "description": "Label of a field, at most about ten letters wide. Also the heading above the steps on the card, which opens them all."
   },
   "draftWhenField": "When",
   "@draftWhenField": {

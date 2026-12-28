@@ -15923,22 +15923,6 @@ func (msgs Messages) DraftLabel(name string) string {
 	return Catalog.Format(msgs.locale, "draftLabel", map[string]any{"name": name})
 }
 
-// DraftShowAll says "Show All"
-// in the language the app shows.
-//
-// Button under a long text.
-func DraftShowAll() string {
-	return Catalog.Say("draftShowAll", nil)
-}
-
-// DraftShowAll says "Show All"
-// in the language of msgs.
-//
-// Button under a long text.
-func (msgs Messages) DraftShowAll() string {
-	return Catalog.Format(msgs.locale, "draftShowAll", nil)
-}
-
 // DraftNameHint says "The name you’ll see"
 // in the language the app shows.
 //
@@ -15958,7 +15942,8 @@ func (msgs Messages) DraftNameHint() string {
 // DraftHow says "Steps"
 // in the language the app shows.
 //
-// Label of a field, at most about ten letters wide.
+// Label of a field, at most about ten letters wide. Also the heading above
+// the steps on the card, which opens them all.
 func DraftHow() string {
 	return Catalog.Say("draftHow", nil)
 }
@@ -15966,7 +15951,8 @@ func DraftHow() string {
 // DraftHow says "Steps"
 // in the language of msgs.
 //
-// Label of a field, at most about ten letters wide.
+// Label of a field, at most about ten letters wide. Also the heading above
+// the steps on the card, which opens them all.
 func (msgs Messages) DraftHow() string {
 	return Catalog.Format(msgs.locale, "draftHow", nil)
 }
