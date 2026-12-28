@@ -5347,29 +5347,11 @@ func (msgs Messages) SpendingPlaceOther() string {
 	return Catalog.Format(msgs.locale, "spendingPlaceOther", nil)
 }
 
-// SkillsEmpty says "Others worked it out. Your whales can use it."
-// in the language the app shows.
-//
-// Title of the skills window when no skill is installed. Says what a skill
-// is by what it gives.
-func SkillsEmpty() string {
-	return Catalog.Say("skillsEmpty", nil)
-}
-
-// SkillsEmpty says "Others worked it out. Your whales can use it."
-// in the language of msgs.
-//
-// Title of the skills window when no skill is installed. Says what a skill
-// is by what it gives.
-func (msgs Messages) SkillsEmpty() string {
-	return Catalog.Format(msgs.locale, "skillsEmpty", nil)
-}
-
 // SkillsEmptyDetail says "Put a skill in {folder}, and your whales can do it from your next message on."
 // in the language the app shows.
 //
-// Below that title. folder is ~/.agents/skills, where other tools put
-// skills too.
+// The one line of a skills window with nothing installed. folder is
+// ~/.agents/skills, where other tools put skills too.
 func SkillsEmptyDetail(folder string) string {
 	return Catalog.Say("skillsEmptyDetail", map[string]any{"folder": folder})
 }
@@ -5377,10 +5359,28 @@ func SkillsEmptyDetail(folder string) string {
 // SkillsEmptyDetail says "Put a skill in {folder}, and your whales can do it from your next message on."
 // in the language of msgs.
 //
-// Below that title. folder is ~/.agents/skills, where other tools put
-// skills too.
+// The one line of a skills window with nothing installed. folder is
+// ~/.agents/skills, where other tools put skills too.
 func (msgs Messages) SkillsEmptyDetail(folder string) string {
 	return Catalog.Format(msgs.locale, "skillsEmptyDetail", map[string]any{"folder": folder})
+}
+
+// SkillsWhere says "Installed in {folder}"
+// in the language the app shows.
+//
+// The line under the list of skills: the folder they are installed in, home
+// written as ~.
+func SkillsWhere(folder string) string {
+	return Catalog.Say("skillsWhere", map[string]any{"folder": folder})
+}
+
+// SkillsWhere says "Installed in {folder}"
+// in the language of msgs.
+//
+// The line under the list of skills: the folder they are installed in, home
+// written as ~.
+func (msgs Messages) SkillsWhere(folder string) string {
+	return Catalog.Format(msgs.locale, "skillsWhere", map[string]any{"folder": folder})
 }
 
 // SkillsByName says "Used only when you type /{name}"
@@ -5399,6 +5399,24 @@ func SkillsByName(name string) string {
 // name, as in /review.
 func (msgs Messages) SkillsByName(name string) string {
 	return Catalog.Format(msgs.locale, "skillsByName", map[string]any{"name": name})
+}
+
+// SkillsByNameTag says "By name only"
+// in the language the app shows.
+//
+// Two or three grey words at the end of a skill's row in the list: whales
+// do not reach for it, it is used when the user types /name.
+func SkillsByNameTag() string {
+	return Catalog.Say("skillsByNameTag", nil)
+}
+
+// SkillsByNameTag says "By name only"
+// in the language of msgs.
+//
+// Two or three grey words at the end of a skill's row in the list: whales
+// do not reach for it, it is used when the user types /name.
+func (msgs Messages) SkillsByNameTag() string {
+	return Catalog.Format(msgs.locale, "skillsByNameTag", nil)
 }
 
 // SkillsLeft says "{count, plural, one {A link in it leads somewhere else and was left out} other {# links in it lead somewhere else and…"

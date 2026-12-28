@@ -1655,13 +1655,18 @@
   "@spendingPlaceOther": {
     "description": "At the end of a list of what the usage went to."
   },
-  "skillsEmpty": "Others worked it out. Your whales can use it.",
-  "@skillsEmpty": {
-    "description": "Title of the skills window when no skill is installed. Says what a skill is by what it gives."
-  },
   "skillsEmptyDetail": "Put a skill in {folder}, and your whales can do it from your next message on.",
   "@skillsEmptyDetail": {
-    "description": "Below that title. folder is ~/.agents/skills, where other tools put skills too.",
+    "description": "The one line of a skills window with nothing installed. folder is ~/.agents/skills, where other tools put skills too.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsWhere": "Installed in {folder}",
+  "@skillsWhere": {
+    "description": "The line under the list of skills: the folder they are installed in, home written as ~.",
     "placeholders": {
       "folder": {
         "type": "String"
@@ -1676,6 +1681,10 @@
         "type": "String"
       }
     }
+  },
+  "skillsByNameTag": "By name only",
+  "@skillsByNameTag": {
+    "description": "Two or three grey words at the end of a skill's row in the list: whales do not reach for it, it is used when the user types /name."
   },
   "skillsLeft": "{count, plural, one {A link in it leads somewhere else and was left out} other {# links in it lead somewhere else and were left out}}",
   "@skillsLeft": {

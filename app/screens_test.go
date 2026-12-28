@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -115,8 +116,13 @@ func screens(tall bool) []screen {
 	}
 	page("通用", app.PaneGeneral, false)
 	page("花费", app.PaneSpending, false)
+	// 技能窗口是一列，没有左边那一列。连接器窗口左边一列，右边是选中的那一个。
 	library := func(name string, open func(t testing.TB, o prefsSetup) *drawer, own bool, pick string, steps ...string) {
-		out = append(out, screen{name: name, side: theme.LibrarySide, own: own, odd: slices.Contains([]string{"账本", "chart-kit"}, pick), show: func(t testing.TB, w *fake.World) *ui.Tester {
+		side, wide, deep := theme.LibrarySide, theme.LibraryWidth, theme.LibraryHeight
+		if strings.HasPrefix(name, "技能窗口") {
+			side, wide, deep = none, theme.SkillsWidth, theme.SkillsHeight
+		}
+		out = append(out, screen{name: name, side: side, own: own, odd: slices.Contains([]string{"账本", "chart-kit"}, pick), show: func(t testing.TB, w *fake.World) *ui.Tester {
 			d := open(t, prefsSetup{still: true, world: w, h: high})
 			if pick != "" {
 				d.pick(t, pick)
@@ -128,7 +134,7 @@ func screens(tall bool) []screen {
 				d.Advance(settle)
 			}
 			if !tall {
-				d.Resize(theme.LibraryWidth, theme.LibraryHeight)
+				d.Resize(wide, deep)
 				d.Advance(settle)
 			}
 			return d.Tester

@@ -454,8 +454,7 @@ var (
 
 // 右栏推进来的一页。
 const (
-	FoldHeight float32 = 132 // 技能草稿里写怎么做的那一段收着时露多高
-	AreaMiddle float32 = 92  // 四行字，写例行任务和技能的说明用
+	AreaMiddle float32 = 92 // 四行字，写例行任务的说明用
 )
 
 // 填表的小窗口和里面的格子。
@@ -468,7 +467,18 @@ const (
 	BackHeight  float32 = 300 // 放回原样的单子最高到哪，再长就滚
 )
 
-// 技能和连接器的窗口：左边一列，右边是选中的那一个。能拉大，最小还放得下填表的小窗口。
+// 技能窗口：一列居中，照系统设置的一页，点一行推进来它那一页。那一列最宽 SkillsColumn，跟着字号走，
+// 窗口再宽两边留白。平常的窗口放得下五六个技能和底下那一行，不用滚。最窄时那一列还有 380，
+// 说明两行、行尾一颗「再试一次」放得下。
+const (
+	SkillsWidth  float32 = 560
+	SkillsHeight float32 = 640
+	SkillsLeast  float32 = 420 // 最窄
+	SkillsShort  float32 = 360 // 最矮
+	SkillsColumn float32 = 480
+)
+
+// 连接器的窗口：左边一列，右边是选中的那一个。能拉大，最小还放得下填表的小窗口。
 const (
 	LibraryWidth  float32 = 760
 	LibraryHeight float32 = 560
@@ -480,7 +490,7 @@ const (
 // Shrunk 是办完的一件收起来、底下的顶上来要多久，和 Slide 一样长。
 const Shrunk = 360 * time.Millisecond
 
-// PageTitle 是一页的标题：技能和连接器窗口里的一个，右栏里推进来的一页。系统带工具栏的窗口，标题就是 15 号半粗，高 19。
+// PageTitle 是一页的标题：技能和连接器窗口里的一个，右栏里推进来的一页，技能窗口自己的名字。系统带工具栏的窗口，标题就是 15 号半粗，高 19。
 var PageTitle = s.Of(s.FontSize(Pt(SizePage)), s.LineHeight(leadPage), s.FontWeight(s.Semibold), s.TextColor(Label))
 
 const (
@@ -498,7 +508,7 @@ func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody
 // FocusWidth 是焦点环有多宽。
 const FocusWidth float32 = 3
 
-// Parked 是列表里选中的一行的灰底：左栏一直用它，技能和连接器窗口的左列在键盘在别处时用它。和窗口退到后面时是同一个灰。
+// Parked 是列表里选中的一行的灰底：左栏一直用它，连接器窗口的左列在键盘在别处时用它。和窗口退到后面时是同一个灰。
 var Parked = resting
 
 // 设置窗口顶上的标签，照系统设置窗口的工具栏。数是对着 macOS 27.3 一扇真窗口的两倍截图逐像素量的：

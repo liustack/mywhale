@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -71,9 +72,11 @@ func (b library) Again() error {
 	return b.l.using(func() error { return b.l.eng.TryAgain(b.l.ctx, engine.SkillMissing) })
 }
 
+// readRoot 也看那个文件夹在不在：别的工具还没建它时，什么都没装，在访达里也显示不了它。
 func (l *Live) readRoot(int64) ([]skills.Root, error) {
 	at, unread := l.eng.SkillsFolder()
-	return []skills.Root{{Path: at, Place: homely(at), Unread: unread}}, nil
+	_, err := os.Stat(at)
+	return []skills.Root{{Path: at, Place: homely(at), Unread: unread, Absent: errors.Is(err, fs.ErrNotExist)}}, nil
 }
 
 // readInstalled 只算界面列着的那几头鲸鱼。

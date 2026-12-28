@@ -134,3 +134,18 @@ func TestEveryCauseHasWords(t *testing.T) {
 		}
 	}, func(c *engine.Config) { c.Skills = dir })
 }
+
+// 还没有装技能的那个文件夹，界面要知道，在访达里显示不了它。别的工具建了它，界面跟着知道。
+func TestAFolderOfSkillsThatIsNotThereIsSaid(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".agents", "skills")
+	run(t, func(r *rig) {
+		if at := r.sv.Skills.Root(); !at.Absent || at.Unread != "" || len(r.sv.Skills.Installed()) != 0 {
+			t.Errorf("没有那个文件夹时是 %+v", at)
+		}
+		installAt(t, dir, "weekly", "---\nname: weekly\ndescription: 写周报时用\n---\n先列要点。\n")
+		r.Sleep(time.Minute)
+		if at := r.sv.Skills.Root(); at.Absent || len(r.sv.Skills.Installed()) != 1 {
+			t.Errorf("建了以后是 %+v", at)
+		}
+	}, func(c *engine.Config) { c.Skills = dir })
+}

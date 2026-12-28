@@ -8,7 +8,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Shelf 是放一批东西的窗口：左边一列，右边是选中的那一个。技能和连接器都用它。
+// Shelf 是放一批东西的窗口：左边一列，右边是选中的那一个。连接器窗口用它。
 type Shelf struct {
 	Label func() string // 读屏念左边那一列叫什么
 	// All 是能选的每一个，Rows 是左边从上到下的行：搜过的只剩搜到的，分组标题也在里面。

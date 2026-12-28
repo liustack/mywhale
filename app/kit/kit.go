@@ -607,11 +607,13 @@ func ShortcutField(value *ui.Signal[ui.KeyShortcut], label string, recording fun
 	})
 }
 
-// Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句，再给按钮。
+// Blank 是空着的一页：一个图标、一句话，说得出下一步就再加一句，再给按钮。一句话就说得清的，title 空着，只写 detail。
 func Blank(icon, title, detail string, more func()) ui.Element {
 	return ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(theme.SM), s.Padding(theme.XL)).Children(func() {
 		Icon(icon, theme.IconHero, theme.Tertiary)
-		ui.Text(title).Style(theme.Headline, s.TextAlign(s.Center), s.Margin(theme.XS, 0, 0, 0)).Role(ui.RoleHeading)
+		if title != "" {
+			ui.Text(title).Style(theme.Headline, s.TextAlign(s.Center), s.Margin(theme.XS, 0, 0, 0)).Role(ui.RoleHeading)
+		}
 		if detail != "" {
 			ui.Text(detail).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.TextAlign(s.Center), s.MaxWidth(theme.Pt(theme.SheetWidth)))
 		}
@@ -711,7 +713,7 @@ func Line(label string, height float32, do func(), fn func()) ui.Element {
 	return RingInside(ui.ButtonBase().Label(label).OnClick(do)).Group().Style(line(height)).Children(fn)
 }
 
-// AddLine 是能新加一样的那一行，「新建技能…」「添加文件夹…」，一组空着时占位的那行也是它：
+// AddLine 是能新加一样的那一行，「新建连接器…」「添加文件夹…」，一组空着时占位的那行也是它：
 // 前面一个加号，字是正文的颜色，看得出能点。加号排在图标那一列，字从 theme.Lead 起。
 func AddLine(label string, do func()) ui.Element {
 	return EntryButton(theme.Row, label, do, func() { Icon(SymAdd, theme.IconRow, theme.Secondary) }, func() {

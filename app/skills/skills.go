@@ -37,6 +37,7 @@ type Carried struct {
 type Root struct {
 	Path, Place string // 见 Installed
 	Unread      string // 这会儿读不出来，这是原话。Installed 给的就还是上次读到的
+	Absent      bool   // 还没有这个文件夹，在访达里显示不了
 }
 
 // Library 是这台电脑上装着的技能，只能看。
