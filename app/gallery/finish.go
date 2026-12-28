@@ -158,7 +158,7 @@ func (sit *sitting) sheetCell(look looks, i int) {
 	now := func() bool { return sit.at.Get() == i }
 	name := filepath.Base(sit.paths[i])
 	ui.ButtonBase().Label(name).OnClick(func() {
-		sit.go_(i)
+		sit.pick(i)
 		sit.grid.Set(false)
 	}).Style(s.Width(theme.GridCell), s.Radius(theme.RadiusRow), s.Padding(theme.XS),
 		s.Background(func() s.Color {

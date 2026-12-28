@@ -165,7 +165,7 @@ func soon() ui.Element {
 func (sit *sitting) cell(i int) {
 	now := func() bool { return sit.at.Get() == i }
 	name := filepath.Base(sit.paths[i])
-	b := ui.ButtonBase().Role(ui.RoleListItem).AccessSelected(now).Label(name).Tooltip(name).OnClick(func() { sit.go_(i) }).Style(
+	b := ui.ButtonBase().Role(ui.RoleListItem).AccessSelected(now).Label(name).Tooltip(name).OnClick(func() { sit.pick(i) }).Style(
 		s.Padding(theme.XS), s.Radius(theme.RadiusRow), s.Shrink(0),
 		s.Dynamic(func() s.Attr {
 			if now() {

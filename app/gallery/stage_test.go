@@ -40,6 +40,7 @@ type room struct {
 	whole  bool          // the file being written is whole
 	asked  []int         // the pixels the photos' stills were asked for, the strip's too
 	wait   chan struct{} // closed as the photos' stills may come
+	frames int           // drawn so far
 	// measuring is closed as the photos may be measured.
 	measuring chan struct{}
 }
@@ -59,13 +60,14 @@ func (r *room) pageAsks() []int {
 }
 
 type standIn struct {
-	r     *room
-	shows string
+	r       *room
+	shows   string
+	cleared int // how many frames there were as it last let go of its file
 }
 
 func (f *standIn) NativeView() uintptr    { return 0 }
 func (f *standIn) Show(path string) error { f.shows = path; return nil }
-func (f *standIn) Clear()                 { f.shows = "" }
+func (f *standIn) Clear()                 { f.shows, f.cleared = "", f.r.frames }
 func (f *standIn) Close()                 { delete(f.r.views, f) }
 
 // tape is a video's view that plays nothing, and tells what it was asked.
@@ -111,7 +113,7 @@ func (b *book) Slides(float64) bool { return b.slides }
 func (b *book) Close()              { delete(b.r.views, &b.standIn) }
 func (b *book) Keep() any           { return b.at }
 func (b *book) Restore(v any)       { b.at = v.(int) }
-func (b *book) Clear()              { b.shows, b.at = "", 1 }
+func (b *book) Clear()              { b.standIn.Clear(); b.at = 1 }
 
 const width, height = 800, 600
 
@@ -127,6 +129,23 @@ func picture(string, int) (image.Image, error) {
 // measure is the picture's: 600 by 400 pixels at 144 dots an inch.
 func measure(string) (Measure, error) { return Measure{W: 300, H: 200, Pixels: 600}, nil }
 
+// hue is the color of a picture named so, "0.hue" to "7.hue": none is near another's,
+// nor any of the page's.
+func hue(path string) color.RGBA {
+	n := filepath.Base(path)[0] - '0'
+	on := func(bit uint8) uint8 {
+		if n>>bit&1 != 0 {
+			return 240
+		}
+		return 60
+	}
+	c := color.RGBA{on(0), on(1), on(2), 0xff}
+	if n == 0 || n == 7 { // the grays
+		c = color.RGBA{240, 60 + n*20, 150, 0xff}
+	}
+	return c
+}
+
 var errBroken = errors.New("broken")
 
 func (r *room) kind(path string) Kind {
@@ -141,6 +160,14 @@ func (r *room) kind(path string) Kind {
 				if i%4 == 3 {
 					img.Pix[i] = 0xff
 				}
+			}
+			return img, nil
+		}}
+	case ".hue": // a picture of one color, its own: see hue
+		return Kind{Name: "hue", Measure: measure, Still: func(path string, _ int) (image.Image, error) {
+			img, c := image.NewRGBA(image.Rect(0, 0, 600, 400)), hue(path)
+			for i := 0; i < len(img.Pix); i += 4 {
+				copy(img.Pix[i:], []uint8{c.R, c.G, c.B, 0xff})
 			}
 			return img, nil
 		}}
@@ -239,6 +266,7 @@ func enter(t *testing.T, trial Trial) *room {
 		_ = locales.ChatLabel() // as the app's window, it is made anew as the language changes
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Text("the talk")
+			ui.AfterFrame(func() { r.frames++ })
 			r.v.View()
 		})
 	}, width, height, ui.TesterOptions{})
