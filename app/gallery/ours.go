@@ -43,6 +43,10 @@ type Here struct {
 	// Back gives the keyboard back to the stage, as a field the page
 	// opened closes.
 	Back func()
+	// Point puts a place in the file above the field to talk in, and CanPoint
+	// reports whether there is anybody to tell. Nil without such a field.
+	Point    func(kit.Pointed)
+	CanPoint func() bool
 }
 
 // A Headed page has a head of its own: what it says beside the file's name, and
@@ -135,6 +139,10 @@ type markdownPage struct {
 	showing    *ui.Signal[bool] // the source, not what it renders to
 	source1    bool             // the source shows at first: it did as the file last showed
 	source     *textPage
+	places     mdPlaces
+	pick       *choice
+	view       *markdown.ViewElement
+	lit        *ui.Signal[lit]
 }
 
 // reading is how wide a column of the text reads well, in the body's size:
@@ -158,7 +166,7 @@ func reading(t string) float32 {
 
 func (m *markdownPage) View(h Here) {
 	if m.showing == nil {
-		m.showing = ui.NewSignal(m.source1)
+		m.showing, m.lit = ui.NewSignal(m.source1), ui.NewSignal(lit{})
 	}
 	ui.DynamicOn(m.showing.Get, func(source bool) {
 		if source {
@@ -170,13 +178,51 @@ func (m *markdownPage) View(h Here) {
 		o := &markdown.Options{Theme: theme.Document(), LoadImage: func(url string) (ui.ImageSource, error) {
 			return pictureAt(dir, url, int(column*scale))
 		}}
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			cutNote(m.cut, theme.MarkdownMost)
-			ui.Box().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-				markdown.View(m.text, o).Style(s.Width(s.Fill), s.MaxWidth(column), s.Padding(theme.SheetPad))
+		m.places = mdPlaces{marks: map[int]ui.Element{}}
+		o.Block, o.AnchorBlock = m.places.mark, anchored
+		m.pick = &choice{
+			chosen: func() bool { return !m.view.Selecting() && len(m.view.SelectedTexts()) > 0 },
+			point:  func() ([]kit.Pointed, bool) { return m.passage(m.view.SelectedTexts()) },
+			anew:   func() { m.lit.Set(lit{}) },
+		}
+		h.beside(m.pick, func() {
+			ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				cutNote(m.cut, theme.MarkdownMost)
+				ui.Box().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+					m.view = markdown.View(m.text, o)
+					m.reached(m.view.Style(s.Width(s.Fill), s.MaxWidth(column), s.Padding(theme.SheetPad)))
+				})
 			})
 		})
 	})
+}
+
+// passage is what is selected, as it is written in the file.
+func (m *markdownPage) passage(parts []ui.SelectedText) ([]kit.Pointed, bool) {
+	from, to, ok := m.places.find(parts)
+	if !ok {
+		return nil, false
+	}
+	lines := make([]string, len(parts))
+	for i, p := range parts {
+		lines[i] = string([]rune(p.Text)[p.Start:p.End])
+	}
+	return []kit.Pointed{{Path: m.path, Text: m.text, Raw: m.text[from:to], At: from, Shown: strings.Join(lines, "\n")}}, true
+}
+
+func (m *markdownPage) Chosen() bool {
+	if m.ShowsSource() {
+		return m.source.Chosen()
+	}
+	return m.pick != nil && m.pick.ready()
+}
+
+func (m *markdownPage) Point() {
+	if m.ShowsSource() {
+		m.source.Point()
+		return
+	}
+	m.pick.do()
 }
 
 func (m *markdownPage) ShowsSource() bool { return m.showing != nil && m.showing.Get() }
@@ -240,12 +286,34 @@ type textPage struct {
 	most       int
 	wrap       *ui.Signal[bool]
 	st         *editor.State
+	pick       *choice
+	goal       *kit.Pointed // to go to as it is first laid out
 }
 
-func (t *textPage) View(Here) {
+func (t *textPage) View(h Here) {
 	if t.wrap == nil {
 		t.wrap = ui.NewSignal(true)
 	}
+	t.pick = &choice{chosen: func() bool { return t.st != nil && strings.TrimSpace(t.st.SelectedText()) != "" }, point: t.passage}
+	h.beside(t.pick, func() { t.sheet() })
+	if p := t.goal; p != nil {
+		t.goal = nil
+		ui.Current().Post(func() { t.Reach(*p) })
+	}
+}
+
+// passage is what is selected.
+func (t *textPage) passage() ([]kit.Pointed, bool) {
+	sel := t.st.Selection()
+	from, to := sourceAt(t.text, sel.Start()), sourceAt(t.text, sel.End())
+	return []kit.Pointed{{Path: t.path, Text: t.text, Raw: t.text[from:to], At: from, Where: linesOf(t.text, from, to)}}, true
+}
+
+func (t *textPage) Chosen() bool { return t.pick != nil && t.pick.ready() }
+
+func (t *textPage) Point() { t.pick.do() }
+
+func (t *textPage) sheet() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		cutNote(t.cut, t.most)
 		ui.DynamicOn(t.wrap.Get, func(wrap bool) {
@@ -253,6 +321,12 @@ func (t *textPage) View(Here) {
 			buf.SetLanguage(editor.LanguageFor(filepath.Base(t.path)))
 			t.st = &editor.State{Buffer: buf, ReadOnly: true, SoftWrap: wrap, LineNumbers: editor.LineNumbersOn, NoActiveLine: true, NoScrollPastEnd: true,
 				Font: editor.Font{Family: theme.CodeFont, Size: theme.SizeCode}, Theme: theme.Source(), Label: filepath.Base(t.path)}
+			st := t.st
+			ui.OnCleanup(func() {
+				if t.st == st { // it is away, and what is asked of it waits for the next
+					t.st = nil
+				}
+			})
 			editor.View(t.st).Style(s.Width(s.Fill), s.Grow(1), s.Padding(theme.SM, 0))
 		})
 	})
@@ -288,6 +362,7 @@ func readTable(p string) (Page, error) {
 	}
 	r.FieldsPerRecord, r.LazyQuotes = -1, true
 	var rows [][]string
+	var ends []int
 	for len(rows) <= theme.TableMost {
 		rec, err := r.Read()
 		if err == io.EOF {
@@ -299,7 +374,7 @@ func readTable(p string) (Page, error) {
 			}
 			return nil, err
 		}
-		rows = append(rows, rec)
+		rows, ends = append(rows, rec), append(ends, int(r.InputOffset()))
 	}
 	if len(rows) == 0 {
 		return nil, errNotText
@@ -314,15 +389,25 @@ func readTable(p string) (Page, error) {
 			return nil, errWriting
 		}
 	}
-	return &tablePage{head: rows[0], rows: rows[1:], cut: cut}, nil
+	return &tablePage{path: p, text: string(b), comma: r.Comma, ends: ends, head: rows[0], rows: rows[1:], cut: cut}, nil
 }
 
 type tablePage struct {
-	head  []string
-	rows  [][]string
-	cut   bool
-	query *ui.Signal[string]
-	find  *ui.Signal[bool]
+	path, text string
+	comma      rune
+	ends       []int // where each record ends in the text, the header's first
+	head       []string
+	rows       [][]string
+	cut        bool
+	query      *ui.Signal[string]
+	find       *ui.Signal[bool]
+	// chosen are the rows of the block of cells the user chose, and columns
+	// gives its columns.
+	chosen  *ui.Set[int]
+	columns func() []string
+	grid    *ui.ListElement[int, int]
+	span    *ui.Signal[ui.ColumnRange]
+	pick    *choice
 }
 
 // numeric reports whether the cells of a column that are filled are all
@@ -358,8 +443,17 @@ func columnWidth(title string, rows [][]string, col int) float32 {
 
 func (t *tablePage) View(h Here) {
 	if t.query == nil {
-		t.query, t.find = ui.NewSignal(""), ui.NewSignal(false)
+		t.query, t.find, t.chosen, t.span = ui.NewSignal(""), ui.NewSignal(false), ui.NewSet[int](), ui.NewSignal(ui.ColumnRange{})
 	}
+	t.pick = &choice{chosen: func() bool { return t.chosen.Len() > 0 }, point: t.passages}
+	h.beside(t.pick, func() { t.sheet(h) })
+}
+
+func (t *tablePage) Chosen() bool { return t.pick != nil && t.pick.ready() }
+
+func (t *tablePage) Point() { t.pick.do() }
+
+func (t *tablePage) sheet(h Here) {
 	cols := []ui.TableColumn{{ID: "#", Width: theme.RowNumbers, Align: s.End, RowHeader: true, Frozen: true, Fixed: true}}
 	for i, h := range t.head {
 		c := ui.TableColumn{Title: h, ID: strconv.Itoa(i), Width: columnWidth(h, t.rows, i)}
@@ -393,7 +487,7 @@ func (t *tablePage) View(h Here) {
 				})
 			})
 		})
-		ui.Table(shown, func(i int) int { return i }, cols, func(i, col int) {
+		grid := ui.Table(shown, func(i int) int { return i }, cols, func(i, col int) {
 			if col == 0 {
 				ui.Text(strconv.Itoa(i+1)).Style(theme.Note, theme.Figures, s.TextColor(theme.Secondary))
 				return
@@ -401,7 +495,9 @@ func (t *tablePage) View(h Here) {
 			if r := t.rows[i]; col-1 < len(r) {
 				ui.Text(r[col-1]).Style(theme.Body, s.SingleLine(true)).TooltipTruncated()
 			}
-		}).Style(s.Width(s.Fill), s.Grow(1))
+		}).SelectMany(t.chosen)
+		grid.CellSelect(t.span).Style(s.Width(s.Fill), s.Grow(1))
+		t.columns, t.grid = grid.SelectedColumns, grid.Rows
 	})
 }
 

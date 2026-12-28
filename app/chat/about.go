@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/kit"
 )
 
 // About 是同一条对话的另一个输入框，写在正看着的 path 那一页底下：话照样进这条对话，那个文件跟着去。
@@ -14,7 +15,7 @@ import (
 func (t *Thread) About(path string, sent func(after int64)) *Thread {
 	return &Thread{
 		Whale: t.Whale, src: about{t.src, t, path, sent}, byID: map[int64]*line{}, whole: true, beside: true,
-		Text: ui.NewSignal(""), Files: ui.NewSignalFunc([]Attachment(nil), nil), Pace: t.Pace,
+		Text: ui.NewSignal(""), Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil), Pace: t.Pace,
 		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), lines: ui.NewSignalFunc([]*line(nil), nil),
 	}
 }

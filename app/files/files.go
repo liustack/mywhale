@@ -81,6 +81,9 @@ type Peek struct {
 	// ShowsPages 说 Show 看得了网页：画廊里网页和别的文件一样翻得到，就在那里跑。
 	// 系统的快速查看是 false，网页走 Run，翻的时候跳过。
 	ShowsPages bool
+	// Point 说下次显示 path 时停到 to 那一处。正显示着它就这会儿停过去，返回 true。
+	// 系统的快速查看停不过去，是 nil。
+	Point func(path string, to kit.Pointed) bool
 	// Open 用默认应用打开，Reveal 在访达里显示。
 	Open, Reveal func(path string) error
 	// Aside 把一件要等的事放到旁边做，nil 就起一个协程。
@@ -176,6 +179,14 @@ func (k *Peek) Look(f File, all []File, from ui.Element) {
 			}
 		}
 	})
+}
+
+// LookAt 就地看 f，停到 to 那一处。
+func (k *Peek) LookAt(f File, to kit.Pointed) {
+	if k.Point != nil && k.Point(f.Local(), to) {
+		return
+	}
+	k.Look(f, []File{f}, ui.Element{})
 }
 
 // check 在旁边查 f 还在不在、会不会跑起来，和 more 一起做完再回来接着做。不在了就说。

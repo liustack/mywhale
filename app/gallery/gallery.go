@@ -40,13 +40,14 @@ type Options struct {
 // Viewer lays the gallery in the box it is laid out in, and takes it away
 // again.
 type Viewer struct {
-	o    Options
-	now  *ui.Signal[*sitting]
-	box  ui.Element          // the box View lays it out in, always there
-	size ui.Reader[ui.Size]  // the box's
-	dark *ui.Signal[bool]    // the squares under a see-through picture are dark, from one time to the next
-	kept map[string]any      // where one was in each file, as long as the app runs (Keeper)
-	talk *ui.Signal[float32] // how high the field to talk in is, under the strip
+	o     Options
+	now   *ui.Signal[*sitting]
+	box   ui.Element             // the box View lays it out in, always there
+	size  ui.Reader[ui.Size]     // the box's
+	dark  *ui.Signal[bool]       // the squares under a see-through picture are dark, from one time to the next
+	kept  map[string]any         // where one was in each file, as long as the app runs (Keeper)
+	goals map[string]kit.Pointed // the places in files to go to as they show
+	talk  *ui.Signal[float32]    // how high the field to talk in is, under the strip
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -57,7 +58,7 @@ func NewViewer(o Options) *Viewer {
 	if o.Lead == nil {
 		o.Lead = func() float32 { return theme.SM }
 	}
-	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}, talk: ui.NewSignal[float32](0)}
+	return &Viewer{o: o, now: ui.NewSignal[*sitting](nil), dark: ui.NewSignal(false), kept: map[string]any{}, goals: map[string]kit.Pointed{}, talk: ui.NewSignal[float32](0)}
 }
 
 // Showing reports whether the gallery is open, as what reads it follows.
@@ -205,6 +206,16 @@ func (v *Viewer) Source() bool {
 func (v *Viewer) ToggleSource() {
 	if p, ok := ui.Untrack(v.ours).(Sourced); ok {
 		p.ToggleSource()
+	}
+}
+
+// Chosen reports whether something is chosen in the file that shows, to talk
+// about, and Point puts it above the field to talk in.
+func (v *Viewer) Chosen() bool { p, ok := v.ours().(Pointed); return ok && p.Chosen() }
+
+func (v *Viewer) Point() {
+	if p, ok := ui.Untrack(v.ours).(Pointed); ok && ui.Untrack(p.Chosen) {
+		p.Point()
 	}
 }
 
@@ -525,6 +536,7 @@ func (sit *sitting) near1() {
 // lets go of the pixels of the still that drew.
 func (sit *sitting) soon() {
 	sit.keep()
+	sit.arrive()
 	for len(sit.later) > 0 {
 		l := sit.later[0]
 		sit.later = sit.later[1:]

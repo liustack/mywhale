@@ -561,9 +561,13 @@ func (t talks) Watch(whale int64, n int, fn func(chat.Event)) ([]chat.Entry, cha
 }
 
 func (t talks) Send(whale int64, d chat.Draft) error {
+	points, err := sent(d.Points)
+	if err != nil {
+		return err
+	}
 	w := t.w
 	w.mu.Lock()
-	e := w.add(whale, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
+	e := w.add(whale, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Points: points, Delivery: chat.Sending})
 	w.last(whale, d.Text)
 	w.whale(whale).Archived = false
 	refuse := w.refuse || w.problem == health.Offline
@@ -644,12 +648,17 @@ func (t talks) Retry(whale, entry int64) error {
 func (t talks) Undo(int64, int64) error { return errNotFound }
 
 func (t talks) Amend(whale, entry int64, d chat.Draft) error {
+	points, err := sent(d.Points)
+	if err != nil {
+		return err
+	}
 	t.w.mu.Lock()
 	e := t.w.entry(whale, entry)
 	if e == nil {
 		t.w.mu.Unlock()
 		return errNotFound
 	}
+	e.Points = append(slices.Clone(e.Points), points...)
 	e.Text, e.Attachments = d.Text, append(slices.Clone(e.Attachments), d.Attachments...)
 	t.w.mu.Unlock()
 	return t.Retry(whale, entry)

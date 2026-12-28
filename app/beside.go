@@ -70,7 +70,28 @@ func (w *Window) writing() *chat.Thread {
 	return w.thread()
 }
 
-func (w *Window) pageTalk() kit.PageTalk { return kit.PageTalk{Foot: w.pageFoot, Sign: w.pageSign} }
+func (w *Window) pageTalk() kit.PageTalk {
+	return kit.PageTalk{Foot: w.pageFoot, Sign: w.pageSign,
+		CanPoint: func(path string) bool { return w.keeper(path) != 0 },
+		Point: func(path string, p kit.Pointed) {
+			id := ui.Untrack(func() int64 { return w.keeper(path) })
+			if id == 0 {
+				return // 指着的时候那头鲸鱼删了
+			}
+			t := w.asideOf(id, path)
+			if ui.Untrack(w.fills) { // 输入框收着，等它出来再把光标放过去
+				w.unfill()
+				w.c.Post(t.Focus)
+			}
+			t.Point(p)
+		},
+		Points: func(path string) []kit.Pointed {
+			if id := w.keeper(path); id != 0 {
+				return w.asideOf(id, path).Points.Get()
+			}
+			return nil
+		}}
+}
 
 // pageFoot 是一页底下的输入框，和对话的是同一个，一样宽，一样离边。
 func (w *Window) pageFoot(path string, back func()) {

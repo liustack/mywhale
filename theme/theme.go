@@ -246,6 +246,10 @@ const (
 	FieldWidth  float32 = 180
 	NotesHeight float32 = 220 // 更新说明最高到哪，再长就滚
 	TrayThumb   float32 = 48
+	PointThumb  float32 = 32  // 输入框上面圈的那一块的小图
+	PointNumber float32 = 18  // 指着的一处的号码
+	PointLines          = 3   // 对话里指着的一段最多露出几行
+	PointTip            = 400 // 悬停时最多念出那一段的几个字
 )
 
 func spring(ms int, bounce float64) ui.Animation {

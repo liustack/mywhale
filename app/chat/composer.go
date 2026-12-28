@@ -31,6 +31,7 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys fu
 	box.Style(s.Radius(theme.Composer/2), s.Background(theme.ComposerFill)) // 一整条药丸，没有边
 	box.OnClick(t.Focus).Focusable().TabStop(false).FocusRing(false)
 	box.Children(func() {
+		t.points(peek)
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
 		t.write(writing{
 			row: s.Of(s.Padding(theme.ComposerPad), s.Gap(theme.XS)), hint: hint, keys: keys,
@@ -200,15 +201,15 @@ func (t *Thread) tray(peek *files.Peek) {
 						peek.Learn(f, func(is files.Shape) { t.shaped(a, is) })
 					}
 				}
-				t.pluck(a)
+				pluck(locales.CommonRemoveNamed(a.Name), func() { t.Detach(a); t.Focus() })
 			})
 		})
 	})
 }
 
-// pluck 是附件角上去掉它的叉，鼠标停上去或者键盘走到才出现。
-func (t *Thread) pluck(a Attachment) {
-	x := ui.ButtonBase().Label(locales.CommonRemoveNamed(a.Name)).OnClick(func() { t.Detach(a); t.Focus() }).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
+// pluck 是输入框上面一块角上去掉它的叉，鼠标停上去或者键盘走到才出现。
+func pluck(label string, do func()) {
+	x := ui.ButtonBase().Label(label).OnClick(do).Style(s.Position(s.Absolute), s.Top(-theme.XS), s.Right(-theme.XS),
 		s.Size(theme.Pluck), s.Radius(theme.RadiusRound), s.Background(theme.Label), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
 	x.Children(func() { kit.Icon(kit.SymClose, theme.IconTick, theme.Canvas) })
 }

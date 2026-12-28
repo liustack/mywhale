@@ -305,7 +305,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.card(i, false)
 		case w.drawn != nil:
 			sit.sheet(l, func() {
-				w.drawn.View(Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }, Showing: func() bool { return sit.rests(i) }})
+				w.drawn.View(sit.here(i))
 			})
 		case w.live != nil:
 			sit.sheet(l, func() {
@@ -346,6 +346,12 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 			sit.sheet(l, func() {})
 		}
 	})
+}
+
+// here is what the stage does for the page of the file i.
+func (sit *sitting) here(i int) Here {
+	return Here{Open: func() { sit.open(i) }, Reveal: func() { sit.reveal(i) }, Back: func() { sit.root.Focus() }, Showing: func() bool { return sit.rests(i) }}.
+		Talks(sit.v.o.Talk, sit.paths[i])
 }
 
 // clicked is a click on a file in a view of the system's: a video plays or

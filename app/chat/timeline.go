@@ -313,6 +313,9 @@ func (v *Stage) yours(t *Thread, l *line) {
 		if len(e.Attachments) > 0 {
 			v.attached(t, e.Attachments)
 		}
+		if len(e.Points) > 0 {
+			v.pointed(t, e.Points)
+		}
 		if e.Text != "" {
 			ui.Text(l.text).Style(bubble).ContextMenu(v.menu(t, l))
 		}

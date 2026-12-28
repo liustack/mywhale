@@ -32,10 +32,11 @@ type setup struct {
 	w, h    float32
 	history int
 	saved   app.Saved
-	still   bool        // 减弱动态效果
-	world   *fake.World // 接着用这一份，不写就造新的
-	lang    string      // 空的是中文
-	gallery bool        // 看文件走盖满窗口的画廊，不走快速查看
+	still   bool                      // 减弱动态效果
+	world   *fake.World               // 接着用这一份，不写就造新的
+	lang    string                    // 空的是中文
+	gallery bool                      // 看文件走盖满窗口的画廊，不走快速查看
+	kinds   func(string) gallery.Kind // 画廊里的文件怎么画，不写就都是一张白图
 }
 
 func open(t testing.TB, o setup) *desk {
@@ -59,7 +60,11 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 	d.win.PickFolder = func() string { return "/Users/me/文稿/发票" }
 	dress(d.win)
 	if o.gallery {
-		d.win.UseGallery(gallery.Options{Kinds: blankKind})
+		kinds := o.kinds
+		if kinds == nil {
+			kinds = blankKind
+		}
+		d.win.UseGallery(gallery.Options{Kinds: kinds})
 	}
 	d.Tester = enter(d.win.View, o.w, o.h, o.lang, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.Advance(time.Second)

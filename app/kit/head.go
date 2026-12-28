@@ -35,6 +35,11 @@ type PageTalk struct {
 	Foot func(path string, back func())
 	// Sign 在头上画一颗小按钮，说过话以后才有：鲸鱼在回了，点它去对话。
 	Sign func()
+	// Point 把 path 里指着的一处放到输入框上面，Points 是已经在上面的那几处，CanPoint 报告有没有谁可说。
+	// 后两个读它的跟着变。
+	Point    func(path string, p Pointed)
+	Points   func(path string) []Pointed
+	CanPoint func(path string) bool
 }
 
 // FillTool 是让一页铺满窗口、再还原的按钮。

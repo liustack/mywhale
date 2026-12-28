@@ -249,6 +249,7 @@ func (w *Window) galleryMenu() Group {
 	}
 	ways := []Command{
 		{},
+		{ID: "gallery-point", Icon: kit.SymPoint, Title: locales.PointHere, Shown: shown, Ready: one(func() bool { return g.Chosen() }, w.Pages.Chosen), Do: do(func() { g.Point() }, w.Pages.Point)},
 		{ID: "gallery-open", Icon: kit.SymOpen, Title: locales.FilesOpen, Shown: shown, Ready: func() bool { return w.Peek.Open != nil }, Do: open(func(p string) error { return w.Peek.Open(p) })},
 		{ID: "gallery-reveal", Icon: kit.SymFolder, Title: locales.FilesReveal, Shown: shown, Ready: func() bool { return w.Peek.Reveal != nil }, Do: open(func(p string) error { return w.Peek.Reveal(p) })},
 		{ID: "gallery-copy", Icon: kit.SymCopyPath, Title: locales.FilesCopyPath, Shown: shown, Do: func() { w.c.WriteClipboard(path()) }},

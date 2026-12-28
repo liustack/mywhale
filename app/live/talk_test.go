@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -539,6 +540,48 @@ func TestSearchKeepsToAWhaleAndATime(t *testing.T) {
 			if !reflect.DeepEqual(got, c.want) {
 				t.Errorf("%s：搜到 %q，期望 %q", name, got, c.want)
 			}
+		}
+	})
+}
+
+// 指着的几处跟着话走，对话里照原样留着，重开也在。文件里已经没有的那一处不发，说得出是哪一处。
+func TestWhatIsPointedAtGoesAlong(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		dir := t.TempDir()
+		path, pic, crop := filepath.Join(dir, "三月.md"), filepath.Join(dir, "封面.png"), filepath.Join(dir, "圈的.png")
+		text := "收入 38 万，支出 38 万。\n"
+		var png = []byte("\x89PNG\r\n\x1a\n小小一张")
+		r.must(errors.Join(os.WriteFile(path, []byte(text), 0o600), os.WriteFile(pic, png, 0o600), os.WriteFile(crop, png, 0o600)))
+		info, err := os.Stat(pic)
+		r.must(err)
+		at := strings.LastIndex(text, "38")
+		points := []kit.Pointed{
+			{Path: path, Text: text, Raw: "38", At: at, Shown: "三十八"},
+			{Path: pic, Patch: &kit.Patch{X: 1, Y: 2, W: 30, H: 40, Width: 100, Height: 80, Crop: crop, Size: info.Size(), Changed: info.ModTime()}},
+		}
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "这两处不对", Points: points}))
+		p := r.Dsh.Chat(id)[0]
+		if len(p.Attachments) != 1 || p.Attachments[0].MIME != "image/png" || p.Attachments[0].Path == crop {
+			t.Errorf("上传的是 %+v", p.Attachments)
+		}
+		for _, want := range []string{path + ", line 1, characters 12 to 13:\n> 38\n", pic + ", the region 30 wide and 40 high"} {
+			if !strings.Contains(p.Text, want) {
+				t.Errorf("话里没有 %q：\n%s", want, p.Text)
+			}
+		}
+		r.again(r.Restart)
+		got := r.watch(id, 100).all()[0].Points
+		if len(got) != 2 || got[0].Reads() != "三十八" || got[0].Raw != "38" || got[0].At != at || got[0].Path != path || got[1].Patch == nil || got[1].Patch.W != 30 || got[1].Patch.Crop != p.Attachments[0].Path {
+			t.Fatalf("重开以后指着的是 %+v", got)
+		}
+		r.must(os.WriteFile(path, []byte("都改了\n"), 0o600))
+		var gone *chat.Unpointed
+		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "再看看", Points: []kit.Pointed{points[1], points[0]}}); !errors.As(err, &gone) || !reflect.DeepEqual(gone.Why, map[int]kit.Unpointed{1: kit.PointGone}) {
+			t.Errorf("文件里没有了还是 %v", err)
+		}
+		if n := len(r.Dsh.Chat(id)); n != 0 {
+			t.Errorf("发了 %d 句", n)
 		}
 	})
 }

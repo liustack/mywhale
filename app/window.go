@@ -131,6 +131,7 @@ func (w *Window) UseGallery(o gallery.Options) *gallery.Viewer {
 	o.Lead, o.Talk = w.pageLead, w.pageTalk()
 	g := gallery.NewViewer(o)
 	w.Gallery = g
+	w.Peek.Point = func(path string, to kit.Pointed) bool { return w.Pages.Reach(path, to) || g.Reach(path, to) }
 	w.Peek.ShowsPages = true
 	w.Peek.Show = func(paths []string, at int, from func(int) (ui.Rect, bool)) error {
 		g.Show(paths, at, from)
@@ -171,6 +172,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.sv.Conversations = minding{sv.Conversations, func(id int64) { w.talked = id }}
 	w.Pages = pages.New(w.Peek, sv.Pages)
 	w.Pages.Lead, w.Pages.Talk, w.side = w.pageLead, w.pageTalk(), newBeside()
+	w.Peek.Point = w.Pages.Reach
 	w.Pages.Opens()
 	w.Roster = whales.NewRoster(sv.Whales, sv.Now)
 	w.Roster.Leaving, w.Roster.Need, w.Roster.Stuck, w.Roster.Wants, w.Roster.Doubt = w.gone, w.need, w.stuck, w.wants, w.doubt
