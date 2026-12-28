@@ -28,10 +28,12 @@ calendar:
 	cmd/calendar/build.sh build/helpers
 	scripts/sign-helper.sh "build/helpers/MyWhale Calendar and Reminders.app" cmd/calendar/entitlements.plist
 
-# The window tests alone take 11 to 12 minutes with the race detector, and go test
-# gives a package ten minutes unless told. This is twice what they take.
+# The window tests alone take 11 to 12 minutes with the race detector on a quiet
+# machine, and go test gives a package ten minutes unless told. On a machine busy
+# with other work they and the engine tests have run past 25 minutes, so the limit
+# is there to catch a test that hangs, not to say how long they should take.
 test:
-	go test -race -timeout 25m ./...
+	go test -race -timeout 45m ./...
 
 # Runs the installed dsh with your DeepSeek login. Needs network, costs tokens.
 # The output is kept in a file, whose path is printed.
