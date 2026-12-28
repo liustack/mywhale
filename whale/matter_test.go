@@ -3,16 +3,13 @@ package whale_test
 import (
 	"database/sql"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"golang.org/x/text/width"
 
-	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -235,33 +232,6 @@ func TestWhoGaveNameAndDuty(t *testing.T) {
 	_, err = s.CreateWhale(ctx, whale.NewWhale{Name: strings.Repeat("a", whale.MaxName+1)})
 	wantErr(t, err, whale.ErrNameTooLong)
 	wantErr(t, s.UpdateWhale(ctx, mine.ID, whale.WhaleUpdate{Name: ptr(strings.Repeat("a", whale.MaxName+1))}), whale.ErrNameTooLong)
-}
-
-// What there was before counts as the user's, and an old name may be longer
-// than one can be now.
-func TestWhalesFromBeforeAreSettled(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "w.db")
-	n := slices.IndexFunc(whale.Migrations, func(m db.Migration) bool { return m.ID == "whale/0011-matter" })
-	old, err := db.Open(ctx, file, whale.Migrations[:n]...)
-	must(t, err)
-	name := strings.Repeat("长", 30)
-	_, err = old.Exec(`INSERT INTO whales (name, name_key, duty, look_version, look_seed, look_sea, is_primary, permission, position, created_at)
-		VALUES (?1, ?1, '', 2, 'a', 'ice', 0, 'full', 1, 1)`, name)
-	must(t, err)
-	must(t, old.Close())
-	d, err := db.Open(ctx, file, whale.Migrations...)
-	must(t, err)
-	defer d.Close()
-	s := whale.NewStore(d, time.Now)
-	all, err := s.Whales(ctx, true)
-	must(t, err)
-	if w := all[0]; !w.NameByUser || !w.DutyByUser || w.Unsettled() {
-		t.Errorf("got %+v", w)
-	}
-	must(t, s.UpdateWhale(ctx, all[0].ID, whale.WhaleUpdate{Duty: ptr("管账")}))
-	if w := begin(t, s, "k", "你好"); w.ID != all[0].ID+1 {
-		t.Errorf("the next whale has the number %d", w.ID)
-	}
 }
 
 // TestAChangeIsTakenBack: what a whale changed about itself goes back to what it

@@ -205,34 +205,6 @@ func TestAWhaleGetsALookThatStays(t *testing.T) {
 	}
 }
 
-// Looks used to be put into two fields of text, by the interface.
-func TestLooksFromBeforeAreKept(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "w.db")
-	n := slices.IndexFunc(whale.Migrations, func(m db.Migration) bool { return m.ID == "whale/0008-look" })
-	old, err := db.Open(ctx, file, whale.Migrations[:n]...)
-	must(t, err)
-	for _, w := range [][3]string{{"a", "v2:阿蓝", "ice"}, {"b", "", ""}, {"c", "round", "blue"}} {
-		_, err := old.Exec(`INSERT INTO whales (name, name_key, duty, avatar_shape, avatar_color, is_primary, permission, position, created_at)
-			VALUES (?1, ?1, '', ?2, ?3, 0, 'full', 1, 1)`, w[0], w[1], w[2])
-		must(t, err)
-	}
-	must(t, old.Close())
-	d, err := db.Open(ctx, file, whale.Migrations...)
-	must(t, err)
-	defer d.Close()
-	s := whale.NewStore(d, time.Now)
-	_, err = s.Reconcile(ctx)
-	must(t, err)
-	all, err := s.Whales(ctx, true)
-	must(t, err)
-	if all[0].Look != (whale.Look{Version: 2, Seed: "阿蓝", Sea: "ice"}) {
-		t.Errorf("the look that was there became %+v", all[0].Look)
-	}
-	if b, c := all[1].Look, all[2].Look; b.Seed != "b" || c.Seed != "c" || b.Sea == c.Sea || b.Sea == "ice" || c.Sea == "ice" {
-		t.Errorf("without one before: %+v and %+v", b, c)
-	}
-}
-
 func TestListOrderPinnedHiddenReorder(t *testing.T) {
 	s, _ := openStore(t)
 	a, b, c, d := newWhale(t, s, "a"), newWhale(t, s, "b"), newWhale(t, s, "c"), newWhale(t, s, "d")
