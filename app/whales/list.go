@@ -68,7 +68,7 @@ func find(id int64, in ...[]Whale) Whale {
 // Named 是一头鲸鱼叫什么，不在里面就是空的。
 func Named(id int64, all []Whale) string { return find(id, all).Name }
 
-// Line 是它此刻的近况：在用电脑最先说，在忙就说在忙什么，不忙就是最新一句，还没说过话就是它的目标。
+// Line 是它此刻的近况：在用电脑或浏览器最先说，在忙就说在忙什么，不忙就是最新一句，还没说过话就是它的目标。
 func (k Whale) Line() string {
 	switch {
 	case k.Hands != "":
@@ -83,7 +83,7 @@ func (k Whale) Line() string {
 	return k.Duty
 }
 
-// Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，在用电脑，你推迟了几件，近况。
+// Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，在用电脑或浏览器，你推迟了几件，近况。
 // 左栏、胶囊、搜索说的都是它，不点进去就知道轻重。
 func (r *Roster) Under(k Whale) string {
 	switch {

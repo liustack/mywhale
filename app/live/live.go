@@ -250,6 +250,7 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 	case engine.ConnectorsChanged:
 		d.plugs = true
 	case engine.BrowserChanged:
+		d.pod = true
 		l.browserW.tell()
 	case engine.ComputerMoved:
 		d.pod = true

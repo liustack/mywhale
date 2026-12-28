@@ -1131,7 +1131,7 @@ func (w *Window) capsule(most func() float32) {
 			case at.whale:
 				shape().Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(func() {
 					who()
-					// 有等你的事，或者它在用电脑，整颗胶囊才点得动。没有的时候它和标题栏一样，按住拖得动窗口。
+					// 有等你的事，或者它在用电脑、用浏览器，整颗胶囊才点得动。没有的时候它和标题栏一样，按住拖得动窗口。
 					ui.Show(func() bool { return w.need(k().ID) != "" || k().Hands != "" }, func() {
 						ui.ButtonBase().Label(func() string { return cmp.Or(w.need(k().ID), locales.ComputerWatch()) }).OnClick(func() {
 							if ui.Untrack(func() bool { return w.need(k().ID) != "" }) {
@@ -1156,7 +1156,7 @@ func (w *Window) toWaiting() {
 	}
 }
 
-// toHands 让右栏露出它在用电脑的那一组。推进来的那一页让开。
+// toHands 让右栏露出它在用电脑、用浏览器的那一组。推进来的那一页让开。
 func (w *Window) toHands() {
 	if !ui.Untrack(w.sides[1].open.Get) {
 		w.toggleRight()

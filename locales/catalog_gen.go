@@ -14453,6 +14453,296 @@ func (msgs Messages) BrowserYours() string {
 	return Catalog.Format(msgs.locale, "browserYours", nil)
 }
 
+// BrowserUsing says "Browsing {site}"
+// in the language the app shows.
+//
+// Beside the name of a whale while it works on a site in its browser.
+func BrowserUsing(site string) string {
+	return Catalog.Say("browserUsing", map[string]any{"site": site})
+}
+
+// BrowserUsing says "Browsing {site}"
+// in the language of msgs.
+//
+// Beside the name of a whale while it works on a site in its browser.
+func (msgs Messages) BrowserUsing(site string) string {
+	return Catalog.Format(msgs.locale, "browserUsing", map[string]any{"site": site})
+}
+
+// BrowserPicture says "What {site} looks like now"
+// in the language the app shows.
+//
+// For VoiceOver, a picture of the page in the side panel. Clicking it
+// brings the browser window to the front.
+func BrowserPicture(site string) string {
+	return Catalog.Say("browserPicture", map[string]any{"site": site})
+}
+
+// BrowserPicture says "What {site} looks like now"
+// in the language of msgs.
+//
+// For VoiceOver, a picture of the page in the side panel. Clicking it
+// brings the browser window to the front.
+func (msgs Messages) BrowserPicture(site string) string {
+	return Catalog.Format(msgs.locale, "browserPicture", map[string]any{"site": site})
+}
+
+// BrowserOpening says "Opening a page"
+// in the language the app shows.
+//
+// Under the name of a site in the side panel: what the whale does there.
+func BrowserOpening() string {
+	return Catalog.Say("browserOpening", nil)
+}
+
+// BrowserOpening says "Opening a page"
+// in the language of msgs.
+//
+// Under the name of a site in the side panel: what the whale does there.
+func (msgs Messages) BrowserOpening() string {
+	return Catalog.Format(msgs.locale, "browserOpening", nil)
+}
+
+// BrowserOpened says "Opened a page"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserOpened() string {
+	return Catalog.Say("browserOpened", nil)
+}
+
+// BrowserOpened says "Opened a page"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserOpened() string {
+	return Catalog.Format(msgs.locale, "browserOpened", nil)
+}
+
+// BrowserReading says "Reading"
+// in the language the app shows.
+//
+// What the whale does on a site: it looks at the page.
+func BrowserReading() string {
+	return Catalog.Say("browserReading", nil)
+}
+
+// BrowserReading says "Reading"
+// in the language of msgs.
+//
+// What the whale does on a site: it looks at the page.
+func (msgs Messages) BrowserReading() string {
+	return Catalog.Format(msgs.locale, "browserReading", nil)
+}
+
+// BrowserClicking says "About to click “{words}”"
+// in the language the app shows.
+//
+// It is about to click a button or a link. words are what that says.
+func BrowserClicking(words string) string {
+	return Catalog.Say("browserClicking", map[string]any{"words": words})
+}
+
+// BrowserClicking says "About to click “{words}”"
+// in the language of msgs.
+//
+// It is about to click a button or a link. words are what that says.
+func (msgs Messages) BrowserClicking(words string) string {
+	return Catalog.Format(msgs.locale, "browserClicking", map[string]any{"words": words})
+}
+
+// BrowserClicked says "Clicked “{words}”"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserClicked(words string) string {
+	return Catalog.Say("browserClicked", map[string]any{"words": words})
+}
+
+// BrowserClicked says "Clicked “{words}”"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserClicked(words string) string {
+	return Catalog.Format(msgs.locale, "browserClicked", map[string]any{"words": words})
+}
+
+// BrowserClickingBare says "About to click"
+// in the language the app shows.
+//
+// It is about to click something without a name.
+func BrowserClickingBare() string {
+	return Catalog.Say("browserClickingBare", nil)
+}
+
+// BrowserClickingBare says "About to click"
+// in the language of msgs.
+//
+// It is about to click something without a name.
+func (msgs Messages) BrowserClickingBare() string {
+	return Catalog.Format(msgs.locale, "browserClickingBare", nil)
+}
+
+// BrowserClickedBare says "Clicked"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserClickedBare() string {
+	return Catalog.Say("browserClickedBare", nil)
+}
+
+// BrowserClickedBare says "Clicked"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserClickedBare() string {
+	return Catalog.Format(msgs.locale, "browserClickedBare", nil)
+}
+
+// BrowserTyping says "Filling something in"
+// in the language the app shows.
+//
+// It writes in a field, or in a whole form.
+func BrowserTyping() string {
+	return Catalog.Say("browserTyping", nil)
+}
+
+// BrowserTyping says "Filling something in"
+// in the language of msgs.
+//
+// It writes in a field, or in a whole form.
+func (msgs Messages) BrowserTyping() string {
+	return Catalog.Format(msgs.locale, "browserTyping", nil)
+}
+
+// BrowserTyped says "Filled something in"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserTyped() string {
+	return Catalog.Say("browserTyped", nil)
+}
+
+// BrowserTyped says "Filled something in"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserTyped() string {
+	return Catalog.Format(msgs.locale, "browserTyped", nil)
+}
+
+// BrowserPicking says "Choosing something"
+// in the language the app shows.
+//
+// It chooses from a list.
+func BrowserPicking() string {
+	return Catalog.Say("browserPicking", nil)
+}
+
+// BrowserPicking says "Choosing something"
+// in the language of msgs.
+//
+// It chooses from a list.
+func (msgs Messages) BrowserPicking() string {
+	return Catalog.Format(msgs.locale, "browserPicking", nil)
+}
+
+// BrowserPicked says "Chose something"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserPicked() string {
+	return Catalog.Say("browserPicked", nil)
+}
+
+// BrowserPicked says "Chose something"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserPicked() string {
+	return Catalog.Format(msgs.locale, "browserPicked", nil)
+}
+
+// BrowserKeying says "About to press a key"
+// in the language the app shows.
+//
+// It is about to press a key.
+func BrowserKeying() string {
+	return Catalog.Say("browserKeying", nil)
+}
+
+// BrowserKeying says "About to press a key"
+// in the language of msgs.
+//
+// It is about to press a key.
+func (msgs Messages) BrowserKeying() string {
+	return Catalog.Format(msgs.locale, "browserKeying", nil)
+}
+
+// BrowserKeyed says "Pressed a key"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserKeyed() string {
+	return Catalog.Say("browserKeyed", nil)
+}
+
+// BrowserKeyed says "Pressed a key"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserKeyed() string {
+	return Catalog.Format(msgs.locale, "browserKeyed", nil)
+}
+
+// BrowserAnswering says "About to answer a box"
+// in the language the app shows.
+//
+// The page has put up a box, and the whale is about to answer it.
+func BrowserAnswering() string {
+	return Catalog.Say("browserAnswering", nil)
+}
+
+// BrowserAnswering says "About to answer a box"
+// in the language of msgs.
+//
+// The page has put up a box, and the whale is about to answer it.
+func (msgs Messages) BrowserAnswering() string {
+	return Catalog.Format(msgs.locale, "browserAnswering", nil)
+}
+
+// BrowserAnswered says "Answered a box"
+// in the language the app shows.
+//
+// The same, once it is done.
+func BrowserAnswered() string {
+	return Catalog.Say("browserAnswered", nil)
+}
+
+// BrowserAnswered says "Answered a box"
+// in the language of msgs.
+//
+// The same, once it is done.
+func (msgs Messages) BrowserAnswered() string {
+	return Catalog.Format(msgs.locale, "browserAnswered", nil)
+}
+
+// BrowserWaiting says "Waiting for the page"
+// in the language the app shows.
+//
+// It waits until something is there on the page.
+func BrowserWaiting() string {
+	return Catalog.Say("browserWaiting", nil)
+}
+
+// BrowserWaiting says "Waiting for the page"
+// in the language of msgs.
+//
+// It waits until something is there on the page.
+func (msgs Messages) BrowserWaiting() string {
+	return Catalog.Format(msgs.locale, "browserWaiting", nil)
+}
+
 // BrowserNoWindow says "This whale has no page open in its browser."
 // in the language the app shows.
 //

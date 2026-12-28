@@ -897,7 +897,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
 | 对话里「你不在时」那一行 | `engine/away.go`，`whale` 的 `Unseen`，画面 `app/chat/away.go`，什么时候算来了、走了在 `app/window.go` 的 `arrive` `depart` |
-| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
+| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse`，右栏的画面在 `connector/see.go` `connector/chrome/glimpse.go` `app/kit/glance.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |

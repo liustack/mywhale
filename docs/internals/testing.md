@@ -220,7 +220,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 登录和付款的页不拍画面，嵌在别家页面里的也算，拍到一半变成这种页的不给出去。`TestNobodyLooksAtAPageToSignInOrToPay`、`TestRealGlimpseFindsTheFields`。
 - 画面只是这头鲸鱼自己的标签页。`TestAGlimpseIsOfItsOwnTab`。
 - 画面不进数据库、日志和文件，鲸鱼也拿不到。`TestThePictureOfAPageIsKeptNowhere`。
-- 鲸鱼没在用浏览器时不拍画面。`TestAWhaleThatDoesSomethingElseIsNotInTheBrowser`。
+- 鲸鱼没在用浏览器时不拍画面，没人看着右栏里的这头鲸鱼时也不拍。`TestAWhaleThatDoesSomethingElseIsNotInTheBrowser`、`TestNobodyLooksAtAPageThatIsNotShown`。
 - 说得出鲸鱼在浏览器里做哪一步，但说不出它填了什么。`TestTheStepOfAWhaleIsTold`。
 - 页面读不出来就不动手，不当成没事。
 - 没有口令连不上浏览器，Chrome 不开端口。口令不出现在命令行、环境变量和文件里。
@@ -437,6 +437,10 @@ DeepSeek Harness 自己的数据目录不被我们改动。现在只有真 dsh �
 11. 只装了 Microsoft Edge 的电脑上走一遍 1 到 3。
 12. 让鲸鱼在一个网站里搜东西：打开、看都不问，头一次填字问一次「在某某网站上动手」，再填不问。点按钮每次问，卡片上的图看得到那颗按钮，字对得上。
 13. 批准之前自己在网页上把那颗按钮弄没或者换掉，再点批准，鲸鱼不会点到别的东西。
+14. 右栏的画面：鲸鱼用着浏览器，打开右栏，网页的画面在那里，步骤跟着变。依次用别的窗口把浏览器全盖住、把它最小化、挪到另一个桌面，画面每次都还接着换，浏览器窗口从不自己到前面来。系统没来要录屏权限，菜单栏没有录屏的标记。
+15. 把浏览器窗口和右栏并排放着看一分钟，网页不闪、不跳，你在那个窗口里选中的字和滚到的地方不变。
+16. 点画面，窗口到前面。点「我来」，画面马上收走。
+17. 让鲸鱼打开一个登录页，再打开一个用 Stripe 这类嵌进来的卡号框的付款页，右栏都只有字，没有画面。
 
 ## 每一期的回归清单
 
