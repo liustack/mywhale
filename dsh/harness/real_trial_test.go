@@ -107,8 +107,11 @@ func TestRealTrialChangesNothing(t *testing.T) {
 	if x.Status != routine.StatusDone || x.Would != 3 {
 		t.Errorf("trial %+v, %+v", x, x.Why)
 	}
+	// The browser is on from the start. Like the tools of any connector its own
+	// go through the app, which lets none of them through in a trial.
 	for _, name := range shown {
-		if _, ok := toolname.Ours(name); !ok && !strings.HasPrefix(name, "mcp__book__") && !toolname.Loads(name) && !slices.Contains(engine.LookTools, name) {
+		if _, ok := toolname.Ours(name); !ok && !strings.HasPrefix(name, "mcp__book__") && !strings.HasPrefix(name, "mcp__browser__") &&
+			!toolname.Loads(name) && !slices.Contains(engine.LookTools, name) {
 			t.Errorf("the model is shown %s", name)
 		}
 	}
