@@ -34,15 +34,9 @@ func TestTheCapsuleSaysWhichAppAWhaleIsIn(t *testing.T) {
 		t.Error("还没有画面，却画了一张")
 	}
 	d.world.Hands(computer.At{Whale: fake.Tokyo, App: "备忘录", Doing: computer.Reading, Picture: 1}, notes())
-	for range 50 {
-		d.Advance(20 * time.Millisecond)
-		if pictured() {
-			break
-		}
-		time.Sleep(time.Millisecond)
-	}
-	if !pictured() || !d.HasText("正在看") {
-		t.Errorf("它看到的画面不在：%q", d.Texts())
+	d.until(t, "它看到的画面", pictured)
+	if !d.HasText("正在看") {
+		t.Errorf("没写它在看：%q", d.Texts())
 	}
 	// 换到别的应用，旧的画面不留着。
 	d.world.Hands(computer.At{Whale: fake.Tokyo, App: "Pages", Doing: computer.Clicking}, nil)

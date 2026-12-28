@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -18,16 +19,14 @@ func clicking(done bool) browse.State {
 	return browse.State{Site: booking, Working: true, Doing: browse.Clicking, Words: "确认预订", Done: done, Changes: 1}
 }
 
-// looks 报告右栏里有没有那张画面，要的话等它一会儿。
-func (d *desk) looks(want bool) bool {
-	for range 50 {
-		d.Advance(20 * time.Millisecond)
-		if _, ok := d.AccessByRole(ui.RoleButton, booking+" 现在的画面"); ok == want {
-			return ok
-		}
-		time.Sleep(time.Millisecond)
-	}
-	return !want
+// looks 等到右栏里有那张画面，或者没有了。画面在别的协程里缩小，带竞态检查时一张要一秒。
+func (d *desk) looks(t *testing.T, want bool) {
+	t.Helper()
+	what := map[bool]string{true: "网页的画面出来", false: "网页的画面收走"}[want]
+	d.until(t, what, func() bool {
+		_, ok := d.AccessByRole(ui.RoleButton, booking+" 现在的画面")
+		return ok == want
+	})
 }
 
 // 一头鲸鱼在用浏览器，胶囊写着在哪个网站。点一下，右栏露出这一步和网页的画面，点画面去看它的窗口。
@@ -43,9 +42,7 @@ func TestTheCapsuleSaysWhichSiteAWhaleIsOn(t *testing.T) {
 	if !d.HasText(booking) || !d.HasText("正要点「确认预订」") {
 		t.Fatalf("点了胶囊，右栏没说它在做什么：%q", d.Texts())
 	}
-	if !d.looks(true) {
-		t.Fatal("没有网页的画面")
-	}
+	d.looks(t, true)
 	if n := d.world.Shown(); n != 0 {
 		t.Errorf("没点就去看了窗口 %d 次", n)
 	}
@@ -60,19 +57,22 @@ func TestTheCapsuleSaysWhichSiteAWhaleIsOn(t *testing.T) {
 	}
 	// 这一页看不得，画面收走，字还在。
 	d.world.Surf(fake.Tokyo, browse.State{Site: booking, Working: true, Doing: browse.Reading, Done: true, Changes: 2}, nil)
-	if d.looks(false) || !d.HasText("正在看") {
+	d.looks(t, false)
+	if !d.HasText("正在看") {
 		t.Errorf("看不得的一页还放着画面：%q", d.Texts())
 	}
 	d.world.Surf(fake.Tokyo, clicking(true), shopPage())
-	d.looks(true)
+	d.looks(t, true)
 	d.tap(t, "我来")
-	if d.looks(false) || !d.HasText("你在用，它在等") || d.HasText("正在浏览 "+booking) || d.HasText("点了「确认预订」") {
+	d.looks(t, false)
+	if !d.HasText("你在用，它在等") || d.HasText("正在浏览 "+booking) || d.HasText("点了「确认预订」") {
 		t.Errorf("接过来以后写着 %q", d.Texts())
 	}
 	d.tap(t, "交还")
 	// 它做完了，网页还开着：说得出在哪个网站，不再放画面。
 	d.world.Surf(fake.Tokyo, browse.State{Site: booking}, shopPage())
-	if d.looks(false) || !d.HasText(booking) || d.HasText("正在浏览 "+booking) {
+	d.looks(t, false)
+	if !d.HasText(booking) || d.HasText("正在浏览 "+booking) {
 		t.Errorf("做完以后写着 %q", d.Texts())
 	}
 	d.tidy(t)
@@ -81,11 +81,12 @@ func TestTheCapsuleSaysWhichSiteAWhaleIsOn(t *testing.T) {
 // 没人看着右栏里的这头鲸鱼，就不去拍它的网页。看着的时候隔一会儿拍一张。
 func TestNobodyLooksAtAPageThatIsNotShown(t *testing.T) {
 	d := calm(t, setup{still: true, saved: app.Saved{HideInspector: true}}, fake.Tokyo)
-	d.world.Surf(fake.Tokyo, clicking(true), shopPage())
+	small := image.NewRGBA(image.Rect(0, 0, 60, 40)) // 不用缩，一秒里准能取完
+	d.world.Surf(fake.Tokyo, clicking(true), small)
 	took := func(what string, least, most int) {
 		t.Helper()
 		d.Advance(100 * time.Millisecond)
-		time.Sleep(20 * time.Millisecond) // 已经在路上的那一张
+		time.Sleep(50 * time.Millisecond) // 已经在路上的那一张
 		d.Advance(100 * time.Millisecond)
 		was := d.world.Views()
 		for range 12 {
@@ -106,12 +107,12 @@ func TestNobodyLooksAtAPageThatIsNotShown(t *testing.T) {
 	took("窗口看不见", 0, 0)
 	d.SetWindowHidden(false)
 	took("窗口又露出来", 2, 5)
-	d.world.Surf(fake.Main, clicking(true), shopPage())
+	d.world.Surf(fake.Main, clicking(true), small)
 	d.world.Surf(fake.Tokyo, browse.State{}, nil)
 	took("在用的是另一头", 0, 0)
-	d.world.Surf(fake.Tokyo, browse.State{Site: booking, Working: true, Held: true}, shopPage())
+	d.world.Surf(fake.Tokyo, browse.State{Site: booking, Working: true, Held: true}, small)
 	took("在你手上", 0, 0)
-	d.world.Surf(fake.Tokyo, browse.State{Site: booking}, shopPage())
+	d.world.Surf(fake.Tokyo, browse.State{Site: booking}, small)
 	took("它没在用", 0, 0)
 	d.tidy(t)
 }
