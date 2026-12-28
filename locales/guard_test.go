@@ -19,7 +19,7 @@ var pending = []string{}
 
 // 不进产品的：假数据、演示、测试用的服务端、给开发者的工具。
 var outside = []string{
-	"app/apptest", "app/fake", "avatar/sheet", "cmd/mywhale/demo", "dsh/dshtest", "engine/enginetest", "parity", "update/updatetest",
+	"app/apptest", "app/fake", "avatar/sheet", "cmd/mywhale/demo", "cmd/mywhale/unseen", "dsh/dshtest", "engine/enginetest", "parity", "update/updatetest",
 }
 
 // 认内容用的字不是说给用户听的，比如在鲸鱼的话里找「密码」两个字。
