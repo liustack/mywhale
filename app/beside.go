@@ -113,7 +113,7 @@ func (w *Window) pageFoot(path string, back func()) {
 					back()
 					return true
 				}
-				return k.Mods == 0 // 打字的键不当成这一页的
+				return false // 说拿走了的键不会再变成字。画廊自己不要从这里来的键
 			}).
 			Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {

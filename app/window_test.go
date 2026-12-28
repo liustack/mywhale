@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
@@ -50,6 +51,7 @@ type setup struct {
 	lang    string                    // 空的是中文
 	gallery bool                      // 看文件走盖满窗口的画廊，不走快速查看
 	kinds   func(string) gallery.Kind // 画廊里的文件怎么画，不写就都是一张白图
+	heard   func(ui.KeyEvent)         // 听见窗口里谁都没拿走的键
 }
 
 func open(t testing.TB, o setup) *desk {
@@ -79,7 +81,13 @@ func openWith(t testing.TB, o setup, dress func(w *app.Window)) *desk {
 		}
 		d.win.UseGallery(gallery.Options{Kinds: kinds})
 	}
-	d.Tester = enter(d.win.View, o.w, o.h, o.lang, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
+	view := d.win.View
+	if o.heard != nil {
+		view = func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).OnKey(func(k ui.KeyEvent) bool { o.heard(k); return false }).Children(d.win.View)
+		}
+	}
+	d.Tester = enter(view, o.w, o.h, o.lang, ui.TesterOptions{Dark: o.dark, ReduceMotion: o.still, Now: noon})
 	d.Advance(time.Second)
 	t.Cleanup(func() {
 		for _, at := range d.DisposedMemos() {

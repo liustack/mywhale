@@ -60,9 +60,10 @@ func (p *sheet) View(h gallery.Here) {
 	cover := v.cover(it, func() bool { return !h.Showing() }, v.over)
 	pane := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip), s.Background(theme.Canvas)).
 		// The keys a page has no use for are no keys of the gallery, but for those
-		// that leave the page: Space at its end would close it.
+		// that leave the page: Space at its end would close it. What is typed to
+		// find something in its source is taken by nobody, or it types nothing.
 		OnKey(func(k ui.KeyEvent) bool {
-			return k.Mods == 0 && k.Key != ui.KeyEscape && k.Key != ui.KeyLeft && k.Key != ui.KeyRight
+			return k.Mods == 0 && !v.c.FocusTakesText() && k.Key != ui.KeyEscape && k.Key != ui.KeyLeft && k.Key != ui.KeyRight
 		})
 	size := pane.Size()
 	pane.Children(func() { v.screen(it, cover, size.Get, nil) })

@@ -377,6 +377,7 @@ type sitting struct {
 	stop    func()              // takes the event monitor off
 	root    ui.Element          // the page, which has the keyboard
 	floor   ui.Element          // the stage in it, right of the column
+	low     ui.Element          // the field to talk in, and its buttons
 	gone    bool
 }
 
@@ -925,6 +926,8 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		return sit.zoomBy(by)
 	case k.Mods != 0:
 		return false
+	case k.Key != ui.KeyEscape && ui.Untrack(sit.busy):
+		return false
 	}
 	switch k.Key {
 	case ui.KeyEscape, ui.KeySpace, ui.KeyEnter:
@@ -951,6 +954,11 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 	}
 	return true
 }
+
+// busy reports whether a key without a modifier is for what has the focus: it
+// types in a field, as one to find something in the file, or presses a button
+// under the file. A key taken on its way out of a field never becomes a letter.
+func (sit *sitting) busy() bool { return sit.c.FocusTakesText() || sit.low.FocusWithin() }
 
 // scroll follows two fingers going sideways, 1:1, and lets them go a page
 // at most either way, as far as they threw it. A mouse's wheel turns a file

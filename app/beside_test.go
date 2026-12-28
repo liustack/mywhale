@@ -107,6 +107,70 @@ func TestTheKeyboardUnderAPage(t *testing.T) {
 	}
 }
 
+// 字是一个键一个键打的：按下去的键外面有谁拿走，系统就当它已经用掉了，不再变成字。所以在输入框里打字，
+// 外面一圈都不能拿，也不能当成画廊的键去翻文件、缩放、关掉。查找这一页源码的那个框也一样。
+func TestKeysTypedUnderAPageBecomeWords(t *testing.T) {
+	for name, inGallery := range map[string]bool{"单独一页": false, "画廊": true} {
+		t.Run(name, func(t *testing.T) {
+			var free []ui.Key
+			v := atLantern(t, setup{gallery: inGallery, heard: func(k ui.KeyEvent) { free = append(free, k.Key) }}, nil)
+			v.press1(t)
+			v.waitFor(t, "网页跑起来", func() bool { return len(v.ran) == 1 })
+			v.draws(t)
+			types := func(where string) {
+				t.Helper()
+				free = nil
+				keys := []ui.Key{ui.KeyA, ui.KeyZ, ui.KeySpace, ui.Key1, ui.KeySlash}
+				for _, k := range keys {
+					v.press(0, k)
+				}
+				v.press(ui.Shift, ui.KeyA)
+				if want := append(keys, ui.KeyA); !slices.Equal(free, want) {
+					t.Errorf("在%s里打 %v，能变成字的只有 %v", where, want, free)
+				}
+				v.press(0, ui.KeyRight)
+				v.Advance(settle)
+				if !v.here() || v.last().closed != 0 {
+					t.Fatalf("在%s里打字，这一页关了", where)
+				}
+			}
+			if err := v.Click(askAbout); err != nil {
+				t.Fatal(err)
+			}
+			types("输入框")
+			v.press(ui.Cmd, ui.KeySlash)
+			v.Advance(settle)
+			v.press(ui.Cmd, ui.KeyF)
+			v.Advance(settle)
+			types("查找框")
+		})
+	}
+}
+
+// 用键盘走到输入框旁边的按钮上，空格就是按它，不是关掉这一页。
+func TestAButtonUnderAPageTakesSpace(t *testing.T) {
+	for name, inGallery := range map[string]bool{"单独一页": false, "画廊": true} {
+		t.Run(name, func(t *testing.T) {
+			v := atLantern(t, setup{gallery: inGallery}, nil)
+			v.press1(t)
+			v.waitFor(t, "网页跑起来", func() bool { return len(v.ran) == 1 })
+			v.draws(t)
+			v.write(t, askAbout, "灯笼再红一点")
+			v.press(0, ui.KeyTab)
+			if !v.Focused("发送") {
+				t.Fatal("往下走一格不是发送")
+			}
+			v.press(0, ui.KeySpace)
+			if got := v.sent(t).Text; got != "灯笼再红一点" {
+				t.Errorf("按空格没发出去，最新的一句是 %q", got)
+			}
+			if !v.here() {
+				t.Error("按空格，这一页关了")
+			}
+		})
+	}
+}
+
 // 拖到这一页上的文件进它底下的输入框，网页不关。
 func TestAFileDroppedOnAPage(t *testing.T) {
 	v := atLantern(t, setup{}, nil)

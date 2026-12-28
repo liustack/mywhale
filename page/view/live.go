@@ -36,8 +36,8 @@ type Hear struct {
 	// Leads gives where the user would have gone with a link, had he been let: an
 	// address of the web, or the path of another page next to this one.
 	Leads func(address string)
-	// Sounds says whether the page makes a sound, which nobody hears before
-	// Mute(false).
+	// Sounds says whether the page makes a sound, which it does no sooner than
+	// the user did something in it. WebKit says so of a muted page as well.
 	Sounds func(bool)
 }
 
@@ -48,6 +48,7 @@ type Live struct {
 	mu    sync.Mutex
 	s     *visit
 	ended bool
+	muted bool
 }
 
 // Run opens a page for the user in a window of his. It has the turn before any
@@ -81,6 +82,9 @@ func (l *Live) run(ctx context.Context, v *Viewer, win *mygo.Window, path string
 		return
 	}
 	s, err := v.enter(path, body, func(o mygo.PageOptions) (frame, error) {
+		// Its sound waits for the user, as in a browser. In a look it does not: it is
+		// muted there, and a page that starts by itself would be told to be broken.
+		o.Autoplay = mygo.AutoplaySilent
 		return win.NewWebView(mygo.WebViewOptions{Page: o})
 	})
 	if err != nil {
@@ -99,6 +103,7 @@ func (l *Live) run(ctx context.Context, v *Viewer, win *mygo.Window, path string
 	l.mu.Lock()
 	l.s = s
 	l.mu.Unlock()
+	mygo.RunOnMain(l.sound) // it may have been muted before it was there
 	tell(func() { hear.View(s.in.(*mygo.WebView)) })
 
 	if s.comes(ctx) != "" {
@@ -169,14 +174,22 @@ func (s *visit) comes(ctx context.Context) page.Why {
 	}
 }
 
-// Mute turns the sound of the page, which starts out off, on and off again. It
+// Mute turns the sound of the page, which starts out on, off and on again. It
 // runs on the main thread.
 func (l *Live) Mute(on bool) {
 	l.mu.Lock()
-	s := l.s
+	l.muted = on
+	l.mu.Unlock()
+	l.sound()
+}
+
+// sound has the page be heard or not, on the main thread.
+func (l *Live) sound() {
+	l.mu.Lock()
+	s, muted := l.s, l.muted
 	l.mu.Unlock()
 	if s != nil {
-		s.in.Page().SetAudioMuted(on)
+		s.in.Page().SetAudioMuted(muted)
 	}
 }
 

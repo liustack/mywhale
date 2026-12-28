@@ -30,7 +30,7 @@ type Looks interface {
 	Missed()
 }
 
-// Running is a page that runs.
+// Running is a page that runs, heard until it is muted.
 type Running interface {
 	Mute(on bool)
 	// Close ends it and its process at once.
@@ -44,7 +44,8 @@ type Hear struct {
 	Failed func()
 	Stuck  func(bool)
 	// Leads gives an address of the web or the path of a page.
-	Leads  func(to string)
+	Leads func(to string)
+	// Sounds says whether it makes a sound, as Mute has it heard or not.
 	Sounds func(bool)
 }
 
@@ -102,8 +103,8 @@ type visit struct {
 	web     *ui.Signal[ui.NativeWebView]
 	state   *ui.Signal[state]
 	leads   *ui.Signal[string]
-	sounds  *ui.Signal[bool]
-	muted   *ui.Signal[bool]
+	sounds  *ui.Signal[bool] // it did, once at least: a sound may be over before one gets to turn it off
+	muted   *ui.Signal[bool] // the user has it so, however often the page is read anew
 	leaving *ui.Signal[bool]
 	goal    *kit.Pointed // what to go to in the source as it is read
 	swift   bool         // it takes the place of another, and is just there
@@ -112,7 +113,7 @@ type visit struct {
 func (o opened) visit() *visit {
 	return &visit{Opening: o.Opening, picture: ui.NewSignal(o.Picture), text: ui.NewSignal[gallery.Page](nil), source: ui.NewSignal(o.source), fill: ui.NewSignal(false),
 		web: ui.NewSignal[ui.NativeWebView](nil), state: ui.NewSignal(coming), leads: ui.NewSignal(""),
-		sounds: ui.NewSignal(false), muted: ui.NewSignal(true), leaving: ui.NewSignal(false), back: func() {}}
+		sounds: ui.NewSignal(false), muted: ui.NewSignal(false), leaving: ui.NewSignal(false), back: func() {}}
 }
 
 // opened is a page, and whether its source shows from the start.
@@ -128,6 +129,8 @@ func (v *Viewer) Open(o files.Opening) {
 		was.leaving.Set(false)
 		if was.run == nil {
 			v.start(was)
+		} else {
+			was.run.Mute(was.muted.Peek())
 		}
 		return
 	}
@@ -266,8 +269,6 @@ func (v *Viewer) start(it *visit) {
 	it.ran = true
 	it.state.Set(coming)
 	it.leads.Set("")
-	it.sounds.Set(false)
-	it.muted.Set(true)
 	it.turn++
 	if v.Run == nil {
 		it.state.Set(failed)
@@ -315,8 +316,15 @@ func (v *Viewer) start(it *visit) {
 				v.c.Announce(locales.FilesLeads(place(to)))
 			})
 		},
-		Sounds: func(yes bool) { on(func() { it.sounds.Set(yes) }) },
+		Sounds: func(yes bool) {
+			if yes {
+				on(func() { it.sounds.Set(true) })
+			}
+		},
 	})
+	if it.muted.Peek() {
+		it.run.Mute(true)
+	}
 }
 
 // end stops the page, if it runs.

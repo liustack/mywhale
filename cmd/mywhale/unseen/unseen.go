@@ -22,10 +22,17 @@
 //	look:<name>         a picture of the window, <name>.png, and what its views
 //	                    of the system's do, into the results
 //	theme:<light|dark>  the appearance
-//	click:<name>        a click on what is named so, the rightmost of them
+//	click:<name>        a click on what is named so, the rightmost of them, _ for a space
 //	clickat:<x>,<y>     a click at a point of the window, in points from its top left
 //	key:<code>          a key going down and up, by its key code (124 the right arrow)
-//	type:<words>        words typed where the keyboard is, each _ of them a space
+//	type:<words>        words of small letters and _ for a space, a key each,
+//	                    as they are typed
+//	put:<words>         words put where the keyboard is at once, as an input method hands
+//	                    them over, each _ of them a space
+//	web                 what has the keyboard, and of each web page in the window
+//	                    its title, whether it is muted and whether it sounds
+//	paint               has web pages paint though nobody sees them, soon after
+//	                    one opens: it is given up when it draws nothing for 8 seconds
 //	take:<path>         a file that comes from outside, as one dropped on the Dock's icon
 //	lang:<tag>          the language of the app: start it with MYGO_LOCALE, or it stays chosen
 //	swipe:<x>,<y>,<dx>,<dy>  two fingers on the touchpad going dx, dy over a point
@@ -86,6 +93,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -319,7 +327,7 @@ func (ck *check) run(steps []string) {
 		case "shot":
 			ck.shoot(arg)
 		case "click":
-			ck.clickOn(arg)
+			ck.clickOn(strings.ReplaceAll(arg, "_", " "))
 		case "clickat":
 			n := nums()
 			ck.click(n[0], n[1], 1)
@@ -340,13 +348,19 @@ func (ck *check) run(steps []string) {
 			ck.raw = false
 		case "key":
 			n := nums()
-			ck.press(uint16(n[0]))
+			ck.press(uint16(n[0]), special[uint16(n[0])])
 		case "type":
+			ck.types(arg)
+		case "put":
 			ck.typeIn(strings.ReplaceAll(arg, "_", " "))
 		case "take":
 			ck.win.Update(func() { ck.model.Take([]string{arg}) })
 		case "lang":
 			mygo.App.SetLocale(arg)
+		case "web":
+			ck.web()
+		case "paint":
+			ck.paint()
 		case "swipe":
 			n := nums()
 			ck.say("swipe over %s", ck.swipe(n[0], n[1], n[2], n[3]))
@@ -686,8 +700,9 @@ func (ck *check) clickOn(name string) {
 }
 
 // click is a press and a release of the mouse's button at a point of the
-// window, handed to the view under it, as the window hands it on: never
-// through the window, which would make itself key and the app active.
+// window, handed to the view under it, which gets the keyboard, as the window
+// hands it on: never through the window, which would make itself key and the app
+// active.
 func (ck *check) click(x, y float64, clicks int) {
 	onMain(func() {
 		win := ck.nswin()
@@ -704,6 +719,9 @@ func (ck *check) click(x, y float64, clicks int) {
 			chain = append(chain, text(r.Send(sel("className"))))
 		}
 		ck.say("click %.0f,%.0f over %s", x, y, strings.Join(chain, " < "))
+		if hit != win.Send(sel("firstResponder")) && objc.Send[bool](hit, sel("acceptsFirstResponder")) {
+			objc.Send[bool](win, sel("makeFirstResponder:"), hit)
+		}
 		for _, t := range []struct {
 			kind uint
 			do   string
@@ -774,16 +792,15 @@ func uptime() float64 {
 // window: the app's monitors first, then the first responder. The window
 // is never key, so the app takes it only while a view of the system's has
 // the keyboard, as the gallery's monitor is for those; mygo's own view
-// takes it from the window.
-func (ck *check) press(code uint16) {
-	chars := map[uint16]string{123: "\uf702", 124: "\uf703", 125: "\uf701", 126: "\uf700", 53: "\x1b", 49: " ", 36: "\r", 48: "\t", 51: "\x7f", 6: "z"}[code]
+// and a web page, which that monitor leaves alone, take it from the window.
+func (ck *check) press(code uint16, chars string) {
 	onMain(func() {
 		win := ck.nswin()
 		n := objc.Send[int](win, sel("windowNumber"))
 		for _, kind := range []uint{10, 11} {
 			ev := keyEvent(class("NSEvent"), sel("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
 				kind, point{}, 0, uptime(), n, 0, str(chars), str(chars), false, code)
-			if r := win.Send(sel("firstResponder")); r == 0 || r == win || text(r.Send(sel("className"))) == "MyGoSurfaceView" {
+			if r := win.Send(sel("firstResponder")); r == 0 || r == win || slices.Contains([]string{"MyGoSurfaceView", "MyGoWebView"}, text(r.Send(sel("className")))) {
 				win.Send(sel("sendEvent:"), ev)
 				continue
 			}
@@ -802,6 +819,45 @@ func (ck *check) typeIn(words string) {
 
 // nowhere is no range of a text: what is typed goes where the caret is.
 var nowhere = struct{ At, Long uint }{math.MaxInt64, 0} // NSNotFound
+// special is what the keys that type no letter have for one.
+var special = map[uint16]string{123: "\uf702", 124: "\uf703", 125: "\uf701", 126: "\uf700", 53: "\x1b", 49: " ", 36: "\r", 48: "\t", 51: "\x7f", 6: "z"}
+
+// letters are the key codes of a to z on the layout of the US.
+var letters = [26]uint16{0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6}
+
+func (ck *check) types(words string) {
+	for _, r := range words {
+		switch {
+		case r == '_':
+			ck.press(49, " ")
+		case r >= 'a' && r <= 'z':
+			ck.press(letters[r-'a'], string(r))
+		default:
+			ck.stop("no key for %q", r)
+			return
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+}
+
+// web asks WebKit itself, not the app. What a page wants to tell is in its title.
+func (ck *check) web() {
+	onMain(func() {
+		win := ck.nswin()
+		ck.say("the keyboard is with %s", text(win.Send(sel("firstResponder")).Send(sel("className"))))
+		var walk func(v id)
+		walk = func(v id) {
+			if objc.Send[bool](v, sel("isKindOfClass:"), class("WKWebView")) {
+				ck.say("web page %q muted %v sounds %v", text(v.Send(sel("title"))), objc.Send[uint](v, sel("_mediaMutedState"))&1 != 0, objc.Send[bool](v, sel("_isPlayingAudio")))
+			}
+			subs := v.Send(sel("subviews"))
+			for i := range objc.Send[uint](subs, sel("count")) {
+				walk(subs.Send(sel("objectAtIndex:"), i))
+			}
+		}
+		walk(win.Send(sel("contentView")))
+	})
+}
 
 // event is a touchpad's scroll, or a mouse's wheel, at a point of the window.
 func (ck *check) scrollEvent(x, y, dx, dy float64, phase, momentum int64, precise bool) id {

@@ -164,6 +164,13 @@ func TestFilesOfOursShow(t *testing.T) {
 		t.Error("filtered by 梨, the rows are not just its")
 	}
 
+	for _, k := range []ui.Key{ui.KeySpace, ui.KeyRight, ui.KeyZ} { // typed, and no keys of the gallery
+		r.Key(0, k)
+		r.settle()
+	}
+	if !r.v.Showing() || r.at() != 1 {
+		t.Fatalf("keys typed in the filter: gallery open %v, at %d", r.v.Showing(), r.at())
+	}
 	r.Key(0, ui.KeyEscape) // the field's: it clears and goes, and the gallery stays
 	r.Advance(time.Second)
 	if !r.v.Showing() || tb.find.Peek() {
