@@ -12,6 +12,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/zalando/go-keyring v0.2.9
+	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.59.0
 	golang.org/x/sys v0.50.0

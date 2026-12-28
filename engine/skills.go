@@ -54,6 +54,15 @@ const (
 	// SkillNotTaken: the files are right and dsh leaves it out all the same. It
 	// does not say why.
 	SkillNotTaken SkillCause = "not_taken"
+
+	// Those only an InstalledSkill has, see skill.Problem.
+	SkillNoText     = SkillCause(skill.NoText)
+	SkillLostLink   = SkillCause(skill.LostLink)
+	SkillBadHead    = SkillCause(skill.BadHead)
+	SkillSameName   = SkillCause(skill.SameName)
+	SkillTooBig     = SkillCause(skill.TooBig)
+	SkillUnreadable = SkillCause(skill.Unreadable)
+	SkillNoRoom     = SkillCause(skill.NoRoom)
 )
 
 // SkillUse is one skill as one whale has it.
@@ -89,7 +98,7 @@ var ErrDraftState = skill.ErrDraftState
 // shelf is what is known of the folder of skills of a whale.
 type shelf struct {
 	round   int             // counts the times it was put in order
-	want    []string        // names in the folder
+	want    []string        // names in the folder, and of the installed ones
 	taken   map[string]bool // dsh has said that it offers them, since they were written
 	missed  map[string]bool // it was asked for long enough and does not
 	failed  string          // why the folder is not as it should be
@@ -120,13 +129,18 @@ func (e *Engine) placeSkills(ctx context.Context, whaleID int64) {
 		want = append(want, k.Name)
 	}
 	e.shelfMu.Lock()
+	for _, k := range e.installed.all {
+		if k.Problem == "" {
+			want = append(want, k.Name)
+		}
+	}
 	s := e.shelves[whaleID]
 	if s == nil {
 		s = &shelf{taken: map[string]bool{}}
 		e.shelves[whaleID] = s
 	}
 	s.round++
-	s.want, s.missed, s.failed, s.unknown = want, nil, "", plan.Unknown
+	s.want, s.missed, s.failed, s.unknown = want, nil, e.installed.failed, slices.Concat(plan.Unknown, e.installed.strange)
 	for name := range s.taken {
 		if !slices.Contains(want, name) || slices.Contains(plan.Write, name) {
 			delete(s.taken, name)
@@ -255,8 +269,10 @@ func (e *Engine) offered(whaleID int64) ([]string, error) {
 	return nil, ErrNoSession
 }
 
-// skillsChanged puts every folder in order after a change of the library.
+// skillsChanged puts every folder in order after a change of the library, or of
+// what is installed on this computer.
 func (e *Engine) skillsChanged() {
+	e.takeInstalled(e.ctx)
 	e.events.emit(Event{Kind: SkillsChanged})
 	for _, c := range e.pod() {
 		e.placeSkills(e.ctx, c.whale)
@@ -634,6 +650,7 @@ func (e *Engine) reconcileSkills(ctx context.Context) error {
 			return err
 		}
 	}
+	e.takeInstalled(ctx)
 	for _, c := range e.pod() {
 		e.placeSkills(ctx, c.whale)
 	}

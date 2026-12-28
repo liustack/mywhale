@@ -72,6 +72,9 @@ type Config struct {
 	// when there is nothing to see of it but its name. Without it nothing is
 	// known of any file.
 	Survey func(ctx context.Context, path string) (width, height int, shows bool)
+	// Skills is the folder where the skills installed on this computer lie, which all
+	// agents share. It is only read. Without it whales have those kept in the app.
+	Skills string
 	// Location is the user's time zone.
 	Location *time.Location
 	// Serve puts the tools on a local address. The default is a free port of
@@ -182,6 +185,7 @@ type Engine struct {
 	placing    lock // held while folders of skills are read or written
 	shelfMu    sync.Mutex
 	shelves    map[int64]*shelf // by whale
+	installed  installed
 	plugs      plugs
 
 	tools     *tools.Server
@@ -366,7 +370,7 @@ func (e *Engine) setGoing() error {
 	for _, c := range e.byWhale {
 		e.running.Go(c.run)
 	}
-	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals} {
+	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals, e.tendInstalled} {
 		e.running.Go(f)
 	}
 	return nil

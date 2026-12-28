@@ -465,7 +465,8 @@
        "name": "@deepseek-ai/dsh-skill-filesystem",
        "config": {
         "customSkillDirs": [
-         "/skills/xiaolan"
+         "/skills/xiaolan",
+         "/skills/installed"
         ],
         "includeDefaultRoots": false
        }
@@ -474,7 +475,7 @@
        "id": "tool-skill",
        "name": "@deepseek-ai/dsh-tool-skill",
        "config": {
-        "catalogDescriptionMaxLength": 2048
+        "catalogDescriptionMaxLength": 1024
        }
       },
       {

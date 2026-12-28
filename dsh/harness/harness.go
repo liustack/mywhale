@@ -278,10 +278,13 @@ func (h *Harness) whale(p engine.Preset) (dsh.Whale, error) {
 	if w.Connectors, err = dsh.Connectors(p.Connectors, p.ConnectorTools); err != nil {
 		return w, err
 	}
-	if p.SkillDir != "" {
-		if w.SkillDir, err = filepath.EvalSymlinks(p.SkillDir); err != nil {
+	for _, dir := range p.SkillDirs {
+		if dir, err = filepath.EvalSymlinks(dir); err != nil {
 			return w, err
 		}
+		w.SkillDirs = append(w.SkillDirs, dir)
+	}
+	if len(w.SkillDirs) > 0 {
 		w.Tools = append(w.Tools, "skill")
 	}
 	if p.Computer {

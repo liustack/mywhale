@@ -93,10 +93,11 @@ type Whale struct {
 	Kit *Kit
 	// Connectors may come and go, ConnectorsChecked tells which are there.
 	Connectors []Connector
-	// SkillDir is the folder package skill keeps up to date. It goes with the
+	// SkillDirs are the folders package skill keeps up to date. They go with the
 	// tool "skill". dsh reads changes without a restart, and passes over a skill
-	// it cannot read without a word, see Session.Skills.
-	SkillDir   string
+	// it cannot read without a word, see Session.Skills. It tells the model where a
+	// skill lies, so none of them is in the home of the user.
+	SkillDirs  []string
 	Permission Permission
 }
 
@@ -428,12 +429,13 @@ func (w Whale) preset(order int) patchRow {
 		r.Config.(obj)["toolLoading"] = "on-demand"
 		parts = append(parts, r)
 	}
-	if w.SkillDir != "" {
+	if len(w.SkillDirs) > 0 {
 		parts = append(parts,
-			// The default folders include one in the work directory, so any project
-			// could bring skills along.
-			part("skill-filesystem", obj{"includeDefaultRoots": false, "customSkillDirs": []string{w.SkillDir}}),
-			part("tool-skill", obj{"catalogDescriptionMaxLength": 2048}))
+			// The default folders include one in the work directory. The chat works
+			// where the whale can write, so it could give itself skills. A long task
+			// in a folder of the user is told what lies there, see engine.TaskText.
+			part("skill-filesystem", obj{"includeDefaultRoots": false, "customSkillDirs": w.SkillDirs}),
+			part("tool-skill", obj{"catalogDescriptionMaxLength": 1024}))
 	}
 	for _, c := range w.Connectors {
 		parts = append(parts, c.Row)
@@ -574,7 +576,7 @@ func (w Whale) validate() error {
 			return err
 		}
 	}
-	if err := w.validateSkills(field("SkillDir")); err != nil {
+	if err := w.validateSkills(field("SkillDirs")); err != nil {
 		return err
 	}
 	seen := map[string]bool{}
@@ -605,17 +607,16 @@ func (s ToolServer) validate(field string) error {
 }
 
 func (w Whale) validateSkills(field string) error {
-	if slices.Contains(w.Tools, skillTool) != (w.SkillDir != "") {
+	if slices.Contains(w.Tools, skillTool) != (len(w.SkillDirs) > 0) {
 		return bad(field, "and the tool %q must be set together", skillTool)
 	}
-	if w.SkillDir == "" {
-		return nil
-	}
-	if !filepath.IsAbs(w.SkillDir) {
-		return bad(field, "must be an absolute path, got %q", w.SkillDir)
-	}
-	if w.Home != "" && within(w.SkillDir, WorkDir(w.Home)) {
-		return bad(field, "is inside %q, the whale could rewrite its own skills", WorkDir(w.Home))
+	for _, dir := range w.SkillDirs {
+		if !filepath.IsAbs(dir) {
+			return bad(field, "must hold absolute paths, got %q", dir)
+		}
+		if w.Home != "" && within(dir, WorkDir(w.Home)) {
+			return bad(field, "is inside %q, the whale could rewrite its own skills", WorkDir(w.Home))
+		}
 	}
 	return nil
 }

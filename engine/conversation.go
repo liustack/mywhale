@@ -658,7 +658,7 @@ func (c *conversation) deliver() {
 	}
 	c.sending, c.quiet, c.residentLate = &o, false, false
 	c.e.sessions.send(p.Session, o.request, coming{
-		message: o.message, outside: len(p.Attachments) > 0 || c.outsideNews || o.cause.outside, cause: o.cause, unwatched: o.unwatched,
+		message: o.message, outside: len(p.Attachments) > 0 || c.outsideNews || o.cause.outside || c.e.calls(p.Text), cause: o.cause, unwatched: o.unwatched,
 	})
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, p)

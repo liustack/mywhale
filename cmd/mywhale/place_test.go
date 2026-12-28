@@ -36,7 +36,7 @@ func livesIn(t *testing.T) lived {
 
 func (l lived) plan(t *testing.T, h engine.Harness, work *folder) plan {
 	p := planned(t, l.data, h)
-	p.shared = l.shared
+	p.shared, p.skills = l.shared, filepath.Join(l.home, ".agents", "skills")
 	p.harness = func(at folder, _ *computer.Helper) engine.Harness { *work = at; return h }
 	return p
 }
@@ -44,6 +44,13 @@ func (l lived) plan(t *testing.T, h engine.Harness, work *folder) plan {
 // 发给模型的话里，不管是聊天、支线还是自动化，都不带用户的家目录。家目录里有用户名。
 func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 	l := livesIn(t)
+	installed := filepath.Join(l.home, ".agents", "skills", "coding")
+	if err := os.MkdirAll(installed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(installed, "SKILL.md"), []byte("---\nname: coding\ndescription: 写代码时用\n---\n先看\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	dsh := enginetest.NewHarness(t, enginetest.NewDisk(), nil)
 	var work folder
 	h, sv := moved(t, l.plan(t, dsh, &work))
@@ -69,10 +76,13 @@ func TestWhatTheModelIsToldHoldsNoHomeFolder(t *testing.T) {
 	says(t, sv, k.ID, "怎么样了")
 	until(t, "第二句也发出去", func() bool { return len(dsh.Chat(k.ID)) == 2 })
 
+	if all := h.engine.InstalledSkills(); len(all) != 1 || all[0].Cause != "" {
+		t.Errorf("装着的技能：%+v", all)
+	}
 	told := map[string]string{"dsh 的数据文件夹": work.dsh()} // 用户发来的文件存在里面
 	starts := dsh.Starts()
 	for _, p := range starts[len(starts)-1].Presets {
-		told["人设"], told["常驻资料"], told["工作文件夹"], told["技能文件夹"] = p.Persona, p.Resident, p.Dir, p.SkillDir
+		told["人设"], told["常驻资料"], told["工作文件夹"], told["技能文件夹"] = p.Persona, p.Resident, p.Dir, strings.Join(p.SkillDirs, "\n")
 	}
 	for _, p := range dsh.Prompts() {
 		told["第 "+p.RequestID+" 句"], told[p.RequestID+" 的工作文件夹"] = p.Text, dsh.Dir(p.Session)

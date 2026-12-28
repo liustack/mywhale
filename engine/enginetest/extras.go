@@ -23,11 +23,11 @@ func (h *Harness) checkExtras(s engine.Setup) {
 		if p.Look != strings.HasSuffix(p.Name, "-look") || p.Look && (p.Permission != whale.PermissionReadOnly || p.Computer) {
 			h.t.Errorf("dsh: %s only looks and could do more: %+v", p.Name, p)
 		}
-		if p.SkillDir != "" {
-			if info, err := os.Stat(p.SkillDir); err != nil || !info.IsDir() || !filepath.IsAbs(p.SkillDir) {
+		for _, dir := range p.SkillDirs {
+			if info, err := os.Stat(dir); err != nil || !info.IsDir() || !filepath.IsAbs(dir) {
 				h.t.Errorf("dsh: no folder of skills for %s: %v", p.Name, err)
 			}
-			if within(p.SkillDir, p.Dir) {
+			if within(dir, p.Dir) {
 				h.t.Errorf("dsh: %s can rewrite its skills", p.Name)
 			}
 		}
@@ -225,12 +225,13 @@ func (h *Harness) found(p engine.Preset) []string {
 	if p.Computer {
 		names = append(names, "computer-use") // comes with dsh
 	}
-	if p.SkillDir == "" {
-		return names
-	}
-	files, err := filepath.Glob(filepath.Join(p.SkillDir, "*", "SKILL.md"))
-	if err != nil {
-		h.t.Error(err)
+	var files []string
+	for _, dir := range p.SkillDirs {
+		in, err := filepath.Glob(filepath.Join(dir, "*", "SKILL.md"))
+		if err != nil {
+			h.t.Error(err)
+		}
+		files = append(files, in...)
 	}
 	for _, f := range files {
 		text, err := os.ReadFile(f)
@@ -238,10 +239,11 @@ func (h *Harness) found(p engine.Preset) []string {
 			h.t.Error(err)
 			continue
 		}
-		name := filepath.Base(filepath.Dir(f))
 		head, _, closed := strings.Cut(strings.TrimPrefix(string(text), "---\n"), "\n---")
-		if !strings.HasPrefix(string(text), "---\n") || !closed || !strings.Contains(head, "name:") || !strings.Contains(head, "description:") ||
-			slices.Contains(h.Faults.SkillsDrop, name) {
+		_, name, _ := strings.Cut(head, "name: ")
+		name, _, _ = strings.Cut(name, "\n")
+		name = strings.Trim(name, `"`)
+		if !strings.HasPrefix(string(text), "---\n") || !closed || name == "" || !strings.Contains(head, "description:") || slices.Contains(h.Faults.SkillsDrop, name) {
 			continue
 		}
 		names = append(names, name)

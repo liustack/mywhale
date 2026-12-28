@@ -211,7 +211,7 @@ func (s *Server) RestoreConnector(whale, name string) {
 	s.with(func() { delete(s.cut, [2]string{whale, name}) })
 }
 
-// SetSkills sets the skills dsh finds for a whale. It does not read SkillDir.
+// SetSkills sets the skills dsh finds for a whale. It does not read SkillDirs.
 func (s *Server) SetSkills(whale string, names ...string) {
 	s.with(func() { s.skills[whale] = names })
 }

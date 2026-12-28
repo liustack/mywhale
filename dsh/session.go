@@ -157,7 +157,7 @@ func (c *Client) NewSession(ctx context.Context, o SessionOptions) (*Session, er
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return nil, bad("SessionOptions.WorkDir", "is not a directory: %q", dir)
 	}
-	if w.SkillDir != "" && within(w.SkillDir, dir) {
+	if slices.ContainsFunc(w.SkillDirs, func(skills string) bool { return within(skills, dir) }) {
 		return nil, bad("SessionOptions.WorkDir", "%q holds the whale's skills, it could rewrite them", dir)
 	}
 	var created struct {
@@ -1043,7 +1043,7 @@ func (s *Session) Withdraw(ctx context.Context, requestID string) error {
 }
 
 // Skills returns the names of the skills dsh accepted, without calling the
-// model. Compare it with what is in SkillDir: dsh drops a file it cannot read
+// model. Compare it with what is in SkillDirs: dsh drops a file it cannot read
 // and says nothing.
 func (s *Session) Skills(ctx context.Context) ([]string, error) {
 	var list struct {

@@ -100,6 +100,7 @@ func start(args []string) int {
 	if err != nil {
 		return stop(locales.StartFailed(), err)
 	}
+	skills := filepath.Join(user, ".agents", "skills") // 各家 agent 都从这里读
 	var worker func(work folder, hand *computer.Helper) engine.Harness
 	if o.harness == "fake" {
 		pretend, err := pretender()
@@ -107,11 +108,12 @@ func start(args []string) int {
 			return stop(locales.StartFailed(), err)
 		}
 		worker = func(folder, *computer.Helper) engine.Harness { return pretend }
+		skills = filepath.Join(string(o.data), ".agents", "skills") // 演的时候不看用户装了什么
 	} else if worker, err = newDsh(user, path); err != nil {
 		return stop(locales.StartFailed(), err)
 	}
 	p := plan{
-		data: o.data, shared: o.shared, harness: worker, operator: operator(), diary: diary(), secrets: o.data.keychain(home),
+		data: o.data, shared: o.shared, harness: worker, operator: operator(), diary: diary(), skills: skills, secrets: o.data.keychain(home),
 		log: func(err error) { log.Println(err) }, open: mygo.Shell.OpenExternal,
 		again: func() { mygo.App.Relaunch(args...) }, show: banner, awake: &vigil{keep: stayAwake, battery: mygo.Power.IsOnBattery}, trash: mygo.Shell.TrashItemResult, pages: view.New,
 		launch: &update.Launch{}, now: time.Now, finder: installedFinder(), found: path.late,

@@ -16,8 +16,8 @@ func (f *fixture) equip(name string) {
 	f.t.Helper()
 	i := slices.IndexFunc(f.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
 	p := &f.setup.Presets[i]
-	p.SkillDir = filepath.Join(filepath.Dir(filepath.Dir(p.Dir)), "skills", name)
-	if err := os.MkdirAll(p.SkillDir, 0o755); err != nil {
+	p.SkillDirs = []string{filepath.Join(filepath.Dir(filepath.Dir(p.Dir)), "skills", name)}
+	if err := os.MkdirAll(p.SkillDirs[0], 0o755); err != nil {
 		f.t.Fatal(err)
 	}
 	row := func(id, name string) connector.Row {

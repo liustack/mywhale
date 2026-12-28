@@ -59,7 +59,9 @@ type plan struct {
 	// operator 是带来的那个小程序在哪，空的就是没有，操作电脑就用不了。
 	operator string
 	// diary 是读写日历和提醒事项的那一个，空的就是没有。
-	diary   string
+	diary string
+	// skills 是这台电脑上装着的技能在哪，只读。空的就是不看。
+	skills  string
 	secrets connector.Secrets // 连接器的密钥放哪
 	log     func(error)
 	open    func(url string) error
@@ -134,7 +136,7 @@ func (h *house) build(up db.Upgrade) error {
 		return err
 	}
 	hand := h.hand()
-	conf := engine.Config{DB: h.db, Harness: h.harness(work, hand), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey}
+	conf := engine.Config{DB: h.db, Harness: h.harness(work, hand), Dir: string(work), Records: string(h.data), Log: h.log, Awake: h.awake, Trash: h.trash, Secrets: h.secrets, Survey: survey, Skills: h.skills}
 	if hand != nil { // 一个 nil 的 *computer.Helper 放进去就不是没有了
 		conf.Operator = hand
 	}
