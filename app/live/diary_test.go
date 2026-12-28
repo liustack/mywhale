@@ -31,7 +31,7 @@ func TestTheCalendarSwitch(t *testing.T) {
 		if !u.On || u.Asking || u.Leave != connectors.LeaveAddOnly || sw.Diary(connectors.Reminders).On {
 			t.Errorf("打开以后 %+v", u)
 		}
-		if c := rack.Connectors()[0]; c.Diary != connectors.Calendar || !c.Built() || c.Title != "日历" || c.Trial != connectors.Works || len(c.Tools) != 6 {
+		if c := r.joined()[0]; c.Diary != connectors.Calendar || !c.Built() || c.Title != "日历" || c.Trial != connectors.Works || len(c.Tools) != 6 {
 			t.Errorf("连接器是 %+v", c)
 		}
 		r.must(rack.SetForWhale(u.Connector, one, false))

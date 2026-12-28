@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/whale"
@@ -194,7 +195,9 @@ func (e *Engine) reportConnectors(whaleID int64) {
 	e.plugs.mu.Lock()
 	var names []string
 	for _, c := range e.plugs.left[whaleID] {
-		if c.Problem != "" {
+		// Nobody chose the browser, so that there is none to run it on is no trouble
+		// until a whale needs it, which then tells the user.
+		if c.Problem != "" && c.Problem != NoChrome {
 			names = append(names, c.Name)
 		}
 	}
@@ -419,12 +422,67 @@ func (e *Engine) ConnectorFollowsEveryone(ctx context.Context, id, whaleID int64
 
 const browser = "browser"
 
-// SetBrowser lets whales use the browser, or no longer. Who may is apart from that
-// and stays: all whales, those yet to come too, until SetConnectorForEveryone or
-// SetConnectorForWhale says otherwise. It is the Google Chrome or Microsoft Edge of
-// this computer with a profile all whales share, which stays signed in where the
-// user signed in. The first time adds the connector and tries it behind, and what
-// is missing for it is its Problem, NoChrome above all.
+// browserFirst is how long dsh waits for the first try of the browser, which took two
+// and a half seconds when measured. Without that the first message would go to a whale
+// that does not have the browser yet.
+const browserFirst = 5 * time.Second
+
+// haveBrowser has the browser there from the start. With nothing on record of it the
+// user has never turned its switch: one they turned off stays on record. It gives the
+// one that has to be tried before whales get it, 0 for none.
+func (e *Engine) haveBrowser(ctx context.Context) (untried int64, err error) {
+	if e.cfg.Browser == nil {
+		return 0, nil
+	}
+	all, err := e.connectors.List(ctx)
+	if err != nil {
+		return 0, err
+	}
+	i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == browser })
+	if i < 0 {
+		c, err := e.connectors.AddBuiltin(ctx, browser, true)
+		switch {
+		case errors.Is(err, connector.ErrNameTaken): // the user has one of their own by that name
+			return 0, nil
+		case err != nil && !errors.Is(err, connector.ErrSecretLeft):
+			return 0, err
+		}
+		return c.ID, nil
+	}
+	if all[i].Off || all[i].Ready() {
+		return 0, nil
+	}
+	return all[i].ID, nil
+}
+
+// afterFirstTry tries a connector and then calls f, or before it is done when that
+// takes too long. Whales get it either way once it works.
+func (e *Engine) afterFirstTry(id int64, f func()) {
+	tried := make(chan struct{})
+	e.spawn(func() {
+		_, err := e.tryConnector(e.ctx, id)
+		close(tried)
+		if err == nil {
+			e.logSetup(e.pluggedAnew())
+		}
+	})
+	e.spawn(func() {
+		limited, cancel := e.timeout(browserFirst)
+		defer cancel()
+		select {
+		case <-tried:
+		case <-limited.Done():
+		}
+		f()
+	})
+}
+
+// SetBrowser lets whales use the browser, or no longer. It is on until the user says
+// otherwise, see haveBrowser. Who may is apart from that and stays: all whales, those
+// yet to come too, until SetConnectorForEveryone or SetConnectorForWhale says
+// otherwise. It is the Google Chrome or Microsoft Edge of this computer with a profile
+// all whales share, which stays signed in where the user signed in. It is tried
+// behind, and what is missing for it is its Problem, NoChrome above all.
 func (e *Engine) SetBrowser(ctx context.Context, on bool) (Connector, error) {
 	c, err := e.setBuiltin(ctx, browser, on)
 	if err == nil && on && !c.Ready() {

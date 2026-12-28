@@ -478,7 +478,6 @@ func TestAWhaleWithoutTheBrowserGetsACard(t *testing.T) {
 				t.Errorf("%s: the whale reads %q, %d cards, want %q and %d", when, got, n, want, cards)
 			}
 		}
-		w.Must(errOf(w.SetBrowser(ctx, true)))
 		w.Must(errOf(w.SetBrowser(ctx, false)))
 		w.Sleep(3 * time.Second)
 		check("switched off", a, 1, "switched off")

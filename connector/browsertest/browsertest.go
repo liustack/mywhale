@@ -48,6 +48,7 @@ type Browser struct {
 	calls   []string
 	shown   []int64
 	missing error
+	hung    bool
 	unread  bool
 	held    map[int64]bool
 	left    func(int64)
@@ -117,6 +118,13 @@ func (b *Browser) Miss(why error) {
 	b.missing = why
 }
 
+// Hang has whatever connects wait without an end.
+func (b *Browser) Hang(on bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.hung = on
+}
+
 // Unread has no page be read, as one that hangs.
 func (b *Browser) Unread(on bool) {
 	b.mu.Lock()
@@ -156,8 +164,13 @@ var tools = map[string]bool{
 }
 
 // Connect implements connector.Browser.
-func (b *Browser) Connect(_ context.Context, whaleID int64, _ string) (connector.Line, error) {
+func (b *Browser) Connect(ctx context.Context, whaleID int64, _ string) (connector.Line, error) {
 	b.mu.Lock()
+	if b.hung {
+		b.mu.Unlock()
+		<-ctx.Done()
+		return connector.Line{}, ctx.Err()
+	}
 	defer b.mu.Unlock()
 	if b.missing != nil {
 		return connector.Line{}, b.missing
@@ -170,8 +183,8 @@ func (b *Browser) Connect(_ context.Context, whaleID int64, _ string) (connector
 			})
 	}
 	here, there := mcp.NewInMemoryTransports()
-	ctx, cancel := context.WithCancel(context.Background())
-	s, err := srv.Connect(ctx, there, nil)
+	living, cancel := context.WithCancel(context.Background())
+	s, err := srv.Connect(living, there, nil)
 	if err != nil {
 		cancel()
 		return connector.Line{}, err

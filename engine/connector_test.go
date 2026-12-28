@@ -50,7 +50,8 @@ func wantPlug(t *testing.T, what string, x engine.WhaleConnector, state engine.C
 	}
 }
 
-// rowsOf gives the connectors dsh was last set up with for a whale.
+// rowsOf gives the connectors dsh was last set up with for a whale, without the
+// browser, which is on from the start.
 func rowsOf(w *enginetest.World, whaleID int64) []string {
 	w.T.Helper()
 	starts := w.Dsh.Starts()
@@ -58,7 +59,9 @@ func rowsOf(w *enginetest.World, whaleID int64) []string {
 	for _, p := range starts[len(starts)-1].Presets {
 		if p.Name == fmt.Sprintf("whale-%d", whaleID) {
 			for _, r := range p.Connectors {
-				out = append(out, r.Config.ServerName)
+				if r.Config.ServerName != "browser" {
+					out = append(out, r.Config.ServerName)
+				}
 			}
 		}
 	}
@@ -240,6 +243,93 @@ func TestAKeychainThatIsLockedLeavesTheConnectorOut(t *testing.T) {
 	})
 }
 
+// The browser is on from the start, the first message has it already, and no window
+// is up for that. A switch the user has turned is left alone.
+func TestTheBrowserIsOnFromTheStart(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		if n := len(w.Dsh.Starts()); n != 1 {
+			t.Errorf("dsh was started %d times before anybody said a word", n)
+		}
+		id := w.NewWhale("小蓝", "")
+		var got string
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got, _ = t.Ours("connector_offer", map[string]any{"which": "browser"})
+			t.Say("能")
+		})
+		w.Say(id, "你能操作浏览器么")
+		all, err := w.Connectors(ctx)
+		w.Must(err)
+		if len(all) != 1 || all[0].Builtin != "browser" || all[0].Off || !all[0].Everyone || !all[0].Ready() {
+			t.Fatalf("connectors: %+v", all)
+		}
+		if x := plug(w, id, all[0].Name); x.State != engine.ConnectorReady || !strings.Contains(got, "on already") || len(notices(t, w, id, engine.NoticeConnect)) != 0 {
+			t.Errorf("with the first message it is %s, and the whale reads %q", x.State, got)
+		}
+		later := w.NewWhale("小黑", "")
+		w.Say(later, "在吗")
+		wantPlug(t, "one that came later", plug(w, later, all[0].Name), engine.ConnectorReady, plug(w, id, all[0].Name).Tools...)
+
+		_, err = w.SetBrowser(ctx, false)
+		w.Must(err)
+		w.Sleep(3 * time.Second)
+		w.Restart()
+		w.Sleep(3 * time.Second)
+		wantPlug(t, "switched off, and the app opened again", plug(w, id, all[0].Name), engine.ConnectorOff)
+
+		// Up to 0.1.2 nothing was on record of a browser nobody had switched on.
+		w.Must(w.DeleteConnector(ctx, all[0].ID))
+		w.Restart()
+		w.Sleep(3 * time.Second)
+		if all, err = w.Connectors(ctx); err != nil || len(all) != 1 || all[0].Off || !all[0].Everyone {
+			t.Errorf("never touched before the update: %+v, %v", all, err)
+		}
+	})
+}
+
+// Nobody chose the browser, so nobody is warned that it lacks Chrome. It is told where
+// it matters: on its page, and by the whale that needs it. Once Chrome is there, the
+// next start finds it.
+func TestWithoutChromeTheBrowserThatIsOnBothersNobody(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.Browser.Miss(errors.New(connector.NoChrome))
+		w.Restart()
+		w.Must(errOf(w.TryConnector(ctx, theBrowser(w).ID)))
+		id := w.NewWhale("小蓝", "")
+		var got string
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got, _ = t.Ours("connector_offer", map[string]any{"which": "browser"})
+			t.Say("没有 Chrome")
+		})
+		w.Say(id, "你能操作浏览器么")
+		if x := plug(w, id, "browser"); x.State != engine.ConnectorLeftOut || x.Reason != engine.NoChrome || !strings.Contains(got, "neither Google Chrome nor Microsoft Edge") {
+			t.Errorf("it is %s for %q, and the whale reads %q", x.State, x.Reason, got)
+		}
+		if got := ill(w, id, engine.ConnectorMissing); got != "" {
+			t.Errorf("health says %q", got)
+		}
+		w.Browser.Miss(nil)
+		w.Restart()
+		w.Say(id, "装好了")
+		if x := plug(w, id, "browser"); x.State != engine.ConnectorReady {
+			t.Errorf("with Chrome it is %s, %s", x.State, x.Reason)
+		}
+	})
+}
+
+// A Playwright that hangs does not keep whales from talking.
+func TestABrowserThatHangsHoldsNobodyUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.DeleteConnector(ctx, theBrowser(w).ID))
+		w.Browser.Hang(true)
+		defer w.Browser.Hang(false)
+		w.Restart()
+		w.Say(id, "在吗")
+		w.Sleep(5 * time.Second)
+		contains(t, "conversation", chat(w, id), "whale done: ok")
+	})
+}
+
 func theBrowser(w *enginetest.World) engine.Connector {
 	w.T.Helper()
 	all, err := w.Connectors(ctx)
@@ -258,7 +348,7 @@ func TestTheBrowserIsForAllWhales(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
 		w.Browser.Miss(errors.New(connector.NoChrome))
-		c, err := w.SetBrowser(ctx, true)
+		c, err := w.TryConnector(ctx, theBrowser(w).ID)
 		w.Must(err)
 		w.Sleep(3 * time.Second)
 		x := plug(w, id, c.Name)

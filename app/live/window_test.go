@@ -451,15 +451,17 @@ func TestWindowLeavesOutWhatIsNotThere(t *testing.T) {
 	})
 }
 
-// 从没开过浏览器的库里，在连接器窗口里挑一头就开了。只开给挑的那一头。
-// 右栏那一行照实说浏览器连不上。
+// 浏览器一开始就开着。你关了，在连接器窗口里拨回来，又是所有鲸鱼都有。
+// 没装 Chrome 时那一页说缺什么，右栏那一行照实说连不上。
 func TestTheBrowserOpensFromItsPage(t *testing.T) {
 	window(t, func(d *desk) {
 		id, other := d.main(), d.NewWhale("阿白", "")
 		d.Browser.Miss(errors.New(connector.NoChrome))
-		if n := len(d.sv.Connectors.Connectors()); n != 0 {
-			d.T.Fatalf("库里已经有 %d 个连接器", n)
+		if !d.sv.Connectors.Browser(id).On {
+			d.T.Error("一开始没开着")
 		}
+		d.must(d.sv.Connectors.SetBrowser(false))
+		d.must(d.sv.Connectors.Try(d.sv.Connectors.Connectors()[0].ID))
 		plugs := app.NewConnectorsWindow(d.sv, ui.NewSignal[float32](theme.SizeBody))
 		w := ui.NewTesterWith(plugs.View, theme.LibraryWidth, theme.LibraryHeight, ui.TesterOptions{Now: time.Now()})
 		defer w.Close()
