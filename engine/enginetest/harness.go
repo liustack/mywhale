@@ -1386,6 +1386,12 @@ func (t *Turn) Drop() {
 	t.signal(engine.TextDropped{})
 }
 
+// Draft tells of a call that is still being written, with the arguments that are
+// complete. Call makes it then.
+func (t *Turn) Draft(tool, args string) {
+	t.signal(engine.ToolDrafted{Tool: tool, Args: json.RawMessage(args)})
+}
+
 func (t *Turn) Think(text string) { t.signal(engine.ThinkingGrew{Text: text}) }
 
 // Call starts a tool and gives the number of the call. One that controls the

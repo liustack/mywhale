@@ -151,18 +151,24 @@ type Pace string
 
 const (
 	Resting   Pace = "resting"
-	Busy      Pace = "busy"
+	Busy      Pace = "busy"      // 它自己在这条对话里干活，谁也没在等
+	Waiting   Pace = "waiting"   // 没完，也停得下，可它这会儿没在干：等你定，等前面的让出文件夹，或者只有支线、留下的命令在跑
 	Stopping  Pace = "stopping"  // 正在停
 	Unstopped Pace = "unstopped" // 停不掉，还在跑。话和「再停一次」都在支线那张卡片上，输入区不跟着转
 )
 
+// CanStop 报告有没有东西可停。
+func (p Pace) CanStop() bool { return p == Busy || p == Waiting }
+
 // Event 是对话里的一个变化。
 type Event struct {
-	// Added、Changed 给整条，Grew 给 ID 和新增的文字，Paced 给 Pace。
+	// Added、Changed 给整条，Grew 给 ID 和新增的文字，Paced 给 Pace，Drafting 给 Step。
 	What  EventKind
 	Entry Entry
 	Text  string
 	Pace  Pace
+	// Step 是它正写着、写完才动手的那一步，比如一个很长的文件。空的就是没有，或者不知道是哪个。
+	Step Step
 }
 
 // EventKind 是变化的种类。
@@ -174,6 +180,7 @@ const (
 	Grew
 	Removed
 	Paced
+	Drafting
 )
 
 // Draft 是要发的一句话。
@@ -201,7 +208,7 @@ type Conversations interface {
 	// Entries 给 before 之前最近的 n 条，旧的在前。before 是 0 就从最新的算起。
 	Entries(whale, before int64, n int) []Entry
 	// Watch 给最近的 n 条和这会儿忙不忙，并把这之后的变化按发生的顺序交给 fn，
-	// 可能来自任何协程。两样一次拿到，中间不会漏掉或重复一段。
+	// 可能来自任何协程。两样一次拿到，中间不会漏掉或重复一段。它正写着一步的话，返回之前就先交一个 Drafting。
 	Watch(whale int64, n int, fn func(Event)) (now []Entry, pace Pace, stop func())
 	// Inside 看一个任务自己的那段经过：它说的、做的、问你的，你跟它说的。给法和 Watch 一样，
 	// InsideEntries 往前翻。

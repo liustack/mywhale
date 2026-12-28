@@ -53,8 +53,8 @@
 //
 // A turn is TurnStarted, any number of steps, TurnEnded. In a step come
 // TextDelta and ReasoningDelta, then AssistantMessage, which replaces them,
-// UsageReported, and ToolStarted and ToolFinished for each call. DraftDiscarded
-// takes deltas back. PromptTaken says that the model now reads a prompt, also in
+// UsageReported, and ToolStarted and ToolFinished for each call. ToolDrafted tells
+// of a call that is still being written. DraftDiscarded takes deltas back. PromptTaken says that the model now reads a prompt, also in
 // the middle of a turn. ApprovalRequested and QuestionAsked hold the turn until
 // they are answered or RequestWithdrawn. BackgroundStarted and BackgroundEnded,
 // CompactionStarted and CompactionEnded, Retrying, ApprovalDecided and

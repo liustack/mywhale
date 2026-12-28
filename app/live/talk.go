@@ -24,25 +24,27 @@ const chunk = 100
 // talk 是界面正看着的一条对话，或者一个后台任务里的那段：从某一条起到最新的全部消息，和它们在界面上的样子。
 // 样子永远由消息算出来，每次变化都和上一次的样子比，差在哪就说哪。
 type talk struct {
-	l     *Live
-	whale int64
-	task  int64 // 是一个后台任务里的那段，0 就是主对话
-	msgs  []engine.Message
-	whole bool // 旧的都取完了
-	shown []chat.Entry
-	pace  chat.Pace
-	files map[int64][]chat.Attachment // 每句话带的附件，图片已经读好
-	fns   map[int]func(chat.Event)
-	next  int
+	l        *Live
+	whale    int64
+	task     int64 // 是一个后台任务里的那段，0 就是主对话
+	msgs     []engine.Message
+	whole    bool // 旧的都取完了
+	shown    []chat.Entry
+	pace     chat.Pace
+	drafting chat.Step                   // 正写着、写完才动手的那一步
+	files    map[int64][]chat.Attachment // 每句话带的附件，图片已经读好
+	fns      map[int]func(chat.Event)
+	next     int
 }
 
 func (l *Live) newTalk(whaleID int64) *talk {
-	return &talk{l: l, whale: whaleID, pace: paceOf(l.status[whaleID]), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
+	s := l.status[whaleID]
+	return &talk{l: l, whale: whaleID, pace: paceOf(s), drafting: drafted(s.Drafting), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
 }
 
 // newInside 是一个后台任务里的那段对话。
 func (l *Live) newInside(k tasks.Task) *talk {
-	return &talk{l: l, whale: k.Whale, task: k.ID, pace: paceInside(k), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
+	return &talk{l: l, whale: k.Whale, task: k.ID, pace: paceInside(k), drafting: l.draftedIn(k.ID), files: map[int64][]chat.Attachment{}, fns: map[int]func(chat.Event){}}
 }
 
 func paceInside(k tasks.Task) chat.Pace {
@@ -53,6 +55,8 @@ func paceInside(k tasks.Task) chat.Pace {
 		return chat.Stopping
 	case k.Phase.Over():
 		return chat.Resting
+	case k.Phase != tasks.Running, k.Behind != "":
+		return chat.Waiting
 	}
 	return chat.Busy
 }
@@ -61,10 +65,39 @@ func paceOf(s engine.Status) chat.Pace {
 	switch {
 	case s.Stopping:
 		return chat.Stopping
-	case s.State == engine.Thinking, s.State == engine.Working, s.State == engine.Waiting:
+	case s.Answering:
 		return chat.Busy
+	case s.State == engine.Working, s.State == engine.Waiting:
+		return chat.Waiting
 	}
 	return chat.Resting
+}
+
+// drafted 把引擎写成「工具: 文件」的那次调用换成界面的一步。
+func drafted(call string) chat.Step {
+	tool, path, ok := strings.Cut(call, ": ")
+	do, known := verbOf(tool)
+	if !ok || !known {
+		return chat.Step{}
+	}
+	return chat.Step{Do: do, Object: path}
+}
+
+// draftedIn 是一个后台任务正写着的那一步。
+func (l *Live) draftedIn(task int64) chat.Step {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return drafted(l.works.drafts[task])
+}
+
+// hear 让 fn 从这一刻起听着，正写着一步的先告诉它。
+func (t *talk) hear(fn func(chat.Event)) (id int) {
+	t.next++
+	t.fns[t.next] = fn
+	if t.drafting.Do != "" {
+		fn(chat.Event{What: chat.Drafting, Step: t.drafting})
+	}
+	return t.next
 }
 
 func (t *talk) tell(ev chat.Event) {
@@ -74,14 +107,19 @@ func (t *talk) tell(ev chat.Event) {
 }
 
 func (t *talk) paced() {
-	p := paceOf(t.l.status[t.whale])
+	s := t.l.status[t.whale]
+	p, step := paceOf(s), drafted(s.Drafting)
 	if t.task != 0 {
 		k, err := t.l.taskNow(t.task)
 		t.l.check("task", err)
 		if err != nil {
 			return
 		}
-		p = paceInside(k)
+		p, step = paceInside(k), t.l.draftedIn(t.task)
+	}
+	if !reflect.DeepEqual(step, t.drafting) {
+		t.drafting = step
+		t.tell(chat.Event{What: chat.Drafting, Step: step})
 	}
 	if p != t.pace {
 		t.pace = p

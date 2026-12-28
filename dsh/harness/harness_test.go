@@ -277,6 +277,21 @@ func TestTurnAsTheEngineSeesIt(t *testing.T) {
 	}
 }
 
+func TestACallIsToldWhileItIsWritten(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Draft("write", `{"file_path":"/tmp/a.html"`, `,"content":"<p>`, `</p>"}`)
+		turn.Tool("write", `{"file_path":"/tmp/a.html","content":"<p></p>"}`, "ok")
+	})
+	f := up(t, srv, "whale-1")
+	f.send(f.session("whale-1"), "message-1", engine.Queue)
+	_, before := until[engine.ToolStarted](f.ear)
+	want := []engine.ToolDrafted{{Tool: "write", Args: json.RawMessage(`{"file_path":"/tmp/a.html"}`)}}
+	if got := only[engine.ToolDrafted](before); !reflect.DeepEqual(got, want) {
+		t.Errorf("drafts = %+v, want %+v", got, want)
+	}
+}
+
 func TestStartTellsWhatTheUserCanDo(t *testing.T) {
 	for _, c := range []struct {
 		name string

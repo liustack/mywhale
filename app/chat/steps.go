@@ -202,6 +202,14 @@ func named(st Step) string {
 	return strings.TrimSpace(verb + " " + object(st))
 }
 
+// Doing 是正在做这一步的说法：正在写哪个文件。空的一步没有话说。
+func (st Step) Doing() string {
+	if st.Now != "" || st.Do == "" {
+		return st.Now
+	}
+	return strings.TrimSpace(st.phrases().now(object(st)))
+}
+
 // missing 是没成的一步：没读成哪个文件。
 func missing(st Step) string {
 	if failed := st.phrases().failed; failed != nil {
@@ -213,11 +221,7 @@ func missing(st Step) string {
 // summary 把一串动作说成一句话。还在做的时候说正在做的那一步。
 func summary(a Activity) string {
 	if n := len(a.Steps); a.Running && n > 0 {
-		st := a.Steps[n-1]
-		if st.Now != "" {
-			return st.Now
-		}
-		return strings.TrimSpace(st.phrases().now(object(st)))
+		return a.Steps[n-1].Doing()
 	}
 	// 没成的不算做了，单说。同一个文件读几遍还是一个文件。
 	// 等批准和跳过的不分原来是哪类事，合在一起数。

@@ -440,6 +440,8 @@ func (s *session) handle(e dsh.Event) {
 		s.tell(engine.TextGrew{Text: e.Text})
 	case dsh.ReasoningDelta:
 		s.tell(engine.ThinkingGrew{Text: e.Text})
+	case dsh.ToolDrafted:
+		s.tell(engine.ToolDrafted{Tool: e.Name, Args: json.RawMessage(e.Arguments)})
 	case dsh.DraftDiscarded:
 		s.tell(engine.TextDropped{})
 	case dsh.Retrying:

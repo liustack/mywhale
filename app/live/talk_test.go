@@ -207,6 +207,82 @@ func TestStopSaysWhatWasDone(t *testing.T) {
 	})
 }
 
+// 写一个很长的文件要一两分钟，写完才动手。这段时间说得出在写哪个，后来才点开的也一样。
+func TestAFileIsNamedWhileItIsWritten(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		drafts := func(t *enginetest.Turn) {
+			t.Draft("bash", `{"description":"看看"}`)
+			t.Pause(time.Second)
+			t.Draft("write", `{"file_path":"/a/鹈鹕.html"}`)
+			t.Pause(time.Minute)
+			t.Use("write", `{"file_path":"/a/鹈鹕.html","content":"<svg>"}`, "")
+			t.Pause(time.Minute)
+		}
+		check := func(when string, v *view, want string) {
+			t.Helper()
+			if got := v.drafts(); got != want {
+				t.Errorf("%s：说在写 %q，应当是 %q", when, got, want)
+			}
+		}
+		v := r.watch(id, 100)
+		r.Dsh.Play(id, drafts)
+		r.send(id, "画一只")
+		check("写的是命令", v, "")
+		r.Sleep(time.Second)
+		check("写到一半", v, "write /a/鹈鹕.html")
+		check("写到一半才点开", r.watch(id, 100), "write /a/鹈鹕.html")
+		if got := r.sv.Whales.Whales()[0].Doing; got != "正在写 鹈鹕.html" {
+			t.Errorf("胶囊上说 %q", got)
+		}
+		r.Sleep(time.Minute)
+		check("写完了", v, "")
+		r.Sleep(time.Minute)
+
+		k := r.StartTask(id, "画网页", drafts)
+		in := &view{t: r.T}
+		in.mu.Lock()
+		in.entries, in.pace, in.stop = r.sv.Conversations.Inside(k.ID, 100, in.take)
+		in.mu.Unlock()
+		r.Sleep(2 * time.Second)
+		check("支线写到一半", in, "write /a/鹈鹕.html")
+		r.Sleep(time.Minute)
+		check("支线写完了", in, "")
+	})
+}
+
+// 支线在跑、在等你，或者只剩一条命令在跑，它自己这会儿没在想。停还是停得下。
+func TestOnlyItsOwnWorkCountsAsBusy(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v := r.watch(id, 100)
+		pace := func(when string, want chat.Pace) {
+			t.Helper()
+			if _, got := v.state(); got != want {
+				t.Errorf("%s：%s，应当是 %s", when, got, want)
+			}
+		}
+		k := r.StartTask(id, "整理照片", func(t *enginetest.Turn) {
+			t.Pause(time.Hour)
+			t.Do("bash", `{"command":"rm a"}`, "")
+			t.Hang()
+		})
+		pace("支线在跑", chat.Waiting)
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Minute) })
+		r.send(id, "在吗")
+		pace("它自己在回你", chat.Busy)
+		r.Sleep(time.Minute)
+		pace("回完了", chat.Waiting)
+		r.Sleep(time.Hour)
+		pace("支线在等你", chat.Waiting)
+		if _, inside, stop := r.sv.Conversations.Inside(k.ID, 10, func(chat.Event) {}); inside != chat.Waiting {
+			t.Errorf("支线自己那一页：%s", inside)
+		} else {
+			stop()
+		}
+	})
+}
+
 func TestAmendedWordsTakeThePlaceOfTheOld(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

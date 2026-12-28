@@ -38,9 +38,7 @@ func (t talks) Watch(whaleID int64, n int, fn func(chat.Event)) ([]chat.Entry, c
 	now, err := k.page(0, n)
 	l.check("talk", err)
 	l.talks[whaleID] = k
-	k.next++
-	id := k.next
-	k.fns[id] = fn
+	id := k.hear(fn)
 	return now, k.pace, func() {
 		l.turn.Lock()
 		defer l.turn.Unlock()

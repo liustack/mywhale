@@ -145,8 +145,10 @@ func (t talks) Inside(task int64, n int, fn func(chat.Event)) ([]chat.Entry, cha
 		return now, chat.Unstopped, stop
 	case k.Stopping:
 		return now, chat.Stopping, stop
-	case !k.Phase.Over():
+	case k.Phase == tasks.Running && k.Behind == "":
 		return now, chat.Busy, stop
+	case !k.Phase.Over():
+		return now, chat.Waiting, stop
 	}
 	return now, chat.Resting, stop
 }

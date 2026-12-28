@@ -41,6 +41,7 @@ type turn struct {
 	// forwards got where they were to go in this turn. Their lines come after
 	// the reply, which says why.
 	forwards []handoffRow
+	drafting string // see Status
 	// About controlling the computer: questions of dsh about an application that is
 	// being looked up, and those the user is told not to have allowed.
 	lookups, leftOut []string
@@ -78,6 +79,17 @@ func (k *call) String() string {
 		return k.tool + ": " + s
 	}
 	return k.tool
+}
+
+// drafted is a call that changes a file, as String gives it, once its file is known.
+func drafted(w ToolDrafted) string {
+	var a struct {
+		Path string `json:"file_path"`
+	}
+	if json.Unmarshal(w.Args, &a) != nil || a.Path == "" {
+		return ""
+	}
+	return w.Tool + ": " + cut(oneLine(a.Path), 200)
 }
 
 // liveText holds the replies being written, for whoever reads the conversation
@@ -187,7 +199,12 @@ func (c *conversation) handle(session string, what What) {
 	case TextSettled:
 		c.textSettled(t, w.Text)
 	case TextDropped:
+		t.drafting = ""
 		c.textDropped(t)
+	case ToolDrafted:
+		if edits[w.Tool] {
+			t.drafting = drafted(w)
+		}
 	case ThinkingGrew:
 		t.hears(w.Text)
 		if !t.hidden {
@@ -364,7 +381,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 	k := &call{tool: w.Tool, raw: string(w.Args), args: rawArgs(string(w.Args)), begun: c.e.now()}
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
-	t.retry = Retry{}
+	t.retry, t.drafting = Retry{}, ""
 	c.surfs(t, w.Tool, w.CallID)
 	defer func() { t.final = false }()
 	if t.hidden {

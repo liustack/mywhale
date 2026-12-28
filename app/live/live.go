@@ -100,7 +100,7 @@ func New(c Config) (*Live, error) {
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{}, stills: map[int64]*still{},
 		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{},
-		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}},
+		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}, drafts: map[int64]string{}},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]func(whales.Missed){},
 	}
 	l.extras.init(l)

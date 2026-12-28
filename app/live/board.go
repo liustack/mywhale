@@ -28,6 +28,8 @@ type board struct{ l *Live }
 type works struct {
 	got map[int64]tasks.Task
 	of  map[int64][]int64 // 一头鲸鱼的，新的在前
+	// drafts 是在做的那些正写着的一次调用，照引擎的写法。
+	drafts map[int64]string
 }
 
 func (b board) Tasks(whaleID int64) []tasks.Task {
@@ -161,6 +163,7 @@ func (l *Live) rereadTask(id int64) error {
 	if errors.Is(err, task.ErrNotFound) {
 		l.mu.Lock()
 		delete(l.works.got, id)
+		delete(l.works.drafts, id)
 		l.mu.Unlock()
 		return nil
 	}
@@ -176,7 +179,7 @@ func (l *Live) putTask(k engine.Task) {
 	now := l.task(k)
 	l.mu.Lock()
 	was, had := l.works.got[k.ID]
-	l.works.got[k.ID] = now
+	l.works.got[k.ID], l.works.drafts[k.ID] = now, k.Drafting
 	ids, listed := l.works.of[k.WhaleID]
 	if listed && !slices.Contains(ids, k.ID) {
 		l.works.of[k.WhaleID] = append([]int64{k.ID}, ids...)
@@ -427,9 +430,7 @@ func (t talks) Inside(taskID int64, n int, fn func(chat.Event)) ([]chat.Entry, c
 	now, err := k.page(0, n)
 	l.check("inside", err)
 	l.insides[taskID] = k
-	k.next++
-	id := k.next
-	k.fns[id] = fn
+	id := k.hear(fn)
 	return now, k.pace, func() {
 		l.turn.Lock()
 		defer l.turn.Unlock()

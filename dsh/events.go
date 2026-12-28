@@ -56,8 +56,20 @@ type (
 		Text       string
 	}
 
+	// ToolDrafted tells of a call the model is still writing, which takes minutes
+	// when a long file is in it. It comes each time one more argument is complete,
+	// and Arguments is a JSON object of those that are, in the order they were
+	// written. ToolStarted comes once all are, or DraftDiscarded.
+	ToolDrafted struct {
+		Attempt    string
+		Turn, Step int
+		CallID     string
+		Name       string
+		Arguments  string
+	}
+
 	// DraftDiscarded takes back every delta of an attempt that failed or was
-	// cut off.
+	// cut off, and the calls in it.
 	DraftDiscarded struct{ Attempt string }
 
 	// AssistantMessage is a finished step of the answer. It replaces the
@@ -292,6 +304,7 @@ func (e TurnStarted) size() int       { return baseSize }
 func (e PromptTaken) size() int       { return baseSize + len(e.Text) }
 func (e TextDelta) size() int         { return baseSize + len(e.Text) }
 func (e ReasoningDelta) size() int    { return baseSize + len(e.Text) }
+func (e ToolDrafted) size() int       { return baseSize + len(e.Arguments) }
 func (e DraftDiscarded) size() int    { return baseSize }
 func (e AssistantMessage) size() int  { return baseSize + len(e.Text) + len(e.Reasoning) }
 func (e UsageReported) size() int     { return baseSize }

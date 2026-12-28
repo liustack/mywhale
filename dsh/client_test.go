@@ -278,6 +278,44 @@ func TestReconnectContinuesTheSentenceWhereItBroke(t *testing.T) {
 	}
 }
 
+// A call is told of while it is written, also when we were away for a part of it,
+// and nothing is told twice.
+func TestReconnectContinuesTheCallWhereItBroke(t *testing.T) {
+	srv := dshtest.New(t)
+	half, rest := make(chan struct{}), make(chan struct{})
+	args := `{"file_path":"/a, \"b\" {.html","mode":{"x":[1,2],"y":3},"content":"<p>, </p>"}`
+	first, second := strings.Index(args, `,"mode`)+3, strings.Index(args, `,"content`)+8
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Say("我来写")
+		turn.Draft("write", args[:9], args[9:first])
+		<-half
+		turn.Draft("write", args[first:second])
+		turn.Hold(rest)
+		turn.Draft("write", args[second:])
+		turn.Tool("write", args, "ok")
+	})
+	_, s := start(t, srv)
+	send(t, s, "写个网页")
+	one, _ := next[dsh.ToolDrafted](t, s)
+	if want := `{"file_path":"/a, \"b\" {.html"}`; one.Name != "write" || one.Arguments != want {
+		t.Errorf("draft = %+v, want %s", one, want)
+	}
+	srv.Disconnect()
+	close(half)
+	two, _ := next[dsh.ToolDrafted](t, s)
+	if want := args[:strings.Index(args, `,"content`)] + "}"; two.CallID != one.CallID || two.Name != "write" || two.Arguments != want {
+		t.Errorf("draft after the break = %+v, want %s", two, want)
+	}
+	close(rest)
+	call, more := next[dsh.ToolStarted](t, s)
+	if call.CallID != one.CallID || call.Arguments != args {
+		t.Errorf("call = %+v, want the one that was drafted", call)
+	}
+	if again := only[dsh.ToolDrafted](more); len(again) > 0 {
+		t.Errorf("told again of what was known: %+v", again)
+	}
+}
+
 func TestReconnectDeliversWhatWasMissed(t *testing.T) {
 	srv := dshtest.New(t)
 	srv.OnPrompt(func(turn *dshtest.Turn) {

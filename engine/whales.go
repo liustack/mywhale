@@ -40,6 +40,13 @@ type Status struct {
 	Doing string
 	Task  string
 	Jobs  []string
+	// Answering says that the whale is at something in the chat itself and waits for
+	// nobody. State can be about more: a long task at work, a question of it, a
+	// command left running.
+	Answering bool
+	// Drafting is the call that writes or changes a file, in the form of Doing, while
+	// the model is still writing out what goes into it.
+	Drafting string
 	// Stopping holds from the press of the stop button until everything is
 	// known to have ended.
 	Stopping bool
@@ -104,7 +111,7 @@ func (c *conversation) currentStatus() Status {
 	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
-		s.Retry = c.turn.retry
+		s.Retry, s.Drafting = c.turn.retry, c.turn.drafting
 		for _, k := range c.turn.order {
 			if !k.done && !toolname.Loads(k.tool) {
 				s.Doing = k.String()
@@ -115,14 +122,16 @@ func (c *conversation) currentStatus() Status {
 		s.Jobs = c.jobNames()
 	}
 	toSend := len(c.outbox) > 0 || c.sending != nil
+	s.Answering = visible || toSend || c.awaiting != "" && c.round == nil
 	switch {
 	case len(c.asks) > 0 || asks:
 		s.State, s.Doing, s.Jobs = Waiting, "", nil
+		s.Answering = s.Answering && len(c.asks) == 0
 	case toSend && c.turn == nil && c.e.health.toolless(c.whale), c.cutShort:
-		s.State, s.Doing, s.Jobs = Blocked, "", nil
+		s.State, s.Doing, s.Jobs, s.Answering = Blocked, "", nil, false
 	case s.Doing != "", len(s.Jobs) > 0:
 		s.State = Working
-	case visible || toSend || c.awaiting != "" && c.round == nil:
+	case s.Answering:
 		s.State = Thinking
 	case at != "":
 		s.State, s.Task = Working, at

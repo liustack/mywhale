@@ -109,6 +109,15 @@ func (d *Harness) act(id int64, t *enginetest.Turn) {
 			return
 		}
 		speak(t, "好，就"+strings.Join(got[0].Choices, "、")+got[0].Text+"。")
+	case has("鹈鹕"): // 写一个很长的网页，写完才动手
+		speak(t, "好，画一只会蹬车的，轮子和脚蹬都转起来。")
+		t.Use("bash", `{"command":"ls","description":"看看文件夹里有什么"}`, "")
+		t.Pause(8 * time.Second)
+		page := fmt.Sprintf(`"file_path":%q`, filepath.Join(t.Dir(), "鹈鹕骑自行车.html"))
+		t.Draft("write", "{"+page+"}")
+		t.Pause(20 * time.Second)
+		t.Use("write", "{"+page+`,"content":"<svg></svg>"}`, "")
+		speak(t, "画好了，在 **鹈鹕骑自行车.html** 里。")
 	case first || has("写"):
 		speak(t, "收到。我先看看这里有什么。")
 		t.Use("bash", `{"command":"ls","description":"看看文件夹里有什么"}`, "")

@@ -1,6 +1,7 @@
 package dshtest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -131,6 +132,20 @@ func (x *session) snapshot() obj {
 func pack(chunks []obj) []obj {
 	out := []obj{}
 	for _, c := range chunks {
+		if c["type"] == "tool-call-delta" {
+			if n := len(out); n > 0 && out[n-1]["type"] == "tool-call-chunks" && out[n-1]["index"] == c["index"] && out[n-1]["name"] == c["name"] {
+				last := out[n-1]
+				last["args"] = append(last["args"].([]string), c["argumentsDelta"].(string))
+				last["dt"] = append(last["dt"].([]int), 0)
+				continue
+			}
+			run := obj{"type": "tool-call-chunks", "time0": 0, "index": c["index"], "dt": []int{}, "id": c["id"], "args": []string{c["argumentsDelta"].(string)}}
+			if c["name"] != nil {
+				run["name"] = c["name"]
+			}
+			out = append(out, run)
+			continue
+		}
 		kind := map[any]string{"text-delta": "text-chunks", "reasoning-delta": "reasoning-chunks"}[c["type"]]
 		if kind == "" {
 			out = append(out, obj{"type": "chunk", "time": 0, "chunk": c})
@@ -454,6 +469,7 @@ type Turn struct {
 	block    string
 	text     strings.Builder
 	call     string // tool call without a result
+	drafted  string // tool call being written
 	why      string // why the turn was cut short
 	stopped  chan struct{}
 	failure  obj
@@ -626,6 +642,11 @@ func (t *Turn) closeBlock() {
 	if t.block == "" {
 		return
 	}
+	if t.block == toolCall { // finishMessage has what is in it
+		t.chunk(obj{"type": "block-end", "index": len(t.content), "block": obj{"type": toolCall, "id": t.drafted}})
+		t.block = ""
+		return
+	}
 	b := obj{"type": t.block, "text": t.text.String()}
 	t.chunk(obj{"type": "block-end", "index": len(t.content), "block": b})
 	t.content = append(t.content, b)
@@ -678,8 +699,30 @@ func (t *Turn) Say(pieces ...string) {
 	}
 }
 
+const toolCall = "tool-call"
+
+// Draft has the model write the arguments of its next call, one delta per piece.
+// Tool, Bash and the like make the call then.
+func (t *Turn) Draft(name string, pieces ...string) {
+	t.do(func() {
+		t.openAttempt()
+		if t.block != toolCall {
+			t.closeBlock()
+			t.block, t.drafted = toolCall, t.x.s.newID("call")
+			t.chunk(obj{"type": "block-start", "index": len(t.content), "blockType": toolCall})
+			t.chunk(obj{"type": "tool-call-delta", "index": len(t.content), "id": t.drafted, "name": name, "argumentsDelta": ""})
+		}
+	})
+	for _, p := range pieces {
+		t.do(func() {
+			t.chunk(obj{"type": "tool-call-delta", "index": len(t.content), "id": t.drafted, "argumentsDelta": p})
+		})
+	}
+}
+
 func (t *Turn) startCall(name, args string) string {
-	id := t.x.s.newID("call")
+	id := cmp.Or(t.drafted, t.x.s.newID("call"))
+	t.drafted = ""
 	t.finishMessage(obj{"type": "tool-call", "id": id, "name": name, "arguments": args})
 	t.x.append("tool/call", obj{"turn": t.n, "step": t.step, "callId": id, "name": name, "arguments": args})
 	t.call = id
