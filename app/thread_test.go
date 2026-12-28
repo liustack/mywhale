@@ -159,28 +159,13 @@ func TestDecidingSendsFocusHome(t *testing.T) {
 	}
 }
 
-// 说技能的那一路：一按就办，不弹小窗口，在写的时候看得见，写好了一张卡片，点头以前谁也没有它。
-func TestSavingASkill(t *testing.T) {
+// 老版本的鲸鱼写好的技能草稿，升级以后卡片还在，收下还和从前一样，点头以前谁也没有它。
+func TestAnOldDraftCanStillBeKept(t *testing.T) {
 	d := open(t, setup{})
 	lib := d.world.Services().Skills
-	drafts, had := len(lib.Drafts()), len(lib.Skills())
-	if !d.command(t, "learn") {
-		t.Fatal("存不了技能")
-	}
-	d.Advance(time.Second)
-	if (&drawer{desk: *d}).asked() {
-		t.Fatalf("弹出了小窗口：%q", d.Texts())
-	}
-	if ds := lib.Drafts(); len(ds) != drafts+1 || ds[0].Whale != fake.Main || ds[0].From == 0 || ds[0].To != ds[0].From {
-		t.Fatalf("让它写的是 %+v", ds[0])
-	}
-	if !d.HasText("小鲸在写了，写好了等你收下") || !d.HasText("正在写") {
-		t.Errorf("按了以后看不出来：%q", d.Texts())
-	}
-	d.command(t, "learn") // 手快又按了一下
-	if n := len(lib.Drafts()); n != drafts+1 {
-		t.Errorf("同一段写了 %d 份", n-drafts)
-	}
+	had := len(lib.Skills())
+	from := d.world.Services().Conversations.Entries(fake.Main, 0, 1)[0].ID
+	d.world.OldDraft(fake.Main, from, from, "", 0)
 	d.step(80)
 	d.Advance(time.Second)
 	if _, ok := d.starts("收下"); !ok {

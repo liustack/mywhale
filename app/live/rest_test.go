@@ -645,7 +645,7 @@ func TestMemories(t *testing.T) {
 		}
 		m := ms[0].ID
 		now := func() memories.Memory { return b.Memories(id)[0] }
-		r.must(b.Edit(m, "周六发版"))
+		r.must(b.Rewrite(ms[0], "周六发版", ""))
 		if got := now().Text; got != "周六发版" {
 			t.Errorf("改成了 %q", got)
 		}

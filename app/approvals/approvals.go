@@ -24,6 +24,7 @@ type Change struct {
 	File          string // 盘上现有的那个文件的完整路径，新写的没有
 	Before, After string
 	New, Removed  bool
+	Prose         bool // 是一段话，不是代码或配置，一行写不下就折行
 }
 
 // Fact 是要改的一样东西里的一项：几点，在哪个日历。

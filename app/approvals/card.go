@@ -279,7 +279,7 @@ func small(c Change) bool {
 func diffOf(c Change) *editor.DiffState {
 	lang := editor.LanguageFor(path.Base(c.Path))
 	d := &editor.DiffState{Old: editor.NewBuffer(c.Before), New: editor.NewBuffer(c.After), Layout: editor.DiffUnified, Indicators: editor.DiffClassic,
-		FitContent: true, ContextLines: 1, NoScrollbars: true, LineHeight: theme.LeadDiff, Font: editor.Font{Family: theme.CodeFont, Size: theme.SizeCode}, Theme: theme.Diff(), RenderSeparator: unchanged}
+		FitContent: true, Wrap: c.Prose, ContextLines: 1, NoScrollbars: true, LineHeight: theme.LeadDiff, Font: editor.Font{Family: theme.CodeFont, Size: theme.SizeCode}, Theme: theme.Diff(), RenderSeparator: unchanged}
 	d.Old.SetLanguage(lang)
 	d.New.SetLanguage(lang)
 	return d

@@ -23,9 +23,7 @@ func TestADraftBecomesASkillOnlyWithAYes(t *testing.T) {
 	w := world(t)
 	sv := w.Services()
 	before := len(sv.Skills.Skills())
-	if err := sv.Skills.Ask(fake.Newborn, 1, 2, "口语练习", 0); err != nil {
-		t.Fatal(err)
-	}
+	w.OldDraft(fake.Newborn, 1, 2, "口语练习", 0)
 	steps(w, 100)
 	card := last(w, fake.Newborn)
 	if card.Request == nil || card.Request.Skill == 0 || len(sv.Skills.Skills()) != before {

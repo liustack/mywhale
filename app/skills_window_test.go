@@ -250,10 +250,7 @@ func TestSkillsWindowHasDraftsAndStrangers(t *testing.T) {
 		t.Error("不要了还在")
 	}
 
-	lib := d.world.Services().Skills
-	if err := lib.Ask(fake.Main, 0, 0, "月报", 0); err != nil {
-		t.Fatal(err)
-	}
+	d.world.OldDraft(fake.Main, 0, 0, "月报", 0)
 	d.step(80)
 	d.Advance(settle)
 	var shown skills.Draft
@@ -716,10 +713,9 @@ func TestAnEmptySkillsWindowIsTheBox(t *testing.T) {
 	}
 	d.Type("周报先写结论")
 	d.do(t, "交给小鲸")
-	d.step(80)
 	d.Advance(settle)
-	if !d.row(t, "刚才这套做法").Selected || !d.HasText("小鲸写好了，等你收下") {
-		t.Errorf("写好了以后是 %q", d.Texts())
+	if got := d.field(t, "教一件事"); got != "" {
+		t.Errorf("交出去了框里还有 %q", got)
 	}
 }
 

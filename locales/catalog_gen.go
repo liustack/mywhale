@@ -25027,6 +25027,428 @@ func (msgs Messages) RememberUndone(line string) string {
 	return Catalog.Format(msgs.locale, "rememberUndone", map[string]any{"line": line})
 }
 
+// WayKeepSay says "Always do it like this."
+// in the language the app shows.
+//
+// Sent to the whale as words of the user, when they choose skillsAlways on
+// a message in the chat. The whale then writes down how it was done.
+func WayKeepSay() string {
+	return Catalog.Say("wayKeepSay", nil)
+}
+
+// WayKeepSay says "Always do it like this."
+// in the language of msgs.
+//
+// Sent to the whale as words of the user, when they choose skillsAlways on
+// a message in the chat. The whale then writes down how it was done.
+func (msgs Messages) WayKeepSay() string {
+	return Catalog.Format(msgs.locale, "wayKeepSay", nil)
+}
+
+// WayKeepSayOf says "Always do “{name}” like this."
+// in the language the app shows.
+//
+// The same, chosen on a long task that is done. name is its title.
+func WayKeepSayOf(name string) string {
+	return Catalog.Say("wayKeepSayOf", map[string]any{"name": name})
+}
+
+// WayKeepSayOf says "Always do “{name}” like this."
+// in the language of msgs.
+//
+// The same, chosen on a long task that is done. name is its title.
+func (msgs Messages) WayKeepSayOf(name string) string {
+	return Catalog.Format(msgs.locale, "wayKeepSayOf", map[string]any{"name": name})
+}
+
+// WayNoting says "{name} is making a note of it"
+// in the language the app shows.
+//
+// Shown for a moment after that. When it is noted, wayRemembered appears in
+// the chat.
+func WayNoting(name string) string {
+	return Catalog.Say("wayNoting", map[string]any{"name": name})
+}
+
+// WayNoting says "{name} is making a note of it"
+// in the language of msgs.
+//
+// Shown for a moment after that. When it is noted, wayRemembered appears in
+// the chat.
+func (msgs Messages) WayNoting(name string) string {
+	return Catalog.Format(msgs.locale, "wayNoting", map[string]any{"name": name})
+}
+
+// WayRemembered says "Remembered how to do “{job}”"
+// in the language the app shows.
+//
+// Line in the chat: the whale keeps how the user wants a job done, from now
+// on. Next to it are waySee and commonUndo. job is a few words, “Weekly
+// report”.
+func WayRemembered(job string) string {
+	return Catalog.Say("wayRemembered", map[string]any{"job": job})
+}
+
+// WayRemembered says "Remembered how to do “{job}”"
+// in the language of msgs.
+//
+// Line in the chat: the whale keeps how the user wants a job done, from now
+// on. Next to it are waySee and commonUndo. job is a few words, “Weekly
+// report”.
+func (msgs Messages) WayRemembered(job string) string {
+	return Catalog.Format(msgs.locale, "wayRemembered", map[string]any{"job": job})
+}
+
+// WayRedone says "Changed how “{job}” is done"
+// in the language the app shows.
+//
+// The same, for a job it already kept notes on.
+func WayRedone(job string) string {
+	return Catalog.Say("wayRedone", map[string]any{"job": job})
+}
+
+// WayRedone says "Changed how “{job}” is done"
+// in the language of msgs.
+//
+// The same, for a job it already kept notes on.
+func (msgs Messages) WayRedone(job string) string {
+	return Catalog.Format(msgs.locale, "wayRedone", map[string]any{"job": job})
+}
+
+// WayForgot says "Forgot how to do “{job}”"
+// in the language the app shows.
+//
+// The same, after it was forgotten.
+func WayForgot(job string) string {
+	return Catalog.Say("wayForgot", map[string]any{"job": job})
+}
+
+// WayForgot says "Forgot how to do “{job}”"
+// in the language of msgs.
+//
+// The same, after it was forgotten.
+func (msgs Messages) WayForgot(job string) string {
+	return Catalog.Format(msgs.locale, "wayForgot", map[string]any{"job": job})
+}
+
+// WayBrought says "Brought back how to do “{job}”"
+// in the language the app shows.
+//
+// The same, after a forgotten one was brought back.
+func WayBrought(job string) string {
+	return Catalog.Say("wayBrought", map[string]any{"job": job})
+}
+
+// WayBrought says "Brought back how to do “{job}”"
+// in the language of msgs.
+//
+// The same, after a forgotten one was brought back.
+func (msgs Messages) WayBrought(job string) string {
+	return Catalog.Format(msgs.locale, "wayBrought", map[string]any{"job": job})
+}
+
+// WaySee says "Show"
+// in the language the app shows.
+//
+// Button next to wayRemembered: opens the page with how it is done.
+func WaySee() string {
+	return Catalog.Say("waySee", nil)
+}
+
+// WaySee says "Show"
+// in the language of msgs.
+//
+// Button next to wayRemembered: opens the page with how it is done.
+func (msgs Messages) WaySee() string {
+	return Catalog.Format(msgs.locale, "waySee", nil)
+}
+
+// WayTitle says "Always do “{job}” like this?"
+// in the language the app shows.
+//
+// Title of a small card in the chat: the whale asks whether it should do a
+// job like this time from now on. It waits for nobody and can be left
+// alone.
+func WayTitle(job string) string {
+	return Catalog.Say("wayTitle", map[string]any{"job": job})
+}
+
+// WayTitle says "Always do “{job}” like this?"
+// in the language of msgs.
+//
+// Title of a small card in the chat: the whale asks whether it should do a
+// job like this time from now on. It waits for nobody and can be left
+// alone.
+func (msgs Messages) WayTitle(job string) string {
+	return Catalog.Format(msgs.locale, "wayTitle", map[string]any{"job": job})
+}
+
+// WayTitleChange says "Do “{job}” with this change from now on?"
+// in the language the app shows.
+//
+// The same, when the user just corrected something and it already keeps
+// notes on the job. The card shows only the lines that change.
+func WayTitleChange(job string) string {
+	return Catalog.Say("wayTitleChange", map[string]any{"job": job})
+}
+
+// WayTitleChange says "Do “{job}” with this change from now on?"
+// in the language of msgs.
+//
+// The same, when the user just corrected something and it already keeps
+// notes on the job. The card shows only the lines that change.
+func (msgs Messages) WayTitleChange(job string) string {
+	return Catalog.Format(msgs.locale, "wayTitleChange", map[string]any{"job": job})
+}
+
+// WayHow says "How it’s done"
+// in the language the app shows.
+//
+// On that card, opens the whole text of how the job is done.
+func WayHow() string {
+	return Catalog.Say("wayHow", nil)
+}
+
+// WayHow says "How it’s done"
+// in the language of msgs.
+//
+// On that card, opens the whole text of how the job is done.
+func (msgs Messages) WayHow() string {
+	return Catalog.Format(msgs.locale, "wayHow", nil)
+}
+
+// WayOnce says "Just This Once"
+// in the language the app shows.
+//
+// Button on that card: nothing is kept, and it does not ask about this
+// again.
+func WayOnce() string {
+	return Catalog.Say("wayOnce", nil)
+}
+
+// WayOnce says "Just This Once"
+// in the language of msgs.
+//
+// Button on that card: nothing is kept, and it does not ask about this
+// again.
+func (msgs Messages) WayOnce() string {
+	return Catalog.Format(msgs.locale, "wayOnce", nil)
+}
+
+// WayAlways says "From Now On"
+// in the language the app shows.
+//
+// Button on that card: the whale keeps it and does the job like this from
+// now on.
+func WayAlways() string {
+	return Catalog.Say("wayAlways", nil)
+}
+
+// WayAlways says "From Now On"
+// in the language of msgs.
+//
+// Button on that card: the whale keeps it and does the job like this from
+// now on.
+func (msgs Messages) WayAlways() string {
+	return Catalog.Format(msgs.locale, "wayAlways", nil)
+}
+
+// WayOnceDone says "Just this once"
+// in the language the app shows.
+//
+// The card after wayOnce. The job comes after it.
+func WayOnceDone() string {
+	return Catalog.Say("wayOnceDone", nil)
+}
+
+// WayOnceDone says "Just this once"
+// in the language of msgs.
+//
+// The card after wayOnce. The job comes after it.
+func (msgs Messages) WayOnceDone() string {
+	return Catalog.Format(msgs.locale, "wayOnceDone", nil)
+}
+
+// WayUndone says "Undone"
+// in the language the app shows.
+//
+// The card after the user undid wayAlways. The job comes after it.
+func WayUndone() string {
+	return Catalog.Say("wayUndone", nil)
+}
+
+// WayUndone says "Undone"
+// in the language of msgs.
+//
+// The card after the user undid wayAlways. The job comes after it.
+func (msgs Messages) WayUndone() string {
+	return Catalog.Format(msgs.locale, "wayUndone", nil)
+}
+
+// WayFromSaid says "You said so and it wrote this down · {day}"
+// in the language the app shows.
+//
+// On the page of how a job is done, where it comes from. The words of the
+// user stand above it.
+func WayFromSaid(day string) string {
+	return Catalog.Say("wayFromSaid", map[string]any{"day": day})
+}
+
+// WayFromSaid says "You said so and it wrote this down · {day}"
+// in the language of msgs.
+//
+// On the page of how a job is done, where it comes from. The words of the
+// user stand above it.
+func (msgs Messages) WayFromSaid(day string) string {
+	return Catalog.Format(msgs.locale, "wayFromSaid", map[string]any{"day": day})
+}
+
+// WayFromOffer says "It wrote this and you chose “From Now On” · {day}"
+// in the language the app shows.
+//
+// The same, when the user pressed wayAlways on the card.
+func WayFromOffer(day string) string {
+	return Catalog.Say("wayFromOffer", map[string]any{"day": day})
+}
+
+// WayFromOffer says "It wrote this and you chose “From Now On” · {day}"
+// in the language of msgs.
+//
+// The same, when the user pressed wayAlways on the card.
+func (msgs Messages) WayFromOffer(day string) string {
+	return Catalog.Format(msgs.locale, "wayFromOffer", map[string]any{"day": day})
+}
+
+// WayChanged says "{count, plural, one {Changed once} other {Changed # times}}"
+// in the language the app shows.
+//
+// On that page, opens how it read before.
+func WayChanged(count int) string {
+	return Catalog.Say("wayChanged", map[string]any{"count": count})
+}
+
+// WayChanged says "{count, plural, one {Changed once} other {Changed # times}}"
+// in the language of msgs.
+//
+// On that page, opens how it read before.
+func (msgs Messages) WayChanged(count int) string {
+	return Catalog.Format(msgs.locale, "wayChanged", map[string]any{"count": count})
+}
+
+// WayByYou says "You wrote this · {day}"
+// in the language the app shows.
+//
+// Above one of the earlier texts on that page.
+func WayByYou(day string) string {
+	return Catalog.Say("wayByYou", map[string]any{"day": day})
+}
+
+// WayByYou says "You wrote this · {day}"
+// in the language of msgs.
+//
+// Above one of the earlier texts on that page.
+func (msgs Messages) WayByYou(day string) string {
+	return Catalog.Format(msgs.locale, "wayByYou", map[string]any{"day": day})
+}
+
+// WayByIt says "It wrote this · {day}"
+// in the language the app shows.
+//
+// The same, written by the whale.
+func WayByIt(day string) string {
+	return Catalog.Say("wayByIt", map[string]any{"day": day})
+}
+
+// WayByIt says "It wrote this · {day}"
+// in the language of msgs.
+//
+// The same, written by the whale.
+func (msgs Messages) WayByIt(day string) string {
+	return Catalog.Format(msgs.locale, "wayByIt", map[string]any{"day": day})
+}
+
+// WayUseThis says "Use This Version"
+// in the language the app shows.
+//
+// Button under one of the earlier texts: it becomes the text again.
+func WayUseThis() string {
+	return Catalog.Say("wayUseThis", nil)
+}
+
+// WayUseThis says "Use This Version"
+// in the language of msgs.
+//
+// Button under one of the earlier texts: it becomes the text again.
+func (msgs Messages) WayUseThis() string {
+	return Catalog.Format(msgs.locale, "wayUseThis", nil)
+}
+
+// WayUsing says "Couldn’t go back to it"
+// in the language the app shows.
+//
+// Title of the message when that failed.
+func WayUsing() string {
+	return Catalog.Say("wayUsing", nil)
+}
+
+// WayUsing says "Couldn’t go back to it"
+// in the language of msgs.
+//
+// Title of the message when that failed.
+func (msgs Messages) WayUsing() string {
+	return Catalog.Format(msgs.locale, "wayUsing", nil)
+}
+
+// WayLine says "In one line"
+// in the language the app shows.
+//
+// Read aloud for the title of that page while it is being edited: what the
+// whale always has in mind of it.
+func WayLine() string {
+	return Catalog.Say("wayLine", nil)
+}
+
+// WayLine says "In one line"
+// in the language of msgs.
+//
+// Read aloud for the title of that page while it is being edited: what the
+// whale always has in mind of it.
+func (msgs Messages) WayLine() string {
+	return Catalog.Format(msgs.locale, "wayLine", nil)
+}
+
+// LeafCloseWay says "Close This Page"
+// in the language the app shows.
+//
+// Read aloud for the close button of that page.
+func LeafCloseWay() string {
+	return Catalog.Say("leafCloseWay", nil)
+}
+
+// LeafCloseWay says "Close This Page"
+// in the language of msgs.
+//
+// Read aloud for the close button of that page.
+func (msgs Messages) LeafCloseWay() string {
+	return Catalog.Format(msgs.locale, "leafCloseWay", nil)
+}
+
+// ErrorWayLong says "This is too long. Keep the steps that matter."
+// in the language the app shows.
+//
+// Why the text of how a job is done could not be saved.
+func ErrorWayLong() string {
+	return Catalog.Say("errorWayLong", nil)
+}
+
+// ErrorWayLong says "This is too long. Keep the steps that matter."
+// in the language of msgs.
+//
+// Why the text of how a job is done could not be saved.
+func (msgs Messages) ErrorWayLong() string {
+	return Catalog.Format(msgs.locale, "errorWayLong", nil)
+}
+
 // ProblemNotInstalled says "DeepSeek Harness isn’t there"
 // in the language the app shows.
 //

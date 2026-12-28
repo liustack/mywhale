@@ -36,7 +36,7 @@ func TestPanelSaysWhereAMemoryCameFrom(t *testing.T) {
 		c.m.ID, c.m.Text, c.m.At = 1, "周五发版", noon
 		tt := ui.NewTesterWith(func() {
 			theme.Apply(ui.Current())
-			memories.Page(1, 0, one{m: c.m}, func() time.Time { return noon }, func(int64) {}, func() float32 { return 0 })
+			memories.Page(1, 0, one{m: c.m}, func() time.Time { return noon }, func(int64) {}, func(int64) {}, func() float32 { return 0 })
 		}, 300, 400, ui.TesterOptions{Now: noon})
 		if err := tt.Click("周五发版"); err != nil {
 			t.Fatal(err)

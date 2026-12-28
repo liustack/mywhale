@@ -8903,6 +8903,171 @@
       }
     }
   },
+  "wayKeepSay": "Always do it like this.",
+  "@wayKeepSay": {
+    "description": "Sent to the whale as words of the user, when they choose skillsAlways on a message in the chat. The whale then writes down how it was done."
+  },
+  "wayKeepSayOf": "Always do “{name}” like this.",
+  "@wayKeepSayOf": {
+    "description": "The same, chosen on a long task that is done. name is its title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayNoting": "{name} is making a note of it",
+  "@wayNoting": {
+    "description": "Shown for a moment after that. When it is noted, wayRemembered appears in the chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayRemembered": "Remembered how to do “{job}”",
+  "@wayRemembered": {
+    "description": "Line in the chat: the whale keeps how the user wants a job done, from now on. Next to it are waySee and commonUndo. job is a few words, “Weekly report”.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "wayRedone": "Changed how “{job}” is done",
+  "@wayRedone": {
+    "description": "The same, for a job it already kept notes on.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "wayForgot": "Forgot how to do “{job}”",
+  "@wayForgot": {
+    "description": "The same, after it was forgotten.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "wayBrought": "Brought back how to do “{job}”",
+  "@wayBrought": {
+    "description": "The same, after a forgotten one was brought back.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "waySee": "Show",
+  "@waySee": {
+    "description": "Button next to wayRemembered: opens the page with how it is done."
+  },
+  "wayTitle": "Always do “{job}” like this?",
+  "@wayTitle": {
+    "description": "Title of a small card in the chat: the whale asks whether it should do a job like this time from now on. It waits for nobody and can be left alone.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "wayTitleChange": "Do “{job}” with this change from now on?",
+  "@wayTitleChange": {
+    "description": "The same, when the user just corrected something and it already keeps notes on the job. The card shows only the lines that change.",
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "wayHow": "How it’s done",
+  "@wayHow": {
+    "description": "On that card, opens the whole text of how the job is done."
+  },
+  "wayOnce": "Just This Once",
+  "@wayOnce": {
+    "description": "Button on that card: nothing is kept, and it does not ask about this again."
+  },
+  "wayAlways": "From Now On",
+  "@wayAlways": {
+    "description": "Button on that card: the whale keeps it and does the job like this from now on."
+  },
+  "wayOnceDone": "Just this once",
+  "@wayOnceDone": {
+    "description": "The card after wayOnce. The job comes after it."
+  },
+  "wayUndone": "Undone",
+  "@wayUndone": {
+    "description": "The card after the user undid wayAlways. The job comes after it."
+  },
+  "wayFromSaid": "You said so and it wrote this down · {day}",
+  "@wayFromSaid": {
+    "description": "On the page of how a job is done, where it comes from. The words of the user stand above it.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "wayFromOffer": "It wrote this and you chose “From Now On” · {day}",
+  "@wayFromOffer": {
+    "description": "The same, when the user pressed wayAlways on the card.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "wayChanged": "{count, plural, one {Changed once} other {Changed # times}}",
+  "@wayChanged": {
+    "description": "On that page, opens how it read before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wayByYou": "You wrote this · {day}",
+  "@wayByYou": {
+    "description": "Above one of the earlier texts on that page.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "wayByIt": "It wrote this · {day}",
+  "@wayByIt": {
+    "description": "The same, written by the whale.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "wayUseThis": "Use This Version",
+  "@wayUseThis": {
+    "description": "Button under one of the earlier texts: it becomes the text again."
+  },
+  "wayUsing": "Couldn’t go back to it",
+  "@wayUsing": {
+    "description": "Title of the message when that failed."
+  },
+  "wayLine": "In one line",
+  "@wayLine": {
+    "description": "Read aloud for the title of that page while it is being edited: what the whale always has in mind of it."
+  },
+  "leafCloseWay": "Close This Page",
+  "@leafCloseWay": {
+    "description": "Read aloud for the close button of that page."
+  },
+  "errorWayLong": "This is too long. Keep the steps that matter.",
+  "@errorWayLong": {
+    "description": "Why the text of how a job is done could not be saved."
+  },
   "problemNotInstalled": "DeepSeek Harness isn’t there",
   "@problemNotInstalled": {
     "description": "Goes into noticeFailed."

@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
@@ -36,9 +37,9 @@ type Stage struct {
 	Held func(id int64) string
 	// Look 推进来一个任务自己的那一页，nil 就没有入口。
 	Look func(task int64)
-	// Learn 让鲸鱼把到这一条为止的做法写成技能，nil 就没有入口。
+	// Learn 让鲸鱼记住到这一条为止是怎么做的，以后都照着来，nil 就没有入口。
 	Learn func(whale, entry int64)
-	// Keep 让鲸鱼把一件做成了的后台任务的做法写成技能，Repeat 把它做成例行任务。nil 就没有入口。
+	// Keep 让鲸鱼记住一件做成了的后台任务是怎么做的，Repeat 把它做成例行任务。nil 就没有入口。
 	Keep   func(k tasks.Task)
 	Repeat func(k tasks.Task)
 	// Draft 画一份技能草稿的卡片，nil 就照普通审批画。
@@ -51,6 +52,9 @@ type Stage struct {
 	Connect func(whale int64, which string)
 	// Offer 画鲸鱼建议设成自动化的那张卡片，fresh 是你刚定的。
 	Offer func(o routines.Offer, fresh bool)
+	// Way 画鲸鱼问你一件活以后是不是都这样做的那张卡片。Recall 打开记住的那一篇。
+	Way    func(whale int64, o memories.Offer, fresh bool, still func())
+	Recall func(whale, memory int64)
 	// Due 报告一件要你定的事是不是还在等，Settle 带你去定它。对话里「你不在时」那一行用。
 	Due    func(ask int64) bool
 	Settle func(ask int64)
@@ -68,7 +72,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Due: v.Due, Settle: v.Settle,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Draft: v.Draft, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -190,7 +194,7 @@ func side(k Kind) int {
 
 // carded 是画成一张卡片的那几种。
 func carded(k Kind) bool {
-	return k == Approval || k == Question || k == Offer || k == Task || k == File
+	return k == Approval || k == Question || k == Offer || k == Way || k == Task || k == File
 }
 
 // row 是一行：上面留多少白由和前一条的关系定。一句话和它带出来的卡片贴得最近，
@@ -247,7 +251,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
-		if l.kind == Approval || l.kind == Question || l.kind == Offer {
+		if l.kind == Approval || l.kind == Question || l.kind == Offer || l.kind == Way {
 			// 决定以后卡片收成一行，底下的跟着上来，看得出是哪张收的。
 			box.Style(ui.Animate(&ui.Transition{Animation: theme.Slide, Height: true}), s.Overflow(s.Clip))
 		}
@@ -291,6 +295,8 @@ func (v *Stage) entry(t *Thread, l *line) {
 					approvals.QuestionCard(*e.Question, v.Replies, fresh)
 				case Offer:
 					v.Offer(*e.Offer, fresh)
+				case Way:
+					v.Way(t.Whale, *e.Way, fresh, t.still)
 				case Handoff:
 					v.handoff(t.Whale, *e.Handover)
 				case Trial:
@@ -318,14 +324,14 @@ func (v *Stage) entry(t *Thread, l *line) {
 						reminded(e)
 						return
 					}
-					notice(t, e)
+					v.notice(t, e)
 				}
 			})
 		})
 	}
 }
 
-// menu 是一条消息的右键菜单：编辑那几样，拷贝整条，存成技能。
+// menu 是一条消息的右键菜单：编辑那几样，拷贝整条，以后都照这样做。
 func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
 		m.EditItems()
@@ -336,7 +342,7 @@ func (v *Stage) menu(t *Thread, l *line) func(m *ui.Menu) {
 			m.Item(locales.ChatCopy()).Icon(kit.MenuIcon(kit.SymCopy)).OnClick(func() { ui.Current().WriteClipboard(text) })
 		}
 		if v.Learn != nil && (l.kind == User || l.kind == Whale) {
-			m.Item(locales.SkillsAlways()).Icon(kit.MenuIcon(kit.Skill)).OnClick(func() { v.Learn(t.Whale, l.id) })
+			m.Item(locales.SkillsAlways()).Icon(kit.MenuIcon(kit.Memory)).OnClick(func() { v.Learn(t.Whale, l.id) })
 		}
 	}
 }
@@ -638,15 +644,18 @@ func around(say func(name string) string) (before, after string) {
 
 // notice 是应用自己说的话，居中，不和对话混在一起。没成、停了、断了网都照实写，不带图标。
 // 只有批准了却没做、没同意就做了的那一句前面是红的，等你接着说过话，它就退成和别的一样。
-func notice(t *Thread, e Entry) {
+func (v *Stage) notice(t *Thread, e Entry) {
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(theme.Hair)).Role(ui.RoleStatus).Children(func() {
-		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Center), s.Wrap(true), s.MaxWidth(s.Fill)).Children(func() {
 			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 				if e.Notice == NoticeAlarm {
 					ui.Show(func() bool { return t.alarming(e.ID) }, func() { kit.Warn("alarm " + strconv.FormatInt(e.ID, 10)) })
 				}
 				kit.Plainly(e.Text)
 			})
+			if e.Recalls != 0 && v.Recall != nil {
+				kit.Button(locales.WaySee(), kit.Quiet, func() { v.Recall(t.Whale, e.Recalls) })
+			}
 			if e.Undo {
 				kit.Button(locales.CommonUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), t.src.Undo(t.Whale, e.ID)) })
 			}

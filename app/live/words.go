@@ -291,6 +291,9 @@ func notice(e *chat.Entry, n engine.Notice) {
 			e.Detail = locales.Quoted(n.Memory.Quote)
 		}
 		e.Undo = !n.Memory.Undone
+		if m := n.Memory; m.Job != "" && m.Op != "delete" && !m.Undone {
+			e.Recalls = m.MemoryID
+		}
 	}
 }
 
@@ -397,6 +400,9 @@ var said = []struct {
 	{memory.ErrUnconfirmed, locales.ErrorMindUnconfirmed},
 	{memory.ErrSuperseded, locales.ErrorSuperseded},
 	{memory.ErrConflict, locales.ErrorConflict},
+	{memory.ErrFullTooLong, locales.ErrorWayLong},
+	{memory.ErrOfferClosed, locales.ErrorDecided},
+	{memory.ErrOfferNotFound, locales.ErrorDecided},
 	{memory.ErrEmptyContent, locales.ErrorEmpty},
 	{memory.ErrNotFound, locales.ErrorMemoryGone},
 	{memory.ErrDeleted, locales.ErrorForgotten},

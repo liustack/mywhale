@@ -77,6 +77,7 @@ type Live struct {
 	owned    bool // 上面这件你已经知道了，不再说
 	works    works
 	memories map[int64][]memories.Memory   // 界面看过的那几头
+	became   map[int64]map[int64]int64     // 它们那里换成了新的的，每条换成了哪条
 	unseen   map[int64]func(whales.Missed) // 引擎还没起来时看过的，和看的时候要不要知道错过了什么
 	// leftToFix 是你出去登录或下载了，回来还没重试。
 	leftToFix atomic.Bool
@@ -102,7 +103,7 @@ func New(c Config) (*Live, error) {
 		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{}, stills: map[int64]*still{},
 		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{},
 		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}, drafts: map[int64]string{}},
-		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, unseen: map[int64]func(whales.Missed){},
+		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, became: map[int64]map[int64]int64{}, unseen: map[int64]func(whales.Missed){},
 	}
 	l.extras.init(l)
 	l.ctx, l.cancel = context.WithCancel(context.Background())

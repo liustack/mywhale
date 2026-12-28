@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -53,6 +54,19 @@ func named(t testing.TB, o setup) (d *desk, id int64) {
 	d.step(500)
 	d.Advance(settle)
 	return d, all[len(all)-1].ID
+}
+
+// wayPage 开着记住的一件活怎么做的那一篇。
+func wayPage(t testing.TB, o setup) *desk {
+	d := calm(t, o, fake.Tokyo)
+	d.world.Learn(fake.Tokyo, fake.Weekly)
+	d.Advance(time.Second)
+	if all := d.named(ui.RoleButton, locales.WaySee()); len(all) > 0 {
+		d.ClickAt(all[0])
+	} else {
+		t.Fatal("没有「看看」")
+	}
+	return d
 }
 
 func things() []thing {
@@ -159,6 +173,40 @@ func things() []thing {
 		{name: "建议设成自动化", file: "offer", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Tokyo)
 			d.world.Suggest(fake.Tokyo, weekly)
+			return d
+		}},
+		{name: "记住了怎么做", file: "way-kept", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			d.world.Learn(fake.Tokyo, fake.Weekly)
+			return d
+		}},
+		{name: "以后都照这次来", file: "way-asked", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			d.world.Wonder(fake.Tokyo, reports)
+			return d
+		}},
+		{name: "以后也这样改", file: "way-change", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Tokyo)
+			to := reports
+			to.Memory = d.world.Learn(fake.Tokyo, fake.Weekly)
+			to.Full = strings.Replace(to.Full, "每段不超过三条", "每段不超过两条", 1)
+			d.world.Wonder(fake.Tokyo, to)
+			return d
+		}},
+		{name: "右栏：记忆，记着怎么做一件活", file: "way-list", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.world.Learn(fake.Main, fake.Weekly)
+			d.Advance(time.Second)
+			if _, ok := d.starts(locales.HandMemory()); ok { // 窗口小了右栏收着，就没有
+				d.tap(t, locales.HandMemory())
+			}
+			return d
+		}},
+		{name: "右栏：怎么做一件活", file: "way-page", show: wayPage},
+		{name: "右栏：改怎么做一件活", file: "way-edit", show: func(t testing.TB, o setup) *desk {
+			d := wayPage(t, o)
+			d.Advance(time.Second)
+			d.tap(t, locales.SkillsEdit())
 			return d
 		}},
 		{name: "你不在时", file: "missed", own: 1, show: func(t testing.TB, o setup) *desk {

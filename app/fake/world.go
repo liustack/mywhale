@@ -52,6 +52,7 @@ type World struct {
 	plans    map[int64][]tasks.Change // 后台任务改过、还没放回的文件
 	put      map[int64][]tasks.Change // 放回了的
 	memories map[int64][]memories.Memory
+	versions map[int64][]memories.Version // 改过的记忆先后的样子，按记忆
 	forgot   map[int64]forgotten
 	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
 	// proposals 是小鲸提议新开的，按卡片的号。
@@ -124,7 +125,7 @@ func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
-		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
+		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
 			connectors.Calendar: {Usable: true, Leave: connectors.LeaveUnasked}, connectors.Reminders: {Usable: true, Leave: connectors.LeaveUnasked}}},
@@ -965,10 +966,6 @@ func (b book) edit(id int64, fn func(m *memories.Memory)) error {
 	b.w.mu.Unlock()
 	b.w.changed()
 	return nil
-}
-
-func (b book) Edit(id int64, text string) error {
-	return b.edit(id, func(m *memories.Memory) { m.Text = text })
 }
 
 func (b book) Confirm(id int64) error {

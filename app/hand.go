@@ -164,7 +164,9 @@ func state(now func() item, words func() string) {
 func (w *Window) bookPage(at int64) {
 	id := w.whale.Peek()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.HandPageMemory()).Children(func() {
-		memories.Page(id, at, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, entry) }, func() float32 { return theme.BarHeight })
+		memories.Page(id, at, w.sv.Memories, w.sv.Now, func(entry int64) { w.show(id, entry) }, func(way int64) {
+			w.turn(leaf{kind: wayLeaf, id: way, back: w.leaf.drawn.Peek().back, over: true})
+		}, func() float32 { return theme.BarHeight })
 		w.lid(locales.HandMemory, locales.LeafCloseMemory(), func() {
 			kit.Button(locales.LeafTidyHistory, kit.Plain, func() { w.tidied.Set(true) })
 		})
