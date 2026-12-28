@@ -145,9 +145,14 @@ func TestDshTalksAndAsks(t *testing.T) {
 	win.say("发版")
 	win.shows("我来看看。")
 	win.shows("git push --tags")
-	if heard := strings.Join(win.Announcements(), "\n"); !strings.Contains(heard, "小鲸，等你批准：") || !strings.Contains(heard, "我来看看。") {
-		t.Errorf("读屏只听到 %q", heard)
-	}
+	// 对话里先看到命令，待处理的那份随后才重读，读屏说的也从那里来。
+	until(t, "待处理里有这一件", func() bool { return len(sv.Pending.Items()) == 1 })
+	var heard string
+	until(t, "读屏说完", func() bool {
+		win.Advance(50 * time.Millisecond)
+		heard += strings.Join(win.Announcements(), "\n") + "\n"
+		return strings.Contains(heard, "小鲸，等你批准：") && strings.Contains(heard, "我来看看。")
+	})
 	r := sv.Pending.Items()[0].Request
 	if len(r.Commands) != 1 || r.Commands[0] != "git push --tags" {
 		t.Fatalf("要批准的命令是 %q", r.Commands)
