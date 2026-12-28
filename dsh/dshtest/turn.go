@@ -772,13 +772,16 @@ func (t *Turn) Tool(name, args, result string) {
 // Load has the model load tools of the kit, by their plain names. As the real one
 // it says that it did, also of one that is not in the allow list and that the
 // model never gets to see.
-func (t *Turn) Load(names ...string) {
+func (t *Turn) Load(names ...string) { t.LoadFrom(toolname.Kit, names...) }
+
+// LoadFrom is Load for any server whose tools are loaded on demand.
+func (t *Turn) LoadFrom(server string, names ...string) {
 	args, _ := json.Marshal(obj{"tools": names})
 	t.do(func() {
-		call := t.startCall(toolname.In(toolname.Kit, toolname.Load), string(args))
+		call := t.startCall(toolname.In(server, toolname.Load), string(args))
 		var all []string
 		for _, name := range names {
-			name = toolname.In(toolname.Kit, name)
+			name = toolname.In(server, name)
 			all = append(all, name)
 			if pr := t.x.s.proc.preset(t.x.preset); pr != nil && slices.Contains(pr.loadable, name) && !slices.Contains(t.x.loaded, name) {
 				t.x.loaded = append(t.x.loaded, name)

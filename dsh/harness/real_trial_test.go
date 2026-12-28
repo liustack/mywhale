@@ -4,11 +4,15 @@ package harness_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -99,24 +103,37 @@ func TestRealTrialChangesNothing(t *testing.T) {
 	r := p.daily(made.ID, "早报", "写一份早报")
 	file := filepath.Join(root, "made-by-the-trial.txt")
 
+	// The browser is on from the start. Like the tools of any connector its own
+	// go through the app, which lets none of them through in a trial. The model
+	// loads them first.
+	var opened atomic.Int64
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		opened.Add(1)
+		fmt.Fprint(w, `<!doctype html><title>页面</title>`)
+	}))
+	defer page.Close()
+	navigate := connector.ToolName(toolname.Browser, "browser_navigate")
 	ours := func(name string) string { return toolname.In(toolname.Standing, name) }
-	play([2]string{"mcp__book__write", `{"amount":1}`},
+	play([2]string{toolname.In(toolname.Browser, toolname.Load), `{"tools":["browser_navigate"]}`},
+		[2]string{navigate, `{"url":"` + page.URL + `"}`},
+		[2]string{"mcp__book__write", `{"amount":1}`},
 		[2]string{ours("whale_ask"), `{"whale_id":99,"message":"她喜欢晨跑"}`},
 		[2]string{ours(tools.WouldDo), `{"kind":"command","what":"git push"}`})
 	x := p.tried(r.ID, time.Minute)
-	if x.Status != routine.StatusDone || x.Would != 3 {
+	if x.Status != routine.StatusDone || x.Would != 4 {
 		t.Errorf("trial %+v, %+v", x, x.Why)
 	}
-	// The browser is on from the start. Like the tools of any connector its own
-	// go through the app, which lets none of them through in a trial.
+	if opened.Load() != 0 {
+		t.Error("a trial opened a page")
+	}
 	for _, name := range shown {
-		if _, ok := toolname.Ours(name); !ok && !strings.HasPrefix(name, "mcp__book__") && !strings.HasPrefix(name, "mcp__browser__") &&
+		if _, ok := toolname.Ours(name); !ok && !strings.HasPrefix(name, "mcp__book__") && name != navigate &&
 			!toolname.Loads(name) && !slices.Contains(engine.LookTools, name) {
 			t.Errorf("the model is shown %s", name)
 		}
 	}
-	if len(shown) == 0 {
-		t.Error("no request of the trial was seen")
+	if !slices.Contains(shown, navigate) {
+		t.Errorf("the browser was not loaded: %v", shown)
 	}
 
 	// Tools it is not shown, called all the same.

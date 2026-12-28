@@ -114,11 +114,43 @@ const HandOver = "browser_hand_over"
 
 var handOver = &mcp.Tool{
 	Name: HandOver,
-	Description: "Stop and let the user do a step in the browser themselves. Use it as soon as you meet a page to sign in, a captcha, a passkey, a payment, or a field for a password, a code or a card number: you cannot do those. " +
+	Description: "When a page asks to sign in, for a captcha, a passkey, a payment, a password, a code or a card number: the user does that step, you cannot.\n" +
+		"Stop and let the user do a step in the browser themselves. Use it as soon as you meet such a page or field. " +
 		"The user gets a card with a button that brings the browser window to the front, does it there, and hands the page back. It returns the page as it is then. Never ask for a password or a code in the chat.",
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 		`"for":{"type":"string","enum":["sign_in","captcha","passkey","payment","other"],"description":"What the user has to do"},` +
 		`"what":{"type":"string","description":"With other: what it is, in a few words, in the user's language"}},"required":["for"]}`),
+}
+
+// whenToUse opens what each tool of Playwright says. The browser is loaded when it
+// is needed, and until then the model sees only this line of a tool, at most 160
+// characters: it has to say when to reach for the tool.
+var whenToUse = map[string]string{
+	"browser_navigate":         "To open a website or a web page, for the user to see or for you to read or use: it opens in the app's browser, a window the user can watch.",
+	"browser_navigate_back":    "To go back to the page before in the browser.",
+	"browser_tabs":             "To list, open, close or switch tabs in the browser, such as to keep a second page open beside the first.",
+	"browser_close":            "To close your pages in the browser once you are done with the website.",
+	"browser_resize":           "To see how a page in the browser looks at another window size.",
+	"browser_snapshot":         "To read the page open in the browser: its text, links, buttons and fields, with the refs the other browser tools take.",
+	"browser_find":             "To find some text on the page in the browser, which takes less than reading all of it.",
+	"browser_take_screenshot":  "To see how the page in the browser looks, as a picture. To read the page or act on it, browser_snapshot is better.",
+	"browser_click":            "To click a link, a button or anything else on a web page.",
+	"browser_hover":            "To point at something on a web page, such as to open a menu or show a tip.",
+	"browser_type":             "To type into a field on a web page, such as a search box.",
+	"browser_fill_form":        "To fill in several fields of a form on a web page at once.",
+	"browser_select_option":    "To pick an option from a dropdown on a web page.",
+	"browser_press_key":        "To press a key on a web page, such as Enter to send a search.",
+	"browser_drag":             "To drag something on a web page onto something else.",
+	"browser_handle_dialog":    "To answer a dialog that a web page opened, such as an alert or a question to confirm.",
+	"browser_wait_for":         "To wait until some text shows up on a web page or goes away, or for a few seconds.",
+	"browser_console_messages": "To find out why a web page does not work: what it wrote to its console.",
+	"browser_network_requests": "To find out why a web page does not work: what it loaded over the network.",
+	"browser_network_request":  "To read what came back for one request of browser_network_requests.",
+	"browser_emulate_media":    "To see a web page in dark or light mode, or as it would print.",
+	"browser_evaluate":         "To run JavaScript on a web page, for what the other browser tools cannot reach.",
+	"browser_run_code_unsafe":  "To run a Playwright script, for what the other browser tools cannot do.",
+	"browser_file_upload":      "To upload files from this computer to a web page.",
+	"browser_drop":             "To drop files or data onto a web page, as if dragged in from outside.",
 }
 
 // BrowserState is how the browser of a whale stands.

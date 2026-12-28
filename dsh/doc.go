@@ -41,7 +41,8 @@
 //   - the model was shown a tool too many or too few
 //
 // The tools of Whale.Kit are only shown once the model has loaded them, so no one
-// misses them. What loads them has to be there.
+// misses them. What loads them has to be there. The same goes for a connector whose
+// row loads its tools on demand.
 //
 // A connector that is missing stops nobody and arrives as ConnectorsChecked. A
 // tool in Whale.Optional may be missing too, see ToolsChecked.

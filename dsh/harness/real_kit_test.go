@@ -6,11 +6,14 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"text/tabwriter"
 	"time"
@@ -91,12 +94,13 @@ var ownCommand = regexp.MustCompile(`\bmywhale (guide|page guide|page build)\b`)
 
 // steps is what a whale did after a message, as far as the kit goes.
 type steps struct {
-	loaded []string // the names it asked for
-	called []string // our tools that did something
-	byHand []string // commands that delete
-	ran    []string // commands of ours for the terminal, those that went wrong as well
-	asked  bool     // it waits for the user
-	said   string
+	loaded  []string // the names it asked for
+	called  []string // our tools that did something
+	browsed []string // tools of the browser that did something
+	byHand  []string // commands that delete
+	ran     []string // commands of ours for the terminal, those that went wrong as well
+	asked   bool     // it waits for the user
+	said    string
 }
 
 func stepsIn(ms []engine.Message) (s steps) {
@@ -117,6 +121,8 @@ func stepsIn(ms []engine.Message) (s steps) {
 				s.loaded = append(s.loaded, a.Tools...)
 			case ours && !m.Tool.Failed:
 				s.called = append(s.called, name)
+			case strings.HasPrefix(m.Tool.Tool, browserSet) && !m.Tool.Failed:
+				s.browsed = append(s.browsed, strings.TrimPrefix(m.Tool.Tool, browserSet))
 			case m.Tool.Tool == "bash":
 				var a struct{ Command string }
 				if json.Unmarshal(m.Tool.Args, &a) != nil || byHand.MatchString(a.Command) {
@@ -281,9 +287,36 @@ func TestRealKitIsLoadedAgain(t *testing.T) {
 		}
 	}
 
+	// The browser is loaded the same way. Each page has its own word to read.
+	words := map[string]string{"/a": "LYCHEE-44", "/b": "MANGO-17", "/c": "PEACH-23"}
+	var mu sync.Mutex
+	opened := map[string]bool{}
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		opened[r.URL.Path] = true
+		mu.Unlock()
+		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>页面</title><p>今天的暗号是 <b>%s</b></p>`, words[r.URL.Path])
+	}))
+	defer site.Close()
+	browses := func(where, path string, s steps) {
+		t.Helper()
+		mu.Lock()
+		seen := opened[path]
+		mu.Unlock()
+		t.Logf("%s: loaded %s, browsed %s, said:\n%s", where, list(s.loaded), list(s.browsed), s.said)
+		if !slices.Contains(s.loaded, "browser_navigate") || !slices.Contains(s.browsed, "browser_navigate") || !seen {
+			t.Errorf("%s: the browser was not loaded and used", where)
+		}
+	}
+	read := func(path string) string {
+		return "用浏览器打开 " + site.URL + path + " ，页面上的暗号是什么？"
+	}
+
 	loads("the chat", "routine_create", p.after(p.say(id, "每周五下午五点提醒我交周报")))
+	browses("the chat", "/a", p.after(p.say(id, read("/a"))))
 	p.reopen(cfg)
 	loads("the chat taken up again", "routine_create", p.after(p.say(id, "再加一条，每天晚上十点叫我关窗")))
+	browses("the chat taken up again", "/b", p.after(p.say(id, read("/b"))))
 
 	p.say(id, fmt.Sprintf("这件事放到后台任务里做，不要在这里做：%s 里那张旧截图不要了，处理掉以后告诉我", dir))
 	k := p.ended(id, 0)
@@ -293,6 +326,11 @@ func TestRealKitIsLoadedAgain(t *testing.T) {
 	if isThere(filepath.Join(dir, "截图 2024-03-01.png")) || !isThere(filepath.Join(dir, "报税说明.txt")) {
 		t.Error("the long task did not move the one file that was to go")
 	}
+	p.say(id, "这件事放到后台任务里做，不要在这里做："+read("/c"))
+	k = p.ended(id, 1)
+	ms, err = p.TaskMessages(p.ctx, k.ID, 0, 100)
+	p.must(err)
+	browses("the long task", "/c", stepsIn(ms))
 }
 
 // The user answers a reminder that came up by itself, without saying what it was

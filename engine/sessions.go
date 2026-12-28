@@ -158,7 +158,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	case ToolStarted:
 		if name, ours := toolname.Ours(w.Tool); ours {
 			l.own[w.CallID] = &openCall{tool: name, args: plain(w.Args)}
-		} else {
+		} else if !toolname.Loads(w.Tool) { // dsh answers that, and says no more than the names
 			l.outside, l.foreign[w.CallID] = true, &openCall{tool: w.Tool, args: plain(w.Args)}
 		}
 		close(s.called)

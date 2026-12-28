@@ -92,7 +92,7 @@ func offeredBrowser(is Connection) string {
 	const stop = " Say so in one short sentence, and stop there: do not control the computer instead."
 	switch is {
 	case ConnectionOn:
-		return "That is on already. If you do not see tools whose names begin with mcp__browser__, they come with the next message of the user: say so."
+		return "That is on already: load the tools you need with mcp__browser__load_tools. If you do not have that, it comes with the next message of the user: say so."
 	case ConnectionLeftOut:
 		return "The browser is on, but the user has not let you use it. You cannot change that. The user sees a card that leads to where they can." + stop
 	case ConnectionNoChrome:
