@@ -301,15 +301,6 @@
       }
     }
   },
-  "commonDeleted": "“{name}” deleted",
-  "@commonDeleted": {
-    "description": "Message after deleting, with an Undo button.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "commonFieldName": "Name",
   "@commonFieldName": {
     "description": "Label of the name field in a form."
@@ -515,10 +506,6 @@
   "menuEditLast": "Edit Last Message",
   "@menuEditLast": {
     "description": "Menu item that takes back the last message to change it."
-  },
-  "menuLearnLatest": "Save Recent Steps as Skill…",
-  "@menuLearnLatest": {
-    "description": "Menu item that has the whale write down how the last thing was done."
   },
   "menuAttach": "Add Files…",
   "@menuAttach": {
@@ -1704,17 +1691,99 @@
   "@spendingPlaceOther": {
     "description": "At the end of a list of what the usage went to."
   },
-  "skillsNew": "New Skill…",
-  "@skillsNew": {
-    "description": "Button."
+  "skillsEmpty": "Others worked it out. Your whales can use it.",
+  "@skillsEmpty": {
+    "description": "Title of the skills window when no skill is installed. Says what a skill is by what it gives."
   },
-  "skillsNone": "No skills yet",
-  "@skillsNone": {
-    "description": "On the empty page."
+  "skillsEmptyDetail": "Put a skill in {folder}, and your whales can do it from your next message on.",
+  "@skillsEmptyDetail": {
+    "description": "Below that title. folder is ~/.agents/skills, where other tools put skills too.",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
   },
-  "skillsNoneDetail": "Save how something is done, and whales do it the same way next time. Good for weekly reports, monthly accounts or checks before you publish.",
-  "@skillsNoneDetail": {
-    "description": "Below that title."
+  "skillsKept": "Saved Earlier in MyWhale",
+  "@skillsKept": {
+    "description": "Heading in the skills window over those saved in the app before, below those installed on this computer."
+  },
+  "skillsByName": "Used only when you type /{name}",
+  "@skillsByName": {
+    "description": "On the page of a skill that a whale never picks up by itself. name is its name, as in /review.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsLeft": "{count, plural, one {A link in it leads somewhere else and was left out} other {# links in it lead somewhere else and were left out}}",
+  "@skillsLeft": {
+    "description": "On the page of a skill whose folder holds links to files outside of it. Whales do not get those. The links follow below.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillsRootUnread": "This folder can’t be read",
+  "@skillsRootUnread": {
+    "description": "Below the path of the folder with the skills, at the top of the list, and on its page."
+  },
+  "skillsRootKept": "Whales keep the skills they had.",
+  "@skillsRootKept": {
+    "description": "Below skillsRootUnread on its page."
+  },
+  "skillsFrom": "Saved from your chat with {name}",
+  "@skillsFrom": {
+    "description": "Gray line on the page of a skill. Takes you to that chat.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsAlways": "Always Do It This Way",
+  "@skillsAlways": {
+    "description": "Button on a thread that is done, and menu item of a message and of the Chat menu. The whale writes down how it was done, to do it the same way next time. No ellipsis, it asks nothing."
+  },
+  "skillsAsked": "{name} is writing it down. It will wait for your OK.",
+  "@skillsAsked": {
+    "description": "Shown for a moment after skillsAlways.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsUnsaved": "What you wrote wasn’t saved",
+  "@skillsUnsaved": {
+    "description": "Shown after leaving an edit with changes, next to the button to take it up again."
+  },
+  "skillsResume": "Keep Writing",
+  "@skillsResume": {
+    "description": "Button next to that."
+  },
+  "skillsNotSaved": "Couldn’t save it",
+  "@skillsNotSaved": {
+    "description": "Title of the message shown when the changes to a skill could not be saved. The reason follows below it."
+  },
+  "skillsChangedMeanwhile": "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing.",
+  "@skillsChangedMeanwhile": {
+    "description": "Reason below skillsNotSaved. Quotes commonCancel and skillsResume."
+  },
+  "skillsLeaveTitle": "Save your changes to “{name}”?",
+  "@skillsLeaveTitle": {
+    "description": "Title of the question asked when the page, the window or the app is left with changes not saved.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsLeaveDrop": "Don’t Save",
+  "@skillsLeaveDrop": {
+    "description": "Button of that question."
   },
   "skillsSearch": "Search Skills",
   "@skillsSearch": {
@@ -1728,10 +1797,6 @@
         "type": "String"
       }
     }
-  },
-  "skillsDelete": "Delete Skill",
-  "@skillsDelete": {
-    "description": "Button and menu item. Can be undone, so it does not ask."
   },
   "skillsNotFor": "Not working for {name}",
   "@skillsNotFor": {
@@ -1782,18 +1847,6 @@
   "@skillsForeignDetail": {
     "description": "Under skillsForeignIn."
   },
-  "skillsWhen": "When to Use It",
-  "@skillsWhen": {
-    "description": "Heading and field label."
-  },
-  "skillsWhenDetail": "Whales decide whether to open the skill from this sentence alone.",
-  "@skillsWhenDetail": {
-    "description": "Below that heading."
-  },
-  "skillsHow": "Steps",
-  "@skillsHow": {
-    "description": "Heading over the text of the skill."
-  },
   "skillsUnreadable": "The text can’t be read",
   "@skillsUnreadable": {
     "description": "In place of the text. The reason follows below."
@@ -1802,66 +1855,18 @@
   "@skillsFiles": {
     "description": "Heading over the files of a skill."
   },
-  "skillFormNew": "New Skill",
-  "@skillFormNew": {
-    "description": "Title of the dialog."
-  },
-  "skillFormUnsaved": "What you wrote wasn’t saved",
-  "@skillFormUnsaved": {
-    "description": "Message after closing the dialog, with a button to go on."
-  },
-  "skillFormResume": "Keep Writing",
-  "@skillFormResume": {
-    "description": "That button."
-  },
-  "skillFormNameHint": "Weekly report",
-  "@skillFormNameHint": {
-    "description": "Placeholder."
-  },
-  "skillFormWhen": "When",
-  "@skillFormWhen": {
-    "description": "Label of a field, at most about ten letters wide."
-  },
-  "skillFormWhenDetail": "Whales decide whether to open the skill from this alone, so say exactly what it’s for.",
-  "@skillFormWhenDetail": {
-    "description": "Below that field."
-  },
-  "skillFormWhenHint": "When writing the weekly report or summing up the week",
-  "@skillFormWhenHint": {
-    "description": "Placeholder."
-  },
-  "skillFormHow": "Steps",
-  "@skillFormHow": {
-    "description": "Label of a field."
-  },
-  "skillFormHowHint": "Step by step. Markdown works.",
-  "@skillFormHowHint": {
-    "description": "Placeholder."
-  },
-  "skillFormShortHint": "weekly-report",
-  "@skillFormShortHint": {
-    "description": "Placeholder."
-  },
-  "skillFormFiles": "Files",
-  "@skillFormFiles": {
-    "description": "Label over the files that come with the skill."
-  },
-  "skillFormAddFiles": "Add Files…",
-  "@skillFormAddFiles": {
-    "description": "Button."
-  },
-  "skillFormFileUnreadable": "“{name}” can’t be read",
-  "@skillFormFileUnreadable": {
-    "description": "Under the files.",
+  "skillsFilesMany": "{count, plural, one {# Included File} other {# Included Files}}",
+  "@skillsFilesMany": {
+    "description": "Opens the list of the files of a skill, when there are many.",
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },
-  "skillFormNotOpened": "Couldn’t open it",
-  "@skillFormNotOpened": {
-    "description": "Title of the message shown when a skill cannot be opened to change it."
+  "skillsScript": "Script",
+  "@skillsScript": {
+    "description": "Beside a file of a skill that can be run."
   },
   "connectorsNew": "New Connector…",
   "@connectorsNew": {
@@ -3109,10 +3114,6 @@
   },
   "chatCopy": "Copy Message",
   "@chatCopy": {
-    "description": "Item of the shortcut menu of a message."
-  },
-  "chatLearn": "Save These Steps as Skill…",
-  "@chatLearn": {
     "description": "Item of the shortcut menu of a message."
   },
   "chatUnknown": "This can’t be shown yet",
@@ -5566,47 +5567,6 @@
   "@questionFailed": {
     "description": "Title of the message shown when answering failed."
   },
-  "draftHeading": "Save These Steps as a Skill",
-  "@draftHeading": {
-    "description": "Title of the dialog that has the whale write down how something was done."
-  },
-  "draftFrom": "Starting at",
-  "@draftFrom": {
-    "description": "Label of a choice between messages."
-  },
-  "draftFromOnly": "Only this message",
-  "@draftFromOnly": {
-    "description": "Choice."
-  },
-  "draftPoint": "Focus",
-  "@draftPoint": {
-    "description": "Label of a field."
-  },
-  "draftPointHint": "Optional: a name, or the step that matters most",
-  "@draftPointHint": {
-    "description": "Placeholder."
-  },
-  "draftInto": "Save as",
-  "@draftInto": {
-    "description": "Label of a choice."
-  },
-  "draftIntoNew": "A new skill",
-  "@draftIntoNew": {
-    "description": "Choice."
-  },
-  "draftIntoOld": "An improved “{name}”",
-  "@draftIntoOld": {
-    "description": "Choice: change a skill there is.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "draftWrite": "Write Skill",
-  "@draftWrite": {
-    "description": "Button."
-  },
   "draftTitleNew": "New skill: {name}",
   "@draftTitleNew": {
     "description": "Title of a card with a finished draft.",
@@ -5628,10 +5588,6 @@
   "draftTitlePlain": "New skill",
   "@draftTitlePlain": {
     "description": "Title of such a card when the name can’t be read."
-  },
-  "draftEdited": "Edited by you",
-  "@draftEdited": {
-    "description": "Beside that title."
   },
   "draftWhen": "When to use it",
   "@draftWhen": {
@@ -5663,34 +5619,9 @@
       }
     }
   },
-  "draftNameHint": "The name you’ll see",
-  "@draftNameHint": {
-    "description": "Placeholder."
-  },
   "draftHow": "Steps",
   "@draftHow": {
     "description": "Label of a field, at most about ten letters wide. Also the heading above the steps on the card, which opens them all."
-  },
-  "draftWhenField": "When",
-  "@draftWhenField": {
-    "description": "Label of a field, at most about ten letters wide."
-  },
-  "draftWhenHint": "When writing the weekly report",
-  "@draftWhenHint": {
-    "description": "Placeholder."
-  },
-  "draftHowHint": "Step by step",
-  "@draftHowHint": {
-    "description": "Placeholder."
-  },
-  "draftFiles": "{count, plural, one {It comes with # file, which stays as it is.} other {It comes with # files, which stay as they are.}}",
-  "@draftFiles": {
-    "description": "Below that field.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "draftOldUnreadable": "The skill as it is now can’t be read. Below is only the new one: {reason}",
   "@draftOldUnreadable": {
@@ -5961,10 +5892,6 @@
         "type": "String"
       }
     }
-  },
-  "taskKeep": "Save as Skill…",
-  "@taskKeep": {
-    "description": "Button on a thread that is done."
   },
   "taskRepeat": "Make It an Automation…",
   "@taskRepeat": {
@@ -9331,11 +9258,11 @@
   "@errorNoCalendar": {
     "description": "The program that reads them is not there."
   },
-  "errorSkillContent": "Something in the form isn’t right, or it’s too long.",
+  "errorSkillContent": "Something in the skill isn’t right, or it’s too long.",
   "@errorSkillContent": {
     "description": "Saving a skill."
   },
-  "errorSkillName": "Another skill already has this short name.",
+  "errorSkillName": "There’s already a skill much like this one.",
   "@errorSkillName": {
     "description": "Saving a skill."
   },
@@ -9585,7 +9512,7 @@
   "@errorSkillHow": {
     "description": "Saving a skill."
   },
-  "errorSkillLong": "This is too long. Move the details into a file that comes with it.",
+  "errorSkillLong": "This is too long. Keep the steps that matter.",
   "@errorSkillLong": {
     "description": "Saving a skill."
   },
@@ -9633,6 +9560,46 @@
   "missedNotTakenDetail": "The file is in place, but DeepSeek Harness doesn’t list it",
   "@missedNotTakenDetail": {
     "description": "The same in full."
+  },
+  "missedNoText": "There’s no SKILL.md in its folder",
+  "@missedNoText": {
+    "description": "A skill installed on this computer that whales do not have. SKILL.md is a file name."
+  },
+  "missedLostLink": "It’s a link to a folder that’s gone",
+  "@missedLostLink": {
+    "description": "A skill installed on this computer that whales do not have. "
+  },
+  "missedBadHead": "The top of its SKILL.md isn’t written right, so whales can’t use it",
+  "@missedBadHead": {
+    "description": "A skill installed on this computer that whales do not have. What is wrong can be opened next to it."
+  },
+  "missedSameName": "Another skill has the same name, and whales use that one",
+  "@missedSameName": {
+    "description": "A skill installed on this computer that whales do not have. "
+  },
+  "missedTooBig": "It’s too big. A skill can have {files} files and {size} at most.",
+  "@missedTooBig": {
+    "description": "A skill installed on this computer that whales do not have. ",
+    "placeholders": {
+      "files": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "missedUnreadable": "Its files can’t be read",
+  "@missedUnreadable": {
+    "description": "A skill installed on this computer that whales do not have. The reason can be opened next to it."
+  },
+  "missedNoRoom": "You have more skills than whales can keep in mind, and this one didn’t fit. Move out a few you don’t use.",
+  "@missedNoRoom": {
+    "description": "A skill installed on this computer that whales do not have. It is not on the list a whale sees."
+  },
+  "missedNotCopied": "It couldn’t be handed to your whales",
+  "@missedNotCopied": {
+    "description": "A skill installed on this computer that whales do not have. Writing the copy they read failed. The reason can be opened next to it."
   },
   "plugNoProgram": "This program isn’t on this Mac",
   "@plugNoProgram": {

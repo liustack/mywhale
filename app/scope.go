@@ -132,7 +132,7 @@ func (w *Window) among(c scope) []whales.Whale {
 	return slices.DeleteFunc(w.Roster.Everyone(), func(k whales.Whale) bool { return c.whale != 0 && k.ID != c.whale })
 }
 
-// owns 报告一个技能是不是给了那头鲸鱼。没限鲸鱼就都算。
+// owns 报告以前存下的一个技能是不是给了那头鲸鱼。没限鲸鱼就都算。
 func (w *Window) owns(c scope) func(skill int64) bool {
 	if c.whale == 0 {
 		return func(int64) bool { return true }

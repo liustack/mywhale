@@ -85,7 +85,7 @@ func equipped(t *testing.T) dsh.Config {
 	t.Helper()
 	a, b := whaleA(), whaleB()
 	a.Tools = append(a.Tools, "skill")
-	a.SkillDir = "/skills/xiaolan"
+	a.SkillDirs = []string{"/skills/xiaolan", "/skills/installed"}
 	a.Connectors = connectors(t)
 	return testConfig(a, b)
 }
@@ -93,8 +93,8 @@ func equipped(t *testing.T) dsh.Config {
 func TestPatchKeepsSkillsAndConnectorsToTheirWhale(t *testing.T) {
 	c := equipped(t)
 	a, b := plugins(t, c, "xiaolan"), plugins(t, c, "xiaobai")
-	if got := string(a["skill-filesystem"]); got != `{"customSkillDirs":["/skills/xiaolan"],"includeDefaultRoots":false}` {
-		t.Errorf("skill-filesystem = %s, want only the whale's own folder", got)
+	if got := string(a["skill-filesystem"]); got != `{"customSkillDirs":["/skills/xiaolan","/skills/installed"],"includeDefaultRoots":false}` {
+		t.Errorf("skill-filesystem = %s, want only the folders given", got)
 	}
 	if a["tool-skill"] == nil || a["connector-1"] == nil || a["connector-2"] == nil {
 		t.Errorf("rows are missing, have %v", a)
@@ -491,9 +491,9 @@ func TestPatchRejectsBadExtras(t *testing.T) {
 		edit func(*dsh.Config)
 		want string
 	}{
-		{"skill tool without folder", func(c *dsh.Config) { c.Whales[0].SkillDir = "" }, "SkillDir"},
-		{"relative skill folder", func(c *dsh.Config) { c.Whales[0].SkillDir = "skills" }, "SkillDir"},
-		{"skill folder in the work directory", func(c *dsh.Config) { c.Whales[0].SkillDir = "/whales/xiaolan/work/skills" }, "rewrite"},
+		{"skill tool without folder", func(c *dsh.Config) { c.Whales[0].SkillDirs = nil }, "SkillDirs"},
+		{"relative skill folder", func(c *dsh.Config) { c.Whales[0].SkillDirs = []string{"skills"} }, "SkillDirs"},
+		{"skill folder in the work directory", func(c *dsh.Config) { c.Whales[0].SkillDirs[1] = "/whales/xiaolan/work/skills" }, "rewrite"},
 		{"connector called like our server", func(c *dsh.Config) { c.Whales[0].Connectors[0].Name = "mywhale" }, "mywhale"},
 		{"connector called like our other server", func(c *dsh.Config) { c.Whales[0].Connectors[0].Name = "mywhale-kit" }, "mywhale-kit"},
 		{"connector made by hand", func(c *dsh.Config) {
@@ -619,7 +619,7 @@ func TestSkillsListsWhatDSHAccepted(t *testing.T) {
 	srv := dshtest.New(t)
 	w := plainWhale()
 	w.Tools = append(w.Tools, "skill")
-	w.SkillDir = t.TempDir()
+	w.SkillDirs = []string{t.TempDir()}
 	c := startClient(t, srv.Config(w))
 	s := open(t, c, "xiaolan")
 	srv.SetSkills("xiaolan", "weekly-report")

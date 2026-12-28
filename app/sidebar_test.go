@@ -81,7 +81,7 @@ func TestShelvesSayWhereTheKeysAre(t *testing.T) {
 		open   func() *drawer
 		chosen string // 换到的那一行
 	}{
-		{"技能", func() *drawer { return skillsIn(t, prefsSetup{still: true}) }, "周报"},
+		{"技能", func() *drawer { return skillsIn(t, prefsSetup{still: true}) }, "meeting-notes"},
 		{"连接器", func() *drawer { return connectorsIn(t, prefsSetup{still: true}) }, "操作电脑"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -42,6 +42,7 @@ type Item struct {
 	Description string
 	Everyone    bool
 	Files       int
+	Source      Source
 	UpdatedAt   time.Time
 }
 
@@ -217,7 +218,8 @@ func (s *Store) ByName(ctx context.Context, name string) (k Skill, err error) {
 }
 
 func items(ctx context.Context, q querier, tail string, args ...any) ([]Item, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, name, title, description, everyone, updated_at,
+	rows, err := q.QueryContext(ctx, `SELECT id, name, title, description, everyone,
+		source_whale_id, source_from_id, source_to_id, updated_at,
 		(SELECT count(*) FROM skill_files WHERE skill_id = id) FROM skills `+tail, args...)
 	if err != nil {
 		return nil, err
@@ -227,7 +229,8 @@ func items(ctx context.Context, q querier, tail string, args ...any) ([]Item, er
 	for rows.Next() {
 		var i Item
 		var updated int64
-		if err := rows.Scan(&i.ID, &i.Name, &i.Title, &i.Description, &i.Everyone, &updated, &i.Files); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.Title, &i.Description, &i.Everyone,
+			&i.Source.WhaleID, &i.Source.FromID, &i.Source.ToID, &updated, &i.Files); err != nil {
 			return nil, err
 		}
 		i.UpdatedAt = time.UnixMilli(updated)

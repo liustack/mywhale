@@ -140,7 +140,7 @@ The line between a thread and a new goal is one question: will you come back and
 | Artifacts | Files a whale made or changed |
 | Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |
 | About Me | What you've told all whales about yourself |
-| Skill | A way of doing something, saved to reuse. Every whale has it by default, and decides from its "when to use" line whether to use it. To leave a whale out, open More in the Skills window |
+| Skill | Something this Mac knows how to do because you installed it. Other agents can use it too. Every whale has it, and opens it only when it fits the job |
 | Connector | An outside tool connected to whales. Every whale has it by default. To leave a whale out, open More in the Connectors window. The browser is on from the start. Computer use, Calendar and Reminders are turned on once, in that window |
 | Archive | Put a whale away when its goal is done or no longer needed. One message brings it back |
 
@@ -153,7 +153,7 @@ Each of these was weighed and left out. The table says why, and what to do inste
 | New chat | You came to hand off a thing, not to open a conversation. When a chat grows too long for the model, MyWhale carries what matters into a fresh context by itself | Go back to the whale it belongs to. For a new thing, New Goal |
 | Group chat | You'd be the one deciding who's in, who talks first, who has the last word | A whale asks another whale directly |
 | Reply threads | They're for many people talking over each other. Here it's you and one whale | Say it in the same chat, or start a new goal if it's a different thing |
-| Roles like writer, translator or manager | The same model does all of them. Splitting by role cuts one story in two | Save a way of doing something as a skill. Any whale can use it |
+| Roles like writer, translator or manager | The same model does all of them. Splitting by role cuts one story in two | Install a skill someone else has worked out. Any whale can use it |
 | Progress bars, scores, streaks | They turn a goal into a test | The whale tells you when it's done, stuck or slipped |
 | Settings pages for how a whale behaves | Settings pile up and nobody reads them | Tell the whale. It remembers, and you can see and delete the memory |
 | Vector search, RAG, a downloaded model | You couldn't see why it remembered something | Full-text search over the real words |

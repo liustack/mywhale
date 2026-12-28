@@ -24,7 +24,7 @@ func (w *World) AgeSystem()      { w.pref(func() { w.extras.prefs.old = true }) 
 // Bare 演示什么都还没有：没技能，没连接器，没交出文件夹，今天没花。
 func (w *World) Bare() {
 	w.pref(func() {
-		w.extras.skills, w.extras.drafts, w.extras.foreign, w.folders, w.tasks = nil, nil, nil, nil, nil
+		w.extras.installed, w.extras.skills, w.extras.drafts, w.extras.foreign, w.folders, w.tasks = nil, nil, nil, nil, nil, nil
 		w.extras.plugs = nil
 	})
 }

@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"math"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -264,13 +265,27 @@ func glow() s.Attr {
 	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true}), s.Focused(s.BorderColor(theme.Halo)))
 }
 
-// Essay 是写好几段话的 Area，写技能怎么做用。它高多少跟着窗口走：平常的窗口整张表都放得下，不用滚，窗口高了写字的地方也大。
-func Essay(value *ui.Signal[string], placeholder string) *ui.TextAreaElement {
-	size := ui.Current().Size()
-	a := Area(value, placeholder, theme.AreaTall)
-	a.Style(s.Height(func() float32 {
-		return min(max(size.Get().Height*theme.AreaShare/100, theme.AreaMiddle), theme.AreaTall) * theme.Ratio()
-	}))
+// inplace 是原地改字的样子：字还在原来的地方，字号、行距、颜色都不动，只在底下多一层浅底，和页上的组一样宽。没有边。
+func inplace() s.Attr {
+	return s.Of(s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Hover), s.BorderWidth(0), s.PlaceholderColor(theme.Tertiary),
+		s.Padding(theme.XS, theme.MD), s.Margin(-theme.XS, -theme.MD))
+}
+
+// Title 是一页的标题原地变成能改的字，name 是读屏念的，空着时也写着它。
+func Title(value *ui.Signal[string], name string) *ui.TextInputElement {
+	f := ui.TextInput(value).Placeholder(name)
+	f.Label(name).FocusRing(false).Style(theme.PageTitle, inplace(), s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.MD), s.Margin(0, 0, 0, -theme.MD))
+	return f
+}
+
+// Words 是一页里的一段话原地变成能改的字，写多少占多高，自己不滚，跟着整页走。face 是它平常的字样。
+// 只能是一段的（oneline），回车不换行。
+func Words(value *ui.Signal[string], name string, face s.Attr, oneline bool) *ui.TextAreaElement {
+	a := ui.TextArea(value).Lines(1, math.MaxInt32).Placeholder(name)
+	if oneline {
+		a.OnTextKey(func(k ui.TextKey) bool { return k.Key == ui.KeyEnter })
+	}
+	a.Label(name).FocusRing(false).Style(face, inplace(), s.AlignSelf(s.Stretch))
 	return a
 }
 

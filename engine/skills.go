@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
 )
 
 type (
@@ -27,6 +28,8 @@ type (
 	NewSkill = skill.New
 	// SkillDraft is a skill in the making, which no whale has.
 	SkillDraft = skill.Draft
+	// SkillSource is the stretch of a chat a skill was made from.
+	SkillSource = skill.Source
 )
 
 // SkillState is how a whale stands to a skill.
@@ -51,6 +54,15 @@ const (
 	// SkillNotTaken: the files are right and dsh leaves it out all the same. It
 	// does not say why.
 	SkillNotTaken SkillCause = "not_taken"
+
+	// Those only an InstalledSkill has, see skill.Problem.
+	SkillNoText     = SkillCause(skill.NoText)
+	SkillLostLink   = SkillCause(skill.LostLink)
+	SkillBadHead    = SkillCause(skill.BadHead)
+	SkillSameName   = SkillCause(skill.SameName)
+	SkillTooBig     = SkillCause(skill.TooBig)
+	SkillUnreadable = SkillCause(skill.Unreadable)
+	SkillNoRoom     = SkillCause(skill.NoRoom)
 )
 
 // SkillUse is one skill as one whale has it.
@@ -86,7 +98,7 @@ var ErrDraftState = skill.ErrDraftState
 // shelf is what is known of the folder of skills of a whale.
 type shelf struct {
 	round   int             // counts the times it was put in order
-	want    []string        // names in the folder
+	want    []string        // names in the folder, and of the installed ones
 	taken   map[string]bool // dsh has said that it offers them, since they were written
 	missed  map[string]bool // it was asked for long enough and does not
 	failed  string          // why the folder is not as it should be
@@ -117,13 +129,18 @@ func (e *Engine) placeSkills(ctx context.Context, whaleID int64) {
 		want = append(want, k.Name)
 	}
 	e.shelfMu.Lock()
+	for _, k := range e.installed.all {
+		if k.Problem == "" {
+			want = append(want, k.Name)
+		}
+	}
 	s := e.shelves[whaleID]
 	if s == nil {
 		s = &shelf{taken: map[string]bool{}}
 		e.shelves[whaleID] = s
 	}
 	s.round++
-	s.want, s.missed, s.failed, s.unknown = want, nil, "", plan.Unknown
+	s.want, s.missed, s.failed, s.unknown = want, nil, e.installed.failed, slices.Concat(plan.Unknown, e.installed.strange)
 	for name := range s.taken {
 		if !slices.Contains(want, name) || slices.Contains(plan.Write, name) {
 			delete(s.taken, name)
@@ -252,8 +269,10 @@ func (e *Engine) offered(whaleID int64) ([]string, error) {
 	return nil, ErrNoSession
 }
 
-// skillsChanged puts every folder in order after a change of the library.
+// skillsChanged puts every folder in order after a change of the library, or of
+// what is installed on this computer.
 func (e *Engine) skillsChanged() {
+	e.takeInstalled(e.ctx)
 	e.events.emit(Event{Kind: SkillsChanged})
 	for _, c := range e.pod() {
 		e.placeSkills(e.ctx, c.whale)
@@ -441,7 +460,7 @@ type SkillAsk struct {
 	// From and To are the first and the last message of it. To can be left 0,
 	// for From alone.
 	From, To int64
-	Hint     string // in the user's words, may be empty
+	Hint     string // what the app calls it, may be empty
 	Improves int64  // a skill to be made better by it, 0 for a new one
 }
 
@@ -486,6 +505,22 @@ func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (Sk
 	return d, err
 }
 
+// TeachSkill says to the main whale what the user wrote in the window of the
+// skills, in their words, to have it kept as a skill. key is as in Outgoing.
+// The whale can ask back, and what it writes takes the user's yes on its card as
+// any draft does.
+func (e *Engine) TeachSkill(ctx context.Context, key, text string) (Message, error) {
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return Message{}, err
+	}
+	i := slices.IndexFunc(all, func(w whale.Whale) bool { return w.Primary })
+	if i < 0 {
+		return Message{}, whale.ErrWhaleNotFound
+	}
+	return e.Send(ctx, all[i].ID, Outgoing{Key: key, Text: text, teaches: true})
+}
+
 // draftOver is for a turn that was to write a draft and has ended, or was never
 // begun. One that is still being written comes to nothing.
 func (e *Engine) draftOver(id int64, why string) {
@@ -513,21 +548,6 @@ const (
 // has a card in the conversation too.
 func (e *Engine) SkillDrafts(ctx context.Context) ([]SkillDraft, error) { return e.skills.Drafts(ctx) }
 
-// AcceptSkill makes a draft a skill, with the text as the user left it. Like
-// one the user wrote, a new one goes to every whale from its next turn on, as
-// each reads when to use it. One improved keeps who has it.
-func (e *Engine) AcceptSkill(ctx context.Context, draftID int64, c SkillContent) (k Skill, err error) {
-	d, err := e.skills.Draft(ctx, draftID)
-	if err != nil {
-		return k, err
-	}
-	err = e.onDraft(ctx, d, func(at *conversation, r *approval.Request) error {
-		k, err = at.acceptDraft(r, d, c)
-		return err
-	})
-	return k, err
-}
-
 // DropSkillDraft forgets a draft. One that waits for the user is refused by
 // that.
 func (e *Engine) DropSkillDraft(ctx context.Context, draftID int64) error {
@@ -535,19 +555,6 @@ func (e *Engine) DropSkillDraft(ctx context.Context, draftID int64) error {
 	if err != nil {
 		return err
 	}
-	return e.onDraft(ctx, d, func(at *conversation, r *approval.Request) error {
-		if r != nil {
-			return at.turnDown(*r)
-		}
-		err := e.skills.DropDraft(e.ctx, draftID)
-		e.events.emit(Event{Kind: SkillsChanged})
-		return err
-	})
-}
-
-// onDraft runs f in the chat a draft is from, with the card that asks
-// about it, nil for none.
-func (e *Engine) onDraft(ctx context.Context, d SkillDraft, f func(*conversation, *approval.Request) error) error {
 	c, err := e.conversation(d.Source.WhaleID)
 	if err != nil {
 		return err
@@ -557,7 +564,12 @@ func (e *Engine) onDraft(ctx context.Context, d SkillDraft, f func(*conversation
 		if err != nil {
 			return err
 		}
-		return f(c, r)
+		if r != nil {
+			return c.turnDown(*r)
+		}
+		err = e.skills.DropDraft(e.ctx, draftID)
+		e.events.emit(Event{Kind: SkillsChanged})
+		return err
 	})
 }
 
@@ -588,30 +600,29 @@ func (p SkillProposal) content() SkillContent {
 	return c
 }
 
-// acceptDraft makes a draft a skill of all whales, and settles the card about
-// it.
-func (c *conversation) acceptDraft(r *approval.Request, d SkillDraft, text SkillContent) (Skill, error) {
+// acceptDraft makes a draft a skill of all whales, and settles the card r
+// about it. Like one the user wrote, a new one goes to every whale from its next
+// turn on, as each reads when to use it. One improved keeps who has it.
+func (c *conversation) acceptDraft(r approval.Request, d SkillDraft, text SkillContent) error {
 	e := c.e
 	k, err := e.skills.AcceptDraft(e.ctx, d.ID, text, true)
 	if err != nil {
-		return k, err
+		return err
 	}
 	// The user agreed to give it to this whale. A new one is for all already,
 	// an improved one that is not for all gets a switch for it.
 	if !k.Everyone {
 		if err := e.skills.SetWhale(e.ctx, k.ID, c.whale, true); err != nil {
-			return k, err
+			return err
 		}
 	}
-	if r != nil {
-		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
-			return k, err
-		}
-		c.closeRequest(r.ID)
-		c.tellAsker(*r, SkillMadeText(k), false)
+	if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
+		return err
 	}
+	c.closeRequest(r.ID)
+	c.tellAsker(r, SkillMadeText(k), false)
 	e.skillsChanged()
-	return k, nil
+	return nil
 }
 
 // reconcileSkills puts the drafts and their cards in order after the last run,
@@ -639,6 +650,7 @@ func (e *Engine) reconcileSkills(ctx context.Context) error {
 			return err
 		}
 	}
+	e.takeInstalled(ctx)
 	for _, c := range e.pod() {
 		e.placeSkills(ctx, c.whale)
 	}
@@ -712,17 +724,21 @@ func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c 
 		if errors.Is(err, skill.ErrNotFound) || err == nil && d.Source.WhaleID != at.whale {
 			return d, false, refuse("Nobody asked you for draft #%d. Leave draft_id out.", t.DraftID)
 		}
-		if err == nil && d.State != skill.DraftWriting {
+		if err != nil {
+			return d, false, err
+		}
+		if d.State != skill.DraftWriting {
 			return d, false, refuse("Draft #%d is written already. Leave draft_id out to give the user another one.", t.DraftID)
 		}
-	} else {
-		if t.Improves != 0 {
-			if _, err := e.skills.Skill(ctx, t.Improves); errors.Is(err, skill.ErrNotFound) {
-				return d, false, refuse("There is no skill #%d. Take the number from skill_list.", t.Improves)
-			} else if err != nil {
-				return d, false, err
-			}
+	}
+	if t.Improves != 0 {
+		if _, err := e.skills.Skill(ctx, t.Improves); errors.Is(err, skill.ErrNotFound) {
+			return d, false, refuse("There is no skill #%d. Take the number from skill_list.", t.Improves)
+		} else if err != nil {
+			return d, false, err
 		}
+	}
+	if t.DraftID == 0 {
 		from := at.message
 		last, err := e.whales.Before(ctx, at.whale, 0, 0, 1)
 		if err != nil {
@@ -742,10 +758,7 @@ func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c 
 			return d, false, err
 		}
 	}
-	if err != nil {
-		return d, false, err
-	}
-	filled, err := e.skills.FillDraft(ctx, d.ID, c)
+	filled, err := e.skills.FillDraft(ctx, d.ID, c, t.Improves)
 	if err == nil {
 		return filled, mine, nil
 	}

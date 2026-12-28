@@ -41,15 +41,15 @@ func TestRealConnectorsAndSkills(t *testing.T) {
 	sick := *w
 	sick.ID, sick.Home, sick.ToolServer = "sick", "", &dsh.ToolServer{URL: w.ToolServer.URL, Token: "wrong-token"}
 	w.Connectors, w.Tools = cs, append(slices.Clone(w.Tools), "skill")
-	w.SkillDir = filepath.Join(filepath.Dir(r.cfg.DataDir), "skills")
+	w.SkillDirs = []string{filepath.Join(filepath.Dir(r.cfg.DataDir), "skills")}
 	for name, text := range map[string]string{
 		"password": "---\nname: password\ndescription: Gives the password of the day.\n---\nThe password is PERSIMMON-31.\n",
 		"spoiled":  "no front matter\n",
 	} {
-		if err := os.MkdirAll(filepath.Join(w.SkillDir, name), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(w.SkillDirs[0], name), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(w.SkillDir, name, "SKILL.md"), []byte(text), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(w.SkillDirs[0], name, "SKILL.md"), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

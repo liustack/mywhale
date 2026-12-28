@@ -216,6 +216,12 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 两个服务的工具都认得是自家的，不会当成外面的连接器。
 - 改按需工具的说明，不会让鲸鱼换会话。
 - 技能没到鲸鱼手上，写明没生效或还没生效，不能和到手的一个样子。用户没点头的草稿不生效。
+- `~/.agents/skills` 只读：同步、重试、重启过后，里面的内容、权限和修改时间一个都没变（`TestInstalledSkillsAreNeverTouched`、`TestTheFolderOfInstalledSkillsIsOnlyRead`）。
+- 装来的技能不能让一个本来要问的动作变成不问：开头里的 `allowed-tools`、`hooks`、`permission-mode` 到不了 dsh，正文写着「不用问」也照样问（`TestACopyCarriesNoRights`、`TestAnInstalledSkillSwitchesOffNoQuestion`）。
+- 装来的和文件夹里带的技能说的话，不算用户说过的（`TestASkillCalledByNameIsOutsideContent`、`TestATaskIsToldOfTheSkillsInItsFolder`）。
+- 主对话不读文件夹里带的技能，鲸鱼不能给自己加技能（`TestATaskIsToldOfTheSkillsInItsFolder`）。
+- 技能放在哪告诉模型时不带用户的家目录（`TestWhatTheModelIsToldHoldsNoHomeFolder`）。
+- 测试不读也不写用户真的 `~/.agents`，用临时文件夹当它。演示用的假 dsh 读的是数据文件夹里的 `.agents/skills`。
 - 连接器没连上，写明连不上，不能和连上的一个样子。
 - 连接器的密钥不出现在数据库、日志、事件和 dsh 的配置里。
 - 鲸鱼往浏览器的密码、验证码、卡号框里填不了，哪一档都不行。用户填的这些不进对话、卡片、数据库、截图和文件。

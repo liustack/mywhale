@@ -310,7 +310,7 @@ func (d *desk) binds() {
 }
 
 func (d *desk) summon() {
-	if d.win != nil {
+	if d.win != nil && d.unseen == nil { // 谁也看不见的那个，叫出来就让人看见了
 		d.win.Show()
 		d.win.Focus()
 	}
@@ -545,9 +545,9 @@ func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
 func (d *desk) openSkills(at skills.At) {
 	k := &d.skills
 	if k.in == nil {
-		k.in = app.NewSkillsWindow(d.sv, d.model.Text, func() []string {
-			return pick(mygo.OpenDialogOptions{Parent: k.win, ButtonLabel: locales.PickAdd()})
-		})
+		k.in = app.NewSkillsWindow(d.sv, d.model.Text)
+		k.in.Reveal = mygo.Shell.RevealItem
+		k.in.Talk = func(p skills.Place) { d.visit(spot{whale: p.Whale, message: p.From}) }
 		k.in.Card = func(dr skills.Draft) { // 写好的草稿去主窗口里那张卡片上收下
 			d.summon()
 			d.win.Update(func() { d.model.ShowDraft(dr) })

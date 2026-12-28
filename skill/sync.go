@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -21,7 +22,7 @@ const (
 )
 
 // passed are the names in the folder that are nobody's skill.
-var passed = []string{manifest, manifest + ".new", staging, ".DS_Store"}
+var passed = []string{manifest, manifest + ".new", placed, placed + ".new", staging, ".DS_Store"}
 
 // Plan says how a folder differs from the skills that should be in it, by the
 // names of the skills.
@@ -35,8 +36,25 @@ type Plan struct {
 
 type node struct {
 	mode fs.FileMode // the type and whether it can be run
-	data []byte
+	data []byte      // of a link, where it leads
 }
+
+// bundle is a skill as it is to be on disk: the name of its folder, and what is in
+// it.
+type bundle struct {
+	name string
+	tree map[string]node
+}
+
+func bundles(skills []Skill) []bundle {
+	out := make([]bundle, len(skills))
+	for i, k := range skills {
+		out[i] = bundle{k.Name, k.tree()}
+	}
+	return out
+}
+
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 // tree gives what is to be on disk for a skill, by path in its folder.
 func (c Content) tree() map[string]node {
@@ -55,12 +73,7 @@ func (c Content) tree() map[string]node {
 // user wrote stays a string.
 func (c Content) render() []byte {
 	var b bytes.Buffer
-	field := func(key, value string) {
-		b.WriteString(key + ": ")
-		e := json.NewEncoder(&b) // ends the line
-		e.SetEscapeHTML(false)
-		e.Encode(value) // a string in memory: cannot fail
-	}
+	field := func(key, value string) { b.WriteString(key + ": " + quote(value) + "\n") }
 	b.WriteString("---\n")
 	field("name", c.Name)
 	field("description", c.Description)
@@ -75,14 +88,23 @@ func (c Content) render() []byte {
 type folder struct {
 	*os.Root
 	ours []string
+	// from is what each was made from, for a folder that is a copy, else nil. There
+	// a skill may hold more than was put in it.
+	from map[string]string
 }
 
-func openFolder(dir string) (*folder, error) {
+func openFolder(dir string, isCopy bool) (*folder, error) {
 	r, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	f := &folder{Root: r}
+	if isCopy {
+		f.from = map[string]string{}
+		if b, err := r.ReadFile(placed); err == nil && json.Unmarshal(b, &f.from) != nil {
+			f.from = map[string]string{} // all is written again
+		}
+	}
 	b, err := r.ReadFile(manifest)
 	if err == nil {
 		err = json.Unmarshal(b, &f.ours)
@@ -98,14 +120,19 @@ func openFolder(dir string) (*folder, error) {
 
 func (f *folder) saveOurs(names []string) error {
 	slices.Sort(names)
-	b, err := json.Marshal(slices.Compact(names))
+	return f.save(manifest, slices.Compact(names))
+}
+
+// save writes a list of ours in one step.
+func (f *folder) save(name string, v any) error {
+	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	if err := f.WriteFile(manifest+".new", b, 0o644); err != nil {
+	if err := f.WriteFile(name+".new", b, 0o644); err != nil {
 		return err
 	}
-	return f.Rename(manifest+".new", manifest)
+	return f.Rename(name+".new", name)
 }
 
 // read gives what is on disk under name, or nil when nothing is.
@@ -131,10 +158,17 @@ func (f *folder) read(name string) (map[string]node, error) {
 			return err
 		}
 		n := node{mode: info.Mode().Type() | info.Mode()&0o100}
-		if info.Mode().IsRegular() {
+		switch info.Mode().Type() {
+		case 0:
 			if n.data, err = f.ReadFile(p); err != nil {
 				return err
 			}
+		case fs.ModeSymlink:
+			to, err := f.Readlink(p)
+			if err != nil {
+				return err
+			}
+			n = node{mode: fs.ModeSymlink, data: []byte(to)}
 		}
 		out[strings.TrimPrefix(p, name+"/")] = n
 		return nil
@@ -142,12 +176,14 @@ func (f *folder) read(name string) (map[string]node, error) {
 	return out, err
 }
 
-func same(a, b map[string]node) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for p, n := range a {
-		m, ok := b[p]
+func same(have, want map[string]node) bool {
+	return len(have) == len(want) && holds(have, want)
+}
+
+// holds says whether all of want is there, whatever else is.
+func holds(have, want map[string]node) bool {
+	for p, n := range want {
+		m, ok := have[p]
 		if !ok || n.mode != m.mode || !bytes.Equal(n.data, m.data) {
 			return false
 		}
@@ -155,22 +191,22 @@ func same(a, b map[string]node) bool {
 	return true
 }
 
-func (f *folder) compare(skills []Skill) (Plan, error) {
+func (f *folder) compare(skills []bundle) (Plan, error) {
 	var p Plan
 	want := map[string]bool{}
 	for _, k := range skills {
-		want[k.Name] = true
-		have, err := f.read(k.Name)
+		want[k.name] = true
+		have, err := f.read(k.name)
 		if err != nil {
 			return Plan{}, err
 		}
-		if same(have, k.tree()) {
+		if f.from == nil && same(have, k.tree) || f.from != nil && f.from[k.name] == stamp(k.tree) && holds(have, k.tree) {
 			continue
 		}
-		if have != nil && !slices.Contains(f.ours, k.Name) {
-			return Plan{}, fmt.Errorf("%w: %s", ErrForeign, k.Name)
+		if have != nil && !slices.Contains(f.ours, k.name) {
+			return Plan{}, fmt.Errorf("%w: %s", ErrForeign, k.name)
 		}
-		p.Write = append(p.Write, k.Name)
+		p.Write = append(p.Write, k.name)
 	}
 	es, err := fs.ReadDir(f.FS(), ".")
 	if err != nil {
@@ -213,7 +249,7 @@ func Compare(dir string, skills []Skill) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	f, err := openFolder(dir)
+	f, err := openFolder(dir, false)
 	if errors.Is(err, fs.ErrNotExist) {
 		var p Plan
 		for _, k := range skills {
@@ -225,7 +261,7 @@ func Compare(dir string, skills []Skill) (Plan, error) {
 		return Plan{}, err
 	}
 	defer f.Close()
-	return f.compare(skills)
+	return f.compare(bundles(skills))
 }
 
 // Sync makes dir hold exactly these skills, and gives what it did. dir belongs
@@ -237,10 +273,15 @@ func Sync(dir string, skills []Skill) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
+	return place(dir, bundles(skills), false)
+}
+
+// place does the work of Sync and PlaceInstalled.
+func place(dir string, skills []bundle, isCopy bool) (Plan, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Plan{}, err
 	}
-	f, err := openFolder(dir)
+	f, err := openFolder(dir, isCopy)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -254,17 +295,26 @@ func Sync(dir string, skills []Skill) (Plan, error) {
 	}
 	var names []string
 	for _, k := range skills {
-		names = append(names, k.Name)
+		names = append(names, k.name)
 	}
 	// Before the first change the list has what is there and what will be.
 	if err := f.saveOurs(append(slices.Clone(f.ours), names...)); err != nil {
 		return Plan{}, err
 	}
 	for _, k := range skills {
-		if slices.Contains(p.Write, k.Name) {
+		if slices.Contains(p.Write, k.name) {
 			if err := f.put(k); err != nil {
-				return Plan{}, fmt.Errorf("skill: write %s: %w", k.Name, err)
+				return Plan{}, fmt.Errorf("skill: write %s: %w", k.name, err)
 			}
+		}
+	}
+	if f.from != nil {
+		clear(f.from)
+		for _, k := range skills {
+			f.from[k.name] = stamp(k.tree)
+		}
+		if err := f.save(placed, f.from); err != nil {
+			return Plan{}, err
 		}
 	}
 	for _, n := range p.Remove {
@@ -289,12 +339,18 @@ func Sync(dir string, skills []Skill) (Plan, error) {
 	return p, nil
 }
 
-func (f *folder) put(k Skill) error {
-	fresh, old := path.Join(staging, "new", k.Name), path.Join(staging, "old", k.Name)
-	for p, n := range k.tree() {
+func (f *folder) put(k bundle) error {
+	fresh, old := path.Join(staging, "new", k.name), path.Join(staging, "old", k.name)
+	for p, n := range k.tree {
 		p = path.Join(fresh, p)
 		if err := f.MkdirAll(path.Dir(p), 0o755); err != nil {
 			return err
+		}
+		if n.mode == fs.ModeSymlink {
+			if err := f.Symlink(string(n.data), p); err != nil {
+				return err
+			}
+			continue
 		}
 		if err := f.WriteFile(p, n.data, 0o644|n.mode); err != nil {
 			return err
@@ -303,8 +359,8 @@ func (f *folder) put(k Skill) error {
 	if err := f.MkdirAll(path.Dir(old), 0o755); err != nil {
 		return err
 	}
-	if err := f.Rename(k.Name, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := f.Rename(k.name, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return f.Rename(fresh, k.Name)
+	return f.Rename(fresh, k.name)
 }

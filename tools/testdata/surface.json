@@ -1,5 +1,5 @@
 {
-  "fingerprint": "06cc6f4789897aee34c1b5f9561990e15193b6f85e7b1eafb10cd1850de34e15",
+  "fingerprint": "544211755f9ac47ac3b3052cbe4a902d366f25622bcc98d0a551ea07787bb011",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -340,7 +340,7 @@
     },
     {
       "name": "skill_list",
-      "description": "List the skills you have, with their numbers. A skill is a way of doing something that the user keeps, so that it is done the same way next time. To use one, load it with the skill tool. Use this before skill_draft, to improve a skill that is there instead of making a second one.",
+      "description": "List the skills kept in this app, with their numbers. Those installed on this computer are not among them. To use one, load it with the skill tool. Use this before skill_draft, to improve a skill that is there instead of making a second one.",
       "input": {
         "additionalProperties": false,
         "properties": {},
