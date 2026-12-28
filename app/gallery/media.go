@@ -248,20 +248,26 @@ func playbar(p Player, h Here, on *ui.Signal[bool], ink, soft s.Color) {
 		}
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		ui.DynamicOn(on.Get, func(playing bool) {
-			icon, label := kit.SymPlay, locales.GalleryPlay()
-			if playing {
-				icon, label = kit.SymPause, locales.GalleryPause()
+		label := func() string {
+			if on.Get() {
+				return locales.GalleryPause()
 			}
-			ui.ButtonBase().Label(label).Tooltip(label).OnClick(func() {
-				if p.Playing() {
-					p.Pause()
-				} else {
-					p.Play()
+			return locales.GalleryPlay()
+		}
+		kit.RoundButton(label, kit.Quiet, func() {
+			kit.Swap(func() string {
+				if on.Get() {
+					return kit.SymPause
 				}
-				on.Set(p.Playing())
-			}).Style(s.Width(theme.Pt(theme.Tool)), s.Height(theme.Pt(theme.Tool)), s.Radius(theme.RadiusRound), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).
-				Children(func() { kit.Icon(icon, theme.IconRow, ink) })
+				return kit.SymPlay
+			}, []string{kit.SymPlay, kit.SymPause}, theme.HeightLarge, func(name string) { kit.Icon(name, theme.IconPush, ink) })
+		}).Tooltip(label).OnClick(func() {
+			if p.Playing() {
+				p.Pause()
+			} else {
+				p.Play()
+			}
+			on.Set(p.Playing())
 		})
 		ui.Text(func() string { return kit.Clip(time.Duration(pos.Get() * float64(time.Second))) }).Style(theme.Note, theme.Figures, s.TextColor(soft))
 		ui.DynamicOn(length.Get, func(n time.Duration) {
