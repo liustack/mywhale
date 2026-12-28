@@ -835,7 +835,7 @@ func SkillAskText(d SkillDraft) string {
 	}
 	b.WriteString(". If they are not in front of you, read them with history_read.\n")
 	if d.Hint != "" {
-		fmt.Fprintf(&b, "What they said about it:\n%s\n", quoted(d.Hint))
+		fmt.Fprintf(&b, "What was done goes by this name in the app:\n%s\n", quoted(d.Hint))
 	}
 	fmt.Fprintf(&b, "Write it now with skill_draft and draft_id %d", d.ID)
 	if d.SkillID != 0 {

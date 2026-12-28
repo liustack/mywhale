@@ -137,7 +137,7 @@ func TestDecisionsArePinned(t *testing.T) {
 }
 
 func TestSkillPromptsArePinned(t *testing.T) {
-	d := engine.SkillDraft{ID: 3, Hint: "写周报的办法", Source: skill.Source{FromID: 4, ToID: 9}}
+	d := engine.SkillDraft{ID: 3, Hint: "写周报", Source: skill.Source{FromID: 4, ToID: 9}}
 	better := engine.SkillDraft{ID: 5, SkillID: 2, Source: skill.Source{FromID: 9, ToID: 9}}
 	pinned(t, "skill.txt", strings.Join([]string{
 		engine.SkillAskText(d), engine.SkillAskText(better),

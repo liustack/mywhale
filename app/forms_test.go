@@ -13,7 +13,6 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -88,14 +87,11 @@ func (d *drawer) mac(always bool) {
 	d.Advance(settle)
 }
 
-// 技能和连接器的窗口平常那么大，新建的表单装得下：不能滚，系统设成一直显示滚动条也没有滚动条。
+// 连接器的窗口平常那么大，新建的表单装得下：不能滚，系统设成一直显示滚动条也没有滚动条。
 // 它比窗口小，上下看得见窗口。
 func TestANewFormFitsItsWindow(t *testing.T) {
 	for _, lang := range []string{"zh-Hans", "en"} {
 		for name, made := range map[string]func(t *testing.T) (*drawer, string){
-			"skill": func(t *testing.T) (*drawer, string) {
-				return skillsIn(t, prefsSetup{still: true, lang: lang}), locales.SkillsNew()
-			},
 			"connector": func(t *testing.T) (*drawer, string) {
 				return connectorsIn(t, prefsSetup{still: true, lang: lang}), locales.ConnectorsNew()
 			},
@@ -129,11 +125,11 @@ func TestANewFormFitsItsWindow(t *testing.T) {
 // 真装不下的时候和系统一样：刚打开滚动条亮一下，自己淡掉，滚的时候再出来，系统设成一直显示就一直在。
 // 没有滚动条时，底下还没露出来的格子靠边上淡出去，滚到底不再淡。
 func TestAFormWithMoreBelowScrollsLikeTheSystem(t *testing.T) {
-	skill := func(dark bool) func(t *testing.T) (*drawer, func()) {
+	plug := func(dark bool) func(t *testing.T) (*drawer, func()) {
 		return func(t *testing.T) (*drawer, func()) {
-			d := skillsIn(t, prefsSetup{still: true, dark: dark, h: theme.LibraryShort})
+			d := connectorsIn(t, prefsSetup{still: true, dark: dark, h: theme.LibraryShort})
 			return d, func() {
-				if err := d.Click("新建技能…"); err != nil {
+				if err := d.Click("新建连接器…"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -146,7 +142,7 @@ func TestAFormWithMoreBelowScrollsLikeTheSystem(t *testing.T) {
 		d.Advance(time.Second)
 		return &drawer{desk: *d}, func() { d.command(t, "rename") }
 	}
-	for name, made := range map[string]func(t *testing.T) (*drawer, func()){"skill": skill(false), "skill-dark": skill(true), "whale": whale} {
+	for name, made := range map[string]func(t *testing.T) (*drawer, func()){"connector": plug(false), "connector-dark": plug(true), "whale": whale} {
 		t.Run(name, func(t *testing.T) {
 			d, open := made(t)
 			d.mac(false)
@@ -188,9 +184,9 @@ func TestAFormWithMoreBelowScrollsLikeTheSystem(t *testing.T) {
 
 // 摊开「更多」，新露出来的那几格自己滚到看得见的地方，不用你去找。
 func TestMoreShowsWhatItOpens(t *testing.T) {
-	d := skillsIn(t, prefsSetup{lang: "en"})
+	d := connectorsIn(t, prefsSetup{lang: "en"})
 	apptest.In(t, "en")
-	d.do(t, locales.SkillsNew())
+	d.do(t, locales.ConnectorsNew())
 	d.more(t)
 	d.Advance(time.Second)
 	a, ok := d.AccessByRole(ui.RoleTextField, locales.CommonFieldShortName())
@@ -212,33 +208,6 @@ func TestAFormGoesWithItsWindow(t *testing.T) {
 		n.mount(t, prefsSetup{still: true}, w.View, theme.LibraryWidth, theme.LibraryHeight)
 		return n
 	}
-	t.Run("skill", func(t *testing.T) {
-		d := skillsIn(t, prefsSetup{still: true})
-		d.do(t, "新建技能…")
-		d = again(t, d, d.skills)
-		if d.asked() || d.HasText("接着写") {
-			t.Fatalf("什么都没写，再打开却是 %q", d.Texts())
-		}
-		d.do(t, "新建技能…")
-		d.write(t, "名字", "月报")
-		d.skills.Show(skills.At{ID: 1001})
-		d = again(t, d, d.skills)
-		if d.asked() {
-			t.Error("再打开又弹出了表单")
-		}
-		if !d.row(t, "周报").Selected {
-			t.Error("没停在点的那一个上")
-		}
-		d.do(t, "接着写")
-		if a, ok := d.AccessByRole(ui.RoleTextField, "名字"); !ok || a.Value != "月报" {
-			t.Errorf("接着写，名字里是「%s」", a.Value)
-		}
-		d.do(t, "取消")
-		d = again(t, d, d.skills)
-		if d.HasText("接着写") {
-			t.Error("取消的时候问过了，再打开又问一遍")
-		}
-	})
 	t.Run("connector", func(t *testing.T) {
 		d := connectorsIn(t, prefsSetup{still: true})
 		d = again(t, d, d.plugs)
@@ -277,8 +246,8 @@ func TestAFormGoesWithItsWindow(t *testing.T) {
 
 // 换语言时画面整个重画，开着的小窗口还在，写到一半的字也在，更新没成的那句话也没被收走。
 func TestASheetStaysAsTheLanguageChanges(t *testing.T) {
-	d := skillsIn(t, prefsSetup{still: true})
-	d.do(t, "新建技能…")
+	d := connectorsIn(t, prefsSetup{still: true})
+	d.do(t, "新建连接器…")
 	d.write(t, "名字", "月报")
 	d.SetLocale("en")
 	d.Advance(settle)
@@ -340,7 +309,6 @@ func TestSheetsStayInTheSmallestWindow(t *testing.T) {
 			d.command(t, "routine")
 			return d
 		},
-		"learn": func(t *testing.T, lang string) *desk { d := small(t, lang, fake.Main); d.command(t, "learn"); return d },
 		"tidied": func(t *testing.T, lang string) *desk {
 			d := small(t, lang, fake.Main)
 			d.command(t, "tidies")
@@ -389,35 +357,21 @@ func TestTourForms(t *testing.T) {
 						d.Advance(5 * time.Second)
 						d.shoot(t, "form-"+name+tag)
 					}
-					k := skillsIn(t, kept)
-					k.do(t, locales.SkillsNew())
-					shot(&k.desk, "skill")
-					if !small { // 最小的窗口里「更多」在底下，要先滚过去
-						k.more(t)
-						shot(&k.desk, "skill-more")
-					}
 					p := connectorsIn(t, kept)
 					p.do(t, locales.ConnectorsNew())
 					shot(&p.desk, "connector")
-					if !small {
+					if !small { // 最小的窗口里「更多」在底下，要先滚过去
 						p.more(t)
 						shot(&p.desk, "connector-more")
 					}
-					for name, id := range map[string]string{"routine": "routine", "whale": "rename", "learn": "learn", "tidied": "tidies"} {
+					for name, id := range map[string]string{"routine": "routine", "whale": "rename", "tidied": "tidies"} {
 						main.saved = app.Saved{Whale: fake.Release}
-						if id == "learn" || id == "tidies" {
+						if id == "tidies" {
 							main.saved.Whale = fake.Main
 						}
 						d := open(t, main)
 						d.command(t, id)
 						shot(d, name)
-						if id == "learn" { // 写好了再改
-							d.tap(t, locales.DraftWrite())
-							d.step(80)
-							d.Advance(time.Second)
-							d.tap(t, locales.CommonEdit())
-							shot(d, "draft")
-						}
 					}
 				})
 			}

@@ -135,7 +135,8 @@ func screens(tall bool) []screen {
 	}
 	library("技能窗口", skillsIn, false, "")
 	library("技能窗口：一个没生效的", skillsIn, false, "发布前检查")
-	library("技能窗口：新建", skillsIn, false, "", "新建技能…")
+	library("技能窗口：教一件事", skillsIn, false, "", "教一件事")
+	library("技能窗口：原地编辑", skillsIn, false, "周报", "编辑")
 	library("连接器窗口", connectorsIn, false, "")
 	library("连接器窗口：操作电脑", connectorsIn, false, "操作电脑")
 	library("连接器窗口：日历", connectorsIn, false, "日历")

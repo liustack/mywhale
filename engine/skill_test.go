@@ -235,7 +235,7 @@ func TestADraftedSkillTakesEffectOnlyWhenTheUserAgrees(t *testing.T) {
 	})
 }
 
-func TestTheUserAsksForASkillAndEditsTheDraft(t *testing.T) {
+func TestTheUserAsksForASkill(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		first := w.Say(id, "周报先列要点再展开")
@@ -248,17 +248,22 @@ func TestTheUserAsksForASkillAndEditsTheDraft(t *testing.T) {
 			}
 			turn.Say("写好了")
 		})
-		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: first.ID, To: last.ID, Hint: "写周报的办法"})
+		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: first.ID, To: last.ID, Hint: "写周报"})
 		w.Must(err)
 		p := w.Dsh.Chat(id)[2].Text
-		contains(t, "the whale is asked", p, "skill_draft", "写周报的办法", "messages #1 to #3", "draft_id 1")
+		contains(t, "the whale is asked", p, "skill_draft", "写周报", "messages #1 to #3", "draft_id 1")
 		if d, _ = draft(w, d.ID); d.State != skill.DraftReady {
 			t.Fatalf("draft: %+v", d)
 		}
-		k, err := w.AcceptSkill(ctx, d.ID, weekly("先列要点，再展开"))
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		all, err := w.Skills(ctx)
 		w.Must(err)
-		if !k.Everyone || k.Body != "先列要点，再展开" {
-			t.Errorf("skill: %+v", k)
+		if len(all) != 1 || !all[0].Everyone {
+			t.Fatalf("skills: %+v", all)
+		}
+		k := all[0]
+		if want := (skill.Source{WhaleID: id, FromID: first.ID, ToID: last.ID}); k.Source != want {
+			t.Errorf("it comes from %+v, want %+v", k.Source, want)
 		}
 		if ws, err := w.Waiting(ctx); err != nil || len(ws) != 0 {
 			t.Errorf("still waiting: %+v, %v", ws, err)

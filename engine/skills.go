@@ -28,6 +28,8 @@ type (
 	NewSkill = skill.New
 	// SkillDraft is a skill in the making, which no whale has.
 	SkillDraft = skill.Draft
+	// SkillSource is the stretch of a chat a skill was made from.
+	SkillSource = skill.Source
 )
 
 // SkillState is how a whale stands to a skill.
@@ -442,7 +444,7 @@ type SkillAsk struct {
 	// From and To are the first and the last message of it. To can be left 0,
 	// for From alone.
 	From, To int64
-	Hint     string // in the user's words, may be empty
+	Hint     string // what the app calls it, may be empty
 	Improves int64  // a skill to be made better by it, 0 for a new one
 }
 
@@ -530,21 +532,6 @@ const (
 // has a card in the conversation too.
 func (e *Engine) SkillDrafts(ctx context.Context) ([]SkillDraft, error) { return e.skills.Drafts(ctx) }
 
-// AcceptSkill makes a draft a skill, with the text as the user left it. Like
-// one the user wrote, a new one goes to every whale from its next turn on, as
-// each reads when to use it. One improved keeps who has it.
-func (e *Engine) AcceptSkill(ctx context.Context, draftID int64, c SkillContent) (k Skill, err error) {
-	d, err := e.skills.Draft(ctx, draftID)
-	if err != nil {
-		return k, err
-	}
-	err = e.onDraft(ctx, d, func(at *conversation, r *approval.Request) error {
-		k, err = at.acceptDraft(r, d, c)
-		return err
-	})
-	return k, err
-}
-
 // DropSkillDraft forgets a draft. One that waits for the user is refused by
 // that.
 func (e *Engine) DropSkillDraft(ctx context.Context, draftID int64) error {
@@ -552,19 +539,6 @@ func (e *Engine) DropSkillDraft(ctx context.Context, draftID int64) error {
 	if err != nil {
 		return err
 	}
-	return e.onDraft(ctx, d, func(at *conversation, r *approval.Request) error {
-		if r != nil {
-			return at.turnDown(*r)
-		}
-		err := e.skills.DropDraft(e.ctx, draftID)
-		e.events.emit(Event{Kind: SkillsChanged})
-		return err
-	})
-}
-
-// onDraft runs f in the chat a draft is from, with the card that asks
-// about it, nil for none.
-func (e *Engine) onDraft(ctx context.Context, d SkillDraft, f func(*conversation, *approval.Request) error) error {
 	c, err := e.conversation(d.Source.WhaleID)
 	if err != nil {
 		return err
@@ -574,7 +548,12 @@ func (e *Engine) onDraft(ctx context.Context, d SkillDraft, f func(*conversation
 		if err != nil {
 			return err
 		}
-		return f(c, r)
+		if r != nil {
+			return c.turnDown(*r)
+		}
+		err = e.skills.DropDraft(e.ctx, draftID)
+		e.events.emit(Event{Kind: SkillsChanged})
+		return err
 	})
 }
 
@@ -605,30 +584,29 @@ func (p SkillProposal) content() SkillContent {
 	return c
 }
 
-// acceptDraft makes a draft a skill of all whales, and settles the card about
-// it.
-func (c *conversation) acceptDraft(r *approval.Request, d SkillDraft, text SkillContent) (Skill, error) {
+// acceptDraft makes a draft a skill of all whales, and settles the card r
+// about it. Like one the user wrote, a new one goes to every whale from its next
+// turn on, as each reads when to use it. One improved keeps who has it.
+func (c *conversation) acceptDraft(r approval.Request, d SkillDraft, text SkillContent) error {
 	e := c.e
 	k, err := e.skills.AcceptDraft(e.ctx, d.ID, text, true)
 	if err != nil {
-		return k, err
+		return err
 	}
 	// The user agreed to give it to this whale. A new one is for all already,
 	// an improved one that is not for all gets a switch for it.
 	if !k.Everyone {
 		if err := e.skills.SetWhale(e.ctx, k.ID, c.whale, true); err != nil {
-			return k, err
+			return err
 		}
 	}
-	if r != nil {
-		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
-			return k, err
-		}
-		c.closeRequest(r.ID)
-		c.tellAsker(*r, SkillMadeText(k), false)
+	if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
+		return err
 	}
+	c.closeRequest(r.ID)
+	c.tellAsker(r, SkillMadeText(k), false)
 	e.skillsChanged()
-	return k, nil
+	return nil
 }
 
 // reconcileSkills puts the drafts and their cards in order after the last run,

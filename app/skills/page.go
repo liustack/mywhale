@@ -14,16 +14,17 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// At 是打开技能窗口时停在哪：一个技能，一份草稿，或者弹出表单新写一个。都没说就停在上次那个。
+// At 是打开技能窗口时停在哪：一个技能，一份草稿，或者教一件新的事。都没说就停在上次那个。
 type At struct {
 	ID    int64
 	Draft int64
 	New   bool
 }
 
-// 左边那一列里不是技能的几行：草稿和别处来的，有了才出现，各在自己的分组底下。
+// 左边那一列里不是技能的几行：草稿和别处来的，有了才出现，各在自己的分组底下。「教一件事」只有右边那一页，没有行。
 // 技能的编号都是正的，这几样用负的，不会撞上。
 const (
+	teaching     int64 = -1<<40 + 1
 	draftsHead   int64 = -1 << 40
 	foreignHead  int64 = draftsHead - 1
 	foreignFirst int64 = -1 << 41 // 别处来的第 i 个是 foreignFirst - i
@@ -33,45 +34,95 @@ const (
 func draftKey(id int64) int64 { return -id }
 
 // Cupboard 是技能窗口里的东西：左边一列技能，还没写好的草稿和别处来的跟在后面，右边是选中的那一个。
-// 它比窗口长命，写到一半关了窗口，再打开能接着写。
+// 它比窗口长命，要教的话写到一半关了窗口，再打开还在。
 type Cupboard struct {
+	Doors
 	lib   Library
-	pod   func() []whales.Whale
-	now   func() time.Time
-	card  func(Draft) // 去对话里看一份写好的草稿的卡片
 	query *ui.Signal[string]
 	at    *ui.Signal[int64]
+	was   int64               // 去教一件事之前停在哪
+	told  *ui.Signal[string]  // 要教的那段话
+	field *ui.TextAreaElement // 写它的框，这会儿不在就是 nil
 	pen   *pen
 	beat  kit.Beat
 }
 
-// NewCupboard 做一个。pick 打开系统的选文件窗口，不是在真窗口里就是 nil。card 去对话里那张草稿卡片。
-func NewCupboard(lib Library, pod func() []whales.Whale, now func() time.Time, pick func() []string, card func(Draft)) *Cupboard {
-	return &Cupboard{lib: lib, pod: pod, now: now, card: card, query: ui.NewSignal(""), at: ui.NewSignal[int64](0), pen: newPen(lib, pick), beat: kit.NewBeat()}
+// Doors 是技能窗口要问外面的和能去的地方。
+type Doors struct {
+	Pod  func() []whales.Whale // 左栏里的那些，归档了的也在
+	Card func(Draft)           // 去对话里看一份写好的草稿的卡片
+	Talk func(Place)           // 去对话里的一处
 }
+
+// NewCupboard 做一个。
+func NewCupboard(lib Library, doors Doors) *Cupboard {
+	return &Cupboard{Doors: doors, lib: lib, query: ui.NewSignal(""), at: ui.NewSignal[int64](0), told: ui.NewSignal(""), pen: newPen(lib), beat: kit.NewBeat()}
+}
+
+// pod 是还在左栏里的，谁能用说的是它们。
+func (b *Cupboard) pod() []whales.Whale { return whales.Here(b.Pod()) }
 
 // all、uses、drafts 同 Library 里的，绑定里读会跟着变。
 func (b *Cupboard) all() []Skill        { b.beat.Heed(); return b.lib.Skills() }
 func (b *Cupboard) uses(id int64) []Use { b.beat.Heed(); return b.lib.Uses(id) }
 func (b *Cupboard) drafts() []Draft     { b.beat.Heed(); return b.lib.Drafts() }
 
-// Show 停在一个技能或一份草稿上，或者弹出表单。正搜着别的就先清掉，左边才看得见它。
+// Show 停在一个技能或一份草稿上，或者去教一件事。正搜着别的就先清掉，左边才看得见它。正改着没存就先问。
 func (b *Cupboard) Show(at At) {
 	switch {
+	case at.New:
+		b.teach()
 	case at.ID != 0:
-		b.query.Set("")
-		b.at.Set(at.ID)
+		b.go_(at.ID)
 	case at.Draft != 0:
-		b.query.Set("")
-		b.at.Set(draftKey(at.Draft))
-	}
-	if at.New {
-		b.pen.fresh()
+		b.go_(draftKey(at.Draft))
 	}
 }
 
-// Closed 在窗口关了以后叫：盖在它上面的表单跟着关，下次打开只有窗口。换语言时画面也会重画，那时表单还开着。
-func (b *Cupboard) Closed() { b.pen.open.Set(false) }
+func (b *Cupboard) go_(id int64) {
+	if b.at.Peek() == id {
+		b.query.Set("")
+		return
+	}
+	b.pen.leave(func() {
+		b.query.Set("")
+		b.at.Set(id)
+	})
+}
+
+// teach 打开教一件事的那一页。
+func (b *Cupboard) teach() {
+	b.pen.leave(func() {
+		if at := b.at.Peek(); at != teaching {
+			b.was = at
+		}
+		b.at.Set(teaching)
+		if b.field != nil { // 已经在跟前了
+			b.field.Focus()
+		}
+	})
+}
+
+// taught 从教一件事的那一页回到原来那一个，它没了就停在头一个上。
+func (b *Cupboard) taught() {
+	rows, at := ui.Untrack(func() []int64 { return b.rows(false) }), b.was
+	if !slices.Contains(rows, at) {
+		at = 0
+		if len(rows) > 0 {
+			at = rows[0]
+		}
+	}
+	b.at.Set(at)
+}
+
+// Unsaved 报告有没有改了没存的。
+func (b *Cupboard) Unsaved() bool { return b.pen.changed() }
+
+// Leave 是要走了，关窗口或者退出：没有没存的当场做 then，有就先问，说了存或者不存才做。
+func (b *Cupboard) Leave(then func()) { b.pen.leave(then) }
+
+// Closed 在窗口关了以后叫：盖在它上面的小窗口跟着关，下次打开只有窗口。
+func (b *Cupboard) Closed() { b.pen.asking.Set(false) }
 
 // stranger 是别人放进鲸鱼技能文件夹里的一个，应用不认识也不动，鲸鱼读得到。
 type stranger struct {
@@ -143,7 +194,7 @@ func (b *Cupboard) View() {
 		Menu: func(id int64, m *ui.Menu) {
 			switch {
 			case id > 0:
-				m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { b.pen.edit(id) })
+				m.Item(locales.SkillsEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { b.edit(id) })
 				m.Item(locales.SkillsDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { b.drop(id) })
 			case id > foreignFirst:
 				if d, ok := b.draft(id); ok {
@@ -154,16 +205,28 @@ func (b *Cupboard) View() {
 			}
 		},
 		Query: b.query, Find: locales.SkillsSearch, Lost: func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) },
-		New: locales.SkillsNew, Fresh: b.pen.fresh,
+		New: locales.SkillsTeach, Fresh: b.teach,
+		Aside: func(id int64) bool { return id == teaching }, Leaving: b.pen.leave,
+		Naming: func(id int64) *ui.Signal[string] {
+			if b.pen.on(id) {
+				return b.pen.title
+			}
+			return nil
+		},
 		Action: func(id int64) {
 			if id > 0 {
-				kit.Button(locales.CommonEdit(), kit.Plain, func() { b.pen.edit(id) })
+				b.tools(id)
 			}
 		},
 		Page: func(id int64) {
 			switch {
 			case id > 0:
 				b.open(id)
+			case id == teaching:
+				kit.Leaf(ui.NewScrollState(), locales.SkillsTeach(), func() {
+					ui.Shortcut(0, ui.KeyEscape, b.taught)
+					b.box()
+				})
 			case id > foreignFirst:
 				b.drafted(id)
 			default:
@@ -171,12 +234,76 @@ func (b *Cupboard) View() {
 			}
 		},
 		Blank: func() {
-			kit.Blank(kit.Skill, locales.SkillsNone(), locales.SkillsNoneDetail(), func() {
-				kit.Button(locales.SkillsNew(), kit.Prominent, b.pen.fresh)
+			kit.Blank(kit.Skill, locales.SkillsEmpty(), locales.SkillsEmptyDetail(), func() {
+				ui.Column().Style(s.Width(theme.Pt(theme.SheetWidth)), s.MaxWidth(s.Fill)).Children(b.box)
 			})
 		},
 	}.View()
-	b.pen.dialog(func(id int64) { b.Show(At{ID: id}) })
+	b.pen.question()
+}
+
+// box 是教一件事的那个框，和底下交出去的按钮。
+func (b *Cupboard) box() {
+	give := func() {
+		text := strings.TrimSpace(b.told.Peek())
+		if text == "" {
+			return
+		}
+		at, err := b.lib.Teach(text)
+		if err != nil { // 字还在框里
+			kit.Tell(locales.CommonFailed(), err)
+			return
+		}
+		b.told.Set("")
+		b.taught()
+		b.Talk(at)
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.End)).Children(func() {
+		field := kit.Told(b.told, locales.SkillsTeachHint(), give)
+		field.Label(locales.SkillsTeach()).AutoFocus()
+		b.field = field
+		ui.OnCleanup(func() {
+			if b.field == field {
+				b.field = nil
+			}
+		})
+		kit.Button(func() string { return kit.Named(locales.SkillsTeachGive, b.main()) }, kit.Prominent, give).
+			Disabled(func() bool { return blank(b.told.Get()) })
+	})
+}
+
+// main 是主鲸鱼的名字，你教的都先交给它。
+func (b *Cupboard) main() string {
+	all := b.Pod()
+	if i := slices.IndexFunc(all, func(k whales.Whale) bool { return k.Main }); i >= 0 {
+		return all[i].Name
+	}
+	return ""
+}
+
+// edit 停到一个技能上，原地改它。
+func (b *Cupboard) edit(id int64) {
+	if b.pen.id.Peek() == id {
+		return
+	}
+	b.pen.leave(func() {
+		b.at.Set(id)
+		b.pen.edit(id)
+	})
+}
+
+func (b *Cupboard) cancel() { b.pen.cancel(func(id int64) { b.Show(At{ID: id}) }) }
+
+// tools 是一页右上角的按钮：平常是「编辑」，改着的时候是「取消」「存储」。
+func (b *Cupboard) tools(id int64) {
+	ui.DynamicOn(func() bool { return b.pen.on(id) }, func(on bool) {
+		if !on {
+			kit.Button(locales.SkillsEdit(), kit.Plain, func() { b.edit(id) })
+			return
+		}
+		kit.Button(locales.CommonCancel(), kit.Plain, b.cancel)
+		kit.Button(locales.CommonSave(), kit.Prominent, func() { b.pen.save() }).Disabled(b.pen.lacking)
+	})
 }
 
 // look 是左边一行的样子，出了事才在行尾写两三个字。
@@ -186,6 +313,8 @@ func (b *Cupboard) look(id int64) kit.ShelfLook {
 		return kit.ShelfLook{Title: locales.HandDrafts()}
 	case id == foreignHead:
 		return kit.ShelfLook{Title: locales.HandForeign()}
+	case id == teaching:
+		return kit.ShelfLook{Title: locales.SkillsTeach()}
 	case id > 0:
 		k, _ := b.find(id)
 		l := kit.ShelfLook{Title: k.Title, Under: k.When}
@@ -252,37 +381,56 @@ func (b *Cupboard) access(id int64) whales.Access {
 	}
 }
 
-// open 是一个技能：出了事先说，再是什么时候用、怎么做、随带的文件。谁能用收在「更多」里，
-// 不是给了所有鲸鱼的时候一打开就摊开着。
+// open 是一个技能，一篇从上读到下的东西：标题在工具栏里，底下一行是什么时候用，再是做法。没有栏目名。
+// 出了事夹在那一行和做法中间说。随带的文件、从哪段对话来跟在后面。谁能用收在「更多」里，
+// 不是给了所有鲸鱼的时候一打开就摊开着。改的时候字原地变成能写的，别的都不动。
 func (b *Cupboard) open(id int64) {
 	k := func() Skill { k, _ := b.find(id); return k }
 	access := b.access(id)
 	kit.Leaf(ui.NewScrollState(), locales.SettingsSkills(), func() {
-		b.trouble(id)
-		kit.Group(locales.SkillsWhen(), locales.SkillsWhenDetail(), func() {
-			kit.Still(theme.Row, func() {
-				ui.Text(func() string { return k().When }).Style(theme.Body, theme.Passage, s.MinWidth(0)).Selectable()
+		ui.DynamicOn(func() bool { return b.pen.on(id) }, func(on bool) {
+			passage(func() {
+				if on {
+					ui.Shortcut(ui.Cmd, ui.KeyS, func() { b.pen.save() })
+					ui.Shortcut(0, ui.KeyEscape, b.cancel)
+					kit.Words(b.pen.when, locales.SkillsWhen(), used, true)
+					return
+				}
+				ui.Text(func() string { return k().When }).Style(used, s.MinWidth(0)).Selectable()
 			})
 		})
+		b.trouble(id)
 		// 全文另外读，改过了再读一遍。
 		ui.DynamicOn(func() time.Time { return k().Changed }, func(time.Time) {
 			t, err := b.lib.Text(id)
 			if err != nil {
-				kit.Group(locales.SkillsHow(), "", func() { kit.Fact(kit.SymTrouble, locales.SkillsUnreadable(), err.Error(), nil) })
+				kit.Group("", "", func() { kit.Fact(kit.SymTrouble, locales.SkillsUnreadable(), err.Error(), nil) })
 				return
 			}
-			kit.Group(locales.SkillsHow(), "", func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD)).Children(func() {
+			ui.DynamicOn(func() bool { return b.pen.on(id) }, func(on bool) {
+				passage(func() {
+					if on {
+						body := kit.Words(b.pen.body, locales.SkillsHow(), s.Of(theme.Body, theme.Passage), false)
+						body.AutoFocus()
+						body.SetTextSelection(0, 0)
+						return
+					}
 					markdown.View(t.Body, &markdown.Options{Theme: theme.Markdown()}).Style(s.Width(s.Fill))
 				})
 			})
 			if len(t.Files) > 0 {
 				kit.Group(locales.SkillsFiles(), "", func() {
 					for _, f := range t.Files {
-						attached(f, nil)
+						attached(f)
 					}
 				})
 			}
+		})
+		from := func() string { return whales.Named(k().From.Whale, b.Pod()) } // 那头不在了就没有名字，也就不说
+		ui.Show(func() bool { return from() != "" }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD)).Children(func() {
+				kit.Trail(func() string { return kit.Named(locales.SkillsFrom, from()) }, func() { b.Talk(ui.Untrack(k).From) })
+			})
 		})
 		kit.Unfold(ui.NewSignal(!ui.Untrack(access.Usual)), locales.CommonMore(), func() {
 			kit.Group("", "", access.Row)
@@ -291,6 +439,14 @@ func (b *Cupboard) open(id int64) {
 			kit.Button(locales.SkillsDelete(), kit.Plain, func() { b.drop(id) })
 		})
 	})
+}
+
+// used 是标题底下那一行，什么时候用。
+var used = s.Of(theme.Body, theme.Passage, s.TextColor(theme.Secondary))
+
+// passage 是直接写在纸面上的一段，左边和工具栏里的标题对齐。
+func passage(fn func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Shrink(0)).Children(fn)
 }
 
 // trouble 是这个技能在哪几头那里没到手，好好的就什么都没有。没拿到的能再试，要等下次说话的照实写。
@@ -334,7 +490,7 @@ func (b *Cupboard) doings(d Draft) []doing {
 	drop := func() { kit.Tell(locales.CommonFailed(), b.lib.Drop(d.ID)) }
 	switch d.Phase {
 	case Ready:
-		return []doing{{locales.FilesGoChat(), func() { b.card(d) }, true}}
+		return []doing{{locales.FilesGoChat(), func() { b.Card(d) }, true}}
 	case Writing:
 		return []doing{{locales.HandDraftStop(), drop, false}}
 	}
@@ -432,14 +588,11 @@ func PhaseWord(p Phase) string {
 	return locales.HandDraftFailed()
 }
 
-// attached 是随带的一个文件，drop 不是 nil 就能去掉。
-func attached(f File, drop func()) {
+// attached 是随带的一个文件。
+func attached(f File) {
 	kit.Entry(theme.Row, func() { kit.Icon(kit.FileIcon(f.Path), theme.IconRow, theme.Secondary) }, func() {
 		ui.Text(f.Path).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		ui.Text(kit.Bytes(int64(len(f.Content)))).Style(theme.Note, theme.Figures, s.Shrink(0))
-		if drop != nil {
-			kit.TakeOut(f.Path, drop)
-		}
 	})
 }
 
@@ -457,8 +610,11 @@ func (b *Cupboard) drop(id int64) {
 		kit.Tell(locales.CommonNotDeleted(), err)
 		return
 	}
+	if b.pen.id.Peek() == id {
+		b.pen.stop()
+	}
 	c.ToastAction(locales.CommonDeleted(k.Title), locales.CommonUndo(), func() {
-		back, err := b.lib.Create(t, k.Everyone)
+		back, err := b.lib.Restore(k, t)
 		if err != nil {
 			kit.Tell(locales.CommonNotRestored(), err)
 			return
@@ -471,5 +627,3 @@ func (b *Cupboard) drop(id int64) {
 		b.Show(At{ID: back})
 	})
 }
-
-func blank(text string) bool { return strings.TrimSpace(text) == "" }
