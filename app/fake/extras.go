@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,8 @@ type extras struct {
 	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
 	sockets   map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
 	control   computer.Use
+	at        computer.At // 谁在用电脑
+	seen      image.Image // 它看到的画面
 	diaries   map[connectors.Diary]connectors.DiaryUse
 	prefs     prefs
 	oldLogins bool
@@ -606,6 +609,30 @@ func (c control) Allow(p computer.Permission, _ string) error {
 
 // Operate 摆好操作电脑的样子，给要看某一种状态的地方用。
 func (w *World) Operate(fn func(u *computer.Use)) { control{w}.edit(fn) }
+
+type screen struct{ w *World }
+
+func (s screen) At() computer.At {
+	s.w.mu.Lock()
+	defer s.w.mu.Unlock()
+	return s.w.extras.at
+}
+
+func (s screen) Picture(int64) (image.Image, error) {
+	s.w.mu.Lock()
+	defer s.w.mu.Unlock()
+	return s.w.extras.seen, nil
+}
+
+func (s screen) Watch(fn func()) func() { return s.w.watch(fn) }
+
+// Hands 演示一头鲸鱼在用电脑，零值是用完了。seen 是它看到的画面，没有就是 nil。
+func (w *World) Hands(at computer.At, seen image.Image) {
+	w.mu.Lock()
+	w.extras.at, w.extras.seen = at, seen
+	w.mu.Unlock()
+	w.changed()
+}
 
 // 日历和提醒事项。
 

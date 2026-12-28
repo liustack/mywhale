@@ -1,7 +1,10 @@
 package live_test
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"slices"
 	"strings"
 	"testing"
@@ -259,4 +262,103 @@ func TestAskingForTheComputerShowsTheWay(t *testing.T) {
 			t.Errorf("卡片是 %q，开着 %v", cards, r.sv.Computer.Computer().On)
 		}
 	}, on("27.3"))
+}
+
+// 一头在用电脑，另一头也要用：前一头写在哪个应用里，后一头写在等谁，对话里和左栏都是。
+// 前一头停下，写清哪里收不回来，后一头接着用。
+func TestOneWhaleAtTheComputerShowsAndTheOtherWaits(t *testing.T) {
+	run(t, func(r *rig) {
+		one, other := r.NewWhale("小蓝", ""), r.NewWhale("阿白", "")
+		r.must(r.sv.Computer.Set(true))
+		r.Sleep(3 * time.Second)
+		r.Operator.Install("备忘录", "com.apple.Notes")
+		seen := encoded(t)
+		r.Dsh.Play(one, func(t *enginetest.Turn) {
+			call, _ := t.Operate("备忘录")
+			t.Step(call, "备忘录", engine.DeedClick, nil)
+			t.Step(call, "备忘录", engine.DeedLook, seen)
+			t.Hang()
+		})
+		r.Dsh.Play(other, func(t *enginetest.Turn) { t.Call("cua_run_code", `{}`); t.Hang() })
+		line := func(id int64) string { // 对话里还在做的那一步，展开前那一行的字
+			for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
+				if e.Activity != nil && e.Activity.Running {
+					return e.Activity.Steps[len(e.Activity.Steps)-1].Now
+				}
+			}
+			return ""
+		}
+		under := func(id int64) string {
+			for _, k := range r.sv.Whales.Whales() {
+				if k.ID == id {
+					return k.Line()
+				}
+			}
+			return ""
+		}
+		r.must(r.sv.Conversations.Send(one, chat.Draft{Text: "记一条"}))
+		r.Settle()
+		if line(one) != "正在用电脑" {
+			t.Errorf("还没进应用，写着「%s」", line(one))
+		}
+		r.must(r.sv.Desk.Answer(r.sv.Pending.Items()[0].Question.ID, []int{0}, ""))
+		r.must(r.sv.Conversations.Send(other, chat.Draft{Text: "也记一条"}))
+		r.Settle()
+		if got := []string{line(one), under(one), line(other), under(other)}; !slices.Equal(got, []string{
+			"正在操作「备忘录」", "正在操作「备忘录」", "在等小蓝用完电脑", "在等小蓝用完电脑",
+		}) {
+			t.Errorf("写着 %q", got)
+		}
+		at := r.sv.Screen.At()
+		if at.Whale != one || at.App != "备忘录" || at.Doing != page.Reading || at.Picture == 0 {
+			t.Fatalf("在用的是 %+v", at)
+		}
+		if img, err := r.sv.Screen.Picture(at.Picture); err != nil || img == nil || img.Bounds().Dx() != 4 {
+			t.Errorf("画面是 %v，%v", img, err)
+		}
+		r.must(r.sv.Conversations.Stop(one))
+		r.Sleep(time.Minute)
+		var last chat.Entry
+		for _, e := range r.sv.Conversations.Entries(one, 0, 100) {
+			last = e
+		}
+		if last.Notice != chat.NoticeStopped || !strings.HasSuffix(last.Detail, "\n在「备忘录」里点过、打过的收不回来。") {
+			t.Errorf("停下以后写着 %q", last.Detail)
+		}
+		if at := r.sv.Screen.At(); at.Whale != other || under(one) == "正在操作「备忘录」" || line(other) != "正在用电脑" {
+			t.Errorf("停下以后在用的是 %+v，写着「%s」「%s」", at, under(one), line(other))
+		}
+	}, on("27.3"))
+}
+
+// 支线在用电脑，同一头鲸鱼的对话也要用，说的是在等支线，不是在等它自己。
+func TestAWhaleWaitsForItsOwnThread(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小蓝", "")
+		r.must(r.sv.Computer.Set(true))
+		r.Sleep(3 * time.Second)
+		r.StartTask(id, "整理备忘录", func(t *enginetest.Turn) { t.Call("cua_run_code", `{}`); t.Hang() })
+		r.Settle()
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Call("cua_run_code", `{}`); t.Hang() })
+		r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "记一条"}))
+		r.Settle()
+		var got string
+		for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
+			if e.Activity != nil && e.Activity.Running {
+				got = e.Activity.Steps[len(e.Activity.Steps)-1].Now
+			}
+		}
+		if got != "在等一条支线用完电脑" {
+			t.Errorf("写着「%s」", got)
+		}
+	}, on("27.3"))
+}
+
+// encoded 是一张 4 乘 3 的图。
+func encoded(t *testing.T) []byte {
+	var out bytes.Buffer
+	if err := png.Encode(&out, image.NewGray(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
 }

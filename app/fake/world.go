@@ -136,7 +136,7 @@ func (w *World) Services() app.Services {
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
-		Skills: library{w}, Connectors: rack{w}, Computer: control{w}, Diaries: diaries{w}, Browsers: browsers{w}, Pages: looks{w},
+		Skills: library{w}, Connectors: rack{w}, Computer: control{w}, Diaries: diaries{w}, Browsers: browsers{w}, Pages: looks{w}, Screen: screen{w},
 	}
 }
 
@@ -392,6 +392,9 @@ func (p pod) Whales() []whales.Whale {
 	out := slices.Clone(p.w.whales)
 	items := p.w.undecided()
 	for i := range out {
+		if at := p.w.extras.at; at.Whale == out[i].ID {
+			out[i].Hands = at.Line()
+		}
 		for _, it := range items {
 			switch {
 			case it.Whale != out[i].ID:

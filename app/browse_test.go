@@ -128,3 +128,19 @@ func TestTheBrowserInTheDark(t *testing.T) {
 	}
 	d.shoot(t, "panel-held-dark")
 }
+
+// notes 是一张假的应用窗口：左边一列，右边几行字。
+func notes() image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, 1200, 800))
+	fill := func(x, y, w, h int, c color.Color) {
+		draw.Draw(img, image.Rect(x, y, x+w, y+h), image.NewUniform(c), image.Point{}, draw.Src)
+	}
+	grey := color.RGBA{0xd8, 0xdb, 0xe0, 0xff}
+	fill(0, 0, 1200, 800, color.White)
+	fill(0, 0, 340, 800, color.RGBA{0xf2, 0xf2, 0xf4, 0xff})
+	fill(16, 80, 308, 72, color.RGBA{0xff, 0xd9, 0x66, 0xff})
+	for i, w := range []int{620, 540, 700, 380, 460} {
+		fill(400, 110+i*64, w, 26, grey)
+	}
+	return img
+}

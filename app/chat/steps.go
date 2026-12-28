@@ -214,6 +214,9 @@ func missing(st Step) string {
 func summary(a Activity) string {
 	if n := len(a.Steps); a.Running && n > 0 {
 		st := a.Steps[n-1]
+		if st.Now != "" {
+			return st.Now
+		}
 		return strings.TrimSpace(st.phrases().now(object(st)))
 	}
 	// 没成的不算做了，单说。同一个文件读几遍还是一个文件。

@@ -62,6 +62,8 @@ type Step struct {
 	Output string   // 展开看的内容
 	Failed bool
 	Took   time.Duration
+	// Now 是还在做的这一步此刻怎么说，空着就照它做的是哪一类事说。
+	Now string
 }
 
 // Activity 是连着的一串工具动作，默认折成一行。

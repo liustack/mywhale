@@ -34,6 +34,7 @@ func (l *Live) readPod() error {
 	for _, w := range all {
 		names[w.ID] = w.Name
 	}
+	at := screen{l}.At()
 	out := make([]whales.Whale, 0, len(all))
 	for _, w := range all {
 		out = append(out, whales.Whale{
@@ -43,6 +44,9 @@ func (l *Live) readPod() error {
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
 		})
+		if at.Whale == w.ID {
+			out[len(out)-1].Hands = at.Line()
+		}
 	}
 	// 主鲸鱼总在最上面，归档了的在最后，其余照引擎给的顺序，置顶的已经在前。
 	slices.SortStableFunc(out, func(a, b whales.Whale) int { return -cmp.Compare(rank(a), rank(b)) })
@@ -106,6 +110,14 @@ func waiting(whale int64, w engine.Wait, names map[int64]string) string {
 		return locales.WaitReopen()
 	case engine.WaitFolder:
 		return locales.WaitFolder()
+	case engine.WaitComputer:
+		switch holder := w.Whales[0]; {
+		case holder != whale:
+			return kit.Named(locales.WaitComputer, names[holder])
+		case w.Task != 0:
+			return locales.WaitComputerThread()
+		}
+		return locales.WaitComputerChat()
 	}
 	return ""
 }

@@ -411,6 +411,8 @@ func (t *talk) step(m engine.Message, asked engine.AskStatus) chat.Step {
 		s.Held, s.Output, s.Failed = chat.HeldSkipped, "", false
 	case m.State == whale.StateStopped:
 		s.Held, s.Failed = chat.HeldCutOff, true
+	case do == chat.DeedComputer && m.State == whale.StateStreaming:
+		s.Now = t.l.hands(t.whale, t.task)
 	}
 	return s
 }

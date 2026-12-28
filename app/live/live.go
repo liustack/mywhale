@@ -87,6 +87,7 @@ type Live struct {
 
 	podW, trayW, healthW, memoryW, boardW signal
 	folderW, purseW, bellW, browserW      signal
+	screenW                               signal
 	faults                                faults
 	drafts                                drafts
 	work                                  work
@@ -167,7 +168,7 @@ func (l *Live) Services() app.Services {
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
-		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Diaries: diaries{l}, Browsers: browsers{l}, Pages: looks{l},
+		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Diaries: diaries{l}, Browsers: browsers{l}, Pages: looks{l}, Screen: screen{l},
 	}
 }
 
@@ -229,8 +230,12 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		}
 	case engine.StatusChanged:
 		d.pod, d.spent = true, true
+		was := l.status[ev.WhaleID]
 		l.status[ev.WhaleID] = *ev.Status
 		if t != nil {
+			if !reflect.DeepEqual(was.Wait, ev.Status.Wait) {
+				t.change() // 还在做的那一步说得出在等谁用完电脑
+			}
 			t.paced()
 		}
 	case engine.WhalesChanged:
@@ -246,6 +251,16 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		d.plugs = true
 	case engine.BrowserChanged:
 		l.browserW.tell()
+	case engine.ComputerMoved:
+		d.pod = true
+		l.screenW.tell()
+		for _, of := range []map[int64]*talk{l.talks, l.insides} {
+			for _, t := range of {
+				if t.whale == ev.WhaleID {
+					t.change()
+				}
+			}
+		}
 	case engine.MemoriesChanged:
 		d.memories[ev.WhaleID] = true
 	case engine.HealthChanged:
@@ -296,6 +311,7 @@ func (l *Live) reload() error {
 	err = errors.Join(err, l.routines.refresh(anyone), l.files.refresh(anyone))
 	l.folderW.tell()
 	l.browserW.tell()
+	l.screenW.tell()
 	l.purseW.tell()
 	for _, id := range owners {
 		err = errors.Join(err, l.readMemories(id))

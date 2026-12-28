@@ -197,6 +197,9 @@ func done(t Task) {
 			for _, d := range t.Did {
 				ui.Text(d).Style(theme.Body, s.MaxLines(2))
 			}
+			if t.Stays != "" {
+				ui.Text(t.Stays).Style(theme.Note, theme.Passage)
+			}
 		})
 	})
 }

@@ -8161,6 +8161,248 @@ func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
 }
 
+// ComputerUsing says "Using this Mac"
+// in the language the app shows.
+//
+// Beside the name of a whale while it controls the computer, before it has
+// opened an app.
+func ComputerUsing() string {
+	return Catalog.Say("computerUsing", nil)
+}
+
+// ComputerUsing says "Using this Mac"
+// in the language of msgs.
+//
+// Beside the name of a whale while it controls the computer, before it has
+// opened an app.
+func (msgs Messages) ComputerUsing() string {
+	return Catalog.Format(msgs.locale, "computerUsing", nil)
+}
+
+// ComputerUsingApp says "Using {app}"
+// in the language the app shows.
+//
+// The same, in an app.
+func ComputerUsingApp(app string) string {
+	return Catalog.Say("computerUsingApp", map[string]any{"app": app})
+}
+
+// ComputerUsingApp says "Using {app}"
+// in the language of msgs.
+//
+// The same, in an app.
+func (msgs Messages) ComputerUsingApp(app string) string {
+	return Catalog.Format(msgs.locale, "computerUsingApp", map[string]any{"app": app})
+}
+
+// ComputerWatch says "See what it’s doing"
+// in the language the app shows.
+//
+// What a click on that line does. It opens the panel on the right.
+func ComputerWatch() string {
+	return Catalog.Say("computerWatch", nil)
+}
+
+// ComputerWatch says "See what it’s doing"
+// in the language of msgs.
+//
+// What a click on that line does. It opens the panel on the right.
+func (msgs Messages) ComputerWatch() string {
+	return Catalog.Format(msgs.locale, "computerWatch", nil)
+}
+
+// ComputerGettingReady says "No app open yet"
+// in the language the app shows.
+//
+// In that panel, in place of the name of an app.
+func ComputerGettingReady() string {
+	return Catalog.Say("computerGettingReady", nil)
+}
+
+// ComputerGettingReady says "No app open yet"
+// in the language of msgs.
+//
+// In that panel, in place of the name of an app.
+func (msgs Messages) ComputerGettingReady() string {
+	return Catalog.Format(msgs.locale, "computerGettingReady", nil)
+}
+
+// ComputerPicture says "What {app} looks like now"
+// in the language the app shows.
+//
+// For VoiceOver, a picture in that panel.
+func ComputerPicture(app string) string {
+	return Catalog.Say("computerPicture", map[string]any{"app": app})
+}
+
+// ComputerPicture says "What {app} looks like now"
+// in the language of msgs.
+//
+// For VoiceOver, a picture in that panel.
+func (msgs Messages) ComputerPicture(app string) string {
+	return Catalog.Format(msgs.locale, "computerPicture", map[string]any{"app": app})
+}
+
+// ComputerOpening says "Opening it"
+// in the language the app shows.
+//
+// Under the name of an app in that panel: what the whale does there.
+func ComputerOpening() string {
+	return Catalog.Say("computerOpening", nil)
+}
+
+// ComputerOpening says "Opening it"
+// in the language of msgs.
+//
+// Under the name of an app in that panel: what the whale does there.
+func (msgs Messages) ComputerOpening() string {
+	return Catalog.Format(msgs.locale, "computerOpening", nil)
+}
+
+// ComputerReading says "Looking"
+// in the language the app shows.
+//
+// As above.
+func ComputerReading() string {
+	return Catalog.Say("computerReading", nil)
+}
+
+// ComputerReading says "Looking"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerReading() string {
+	return Catalog.Format(msgs.locale, "computerReading", nil)
+}
+
+// ComputerClicking says "Clicking"
+// in the language the app shows.
+//
+// As above.
+func ComputerClicking() string {
+	return Catalog.Say("computerClicking", nil)
+}
+
+// ComputerClicking says "Clicking"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerClicking() string {
+	return Catalog.Format(msgs.locale, "computerClicking", nil)
+}
+
+// ComputerTyping says "Typing"
+// in the language the app shows.
+//
+// As above.
+func ComputerTyping() string {
+	return Catalog.Say("computerTyping", nil)
+}
+
+// ComputerTyping says "Typing"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerTyping() string {
+	return Catalog.Format(msgs.locale, "computerTyping", nil)
+}
+
+// ComputerSelecting says "Selecting text"
+// in the language the app shows.
+//
+// As above.
+func ComputerSelecting() string {
+	return Catalog.Say("computerSelecting", nil)
+}
+
+// ComputerSelecting says "Selecting text"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerSelecting() string {
+	return Catalog.Format(msgs.locale, "computerSelecting", nil)
+}
+
+// ComputerScrolling says "Scrolling"
+// in the language the app shows.
+//
+// As above.
+func ComputerScrolling() string {
+	return Catalog.Say("computerScrolling", nil)
+}
+
+// ComputerScrolling says "Scrolling"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerScrolling() string {
+	return Catalog.Format(msgs.locale, "computerScrolling", nil)
+}
+
+// ComputerDragging says "Dragging"
+// in the language the app shows.
+//
+// As above.
+func ComputerDragging() string {
+	return Catalog.Say("computerDragging", nil)
+}
+
+// ComputerDragging says "Dragging"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerDragging() string {
+	return Catalog.Format(msgs.locale, "computerDragging", nil)
+}
+
+// ComputerPointing says "Moving the pointer"
+// in the language the app shows.
+//
+// As above.
+func ComputerPointing() string {
+	return Catalog.Say("computerPointing", nil)
+}
+
+// ComputerPointing says "Moving the pointer"
+// in the language of msgs.
+//
+// As above.
+func (msgs Messages) ComputerPointing() string {
+	return Catalog.Format(msgs.locale, "computerPointing", nil)
+}
+
+// ComputerNamed says "{app}"
+// in the language the app shows.
+//
+// The name of an app inside the next one.
+func ComputerNamed(app string) string {
+	return Catalog.Say("computerNamed", map[string]any{"app": app})
+}
+
+// ComputerNamed says "{app}"
+// in the language of msgs.
+//
+// The name of an app inside the next one.
+func (msgs Messages) ComputerNamed(app string) string {
+	return Catalog.Format(msgs.locale, "computerNamed", map[string]any{"app": app})
+}
+
+// ComputerStays says "What it clicked or typed in {apps} stays."
+// in the language the app shows.
+//
+// Below the line that says that a whale was stopped. apps are names.
+func ComputerStays(apps string) string {
+	return Catalog.Say("computerStays", map[string]any{"apps": apps})
+}
+
+// ComputerStays says "What it clicked or typed in {apps} stays."
+// in the language of msgs.
+//
+// Below the line that says that a whale was stopped. apps are names.
+func (msgs Messages) ComputerStays(apps string) string {
+	return Catalog.Format(msgs.locale, "computerStays", map[string]any{"apps": apps})
+}
+
 // CalendarSwitch says "Let whales use your calendar"
 // in the language the app shows.
 //
@@ -24291,6 +24533,56 @@ func WaitFolder() string {
 // On a thread that waits its turn to change a folder.
 func (msgs Messages) WaitFolder() string {
 	return Catalog.Format(msgs.locale, "waitFolder", nil)
+}
+
+// WaitComputer says "Waiting for {names} to finish with this Mac"
+// in the language the app shows.
+//
+// Under a whale in the sidebar and in its chat: one whale controls the
+// computer at a time.
+func WaitComputer(names string) string {
+	return Catalog.Say("waitComputer", map[string]any{"names": names})
+}
+
+// WaitComputer says "Waiting for {names} to finish with this Mac"
+// in the language of msgs.
+//
+// Under a whale in the sidebar and in its chat: one whale controls the
+// computer at a time.
+func (msgs Messages) WaitComputer(names string) string {
+	return Catalog.Format(msgs.locale, "waitComputer", map[string]any{"names": names})
+}
+
+// WaitComputerThread says "Waiting for a thread to finish with this Mac"
+// in the language the app shows.
+//
+// The same when it is a thread of the same whale that has it.
+func WaitComputerThread() string {
+	return Catalog.Say("waitComputerThread", nil)
+}
+
+// WaitComputerThread says "Waiting for a thread to finish with this Mac"
+// in the language of msgs.
+//
+// The same when it is a thread of the same whale that has it.
+func (msgs Messages) WaitComputerThread() string {
+	return Catalog.Format(msgs.locale, "waitComputerThread", nil)
+}
+
+// WaitComputerChat says "Waiting for the chat to finish with this Mac"
+// in the language the app shows.
+//
+// On a thread, when the chat of the same whale has it.
+func WaitComputerChat() string {
+	return Catalog.Say("waitComputerChat", nil)
+}
+
+// WaitComputerChat says "Waiting for the chat to finish with this Mac"
+// in the language of msgs.
+//
+// On a thread, when the chat of the same whale has it.
+func (msgs Messages) WaitComputerChat() string {
+	return Catalog.Format(msgs.locale, "waitComputerChat", nil)
 }
 
 // WaitHarness says "Waiting for DeepSeek Harness"

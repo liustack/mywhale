@@ -224,6 +224,22 @@ func deeds(list []string, all, last func(steps string) string) string {
 	return whole(kit.List(out...))
 }
 
+// stays 说在哪些应用里已经动过手了，停下也收不回来。没动过就空着。
+func stays(apps []string) string {
+	if len(apps) == 0 {
+		return ""
+	}
+	named := make([]string, len(apps))
+	for i, a := range apps {
+		named[i] = locales.ComputerNamed(a)
+	}
+	return kit.Named(locales.ComputerStays, kit.List(named...))
+}
+
+func lines(all ...string) string {
+	return strings.Join(slices.DeleteFunc(all, func(s string) bool { return s == "" }), "\n")
+}
+
 // notice 是应用自己说的话，配上界面的样子。
 func notice(e *chat.Entry, n engine.Notice) {
 	e.Kind, e.Notice, e.Text = chat.Notice, chat.NoticeInfo, sentence(n)
@@ -233,11 +249,13 @@ func notice(e *chat.Entry, n engine.Notice) {
 		if len(n.Did) > 0 {
 			e.Detail = deeds(n.Did, locales.NoticeStoppedDid, locales.NoticeStoppedDidLast)
 		}
+		e.Detail = lines(e.Detail, stays(n.Apps))
 	case engine.NoticeNotStopped:
 		e.Notice = chat.NoticeError
 		if len(n.Did) > 0 {
 			e.Detail = deeds(n.Did, locales.NoticeNotStoppedDid, locales.NoticeNotStoppedDidLast)
 		}
+		e.Detail = lines(e.Detail, stays(n.Apps))
 	case engine.NoticeCutOff, engine.NoticeUndelivered, engine.NoticeUnsure:
 		e.Notice = chat.NoticeError
 	case engine.NoticeFailed:

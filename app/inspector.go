@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/browse"
+	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/routines"
@@ -30,10 +31,12 @@ func (w *Window) inspector() {
 		fs := kit.Follow(w.sv.Artifacts.Watch, func() []artifacts.File { return w.sv.Artifacts.Files(id) })
 		able, tools := w.skillsOf(id), w.toolsOf(id)
 		at := ui.NewScrollState()
+		w.about = at
 		ui.ScrollView().TrackScroll(at).ScrollPadding(func() (float32, float32) { return theme.BarHeight, 0 }).Label(locales.InspectorAbout()).ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0)).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(theme.LG), s.Dynamic(func() s.Attr {
 			return s.Padding(head(), theme.PanelInset, theme.LG, theme.PanelInset)
 		})).Children(func() {
 			w.goal(id)
+			computer.Panel(w.sv.Screen, id)
 			browse.Panel(w.sv.Browsers, id)
 			tasks.Panel(ts, w.sv.Now, w.openWork)
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })

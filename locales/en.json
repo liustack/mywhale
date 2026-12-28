@@ -2528,6 +2528,86 @@
   "@computerRights": {
     "description": "Heading."
   },
+  "computerUsing": "Using this Mac",
+  "@computerUsing": {
+    "description": "Beside the name of a whale while it controls the computer, before it has opened an app."
+  },
+  "computerUsingApp": "Using {app}",
+  "@computerUsingApp": {
+    "description": "The same, in an app.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerWatch": "See what it’s doing",
+  "@computerWatch": {
+    "description": "What a click on that line does. It opens the panel on the right."
+  },
+  "computerGettingReady": "No app open yet",
+  "@computerGettingReady": {
+    "description": "In that panel, in place of the name of an app."
+  },
+  "computerPicture": "What {app} looks like now",
+  "@computerPicture": {
+    "description": "For VoiceOver, a picture in that panel.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerOpening": "Opening it",
+  "@computerOpening": {
+    "description": "Under the name of an app in that panel: what the whale does there."
+  },
+  "computerReading": "Looking",
+  "@computerReading": {
+    "description": "As above."
+  },
+  "computerClicking": "Clicking",
+  "@computerClicking": {
+    "description": "As above."
+  },
+  "computerTyping": "Typing",
+  "@computerTyping": {
+    "description": "As above."
+  },
+  "computerSelecting": "Selecting text",
+  "@computerSelecting": {
+    "description": "As above."
+  },
+  "computerScrolling": "Scrolling",
+  "@computerScrolling": {
+    "description": "As above."
+  },
+  "computerDragging": "Dragging",
+  "@computerDragging": {
+    "description": "As above."
+  },
+  "computerPointing": "Moving the pointer",
+  "@computerPointing": {
+    "description": "As above."
+  },
+  "computerNamed": "{app}",
+  "@computerNamed": {
+    "description": "The name of an app inside the next one.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerStays": "What it clicked or typed in {apps} stays.",
+  "@computerStays": {
+    "description": "Below the line that says that a whale was stopped. apps are names.",
+    "placeholders": {
+      "apps": {
+        "type": "String"
+      }
+    }
+  },
   "calendarSwitch": "Let whales use your calendar",
   "@calendarSwitch": {
     "description": "The one switch on the Calendar page, and the title of a card in the chat that leads to it."
@@ -8645,6 +8725,23 @@
   "waitFolder": "Waiting for another thread to finish with this folder",
   "@waitFolder": {
     "description": "On a thread that waits its turn to change a folder."
+  },
+  "waitComputer": "Waiting for {names} to finish with this Mac",
+  "@waitComputer": {
+    "description": "Under a whale in the sidebar and in its chat: one whale controls the computer at a time.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "waitComputerThread": "Waiting for a thread to finish with this Mac",
+  "@waitComputerThread": {
+    "description": "The same when it is a thread of the same whale that has it."
+  },
+  "waitComputerChat": "Waiting for the chat to finish with this Mac",
+  "@waitComputerChat": {
+    "description": "On a thread, when the chat of the same whale has it."
   },
   "waitHarness": "Waiting for DeepSeek Harness",
   "@waitHarness": {

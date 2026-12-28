@@ -165,6 +165,7 @@ func (l *Live) rereadTask(id int64) error {
 		return nil
 	}
 	if t := l.insides[id]; err == nil && t != nil {
+		t.change() // 还在做的那一步说得出在等谁用完电脑
 		t.paced()
 	}
 	return err
@@ -238,6 +239,7 @@ func (l *Live) task(k engine.Task) tasks.Task {
 		for _, d := range k.Why.Did {
 			out.Did = append(out.Did, deed(d))
 		}
+		out.Stays = stays(k.Why.Apps)
 		if out.Summary = sentence(*k.Why); k.Why.Kind == engine.NoticeStopped {
 			out.Summary = locales.TaskYouStopped()
 		}
@@ -387,11 +389,15 @@ func outcome(e *chat.Entry, o engine.Outcome) {
 		if o.Why != nil && len(o.Why.Did) > 0 {
 			e.Detail = deeds(o.Why.Did, locales.NoticeStoppedDid, locales.NoticeStoppedDidLast)
 		}
+		if o.Why != nil {
+			e.Detail = lines(e.Detail, stays(o.Why.Apps))
+		}
 	case o.Why != nil:
 		e.Notice, e.Text, e.Detail = chat.NoticeError, locales.OutcomeOther(o.Title, sentence(*o.Why)), ""
 		if len(o.Why.Did) > 0 {
 			e.Detail = deeds(o.Why.Did, locales.NoticeBeforeThat, locales.NoticeBeforeThatLast)
 		}
+		e.Detail = lines(e.Detail, stays(o.Why.Apps))
 	case o.Phase == task.Verified:
 		e.Text = locales.OutcomeChecked(o.Title, first)
 	case o.Phase == task.Claimed:

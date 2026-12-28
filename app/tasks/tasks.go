@@ -115,6 +115,8 @@ type Task struct {
 	Left     []string
 	// Did 是停下或中断之前做了什么。
 	Did []string
+	// Stays 是它在哪些应用里已经点过、打过字，停下也收不回来。没有就空着。
+	Stays string
 	// Resumes 是接着做时它还记得做到哪。不然它从头看起，只有交代的话和自己说过的话。
 	Resumes bool
 	// Requests 和 Questions 是它这会儿等着你定的事，和「待处理」里的是同一批。

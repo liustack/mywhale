@@ -74,7 +74,8 @@ type Window struct {
 
 	left, right *ui.Signal[bool] // 你想不想看到两边的栏
 	squeezed    *ui.Signal[squeeze]
-	sides       [2]*panel // 左栏、右栏
+	about       *ui.ScrollState // 右栏滚到哪，还没画过就是 nil
+	sides       [2]*panel       // 左栏、右栏
 	drags       [2]*ui.Signal[float32]
 	nook        func() float32 // 窗口右上角钉着的那一排连同它离边的空，有多宽
 
@@ -1130,9 +1131,15 @@ func (w *Window) capsule(most func() float32) {
 			case at.whale:
 				shape().Role(ui.RoleHeading).Label(func() string { return kit.Say(k().Name, w.doing(k())) }).Children(func() {
 					who()
-					// 有等你的事，整颗胶囊才点得动。没有的时候它和标题栏一样，按住拖得动窗口。
-					ui.Show(func() bool { return w.need(k().ID) != "" }, func() {
-						ui.ButtonBase().Label(func() string { return w.need(k().ID) }).OnClick(w.toWaiting).
+					// 有等你的事，或者它在用电脑，整颗胶囊才点得动。没有的时候它和标题栏一样，按住拖得动窗口。
+					ui.Show(func() bool { return w.need(k().ID) != "" || k().Hands != "" }, func() {
+						ui.ButtonBase().Label(func() string { return cmp.Or(w.need(k().ID), locales.ComputerWatch()) }).OnClick(func() {
+							if ui.Untrack(func() bool { return w.need(k().ID) != "" }) {
+								w.toWaiting()
+								return
+							}
+							w.toHands()
+						}).
 							Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0), s.Radius(theme.RadiusRound),
 								s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 					})
@@ -1146,6 +1153,17 @@ func (w *Window) capsule(most func() float32) {
 func (w *Window) toWaiting() {
 	if it, ok := w.oldest(w.whale.Peek()); ok {
 		w.settleAt(it)
+	}
+}
+
+// toHands 让右栏露出它在用电脑的那一组。推进来的那一页让开。
+func (w *Window) toHands() {
+	if !ui.Untrack(w.sides[1].open.Get) {
+		w.toggleRight()
+	}
+	w.leaf.want.Set(leaf{})
+	if w.about != nil {
+		w.about.ScrollTo(0, 0)
 	}
 }
 
@@ -1176,7 +1194,7 @@ func (w *Window) doing(k whales.Whale) string {
 	if k.Archived {
 		return locales.SidebarArchived()
 	}
-	if k.State == whales.Idle && k.PutOff == 0 && w.need(k.ID) == "" && w.doubt(k) == "" {
+	if k.State == whales.Idle && k.Hands == "" && k.PutOff == 0 && w.need(k.ID) == "" && w.doubt(k) == "" {
 		return ""
 	}
 	return w.Roster.Under(k)
