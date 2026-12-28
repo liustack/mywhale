@@ -61,11 +61,7 @@ func wayPage(t testing.TB, o setup) *desk {
 	d := calm(t, o, fake.Tokyo)
 	d.world.Learn(fake.Tokyo, fake.Weekly)
 	d.Advance(time.Second)
-	if all := d.named(ui.RoleButton, locales.WaySee()); len(all) > 0 {
-		d.ClickAt(all[0])
-	} else {
-		t.Fatal("没有「看看」")
-	}
+	d.openKept(t)
 	return d
 }
 

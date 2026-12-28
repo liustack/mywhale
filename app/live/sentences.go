@@ -144,6 +144,7 @@ func settled(m engine.Matter) (out whales.Matter) {
 	return out
 }
 
+// remembered 是记忆里的一处改动在左栏、搜索这些只有一句话的地方怎么说。撤销过的，这一句里要说出撤销了。
 func remembered(m engine.MemoryChange) string {
 	line := noted(m)
 	if m.Undone {

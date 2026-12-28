@@ -218,6 +218,10 @@
   "@commonUndo": {
     "description": "Button on a message that says what was just done."
   },
+  "commonUndone": "Undone",
+  "@commonUndone": {
+    "description": "Where commonUndo was, once the user chose it: the line it was on stays as it was, in gray."
+  },
   "commonBack": "Back",
   "@commonBack": {
     "description": "Button that goes back to the page before."
@@ -8917,7 +8921,7 @@
   },
   "wayRemembered": "Remembered how to do “{job}”",
   "@wayRemembered": {
-    "description": "Line in the chat: the whale keeps how the user wants a job done, from now on. Next to it are waySee and commonUndo. job is a few words, “Weekly report”.",
+    "description": "Line in the chat: the whale keeps how the user wants a job done, from now on. The whole line opens the page with how it is done, and commonUndo comes after it. job is a few words, “Weekly report”.",
     "placeholders": {
       "job": {
         "type": "String"
@@ -8950,10 +8954,6 @@
         "type": "String"
       }
     }
-  },
-  "waySee": "Show",
-  "@waySee": {
-    "description": "Button next to wayRemembered: opens the page with how it is done."
   },
   "wayTitle": "Always do “{job}” like this?",
   "@wayTitle": {
@@ -8988,10 +8988,6 @@
   "wayOnceDone": "Just this once",
   "@wayOnceDone": {
     "description": "The card after wayOnce. The job comes after it."
-  },
-  "wayUndone": "Undone",
-  "@wayUndone": {
-    "description": "The card after the user undid wayAlways. The job comes after it."
   },
   "wayFromSaid": "You said so and it wrote this down · {day}",
   "@wayFromSaid": {

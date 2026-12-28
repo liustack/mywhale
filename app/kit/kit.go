@@ -356,6 +356,98 @@ func Outcome(icon string, fresh bool, word, what string, more func()) {
 	})
 }
 
+// Event 是对话里发生了一件事的那一行：提醒到了点，记住了一件事。不装框，靠左，前面一个灰图标，
+// 上面一排正文，底下一排小字，Under 空着就只有一排。图标宽窄不一，字也都从同一条线起。
+// Open 不是 nil 时，两排字连同行尾的箭头是一颗按钮，悬停才露出它那一块，点了去别处。
+// Act 不空时最后是一颗写着它的小按钮，点了叫 Do。
+// Done 不空是那颗按钮已经办完了：整行灰下去，什么都点不了，按钮的地方写着 Done。
+// 字和原来的一处都不挪：有 Open 的，箭头那一格留着空，Done 的字在按钮上的字原来那一处。
+type Event struct {
+	Icon       string
+	Top, Under string
+	Open       func()
+	Act        string
+	Do         func()
+	Done       string
+}
+
+// Line 画这一行。图标、箭头和行尾的按钮都对着上面那排的第一行，话长折成几行也不往中间跑。
+func (e Event) Line() {
+	tail := e.Act != "" || e.Done != ""
+	// 按钮比一行字高，字往下让一半的差，和按钮在一条中线上。往上提按钮的话，装在会裁边的卡片里就被裁掉一截。
+	drop := func(from float32) s.Attr {
+		return s.MarginTop(func() float32 {
+			if !tail {
+				return from
+			}
+			return from + (theme.HeightSmall*theme.Ratio()-firstLineHigh())/2
+		})
+	}
+	// 能点的那一块往外多让一圈，悬停露出来的底不贴着字，字还在原来的地方。办完了的也照这样让，字才不挪。
+	block := s.Of(s.Gap(theme.SM), s.Align(s.Start), s.MinWidth(0), s.Padding(theme.XS, theme.SM), s.Margin(-theme.XS, 0, -theme.XS, -theme.SM), drop(-theme.XS), s.Radius(theme.RadiusControl))
+	arrow := func(fn func()) { firstLine(fn).Style(s.Width(theme.Pt(theme.IconNote.Size))) }
+	row := ui.Row().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Align(s.Start))
+	if e.Open == nil || e.Done != "" {
+		row.Role(ui.RoleStatus).Label(Say(e.Top, e.Under, e.Done))
+	}
+	row.Children(func() {
+		switch {
+		case e.Open == nil:
+			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Start), s.MinWidth(0), drop(0)).Children(func() { e.words(true) })
+		case e.Done != "":
+			ui.Row().Style(block).Children(func() {
+				e.words(true)
+				arrow(func() {})
+			})
+		default:
+			ui.ButtonBase().Label(Say(e.Top, e.Under)).OnClick(e.Open).Style(block, s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held))).Children(func() {
+				e.words(false)
+				arrow(func() { Arrow() })
+			})
+		}
+		switch {
+		case e.Done != "":
+			small.said(e.Done)
+		case e.Act != "":
+			SmallButton(e.Act, e.Do)
+		}
+	})
+}
+
+// said 是这一档按钮办完以后留下的字：没有底，点不了，字在按钮上的字那一处，次要色。
+func (t tier) said(words string) {
+	ui.Box().Style(s.Height(theme.Pt(t.height)), s.Padding(0, t.inset), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+		ui.Text(words).Style(t.words, theme.OneLine, s.TextColor(theme.Secondary))
+	})
+}
+
+// firstLineHigh 是上面那排一行字有多高。
+func firstLineHigh() float32 { return theme.SizeBody * theme.LeadPassage * theme.Ratio() }
+
+// firstLine 是和一段话的第一行一样高的一格，里面的东西居中，在那一行的中线上。
+func firstLine(fn func()) ui.Element {
+	return ui.Box().Style(s.Height(firstLineHigh), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(fn)
+}
+
+// words 是图标和两排字。在按钮里的字选不了，选的话一按就成了点。
+func (e Event) words(selectable bool) {
+	firstLine(func() { Icon(e.Icon, theme.IconRow, theme.Secondary) }).Style(s.Width(theme.Pt(theme.EventGlyph)))
+	ink := theme.Label
+	if e.Done != "" {
+		ink = theme.Secondary
+	}
+	Two(func() {
+		top := ui.Text(e.Top).Style(theme.Body, theme.Passage, s.TextColor(ink))
+		if selectable {
+			top.Selectable()
+		}
+	}, func() {
+		if e.Under != "" {
+			Plainly(e.Under)
+		}
+	})
+}
+
 // Lack 是一样东西还差哪一步：差在哪，按钮上写什么。零值是什么都不差了。
 type Lack struct{ Why, Act string }
 

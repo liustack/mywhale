@@ -287,11 +287,13 @@ func notice(e *chat.Entry, n engine.Notice) {
 		if n.Memory == nil {
 			break
 		}
+		// 撤销过的那一行原样写记住了什么，撤销了由那一行自己说。左栏那句另说，见 remembered。
+		e.Notice, e.Text = chat.NoticeMemory, noted(*n.Memory)
 		if n.Memory.Quote != "" {
 			e.Detail = locales.Quoted(n.Memory.Quote)
 		}
 		e.Undo = !n.Memory.Undone
-		if m := n.Memory; m.Job != "" && m.Op != "delete" && !m.Undone {
+		if m := n.Memory; m.Job != "" && m.Op != "delete" {
 			e.Recalls = m.MemoryID
 		}
 	}

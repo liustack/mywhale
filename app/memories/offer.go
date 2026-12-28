@@ -23,14 +23,12 @@ func (o Offer) Title() string {
 func Card(o Offer, book Book, fresh bool, see func(memory int64), still func()) {
 	switch o.Status {
 	case OfferOpen:
-	case OfferTaken:
-		kit.Outcome("", fresh, locales.WayRemembered(o.Job), "", func() {
-			kit.Button(locales.WaySee(), kit.Quiet, func() { see(o.Memory) })
-			kit.Button(locales.CommonUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), book.TakeBack(o.ID)) })
-		})
+	case OfferTaken: // 和直接记住的那一行一个样子：整行去那一篇，行尾能撤销
+		kit.Event{Icon: kit.Memory, Top: locales.WayRemembered(o.Job), Open: func() { see(o.Memory) },
+			Act: locales.CommonUndo(), Do: func() { kit.Tell(locales.ChatNotUndone(), book.TakeBack(o.ID)) }}.Line()
 		return
 	case OfferUndone:
-		kit.Outcome(kit.SymUndo, fresh, locales.WayUndone(), o.Job, func() {})
+		kit.Event{Icon: kit.Memory, Top: locales.WayRemembered(o.Job), Open: func() { see(o.Memory) }, Done: locales.CommonUndone()}.Line()
 		return
 	default:
 		kit.Outcome(kit.SymDenied, fresh, locales.WayOnceDone(), o.Job, func() {})

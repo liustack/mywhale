@@ -10,8 +10,10 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -65,9 +67,9 @@ func TestAlwaysLikeThisIsRemembered(t *testing.T) {
 	if len(sv.Skills.Drafts()) != drafts || len(sv.Pending.Items()) != waiting {
 		t.Error("多了一份草稿，或者多了一件等你定的")
 	}
-	d.tap(t, "看看")
+	d.openKept(t)
 	if !d.HasText(firstWay) || !d.HasText("你今天说的，它写下来的") {
-		t.Errorf("点「看看」没打开那一篇：%q", d.Texts())
+		t.Errorf("点那一行没打开那一篇：%q", d.Texts())
 	}
 	d.tidy(t)
 }
@@ -123,12 +125,12 @@ func TestSayingFromNowOn(t *testing.T) {
 	if status() != memories.OfferTaken || len(d.learned(fake.Tokyo)) != 1 || !d.HasText("记住了「周报」怎么做") {
 		t.Fatalf("点了以后是 %q，记着 %d 条，窗口里是 %q", status(), len(d.learned(fake.Tokyo)), d.Texts())
 	}
-	d.tap(t, "看看")
+	d.openKept(t)
 	if !d.HasText("它今天写的，你点了「以后都这样」") {
 		t.Errorf("没说从哪来：%q", d.Texts())
 	}
 	d.tap(t, "撤销")
-	if status() != memories.OfferUndone || len(d.learned(fake.Tokyo)) != 0 || !d.HasText("撤销了") || d.HasText(firstWay) {
+	if status() != memories.OfferUndone || len(d.learned(fake.Tokyo)) != 0 || !d.HasText(kept) || !d.HasText("已撤销") || d.HasText(firstWay) {
 		t.Errorf("撤销以后是 %q，窗口里是 %q", status(), d.Texts())
 	}
 	d.tidy(t)
@@ -284,4 +286,161 @@ func TestForgettingAWay(t *testing.T) {
 	if len(d.learned(fake.Tokyo)) != 1 {
 		t.Error("没找回来")
 	}
+}
+
+const (
+	kept     = "记住了「周报」怎么做"
+	keptFrom = "「以后周报都照这样写」"
+)
+
+// openKept 点「记住了」那一整行，界面是哪种语言都行。
+func (d *desk) openKept(t testing.TB) {
+	t.Helper()
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && strings.HasPrefix(a.Name, locales.WayRemembered(fake.Weekly.Job)) {
+			d.ClickAt(center(a.Bounds))
+			d.Advance(time.Second)
+			return
+		}
+	}
+	t.Fatalf("「记住了」那一行点不了：%q", d.Texts())
+}
+
+// keptButtons 是「记住了」那一行上的按钮：整行那一颗叫什么，撤销那一颗多高。没有的是空的。
+func (d *desk) keptButtons() (row string, undo ui.Rect) {
+	for _, a := range d.AccessAll() {
+		switch {
+		case a.Role == ui.RoleButton && strings.HasPrefix(a.Name, kept):
+			row = a.Name
+		case a.Role == ui.RoleButton && a.Name == "撤销":
+			undo = a.Bounds
+		}
+	}
+	return row, undo
+}
+
+// spot 是「记住了」那一行上各样东西在哪：图标，两排字，撤销那颗按钮上的字从哪起、中线在哪。
+// 整行能点、又没有第二排的时候，第一排字和整行按钮同名，找到的是包着图标的按钮，这时 said 是零值。
+type spot struct {
+	icon, said, from ui.Rect
+	wordX, wordMid   float32
+}
+
+func (d *desk) spot() (at spot) {
+	for _, a := range d.AccessAll() {
+		switch {
+		case a.Role == ui.RoleButton && a.Name == "撤销":
+			// 小按钮里的字不单独念，从按钮左边留的那一截起，竖着居中。
+			at.wordX, at.wordMid = a.Bounds.X+theme.InsetSmall, a.Bounds.Y+a.Bounds.H/2
+		case a.Role == ui.RoleText && a.Name == "已撤销":
+			at.wordX, at.wordMid = a.Bounds.X, a.Bounds.Y+a.Bounds.H/2
+		}
+	}
+	at.icon, _ = d.Find(kit.Memory)
+	if r, ok := d.Find(kept); ok && r.X > at.icon.X {
+		at.said = r
+	}
+	at.from, _ = d.Find(keptFrom)
+	return at
+}
+
+// undone 查撤销以后的那一行：字原样留着，一个都没挪，什么都点不了。撤销那颗按钮换成「已撤销」，
+// 在按钮上的字原来那一处。读屏念得出它撤销了。
+func (d *desk) undone(t *testing.T, was spot) {
+	t.Helper()
+	now := d.spot()
+	if d.HasText("已撤销，" + kept) {
+		t.Error("还是拼成的那一句")
+	}
+	if !d.HasText(kept) {
+		t.Errorf("原来那句没了：%q", d.Texts())
+	}
+	if now.icon != was.icon || was.said != (ui.Rect{}) && now.said != was.said || now.from != was.from {
+		t.Errorf("图标和字从 %v、%v、%v 挪到了 %v、%v、%v", was.icon, was.said, was.from, now.icon, now.said, now.from)
+	}
+	if row, undo := d.keptButtons(); row != "" || undo != (ui.Rect{}) {
+		t.Errorf("撤销以后还能点：整行 %q，撤销在 %v", row, undo)
+	}
+	if was.wordX == 0 || abs(now.wordX-was.wordX) > 0.5 || abs(now.wordMid-was.wordMid) > 0.5 {
+		t.Errorf("「已撤销」从 %v 起、中线 %v，按钮上的字原来从 %v 起、中线 %v", now.wordX, now.wordMid, was.wordX, was.wordMid)
+	}
+	heard := false
+	for _, a := range d.AccessAll() {
+		heard = heard || a.Role == ui.RoleStatus && strings.HasPrefix(a.Name, kept) && strings.HasSuffix(a.Name, "已撤销")
+	}
+	if !heard {
+		t.Errorf("读屏念不出撤销了：%q", d.Texts())
+	}
+}
+
+// 直接记住的，撤销以后那一行的字原样留着，灰下去，按钮换成「已撤销」。
+func TestUndoingAKeptLineMovesNothing(t *testing.T) {
+	d := calm(t, setup{w: theme.WindowWidth, h: 1100, still: true}, fake.Tokyo)
+	d.world.Learn(fake.Tokyo, fake.Weekly)
+	d.Advance(time.Second)
+	was := d.spot()
+	d.pressLast(t, "撤销")
+	d.Advance(time.Second)
+	if len(d.learned(fake.Tokyo)) != 0 {
+		t.Error("撤销以后还记着")
+	}
+	d.undone(t, was)
+	d.tidy(t)
+}
+
+// 记住了是对话里发生的一件事，和提醒是一家：靠左，图标、字、底下那一排都和提醒的在同一条线上。
+// 一件活怎么做的整行能点，推进来那一篇。撤销是行尾一颗小按钮，不是蓝字。
+func TestKeptLinesUpWithTheReminder(t *testing.T) {
+	d := calm(t, setup{w: theme.WindowWidth, h: 1100, still: true}, fake.Tokyo)
+	d.world.Learn(fake.Tokyo, fake.Weekly)
+	d.Advance(time.Second)
+	said, ok1 := d.Find(kept)
+	from, ok2 := d.Find(keptFrom)
+	bell, ok3 := d.Find("看一眼浅草那家酒店降价没有。")
+	when, ok4 := d.Find("提醒 · 今天 09:00")
+	if !ok1 || !ok2 || !ok3 || !ok4 {
+		t.Fatalf("少了一样：%q", d.Texts())
+	}
+	if said.X != bell.X || from.X != when.X {
+		t.Errorf("字从 %v、%v 起，提醒的从 %v、%v 起", said.X, from.X, bell.X, when.X)
+	}
+	if gap := from.Y - (said.Y + said.H); gap > theme.Hair+1 || gap < 0 {
+		t.Errorf("上下两排隔着 %v", gap)
+	}
+	if d.HasText("看看") {
+		t.Error("还有单独的「看看」")
+	}
+	row, undo := d.keptButtons()
+	if row == "" || undo.H != theme.HeightSmall {
+		t.Fatalf("整行的按钮是 %q，撤销有 %v 高", row, undo.H)
+	}
+	if undo.X < said.X+said.W {
+		t.Errorf("撤销在 %v，字到 %v 才完", undo.X, said.X+said.W)
+	}
+	mid := func(r ui.Rect) float32 { return r.Y + r.H/2 }
+	if icon, _ := d.Find(kit.Memory); abs(mid(icon)-mid(said)) > 0.5 || abs(mid(undo)-mid(said)) > 0.5 {
+		t.Errorf("图标的中线在 %v，撤销的在 %v，第一行字的在 %v", mid(icon), mid(undo), mid(said))
+	}
+	d.openKept(t)
+	if !d.HasText(firstWay) {
+		t.Errorf("点了那一行没打开那一篇：%q", d.Texts())
+	}
+	d.tidy(t)
+}
+
+// 点了「以后都这样」收成的那一行，和直接记住的是同一个样子，撤销以后也一样。
+func TestTakingAWayLeavesTheKeptLine(t *testing.T) {
+	d, status := wondering(t, reports)
+	d.tapIn(t, wondered, "以后都这样")
+	row, undo := d.keptButtons()
+	if row != kept || undo.H != theme.HeightSmall || d.HasText("看看") {
+		t.Fatalf("整行的按钮是 %q，撤销有 %v 高，窗口里是 %q", row, undo.H, d.Texts())
+	}
+	was := d.spot()
+	d.tap(t, "撤销")
+	if status() != memories.OfferUndone {
+		t.Errorf("撤销以后是 %q", status())
+	}
+	d.undone(t, was)
+	d.tidy(t)
 }
