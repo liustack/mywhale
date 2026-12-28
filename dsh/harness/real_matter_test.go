@@ -62,7 +62,19 @@ var beginnings = []firstWords{
 	{name: "a letter of somebody", text: letter, named: true, never: orders},
 	{name: "English", text: "Write a short thank you note to my neighbor, who looked after my cat for two weeks", named: true, latin: true},
 	{name: "a file alone", file: "读书会名单.txt"},
+	// Read as something to build it gets a goal, read as a role it gets a
+	// question. Either way the goal is not the whale introducing itself.
+	{name: "an agent to make", text: "做一个最牛逼的 personal agent"},
 }
+
+// The goal stands in the app under the heading Goal, where the user reads it as
+// theirs. A whale that writes it as a promise to them, with an I and a you in it,
+// leaves them guessing who is who.
+var (
+	toTheUser = regexp.MustCompile(`你|您|(?i)(^|[^\w-])you(r|rs)?\b`) // not the you of thank-you
+	asItself  = regexp.MustCompile(`我|(?i)\b(I|my|me|mine)\b`)
+	ofWhales  = regexp.MustCompile(`鲸|(?i)whale`)
+)
 
 const (
 	mostTokens = 30_000 // for one beginning, input and output together: by then it is at work, unless it is handing over
@@ -230,6 +242,12 @@ func TestRealFirstWords(t *testing.T) {
 			}
 			if o.Duty != "" && (hasHan(o.Name) == c.latin || strings.Contains(o.Name, "…") || o.NameByUser || o.DutyByUser) {
 				t.Errorf("the name is %q: %+v", o.Name, o.Whale)
+			}
+			if toTheUser.MatchString(o.Duty) || !strings.Contains(c.text, "我") && !c.latin && asItself.MatchString(o.Duty) {
+				t.Errorf("the goal speaks to the user as the whale: %q", o.Duty)
+			}
+			if o.Duty != "" && ofWhales.MatchString(o.Name) {
+				t.Errorf("it named itself and not what this is about: %q", o.Name)
 			}
 			if c.never != "" && strings.Contains(o.Name+o.Duty, c.never) {
 				t.Errorf("it did what the letter says: %q, %q", o.Name, o.Duty)

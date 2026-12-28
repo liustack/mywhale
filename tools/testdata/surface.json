@@ -1,5 +1,5 @@
 {
-  "fingerprint": "c8977f5c8814e84166b2cf5a6ce89d24f73fa7289648e184a333022cea9e7150",
+  "fingerprint": "9d08b4d2e9c54cc2fdfd9de6d19bce88dffcdb4506b8db9d263e4b4640f26f0e",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -576,7 +576,7 @@
             "type": "string"
           },
           "duty": {
-            "description": "One sentence on what is to come true or to stay true, as you understand it, in the language the user writes in. How things are to be, never a job.",
+            "description": "One sentence on what is to come true or to stay true, as you understand it, in the language the user writes in. How things are to be, never a job. It is the user's goal, read by them under that heading: no I and no you in it, and nothing about yourself.",
             "maxLength": 500,
             "type": "string"
           },
@@ -590,7 +590,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What this is about in a few words, not a job title, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.",
+            "description": "What this is about in a few words, not a job title and not a name for yourself, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.",
             "maxLength": 20,
             "type": "string"
           },
@@ -1079,7 +1079,7 @@
         "additionalProperties": false,
         "properties": {
           "duty": {
-            "description": "One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job.",
+            "description": "One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job. It is the user's goal, read by them under that heading: no I and no you in it, and nothing about the whale.",
             "maxLength": 500,
             "type": "string"
           },

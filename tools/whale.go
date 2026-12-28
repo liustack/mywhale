@@ -73,8 +73,9 @@ func (s *Server) addWhaleTools() {
 			"What is handed over and only waits for a result is a long task: use task_start for that. "+
 			"Nothing is created unless the user agrees on the card.",
 		object(props{
-			"name":    str("What it is about, not a job title, in the user's language.", MaxName),
-			"duty":    str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job.", MaxDuty),
+			"name": str("What it is about, not a job title, in the user's language.", MaxName),
+			"duty": str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job. "+
+				"It is the user's goal, read by them under that heading: no I and no you in it, and nothing about the whale.", MaxDuty),
 			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. They find it in the input box and send it themselves.", MaxAsk),
 			"task_id": taskArg(),
 		}, "name", "duty", "message"),
@@ -103,9 +104,9 @@ func (s *Server) addWhaleTools() {
 			"After that, by yourself only how it counts, and the rest only when the user asks for another name or another goal: "+
 			"then give what is to change and their words in quote.",
 		object(props{
-			"name": str("What this is about in a few words, not a job title, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.", MaxName),
+			"name": str("What this is about in a few words, not a job title and not a name for yourself, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.", MaxName),
 			"duty": str("One sentence on what is to come true or to stay true, as you understand it, in the language the user writes in. "+
-				"How things are to be, never a job.", MaxDuty),
+				"How things are to be, never a job. It is the user's goal, read by them under that heading: no I and no you in it, and nothing about yourself.", MaxDuty),
 			"kind": choice("What kind of goal it is. evidence: it ends, and there will be proof the app can check, such as a file, a command that ran, a page. "+
 				"user_says: it ends when the user says it is done, such as a trip that is planned. "+
 				"keep: it has no end, something is to stay true, such as accounts that add up every month.", DutyKinds),
