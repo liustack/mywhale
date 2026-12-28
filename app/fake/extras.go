@@ -33,7 +33,6 @@ type extras struct {
 	seen      image.Image // 它看到的画面
 	diaries   map[connectors.Diary]connectors.DiaryUse
 	prefs     prefs
-	oldLogins bool
 }
 
 type skill struct {
@@ -551,22 +550,6 @@ func (k rack) Browser(whale int64) connectors.Browser {
 		}
 	}
 	return b
-}
-
-func (k rack) OldLogins() bool {
-	k.w.mu.Lock()
-	defer k.w.mu.Unlock()
-	return k.w.extras.oldLogins
-}
-
-func (k rack) TrashOldLogins() error { k.w.LeaveLogins(false); return nil }
-
-// LeaveLogins 是还有没有以前每头鲸鱼各登各的那几份登录。
-func (w *World) LeaveLogins(there bool) {
-	w.mu.Lock()
-	w.extras.oldLogins = there
-	w.mu.Unlock()
-	w.changed()
 }
 
 func (k rack) SetBrowser(on bool) error {

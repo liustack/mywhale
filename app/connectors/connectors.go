@@ -152,8 +152,4 @@ type Rack interface {
 	// SetBrowser 管浏览器的开和关，不动给了谁。头一次给所有鲸鱼，会自己去试连。
 	// 给谁和别的连接器一样，用 SetForEveryone、SetForWhale。
 	SetBrowser(on bool) error
-	// OldLogins 是还留着以前每头鲸鱼各登各的那几份登录，已经没有东西用它们。
-	OldLogins() bool
-	// TrashOldLogins 把它们移到废纸篓。
-	TrashOldLogins() error
 }
