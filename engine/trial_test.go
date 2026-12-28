@@ -146,6 +146,25 @@ func TestATrialChangesNothing(t *testing.T) {
 	})
 }
 
+// A trial of a whale that asks before every change says so of the Trash as well.
+func TestATrialSaysWhetherItWouldAskAboutTheTrash(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		r := makeRoutine(w, id, daily("早报"))
+		for p, want := range map[engine.Permission]string{whale.PermissionReadOnly: `ask trash_put {"paths":["/a"]}`, whale.PermissionWorkspaceWrite: `trash_put {"paths":["/a"]}`} {
+			permit(w, id, p)
+			w.Dsh.PlayLook(id, func(t *enginetest.Turn) {
+				t.Ours("trash_put", args{"paths": []string{"/a"}})
+				t.Say("好")
+			})
+			try(w, r.ID)
+			if got := stepLines(tried(w, r.ID).Held); !slices.Equal(got, []string{want}) {
+				t.Errorf("%s: held %q, want %q", p, got, want)
+			}
+		}
+	})
+}
+
 // dsh gives a look no tool that writes or runs anything. Should it do so all the
 // same, the trial ends there and says so.
 func TestATrialEndsWhenItCouldDoMore(t *testing.T) {

@@ -158,7 +158,13 @@ func newService(set Set, instructions string) *service {
 	})}
 	v.handler = mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return v.mcp },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+		&mcp.StreamableHTTPOptions{
+			Stateless: true,
+			// A tool that is loaded on demand may wait for the user, as trash_put
+			// does. Its answer is a stream, which is kept alive for as long as that
+			// takes, and a call dsh gives up ends here as well.
+			JSONResponse: set == Standing, PropagateRequestCancellation: set == OnDemand,
+		})
 	return v
 }
 

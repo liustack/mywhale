@@ -1530,14 +1530,15 @@ func setOf(tool string) tools.Set {
 }
 
 // Ours calls a tool of the application for real and gives what the model reads.
-// One that has to be loaded counts as loaded.
+// One that has to be loaded counts as loaded. When the turn is stopped the call is
+// given up.
 func (t *Turn) Ours(tool string, args map[string]any) (answer string, refused bool) {
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.h.t.Fatal(err)
 	}
 	call := t.Call(toolname.In(string(setOf(tool)), tool), string(raw))
-	answer, refused = t.h.CallTool(t.s.preset, tool, args)
+	t.unlessStopped(func(ctx context.Context) { answer, refused = t.h.callTool(ctx, t.s.preset, tool, args) })
 	t.Return(call, answer)
 	return answer, refused
 }
@@ -1562,6 +1563,10 @@ func (t *Turn) Done(summary string, evidence ...map[string]any) (answer string, 
 
 // CallTool calls a tool of the application as a preset, outside any turn.
 func (h *Harness) CallTool(name, tool string, args map[string]any) (answer string, refused bool) {
+	return h.callTool(context.Background(), name, tool, args)
+}
+
+func (h *Harness) callTool(ctx context.Context, name, tool string, args map[string]any) (answer string, refused bool) {
 	h.mu.Lock()
 	i := slices.IndexFunc(h.setup.Presets, func(p engine.Preset) bool { return p.Name == name })
 	p := h.setup.Presets[i]
@@ -1576,7 +1581,10 @@ func (h *Harness) CallTool(name, tool string, args map[string]any) (answer strin
 		return "", true
 	}
 	defer c.Close()
-	res, err := c.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: args})
+	res, err := c.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+	if ctx.Err() != nil {
+		return "", true
+	}
 	if err != nil {
 		h.t.Errorf("dsh: %s: %v", tool, err)
 		return "", true

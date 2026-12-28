@@ -32,6 +32,7 @@ type fake struct {
 	self     tools.Self
 	skills   []tools.Skill
 	trashed  []tools.Trashed
+	trash    func(ctx context.Context) error // nil for nothing to wait for
 	pages    []tools.PageLook
 	page     tools.PageLook
 
@@ -146,7 +147,12 @@ func (f *fake) CheckPage(_ context.Context, c tools.Caller, path string) (tools.
 	return f.page, f.record("CheckPage", c, path)
 }
 
-func (f *fake) Trash(_ context.Context, c tools.Caller, paths []string) ([]tools.Trashed, error) {
+func (f *fake) Trash(ctx context.Context, c tools.Caller, paths []string) ([]tools.Trashed, error) {
+	if f.trash != nil {
+		if err := f.trash(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return f.trashed, f.record("Trash", c, paths)
 }
 

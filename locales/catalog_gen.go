@@ -14289,6 +14289,24 @@ func (msgs Messages) ApprovalLostUnseen(what string) string {
 	return Catalog.Format(msgs.locale, "approvalLostUnseen", map[string]any{"what": what})
 }
 
+// ApprovalTrash says "Move {what} to the Trash"
+// in the language the app shows.
+//
+// Title of a card. what is one or more files or folders by name. Below it
+// each is given with its path.
+func ApprovalTrash(what string) string {
+	return Catalog.Say("approvalTrash", map[string]any{"what": what})
+}
+
+// ApprovalTrash says "Move {what} to the Trash"
+// in the language of msgs.
+//
+// Title of a card. what is one or more files or folders by name. Below it
+// each is given with its path.
+func (msgs Messages) ApprovalTrash(what string) string {
+	return Catalog.Format(msgs.locale, "approvalTrash", map[string]any{"what": what})
+}
+
 // ApprovalFolder says "Change things in a folder"
 // in the language the app shows.
 //

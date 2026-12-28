@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -300,6 +301,10 @@ func changes() map[string]approvals.Request {
 		"complete": {Title: "勾掉提醒事项「交房租」", Icon: "list.bullet", Facts: []approvals.Fact{
 			{Icon: "clock", Name: "到期", Now: "今天"}, {Icon: "list.bullet", Name: "列表", Now: "家里"}, {Icon: "repeat", Now: "它是重复的，下一次照常提醒"},
 		}},
+		"trash": {Title: "把 旧的、IMG_2041.HEIC、安装器.dmg 移到废纸篓", Icon: kit.SymDelete, Facts: []approvals.Fact{
+			{Icon: kit.SymFolder, Now: "~/Downloads/旧的"}, {Icon: kit.SymFile, Now: "~/Downloads/IMG_2041.HEIC"},
+			{Icon: kit.SymFile, Now: "~/Library/Mobile Documents/com~apple~CloudDocs/安装/一个名字特别长的文件夹/再套一层/安装器.dmg"},
+		}},
 	}
 }
 
@@ -372,6 +377,19 @@ func TestTourCalendar(t *testing.T) {
 			d.shoot(t, "approval-"+name+tag)
 		}
 	}
+}
+
+// 要移到废纸篓的那张卡片画得出来，每样占一行，写全在哪。
+func TestTheCardAboutTheTrashListsWhereEachIs(t *testing.T) {
+	d := calm(t, setup{still: true}, fake.Tokyo)
+	d.world.Asks(fake.Tokyo, changes()["trash"])
+	d.Advance(time.Second)
+	for _, want := range []string{"把 旧的、IMG_2041.HEIC、安装器.dmg 移到废纸篓", "~/Downloads/旧的", "~/Downloads/IMG_2041.HEIC"} {
+		if !d.HasText(want) {
+			t.Errorf("没写「%s」：%q", want, d.Texts())
+		}
+	}
+	d.tidy(t)
 }
 
 // TestTourBrowserOffer 把要用浏览器的那张卡片的每种样子都拍一张，给人看，不比对。

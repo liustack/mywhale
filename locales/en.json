@@ -4884,6 +4884,15 @@
       }
     }
   },
+  "approvalTrash": "Move {what} to the Trash",
+  "@approvalTrash": {
+    "description": "Title of a card. what is one or more files or folders by name. Below it each is given with its path.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "approvalFolder": "Change things in a folder",
   "@approvalFolder": {
     "description": "Title of a card."

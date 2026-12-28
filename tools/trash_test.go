@@ -1,9 +1,13 @@
 package tools_test
 
 import (
+	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/liustack/mywhale/tools"
 )
@@ -49,5 +53,52 @@ func TestTrashPutTellsWhatWasNotMoved(t *testing.T) {
 	e.fake.err = errors.New("disk full")
 	if answer, refused = invoke(t, s, "trash_put", in); !refused || strings.Contains(answer, "In the Trash") {
 		t.Errorf("refused %v, %q", refused, answer)
+	}
+}
+
+// The user may take hours to answer. Node.js, which dsh runs on, gives up after
+// five minutes on an answer that has not begun, and not on a stream that is kept
+// alive.
+func TestAnOnDemandToolMayWaitForTheUser(t *testing.T) {
+	e := newEnv(t)
+	e.fake.trashed = []tools.Trashed{{Path: "/a", As: "a"}}
+	req, err := http.NewRequest("POST", tools.KitURL(e.url), strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"trash_put","arguments":{"paths":["/a"]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Authorization", "Bearer "+e.srv.Grant(1))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if got := res.Header.Get("Content-Type"); res.StatusCode != 200 || !strings.HasPrefix(got, "text/event-stream") {
+		t.Errorf("it answers %d with %q, want a stream", res.StatusCode, got)
+	}
+}
+
+// Nobody goes on waiting for the user about a call that dsh gave up.
+func TestAnOnDemandCallEndsWithWhoeverMadeIt(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	began, over := make(chan struct{}), make(chan error, 1)
+	e.fake.trash = func(ctx context.Context) error {
+		close(began)
+		<-ctx.Done()
+		over <- ctx.Err()
+		return ctx.Err()
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() {
+		<-began
+		cancel()
+	}()
+	if _, err := s.CallTool(ctx, &mcp.CallToolParams{Name: "trash_put", Arguments: args{"paths": []string{"/a"}}}); err == nil {
+		t.Error("the call was answered")
+	}
+	if err := <-over; !errors.Is(err, context.Canceled) {
+		t.Errorf("the tool heard %v", err)
 	}
 }

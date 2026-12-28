@@ -86,6 +86,15 @@ func (t *Turn) finishTheirs(call, answer string, failed bool) {
 
 // reach is a call to a connector that nothing is said of.
 func (t *Turn) reach(connector, tool, args string) (answer string, failed bool) {
+	t.unlessStopped(func(ctx context.Context) {
+		answer, failed = t.h.CallConnector(ctx, t.s.preset, connector, tool, args)
+	})
+	return answer, failed
+}
+
+// unlessStopped makes a call that is given up when the turn is stopped, and the
+// scene with it.
+func (t *Turn) unlessStopped(call func(ctx context.Context)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	over := make(chan struct{})
 	go func() {
@@ -100,13 +109,12 @@ func (t *Turn) reach(connector, tool, args string) (answer string, failed bool) 
 		cancel()
 		<-over
 	}()
-	answer, failed = t.h.CallConnector(ctx, t.s.preset, connector, tool, args)
+	call(ctx)
 	select {
 	case <-t.stop:
 		runtime.Goexit()
 	default:
 	}
-	return answer, failed
 }
 
 // CallConnector calls a tool of a connector as a preset, outside any turn. It

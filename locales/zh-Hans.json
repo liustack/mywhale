@@ -869,6 +869,7 @@
   "approvalLostSome": "{names} 和另外 {count} 个",
   "approvalLostMore": "{what}，可能还有别的",
   "approvalLostUnseen": "{what}，具体是哪些要看命令",
+  "approvalTrash": "把 {what} 移到废纸篓",
   "approvalFolder": "改一个文件夹里的东西",
   "approvalFolderNote": "批准以后，这头鲸鱼就能改里面的东西，不再逐个问你。",
   "approvalNewWhale": "把这件事交给一头新鲸鱼：{name}",
