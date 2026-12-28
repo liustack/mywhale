@@ -101,9 +101,12 @@ func TestRealProgramsForTheComputerAskFirst(t *testing.T) {
 	r.cfg.Helper = &dsh.Helper{Path: path, Harness: h.Harness()}
 	w := &r.cfg.Whales[0]
 	w.Tools = append(slices.Clone(w.Tools), "cua_run_code")
-	s := realSession(t, realStart(t, r.cfg))
+	c := realStart(t, r.cfg)
 	for _, yes := range []bool{false, true} {
-		if _, err := s.Send(realContext(t), dsh.Prompt{Text: "调一次 cua_run_code，代码只有这一行，一字不改：inspect(6 * 7)。不要打开任何应用，不要调别的工具。不成就算了，不要再试，说一句就结束。"}); err != nil {
+		// A session of its own for each answer: one that was told no and not to
+		// try again does not always call the tool a second time.
+		s := realSession(t, c)
+		if _, err := s.Send(realContext(t), dsh.Prompt{Text: "调一次 cua_run_code，description 写「算一下」，code 只有这一行，一字不改：inspect(6 * 7)。不要打开任何应用，不要调别的工具。不成就算了，不要再试，说一句就结束。"}); err != nil {
 			t.Fatal(err)
 		}
 		var asked int
