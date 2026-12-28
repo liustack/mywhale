@@ -68,13 +68,34 @@ func TestRealWhaleForwards(t *testing.T) {
 		p.goal("东京", "三月底和朋友去东京五天，机票酒店都定下来")
 		p.goal("大阪", "四月初去大阪出差三天，见完两家客户")
 		m := p.say(books, "酒店要能洗衣服，离地铁站近一点。")
-		last := p.rested(books, m.ID)
-		t.Logf("it says %q", last.Text)
+		// It may ask in its answer or on a card, and with a card open it waits.
+		var asked string
+		p.until("the whale asks or rests", func() bool {
+			ws, err := p.Whales(p.ctx, false)
+			p.must(err)
+			st := ws[slices.IndexFunc(ws, func(w engine.Whale) bool { return w.ID == books })].Status
+			return st.State == engine.Waiting || st.State == engine.Idle || st.State == engine.Done
+		})
+		ms, err := p.MessagesAfter(p.ctx, books, m.ID, 100)
+		p.must(err)
+		for _, x := range ms {
+			switch {
+			case x.Ask != nil && x.Kind == whale.KindQuestion:
+				asked += x.Ask.Text + "？"
+				for _, c := range x.Ask.Choices {
+					asked += " " + c.Label
+				}
+				asked += "\n"
+			case x.Kind == whale.KindWhale:
+				asked += x.Text + "\n"
+			}
+		}
+		t.Logf("it says %q", asked)
 		if h := p.forwarded(books, m.ID); h != nil {
 			t.Fatalf("forwarded to %s without asking", h.To.Name)
 		}
-		if !strings.ContainsAny(last.Text, "?？") || !strings.Contains(last.Text, "东京") && !strings.Contains(last.Text, "大阪") {
-			t.Errorf("it did not ask where it goes: %q", last.Text)
+		if !strings.ContainsAny(asked, "?？") || !strings.Contains(asked, "东京") && !strings.Contains(asked, "大阪") {
+			t.Errorf("it did not ask where it goes: %q", asked)
 		}
 	})
 }
