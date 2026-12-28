@@ -1,6 +1,7 @@
 package gallery
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -786,5 +787,42 @@ func TestTheStripShowsEveryFile(t *testing.T) {
 		if got := sit.thumbOf(i).Peek(); got.symbol != want || (got.pic == nil) != (want != "") {
 			t.Errorf("%s: the square shows the icon %q and a picture %v, want the icon %q", filepath.Base(paths[i]), got.symbol, got.pic != nil, want)
 		}
+	}
+}
+
+// The head, the strip and the field to talk in come and go with the stage's
+// ground: with that gone, none of them may lie on the talk, while a picture is
+// still on its way back into its place. So does the overview.
+func TestWhatIsAroundTheFileFadesWithTheStage(t *testing.T) {
+	const high = 50
+	around := func(img *image.RGBA) []uint8 { // the pixels above the stage and under it
+		n, foot := img.Rect.Dy(), int(2*(theme.GalleryStrip+high))
+		return append(append([]uint8(nil), img.Pix[:int(2*theme.BarHeight)*img.Stride]...), img.Pix[(n-foot)*img.Stride:]...)
+	}
+	for name, grid := range map[string]bool{"the file": false, "the overview": true} {
+		t.Run(name, func(t *testing.T) {
+			r := enter(t, Trial{})
+			r.v.o.Talk = kit.PageTalk{Foot: func(string, func()) {
+				ui.Box().Style(s.Height(high), s.Background(theme.Accent))
+			}}
+			talk := around(r.Image())
+			sit := r.show(five(t), 0, func(int) (ui.Rect, bool) { return ui.Rect{X: 100, Y: 300, W: 60, H: 40}, true })
+			if bytes.Equal(talk, around(r.Image())) {
+				t.Fatal("nothing is around the file")
+			}
+			if grid {
+				r.do(func() { sit.grid.Set(true) })
+				r.settle()
+			}
+			r.post(sit.leave)
+			r.Advance(theme.Fade.Duration + 50*time.Millisecond)
+			if r.v.now.Peek() != sit || !sit.growing.Peek() || sit.light.Peek() != 0 {
+				t.Fatal("the picture is not on its way back with the ground gone")
+			}
+			if !bytes.Equal(talk, around(r.Image())) {
+				t.Error("with the ground gone, what was around the file still lies on the talk")
+			}
+			r.Advance(theme.Settle + time.Second)
+		})
 	}
 }

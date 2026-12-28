@@ -69,7 +69,8 @@ func (v *Viewer) View() {
 
 // stage is the page: the head with the way back and the file's name, the
 // strip of thumbnails along the bottom, and the stage above it, on which the
-// files lie.
+// files lie. All of it but the files comes and goes with the stage's light: a
+// file may still be on its way back into its place when that is gone.
 func (sit *sitting) stage() {
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0))
 	look := sit.looks()
@@ -151,7 +152,7 @@ func (sit *sitting) talks() {
 	ui.Show(func() bool { return !sit.fill.Get() }, func() {
 		kit.PageFoot(sit.v.talk, func() {
 			ui.DynamicOn(sit.at.Get, func(at int) { foot(sit.paths[at], func() { sit.root.Focus() }) })
-		})
+		}).Style(ui.LiveOpacity(sit.light))
 	})
 }
 
