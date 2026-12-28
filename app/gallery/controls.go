@@ -130,19 +130,31 @@ func (sit *sitting) about() string {
 
 // scrubber is the row of the files along the bottom of the page, as Finder's
 // gallery view has it: a small square of each, the one that shows marked, no
-// names, the head says the one that shows. Space alone parts it from the
-// stage, and it shows no scroll bar: two fingers scroll it, a click goes to a
-// file, the arrows left and right turn the files as anywhere on the page.
+// names, the head says the one that shows, and a tip any other's, soon. Space
+// alone parts it from the stage, and it shows no scroll bar: two fingers scroll
+// it, a click goes to a file, the arrows left and right turn the files as
+// anywhere on the page.
 func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
 		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip)).Scrollbars(false)
 	list.Children(func() {
-		ui.Row().Style(s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+		soon().Style(s.Direction(s.Horizontal), s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			for i := range sit.paths {
 				sit.cell(i)
 			}
 		})
 	})
+}
+
+// soon is a box in which tips come sooner than elsewhere (theme.TipSoon): what
+// is in it writes its name nowhere else.
+func soon() ui.Element {
+	c := ui.Current()
+	return ui.Themed(func() *ui.Theme {
+		t := *c.Theme()
+		t.TooltipDelay = theme.TipSoon
+		return &t
+	}).Style(s.Background(s.Transparent))
 }
 
 // cell is a file in the strip.

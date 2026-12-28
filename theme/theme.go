@@ -306,6 +306,7 @@ var resting = pair("#dcdcdc", "#464646")
 // 悬停提示，照系统的：等一会儿才出来，浅底小字，在鼠标底下，左边和鼠标对齐。
 const (
 	TipWait           = 1500 * time.Millisecond
+	TipSoon           = 500 * time.Millisecond // 名字只写在提示里的（画廊底下那排缩略图）等这么久：够分出是停下来看，还是路过
 	TipWarm           = 500 * time.Millisecond // 刚看过一个，这么久以内看下一个不用再等
 	TipBelow  float32 = 18
 	TipPadX   float32 = 6
