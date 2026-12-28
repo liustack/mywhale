@@ -644,7 +644,7 @@ func (sit *sitting) ask(l *leaf) {
 			}
 			px = fitted(k, m, f, scale)
 		}
-		if k.Still == nil {
+		if k.Still == nil || k.Plain {
 			return
 		}
 		img, err := k.Still(path, px)
@@ -714,7 +714,7 @@ func (sit *sitting) measured(l *leaf, m Measure, err error) {
 	l.writing.Set(false)
 	l.size.Set(m)
 	sit.trace("measured %d %gx%g", l.i, m.W, m.H)
-	if l.i == sit.start && l.kind.Still == nil {
+	if l.i == sit.start && (l.kind.Still == nil || l.kind.Plain) {
 		sit.lightUp() // its shape was all it waited for
 	}
 }

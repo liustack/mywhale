@@ -38,7 +38,9 @@ func System(path string) Kind {
 		return films
 	case slices.Contains([]string{".mp3", ".m4a", ".wav", ".aac", ".aiff", ".aif", ".caf"}, ext):
 		return sounds
-	case slices.Contains([]string{".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".key", ".pages", ".numbers", ".rtf", ".rtfd"}, ext):
+	case ext == ".ppt" || ext == ".pptx":
+		return slides
+	case slices.Contains([]string{".doc", ".docx", ".xls", ".xlsx", ".key", ".pages", ".numbers", ".rtf", ".rtfd"}, ext):
 		return documents
 	case slices.Contains([]string{".txt", ".text", ".log", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".env", ".xml", ".sql"}, ext) || editor.LanguageFor(name) != nil:
 		return texts
@@ -50,6 +52,7 @@ var (
 	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1, Crop: cropPicture}
 	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true, Crop: cropPage}
 	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true}
+	slides    = Kind{Name: documents.Name, Measure: measureSlides, Place: slidesIn, Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true}
 	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm}
 	sounds    = Kind{Name: "sound", Read: readSound}
 	markdowns = Kind{Name: "markdown", Read: readMarkdown, Still: thumbnail, Sheet: true}
