@@ -187,6 +187,9 @@ type asked struct {
 	allow  chan bool
 	answer chan []engine.Answer
 	done   bool
+	// withdrawn: the turn ended first. An answer that was on its way by then is
+	// none too many, and dsh/harness lets it pass as well.
+	withdrawn bool
 	// computer: to control the computer, which no ApprovalSettled follows
 	computer bool
 
@@ -1118,6 +1121,9 @@ func (h *Harness) settle(askID string, f func(*asked)) error {
 		return engine.ErrGone
 	}
 	a := h.asks[askID]
+	if a != nil && a.withdrawn {
+		return nil
+	}
 	if a == nil || a.done {
 		h.t.Errorf("dsh: %s is not waiting, or was answered before", askID)
 		return nil
@@ -1295,6 +1301,7 @@ func (t *Turn) finish() {
 	var withdrawn []engine.What
 	for id, a := range h.asks {
 		if a.turn == t && !a.done {
+			a.withdrawn = true
 			withdrawn = append(withdrawn, engine.AskWithdrawn{AskID: id})
 			if a.allow != nil && !a.computer {
 				withdrawn = append(withdrawn, engine.ApprovalSettled{CallID: a.call})
