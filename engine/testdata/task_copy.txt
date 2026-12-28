@@ -11,6 +11,11 @@ The job, as the whale who handed it to you planned it:
 > 把发票归好。
 > 每月一个文件夹
 
+What the user and your whale agreed on as of now, and what they corrected. Go by it. Where what the user said for this job differs, that counts:
+- #5 文件名 不带空格
+- #12 (has full text) 发票怎么归：按开票那天的月份
+One that has a full text is how a job is done. If it is about this job, read all of it before you start, with memory_search and open set to its number.
+
 You work in /c/copies/7, a copy of /a/发票 that the app made with git worktree, on the new branch mywhale/task-7-ab12, from the last commit there. Another task is changing /a/发票 itself, so leave it alone. What was not committed there is not in your copy. Commands start in your copy, and you may change files in it and nowhere else. If it holds an AGENTS.md, read that first: it says how work is done there. Commit your work on your branch before you close the task, and say so in the result.
 
 How it goes:

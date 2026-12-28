@@ -418,8 +418,9 @@ func changeText(c memory.Change, self int64) string {
 }
 
 // TaskBrief is what the session of a long task is told in front of its first
-// message, and again whenever it lost its context. It is all the task knows:
-// the memories of its whale are not for it.
+// message, and again whenever it lost its context. It is all the task knows. Of
+// the memories of its whale it is given what was agreed on, and no facts: what
+// it needs of those is in the job.
 type TaskBrief struct {
 	ID    int64
 	Title string
@@ -432,6 +433,9 @@ type TaskBrief struct {
 	// with FollowWords.
 	Spots, FollowSpots []Spot
 	Goal               string // of the whale, empty for none
+	// Agreed is what the whale has in view of how the user wants things. It is
+	// empty for a task in the folder of the whale, which reads the briefing there.
+	Agreed []memory.Memory
 	Dir                string // its own, for what it makes
 	Home               string // of the whale, where one without a folder runs
 	// Folder is the one of the user it changes, where it runs, empty for none.
@@ -461,6 +465,7 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 		p("\n%s\n", spotsText("that", "the whale", b.Spots))
 	}
 	p("\nThe job, as the whale who handed it to you planned it:\n%s\n", quoted(b.Brief))
+	agreedText(p, b.Agreed)
 	if b.FollowUp != "" || b.FollowWords != "" {
 		p("\nThat was done, and then the task was woken for more of the same job.\n")
 		followUp(p, b, "then")
@@ -495,6 +500,25 @@ How it goes:
 	}
 	p("%s\n\n", noteClose)
 	return s.String()
+}
+
+// agreedText gives a task what the user wants whoever does the work.
+func agreedText(p func(string, ...any), all []memory.Memory) {
+	if len(all) == 0 {
+		return
+	}
+	p("\nWhat the user and your whale agreed on as of now, and what they corrected. Go by it. Where what the user said for this job differs, that counts:\n")
+	more := false
+	for _, m := range all {
+		mark := ""
+		if m.Full != "" {
+			mark, more = " (has full text)", true
+		}
+		p("- #%d%s %s\n", m.ID, mark, oneLine(m.Content))
+	}
+	if more {
+		p("One that has a full text is how a job is done. If it is about this job, read all of it before you start, with memory_search and open set to its number.\n")
+	}
 }
 
 // TrialText puts a session in the picture of a routine that is tried out.
@@ -566,6 +590,7 @@ func WakeText(b TaskBrief) string {
 	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
 	p("%s\nLong task #%d is done, and now there is more of the same job. You are where you worked before, and what you did is still there.\n", noteOpen, b.ID)
 	followUp(p, b, "now")
+	agreedText(p, b.Agreed)
 	p("Work it through the same way. When it is done, check it, and call task_finish with task_id %d again, with evidence of what you did this time.\n%s\n\n", b.ID, noteClose)
 	return s.String()
 }

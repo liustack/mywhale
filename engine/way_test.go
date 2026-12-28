@@ -369,3 +369,39 @@ func TestAWayNeedsTheUserThere(t *testing.T) {
 		}
 	})
 }
+
+// A task in a folder of the user does not see the briefing of its whale. It is
+// given what was agreed on, and no facts.
+func TestALongTaskIsToldWhatWasAgreed(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		dir := attached(w, id)
+		learns(w, id, fromNow, way(fromNow, nil))
+		learns(w, id, "文件名别带空格", args{"kind": "correction", "content": "文件名不带空格", "quote": "文件名别带空格", "resident": true, "about_user": true})
+		learns(w, id, "我在杭州上班", args{"kind": "fact", "content": "在杭州上班", "quote": "我在杭州上班", "resident": true})
+		learns(w, id, "x", args{"kind": "agreement", "content": "也许喜欢短的"})
+		k := startIn(w, id, "写周报", dir, func(t *enginetest.Turn) { t.Done("写好了") })
+		first := w.Dsh.TaskChat(id)[0].Text
+		contains(t, "the brief", first, "#1 (has full text) "+wayLine, "#2 文件名不带空格", "memory_search and open")
+		for _, not := range []string{"再写三件事", "杭州", "也许喜欢短的"} {
+			if strings.Contains(first, not) {
+				t.Errorf("the brief holds %q:\n%s", not, first)
+			}
+		}
+		// Woken in the same session, it goes by what holds now.
+		w.Must(w.DeleteMemory(ctx, 2))
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("又写好了") })
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("task_continue", args{"id": k.ID, "brief": "再写一份"}); refused {
+				t.Error(answer)
+			}
+		})
+		w.Say(id, "再写一份")
+		all := w.Dsh.TaskChat(id)
+		again := all[len(all)-1].Text
+		contains(t, "the wake", again, "#1 (has full text) "+wayLine)
+		if len(all) < 2 || strings.Contains(again, "空格") {
+			t.Errorf("the wake: %s", again)
+		}
+	})
+}
