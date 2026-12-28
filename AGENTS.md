@@ -94,7 +94,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 | `cmd/mywhale` | 程序入口，见下面「怎么跑」 |
 | `cmd/whalekit` | 给鲸鱼在终端里用的命令，编出来也叫 `mywhale`。`go run` 主程序之前先 `make helpers`，不然鲸鱼没有它 |
 | `cmd/finder` | 访达右键菜单里的「交给鲸鱼…」，用 Swift 写，只把选中的路径转交给主程序 |
-| `cmd/computer` | 替鲸鱼动手和看屏幕的小程序「MyWhale Computer Use」。Swift 源码不在仓里，编的时候从装好的 dsh 里取，核对过再打一个小补丁。里面没有业务 |
+| `cmd/computer` | 替鲸鱼动手和看屏幕的小程序「MyWhale Computer Use」。Swift 源码不在仓里，编的时候从装好的 dsh 里取，核对过再打一个小补丁，仓里只有算卡片摆在哪的 `GuideSpot.swift` 是我们写的。里面没有业务 |
 | `cmd/calendar` | 替鲸鱼读写「日历」和「提醒事项」的小程序「MyWhale Calendar and Reminders」，用 Swift 写。问一句答一句就退出，里面没有业务 |
 | `update` | 自动更新：查、下载、核对、换包、退回旧版。`update/updatetest` 是测试用的更新服务 |
 | `release` | 打包、签名、公证、上传的脚本和模板 |

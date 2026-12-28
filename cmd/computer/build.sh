@@ -7,7 +7,8 @@
 #
 # The Swift comes from the installed dsh (MIT, dsh-cua-macos/native), of the one
 # version in harness-version, checked against source.sha256. mywhale.patch is all
-# we change of it. The licenses of its authors go into the bundle.
+# we change of it, and GuideSpot.swift, which says where the card next to System
+# Settings goes, is all we add. The licenses of its authors go into the bundle.
 #
 #   DSH_PACKAGE   folder of the package @deepseek-ai/dsh, by default the one of
 #                 the dsh in PATH
@@ -66,10 +67,11 @@ out=${1:?say where to put it}
 version=${2:-0.0.0}
 
 # Compiling takes a minute or two, so what was made of the same is kept.
-key=$(cat "$here/source.sha256" "$here/mywhale.patch" <(echo "$cpu $sdk" && swiftc --version 2>&1) | shasum -a 256 | cut -c1-16)
+key=$(cat "$here/source.sha256" "$here/mywhale.patch" "$here/GuideSpot.swift" <(echo "$cpu $sdk" && swiftc --version 2>&1) | shasum -a 256 | cut -c1-16)
 kept=$root/build/computer/$key/mywhale-computer
 if [ ! -x "$kept" ]; then
 	patch -s -p0 -F0 -d "$tmp/source/Sources" <"$here/mywhale.patch" || die "mywhale.patch does not fit the source."
+	cp "$here/GuideSpot.swift" "$tmp/source/Sources/CuaNative/"
 	swiftc -O -whole-module-optimization -swift-version 6 -suppress-warnings -parse-as-library -module-name CuaNative \
 		-target "$cpu-apple-macos$(plutil -extract LSMinimumSystemVersion raw -o - "$here/Info.plist")" \
 		-o "$tmp/mywhale-computer" "$tmp"/source/Sources/CuaNative/*.swift
