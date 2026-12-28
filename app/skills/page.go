@@ -288,11 +288,13 @@ func (b *Cupboard) row(id int64) {
 			ui.Text(func() string { return k().Name }).Style(theme.Body, theme.OneLine, s.TextColor(theme.Label))
 		}, func() {
 			ui.Show(func() bool { return under() != "" }, func() {
-				ui.Text(under).Style(theme.Note, s.LineHeight(theme.LeadPassage), s.MaxLines(2))
+				ui.Text(under).Style(note, s.MaxLines(2))
 			})
 		})
+		// 和底下那行说明同一种灰字。和箭头一起在整行的正中：两样都是行尾的附件，竖着对齐在一条线上才稳，
+		// 名字底下那一行长短不一，跟着名字的基线走，两行的和一行的就不在一个高度上了。
 		ui.Show(func() bool { return k().ByName }, func() {
-			kit.Tally(locales.SkillsByNameTag, func() bool { return false }).Tooltip(func() string { return locales.SkillsByName(k().Name) })
+			ui.Text(locales.SkillsByNameTag).Style(note, theme.OneLine, s.Shrink(0)).Tooltip(func() string { return locales.SkillsByName(k().Name) })
 		})
 		kit.Arrow()
 	}).Label(said).Style(kit.TallWhen(func() bool { return under() != "" }))
@@ -491,6 +493,9 @@ func files(all []Carried) {
 		kit.Unfold(ui.NewSignal(false), locales.SkillsFilesMany(n), func() { kit.Group("", "", rows) })
 	}
 }
+
+// note 是一行里名字底下的灰字，行尾的点名才用也是它。
+var note = s.Of(theme.Note, s.LineHeight(theme.LeadPassage))
 
 // used 是标题底下那一行，什么时候用。
 var used = s.Of(theme.Body, theme.Passage, s.TextColor(theme.Secondary))

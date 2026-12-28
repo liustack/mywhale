@@ -553,3 +553,17 @@ func TestTheSkillsWindowSaysWhyInItsLanguage(t *testing.T) {
 		d.Advance(settle)
 	}
 }
+
+// 点名才用是行尾的灰字，和底下那行说明一样大，不像一个标题。它和箭头一起在整行的正中，两行字的行也是。
+func TestByNameOnlyIsQuietAtTheEndOfTheRow(t *testing.T) {
+	d := skillsIn(t, prefsSetup{still: true})
+	tag, ok := d.Find(locales.SkillsByNameTag())
+	under, _ := d.Find("逐句挑一篇稿子的毛病")
+	if !ok || tag.H != under.H {
+		t.Errorf("点名才用高 %v，底下那行说明高 %v", tag.H, under.H)
+	}
+	row := d.row(t, "review-writing").Bounds
+	if mid := tag.Y + tag.H/2; mid-(row.Y+row.H/2) > 0.5 || (row.Y+row.H/2)-mid > 0.5 || tag.X+tag.W > row.X+row.W {
+		t.Errorf("点名才用在 %+v，那一行在 %+v", tag, row)
+	}
+}
