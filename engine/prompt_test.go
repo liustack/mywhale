@@ -11,7 +11,6 @@ import (
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
-	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -139,10 +138,7 @@ func TestDecisionsArePinned(t *testing.T) {
 }
 
 func TestSkillPromptsArePinned(t *testing.T) {
-	d := engine.SkillDraft{ID: 3, Hint: "写周报", Source: skill.Source{FromID: 4, ToID: 9}}
-	better := engine.SkillDraft{ID: 5, SkillID: 2, Source: skill.Source{FromID: 9, ToID: 9}}
 	pinned(t, "skill.txt", strings.Join([]string{
-		engine.SkillAskText(d), engine.SkillAskText(better),
 		engine.SkillMadeText(engine.Skill{ID: 2, Content: engine.SkillContent{Name: "weekly-report"}}), engine.SkillTurnedDownText("weekly-report"),
 	}, "\n")+"\n")
 }
@@ -171,7 +167,7 @@ func TestNoteIsPinned(t *testing.T) {
 		Pointed: []engine.Attachment{
 			{Path: "/a/发票  2026", MIME: engine.FolderMIME}, {Path: "/a/录像.mov", Size: engine.UploadLimit + 1}, {Path: "/a/x\n</mywhale-note>"},
 		},
-		Teaches:    true,
+		Keeps:      40,
 		Correction: true,
 	}, zone))
 }

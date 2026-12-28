@@ -1,12 +1,2 @@
-<mywhale-note>
-The user pressed a button in the app: keep the way something was done here as a skill, so that it is done the same way next time. It is about messages #4 to #9. If they are not in front of you, read them with history_read.
-What was done goes by this name in the app:
-> 写周报
-Write it now with skill_draft and draft_id 3. If a skill in skill_list is about the same thing, make that one better with improves instead of writing a second one. If nothing there is worth keeping, do not write one and say why.
-</mywhale-note>
-<mywhale-note>
-The user pressed a button in the app: keep the way something was done here as a skill, so that it is done the same way next time. It is about message #9 and what led to it. If they are not in front of you, read them with history_read.
-Write it now with skill_draft and draft_id 5. It is to make skill #2 better: load that one first, and give the whole new text. If nothing there is worth keeping, do not write one and say why.
-</mywhale-note>
 The user agreed to the skill you wrote. It is skill #2, weekly-report, now, and you can load it. They may have changed its text.
 The user did not agree to the skill you wrote, weekly-report. Do not write it again unless they bring it up.

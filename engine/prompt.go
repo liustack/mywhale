@@ -247,8 +247,6 @@ type Note struct {
 	Looking []Attachment
 	// Spots are the places the user pointed at.
 	Spots []Spot
-	// Teaches: the user wrote the message to have it kept as a skill.
-	Teaches bool
 	// Keeps is the message up to which the user wants a job done like it was from
 	// now on, 0 for none. They pressed a button for it.
 	Keeps int64
@@ -349,9 +347,6 @@ func NoteText(n Note, loc *time.Location) string {
 	if len(n.Spots) > 0 {
 		add("%s", spotsText("the message below", "you", n.Spots))
 	}
-	if n.Teaches {
-		add("The user wrote the message below in the app's window for skills. They are teaching you a way of doing something, so that they need not explain it again. Do not do the work now, and do not save it with memory_write: write it as a skill with skill_draft. If a skill in skill_list is about the same thing, make that one better with improves. If you cannot write it without knowing one more thing, ask that one question and write it once they have answered.")
-	}
 	if n.Keeps != 0 {
 		add("The user pressed a button in the app: what was done here is to be done like that from now on. The message below is what the button says, and it counts as their word. It is about message #%d and what led to it. If that is not in front of you, read it with history_read. "+
 			"Write down how it was done, with what they corrected on the way, and save it with memory_write now: kind agreement, with job and full, and before you use any other tool than history_read and memory_search. If one of your agreements is about the same job, open it, and change that one with replaces. "+
@@ -436,8 +431,8 @@ type TaskBrief struct {
 	// Agreed is what the whale has in view of how the user wants things. It is
 	// empty for a task in the folder of the whale, which reads the briefing there.
 	Agreed []memory.Memory
-	Dir                string // its own, for what it makes
-	Home               string // of the whale, where one without a folder runs
+	Dir    string // its own, for what it makes
+	Home   string // of the whale, where one without a folder runs
 	// Folder is the one of the user it changes, where it runs, empty for none.
 	// Copy is a git worktree of it on Branch, where it runs instead.
 	Folder, Copy, Branch string
@@ -884,29 +879,6 @@ func WhaleMadeText(id int64, name string) string {
 
 func WhaleTurnedDownText(name string) string {
 	return fmt.Sprintf("The user did not agree to the whale you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
-}
-
-// SkillAskText has the whale write a skill the user asked for in the app.
-func SkillAskText(d SkillDraft) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s\nThe user pressed a button in the app: keep the way something was done here as a skill, so that it is done the same way next time. It is about ", noteOpen)
-	if d.Source.FromID == d.Source.ToID {
-		fmt.Fprintf(&b, "message #%d and what led to it", d.Source.FromID)
-	} else {
-		fmt.Fprintf(&b, "messages #%d to #%d", d.Source.FromID, d.Source.ToID)
-	}
-	b.WriteString(". If they are not in front of you, read them with history_read.\n")
-	if d.Hint != "" {
-		fmt.Fprintf(&b, "What was done goes by this name in the app:\n%s\n", quoted(d.Hint))
-	}
-	fmt.Fprintf(&b, "Write it now with skill_draft and draft_id %d", d.ID)
-	if d.SkillID != 0 {
-		fmt.Fprintf(&b, ". It is to make skill #%d better: load that one first, and give the whole new text", d.SkillID)
-	} else {
-		b.WriteString(". If a skill in skill_list is about the same thing, make that one better with improves instead of writing a second one")
-	}
-	b.WriteString(". If nothing there is worth keeping, do not write one and say why.\n" + noteClose)
-	return b.String()
 }
 
 // SkillMadeText and SkillTurnedDownText say what became of a drafted skill.

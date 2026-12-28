@@ -48,11 +48,6 @@ const (
 	MaxFull = 40000
 	MaxJob  = 40
 
-	MaxSkillName        = 64
-	MaxSkillDescription = 1024
-	MaxSkillBody        = 40000
-	MaxSkillFile        = 20000
-	MaxSkillFiles       = 10
 	// Longer routine prompts are cut in the list.
 	ListExcerpt = 200
 

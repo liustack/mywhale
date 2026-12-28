@@ -65,6 +65,9 @@ func TestTheFullTextOfAMemory(t *testing.T) {
 	in := args{"kind": "agreement", "content": "周报怎么写：先结论", "job": "周报", "full": "1. 结论", "quote": "以后都这样", "replaces": 3, "not_like": []int64{4}}
 	e.fake.written = tools.MemoryResult{Memory: way}
 	e.ok(s, "memory_write", in, "WriteMemory", tools.Caller{WhaleID: 1}, draft, "Saved #12: agreement, said by the user, resident, has full text.")
+	if !strings.Contains(e.fake.raw, `"1. 结论"`) {
+		t.Errorf("the backend saw the arguments %q", e.fake.raw)
+	}
 	e.fake.written = tools.MemoryResult{Offered: true}
 	e.ok(s, "memory_write", in, "WriteMemory", tools.Caller{WhaleID: 1}, draft,
 		"Not saved. The user is asked on a card whether to do it like this from now on, and it counts only once they agree. The card holds nothing up: go on, do not ask them in words as well, and do not say that you saved it.")

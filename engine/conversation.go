@@ -107,7 +107,6 @@ type outgoing struct {
 	again     bool   // the user sends it once more, see Prompt.Again
 	wake      bool   // to a long task that was woken: what for follows the text, see composeWork
 	news      string // what the whale is to be told in any case, if it cannot go out
-	draft     int64  // the skill it asks for, 0 for none
 	cause     cause
 }
 
@@ -733,7 +732,7 @@ func (c *conversation) lost(all ...outgoing) {
 	for _, o := range all {
 		c.undelivered(o)
 		said = said || o.message != 0
-		own = own || o.message == 0 && o.news == "" && o.cause.handoff == 0 && o.draft == 0
+		own = own || o.message == 0 && o.news == "" && o.cause.handoff == 0
 	}
 	if own {
 		c.cutShort = true
@@ -784,13 +783,6 @@ func (c *conversation) messageRead(request string) {
 	}
 	if u := c.forget(request); u != nil {
 		u.told()
-		if u.draft != 0 {
-			if c.turn != nil {
-				c.turn.drafts = append(c.turn.drafts, u.draft)
-			} else {
-				c.e.draftOver(u.draft, DraftNotWritten)
-			}
-		}
 	}
 	if id := messageOf(request); id != 0 {
 		// It got through, whatever was thought of it before.
@@ -833,7 +825,7 @@ func (c *conversation) messageDropped(w MessageDropped) {
 		c.e.log(fmt.Errorf("engine: whale %d: %s was not read: %s", c.whale, w.RequestID, w.Detail))
 		if c.work != nil {
 			c.breakOffFor(Failure{Problem: Broken, Detail: w.Detail}, false)
-		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 && u.draft == 0 {
+		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 {
 			c.cutShort = true
 			c.notice(Notice{Kind: NoticeCutOff}, "")
 		}
@@ -876,7 +868,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		if err != nil {
 			return p, nil, err
 		}
-		n.Spots, n.Teaches, n.Keeps = d.Spots, d.Teaches, d.Keeps
+		n.Spots, n.Keeps = d.Spots, d.Keeps
 		p.Attachments = append(p.Attachments, cropsOf(n.Spots)...)
 		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0 || slices.ContainsFunc(n.Spots, func(s Spot) bool { return s.Path != "" })
 		n.Correction = m.Replaces != 0
@@ -1062,8 +1054,6 @@ func (c *conversation) undelivered(o outgoing) {
 	switch {
 	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
-	case o.draft != 0:
-		c.e.draftOver(o.draft, DraftNotSent)
 	case o.news != "":
 		c.check(c.e.store.addNews(c.e.ctx, c.whale, o.news, true))
 		if o.cause.handoff != 0 {
@@ -1173,9 +1163,7 @@ type Outgoing struct {
 	// SpotsError. Rewrite keeps those of the message it rewrites, as they were,
 	// in front of these.
 	Spots []Spot
-	// teaches is for TeachSkill. Rewrite keeps it.
-	teaches bool
-	// keeps is for KeepWay. Rewrite keeps it too.
+	// keeps is for KeepWay. Rewrite keeps it.
 	keeps int64
 }
 
@@ -1219,7 +1207,7 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 	}
 	var out Message
 	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.teaches, o.keeps}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {

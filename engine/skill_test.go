@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -180,19 +179,14 @@ func lastTold(w *enginetest.World, id int64) string {
 	return all[len(all)-1].Text
 }
 
-func draftOf(body string) args {
-	return args{"title": "周报", "name": "weekly", "description": "写周报时用", "body": body}
-}
-
-// It must never happen that a skill takes effect without the user agreeing.
+// It must never happen that a skill takes effect without the user agreeing. No
+// whale drafts one any more, and those that waited in a version before wait on.
 func TestADraftedSkillTakesEffectOnlyWhenTheUserAgrees(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
 		w.Say(other, "在吗")
-		got, refused := whaleTool(w, id, nil, "skill_draft", draftOf("先列要点"))
-		if refused {
-			t.Fatal(got)
-		}
+		w.OldDraft(id, w.Say(id, "存成技能").ID, weekly("先列要点"), 0)
+		w.Restart()
 		w.Sleep(time.Hour)
 		none := func(when string) {
 			t.Helper()
@@ -216,230 +210,55 @@ func TestADraftedSkillTakesEffectOnlyWhenTheUserAgrees(t *testing.T) {
 		w.Say(id, "再来")
 		contains(t, "it is told", lastTold(w, id), "weekly", "did not agree")
 
-		whaleTool(w, id, nil, "skill_draft", draftOf("先问重点"))
+		said := w.Say(id, "还是存吧")
+		w.OldDraft(id, said.ID, weekly("先问重点"), 0)
+		w.Restart()
 		w.Must(w.Approve(ctx, w.Waits().ID))
 		w.Sleep(time.Minute)
 		all, err := w.Skills(ctx)
 		w.Must(err)
-		if len(all) != 1 || !all[0].Everyone {
+		if len(all) != 1 || !all[0].Everyone || all[0].Source != (skill.Source{WhaleID: id, FromID: said.ID, ToID: said.ID}) {
 			t.Fatalf("skills: %+v", all)
 		}
 		// Like one the user wrote, it goes to every whale: each reads when to use it.
 		if u, o := use(w, id, all[0].ID), use(w, other, all[0].ID); u.State != engine.SkillInForce || o.State == engine.SkillOff {
 			t.Errorf("the whale %+v, the other %+v", u, o)
 		}
-		got, _ = whaleTool(w, id, nil, "skill_list", args{})
+		got, _ := whaleTool(w, id, nil, "skill_list", args{})
 		contains(t, "its own list", got, "weekly", "周报")
 		got, _ = whaleTool(w, other, nil, "skill_list", args{})
 		contains(t, "the list of the other", got, "weekly")
 	})
 }
 
-func TestTheUserAsksForASkill(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小蓝", "")
-		first := w.Say(id, "周报先列要点再展开")
-		last := w.Say(id, "就这样")
-		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			a := draftOf("先列要点")
-			a["draft_id"] = 1
-			if answer, refused := turn.Ours("skill_draft", a); refused {
-				t.Error(answer)
-			}
-			turn.Say("写好了")
-		})
-		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: first.ID, To: last.ID, Hint: "写周报"})
-		w.Must(err)
-		p := w.Dsh.Chat(id)[2].Text
-		contains(t, "the whale is asked", p, "skill_draft", "写周报", "messages #1 to #3", "draft_id 1")
-		if d, _ = draft(w, d.ID); d.State != skill.DraftReady {
-			t.Fatalf("draft: %+v", d)
-		}
-		w.Must(w.Approve(ctx, w.Waits().ID))
-		all, err := w.Skills(ctx)
-		w.Must(err)
-		if len(all) != 1 || !all[0].Everyone {
-			t.Fatalf("skills: %+v", all)
-		}
-		k := all[0]
-		if want := (skill.Source{WhaleID: id, FromID: first.ID, ToID: last.ID}); k.Source != want {
-			t.Errorf("it comes from %+v, want %+v", k.Source, want)
-		}
-		if ws, err := w.Waiting(ctx); err != nil || len(ws) != 0 {
-			t.Errorf("still waiting: %+v, %v", ws, err)
-		}
-
-		// A whale that writes nothing leaves a draft that says so.
-		d, err = w.AskForSkill(ctx, id, engine.SkillAsk{From: last.ID, Improves: k.ID})
-		w.Must(err)
-		if d, _ = draft(w, d.ID); d.State != skill.DraftFailed || d.Problem != engine.DraftNotWritten {
-			t.Errorf("nothing was written: %+v", d)
-		}
-		w.Must(w.DropSkillDraft(ctx, d.ID))
-		if _, ok := draft(w, d.ID); ok {
-			t.Error("the draft is still there")
-		}
-	})
-}
-
-// Nobody asks the user whether it is a new skill or a better one: the whale
-// sees that itself, for a draft the app asked for too.
-func TestTheWhaleImprovesASkillWhenAskedForADraft(t *testing.T) {
+// One that improves a skill keeps who has it. One that was still being written
+// says that it came to nothing, and can be dropped.
+func TestAnOldDraftOfABetterSkill(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		k := newSkill(w, weekly("先列要点"), false)
 		said := w.Say(id, "周报结论放最前面")
-		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			a := draftOf("结论放最前面")
-			a["draft_id"] = 1
-			if answer, refused := turn.Ours("skill_draft", a); !refused {
-				t.Errorf("a second skill of that name: %s", answer)
-			}
-			a["improves"] = 99
-			if answer, refused := turn.Ours("skill_draft", a); !refused || !strings.Contains(answer, "no skill #99") {
-				t.Errorf("a skill that is not there: %s", answer)
-			}
-			a["improves"] = k.ID
-			if answer, refused := turn.Ours("skill_draft", a); refused {
-				t.Error(answer)
-			}
-			turn.Say("写好了")
-		})
-		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: said.ID})
+		w.OldDraft(id, said.ID, weekly("结论放最前面"), k.ID)
+		_, err := skill.NewStore(w.DB, time.Now).StartDraft(ctx, skill.NewDraft{Source: skill.Source{WhaleID: id, FromID: said.ID, ToID: said.ID}})
 		w.Must(err)
-		w.Settle()
-		if d, _ = draft(w, d.ID); d.State != skill.DraftReady || d.SkillID != k.ID {
-			t.Fatalf("draft: %+v", d)
-		}
+		w.Restart()
 		w.Must(w.Approve(ctx, w.Waits().ID))
 		got, err := w.Skill(ctx, k.ID)
 		w.Must(err)
 		if all, err := w.Skills(ctx); err != nil || len(all) != 1 || got.Body != "结论放最前面" || got.Everyone {
 			t.Errorf("skills: %+v, %+v, %v", all, got, err)
 		}
-	})
-}
-
-// What the user writes in the window of the skills is said to the main whale,
-// word for word. It makes no skill: that takes the yes on the card as ever.
-func TestTeachingIsSaidToTheMainWhale(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		w.NewWhale("小蓝", "")
-		id := w.NewWhale("阿白", "")
-		w.Must(w.SetPrimary(ctx, id))
-		w.Sleep(time.Minute)
-		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			if answer, refused := turn.Ours("skill_draft", draftOf("结论放最前面")); refused {
-				t.Error(answer)
-			}
-			turn.Say("写好了")
-		})
-		const words = "周报先写结论，不超过一页"
-		m, err := w.TeachSkill(ctx, "key", words)
+		if u := use(w, id, k.ID); u.State == engine.SkillOff {
+			t.Errorf("the whale that wrote it: %+v", u)
+		}
+		ds, err := w.SkillDrafts(ctx)
 		w.Must(err)
-		w.Settle()
-		if m.WhaleID != id || m.Kind != whale.KindUser || m.Text != words {
-			t.Errorf("in the chat: %+v", m)
+		if len(ds) != 1 || ds[0].State != skill.DraftFailed || ds[0].Problem != engine.DraftInterrupted {
+			t.Fatalf("drafts: %+v", ds)
 		}
-		told := lastTold(w, id)
-		contains(t, "the whale is told", told, "<mywhale-note>", "skill_draft", "</mywhale-note>\n\n"+words)
-		if all, err := w.Skills(ctx); err != nil || len(all) != 0 {
-			t.Errorf("before a yes: %+v, %v", all, err)
-		}
-		w.Must(w.Approve(ctx, w.Waits().ID))
-		all, err := w.Skills(ctx)
-		w.Must(err)
-		if len(all) != 1 || all[0].Source.WhaleID != id || all[0].Source.FromID != m.ID {
-			t.Errorf("skills: %+v, taught in #%d", all, m.ID)
-		}
-
-		// Said once more in other words, it is still teaching.
-		again, err := w.TeachSkill(ctx, "other", "月报也一样")
-		w.Must(err)
-		_, err = w.Rewrite(ctx, again.ID, engine.Outgoing{Key: "third", Text: "月报不超过两页"})
-		w.Must(err)
-		w.Settle()
-		contains(t, "after it is rewritten", lastTold(w, id), "skill_draft", "月报不超过两页")
-		w.Say(id, "在吗")
-		if told := lastTold(w, id); strings.Contains(told, "skill_draft") {
-			t.Errorf("the next message is teaching too: %s", told)
-		}
-		if _, err := w.TeachSkill(ctx, "empty", " \n"); !errors.Is(err, engine.ErrEmpty) {
-			t.Errorf("nothing to teach: %v", err)
-		}
-	})
-}
-
-func draft(w *enginetest.World, id int64) (engine.SkillDraft, bool) {
-	w.T.Helper()
-	all, err := w.SkillDrafts(ctx)
-	w.Must(err)
-	for _, d := range all {
-		if d.ID == id {
-			return d, true
-		}
-	}
-	return engine.SkillDraft{}, false
-}
-
-func TestWhatASkillDraftIsRefusedFor(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小蓝", "")
-		k := newSkill(w, engine.SkillContent{Name: "taken", Title: "有了", Description: "x", Body: "x"}, true)
-		with := func(more args) args {
-			a := draftOf("正文")
-			for key, v := range more {
-				a[key] = v
-			}
-			return a
-		}
-		for _, c := range []struct {
-			name string
-			in   args
-			want []string
-		}{
-			{"a bad name", with(args{"name": "Weekly Report"}), []string{"cannot be a skill yet", "name"}},
-			{"a name that is taken", with(args{"name": "taken"}), []string{"a skill called taken", "improves"}},
-			{"no such skill", with(args{"improves": 99}), []string{"no skill #99", "skill_list"}},
-			{"no such draft", with(args{"draft_id": 99}), []string{"draft #99", "draft_id"}},
-		} {
-			got, refused := whaleTool(w, id, nil, "skill_draft", c.in)
-			if !refused {
-				t.Errorf("%s went through: %s", c.name, got)
-			}
-			contains(t, c.name, got, c.want...)
-		}
+		w.Must(w.DropSkillDraft(ctx, ds[0].ID))
 		if ds, err := w.SkillDrafts(ctx); err != nil || len(ds) != 0 {
-			t.Errorf("left behind: %+v, %v", ds, err)
-		}
-		// The same name again stands in for the draft before. Others add up to a
-		// few.
-		whaleTool(w, id, nil, "skill_draft", with(args{"body": "头一稿"}))
-		whaleTool(w, id, nil, "skill_draft", with(args{"body": "第二稿"}))
-		contains(t, "the only card", string(w.Waits().Args), "第二稿")
-		whaleTool(w, id, nil, "skill_draft", with(args{"name": "taken", "improves": k.ID}))
-		whaleTool(w, id, nil, "skill_draft", with(args{"name": "third"}))
-		got, refused := whaleTool(w, id, nil, "skill_draft", with(args{"name": "fourth"}))
-		if !refused {
-			t.Errorf("a fourth card: %s", got)
-		}
-		if ds, err := w.SkillDrafts(ctx); err != nil || len(ds) != 3 {
-			t.Errorf("%d drafts, %v", len(ds), err)
-		}
-	})
-}
-
-func TestALongTaskDraftsNoSkill(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		id := w.NewWhale("小蓝", "")
-		var got string
-		var refused bool
-		w.StartTask(id, "归发票", func(turn *enginetest.Turn) {
-			got, refused = turn.Ours("skill_draft", draftOf("正文"))
-		})
-		w.Sleep(time.Minute)
-		if !refused || !strings.Contains(got, "long task") {
-			t.Errorf("answer: %s", got)
+			t.Errorf("left: %+v, %v", ds, err)
 		}
 	})
 }

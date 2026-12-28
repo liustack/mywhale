@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,9 +13,11 @@ import (
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/skill"
+	"github.com/liustack/mywhale/whale"
 )
 
 // extras 是给鲸鱼添的本事：技能、连接器、操作电脑、日历。界面看过的才留着，变了重读。
@@ -148,23 +149,22 @@ func (b library) Text(id int64) (skills.Text, error) {
 	return textOf(k.Content), plain(err)
 }
 
-// teaching 是要教的那段话在 keys 里的位置。鲸鱼是正数，任务是负数，都到不了这里。
-const teaching = math.MinInt64
-
-// Teach 出错时那段话还在框里，再交一次是同一个号，不会说两遍。
-func (b library) Teach(text string) (at skills.Place, err error) {
-	d := chat.Draft{Text: text}
-	done, err := b.l.work.begin()
-	if err != nil {
-		return at, err
+// Teach 把这段话说给主鲸鱼，和在它的对话里说一样。没交出去的那句话还在框里，再交一次是同一个号，不会说两遍。
+func (b library) Teach(text string) (skills.Place, error) {
+	l := b.l
+	all := pod{l}.Whales()
+	i := slices.IndexFunc(all, func(k whales.Whale) bool { return k.Main })
+	if i < 0 {
+		return skills.Place{}, plain(whale.ErrWhaleNotFound)
 	}
-	defer done()
-	m, err := b.l.eng.TeachSkill(b.l.ctx, b.l.keys.of(teaching, d), text)
-	if err != nil {
-		return at, plain(err)
-	}
-	b.l.keys.gone(teaching)
-	return skills.Place{Whale: m.WhaleID, From: m.ID, To: m.ID}, nil
+	id := all[i].ID
+	var at skills.Place
+	err := l.send(id, chat.Draft{Text: text}, func(o engine.Outgoing) error {
+		m, err := l.eng.Send(l.ctx, id, o)
+		at = skills.Place{Whale: id, From: m.ID, To: m.ID}
+		return err
+	})
+	return at, err
 }
 
 func (b library) Restore(was skills.Skill, t skills.Text) (id int64, err error) {
@@ -284,14 +284,13 @@ func (l *Live) readSkillDrafts(int64) ([]skills.Draft, error) {
 	return out, err
 }
 
-func (b library) Ask(whaleID, from, to int64, hint string, improves int64) error {
-	done, err := b.l.work.begin()
-	if err != nil {
-		return err
+// Ask 是没写成的草稿再来一次：现在是让它把那套做法记住。
+func (b library) Ask(whaleID, _, to int64, hint string, _ int64) error {
+	say := locales.WayKeepSay()
+	if hint != "" {
+		say = locales.WayKeepSayOf(hint)
 	}
-	defer done()
-	_, err = b.l.eng.AskForSkill(b.l.ctx, whaleID, engine.SkillAsk{From: from, To: to, Hint: hint, Improves: improves})
-	return plain(err)
+	return book{b.l}.Keep(whaleID, to, say)
 }
 
 func (b library) Drop(draft int64) error {
