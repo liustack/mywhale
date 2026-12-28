@@ -133,6 +133,25 @@ func newPod(t *testing.T, limit time.Duration, h engine.Harness, root string) *p
 			t.Error(err)
 		}
 		t.Logf("%d tokens were spent, %d of them a guess for calls that were cut off", tokens, guessed)
+		// What a whale costs before it has done anything: the system prompt and the
+		// tools it is shown, with one short message.
+		rows, err := d.Query(`SELECT whale_id, task_id, input FROM spend WHERE id IN (SELECT MIN(id) FROM spend GROUP BY whale_id, task_id) ORDER BY id`)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var whaleID, taskID, input int64
+			if err := rows.Scan(&whaleID, &taskID, &input); err != nil {
+				t.Error(err)
+				return
+			}
+			t.Logf("the first call of whale #%d, task #%d, read %d tokens", whaleID, taskID, input)
+		}
+		if err := rows.Err(); err != nil {
+			t.Error(err)
+		}
 	})
 	return p
 }
