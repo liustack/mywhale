@@ -111,7 +111,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 
 ### 浏览器（`make test-browser`）
 
-测试带 `browser` 构建标记。要装了 Chrome，不开窗，约半分钟。它核对四件事：`connector/chrome/read.js` 在真的网页上读出来的控件和输入框对不对，网页上的脚本说谎也骗不了它。几头鲸鱼共用一个 Chrome 时标签页分得开，登录共用，接手和重启以后接得上。卡片上的图翻得到要点的那颗按钮，也不在盘上留文件。桌面版自带的 Node.js 跑得动 Playwright。资料放在临时文件夹，不碰钥匙串。
+测试带 `browser` 构建标记。要装了 Chrome，不开窗，约半分钟。它核对五件事：`connector/chrome/read.js` 在真的网页上读出来的控件和输入框对不对，网页上的脚本说谎也骗不了它。几头鲸鱼共用一个 Chrome 时标签页分得开，登录共用，接手和重启以后接得上。卡片上的图翻得到要点的那颗按钮，也不在盘上留文件。右栏的画面在标签页被盖住、窗口最小化、网页自己也知道没人看着的时候照样拍得到，网页察觉不到，密码框藏在哪一层都找得出来。桌面版自带的 Node.js 跑得动 Playwright。资料放在临时文件夹，不碰钥匙串。
 
 别的测试不起真的 Chrome。`Relay` 和引擎用 `connector/browsertest` 里的假浏览器，回的话照 Playwright 的原样写。`connector/chrome` 的测试由测试程序自己扮 Chrome。
 
@@ -216,6 +216,10 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 要不要问，看网页上那是什么控件，不看鲸鱼怎么说。认不出的都问。
 - 批准以后按钮变了，不点，重新问。
 - 浏览器在用户手上时，一次调用都到不了它，看和截图也不行。交还以后鲸鱼没重新看过页面就动不了手。
+- 浏览器在用户手上时不拍画面。接过来那一刻正在拍的也作废。交还以后，鲸鱼重新看过才再拍。`TestNobodyLooksWhileTheUserHasThePage`、`TestNoGlimpseOfAPageTheUserHas`。
+- 登录和付款的页不拍画面，嵌在别家页面里的也算，拍到一半变成这种页的不给出去。`TestNobodyLooksAtAPageToSignInOrToPay`、`TestRealGlimpseFindsTheFields`。
+- 画面只是这头鲸鱼自己的标签页。`TestAGlimpseIsOfItsOwnTab`。
+- 说得出鲸鱼在浏览器里做哪一步，但说不出它填了什么。`TestTheStepOfAWhaleIsTold`。
 - 页面读不出来就不动手，不当成没事。
 - 没有口令连不上浏览器，Chrome 不开端口。口令不出现在命令行、环境变量和文件里。
 - 一头鲸鱼碰不到别的鲸鱼和用户自己开的标签页，读不到 cookie，关不掉大家的浏览器。

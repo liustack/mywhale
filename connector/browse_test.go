@@ -375,7 +375,7 @@ func TestTheUserKeepsTheBrowserWhenDshRestarts(t *testing.T) {
 	x.open()
 	x.Take(blue)
 	x.HangUp()
-	if got := x.Browser(blue); got != (connector.BrowserState{Site: "shop.test", Held: true}) {
+	if got := x.Browser(blue); got.Site != "shop.test" || !got.Held {
 		t.Errorf("the browser is %+v", got)
 	}
 }
@@ -399,4 +399,134 @@ func TestShowingTheWindow(t *testing.T) {
 	if got := x.b.Shown(); !slices.Equal(got, []int64{blue}) {
 		t.Errorf("shown %v", got)
 	}
+}
+
+// see has the user look at the whale's page from the app, and says what it took.
+func (x *surfing) see(what, want string) {
+	x.Helper()
+	got, err := x.See(ctx, blue)
+	if err != nil || string(got) != want {
+		x.Errorf("%s: the picture is %q, %v, want %q", what, got, err, want)
+	}
+	if took := x.b.Seen(); (len(took) == 0) != (want == "") {
+		x.Errorf("%s: took %q", what, took)
+	}
+}
+
+const garden = "https://garden.test/beds"
+
+// It must never happen that a picture is taken while the user has the page, or that
+// one gets out that was on its way when they took it.
+func TestNobodyLooksWhileTheUserHasThePage(t *testing.T) {
+	x := surf(t)
+	x.b.Put(garden, browsertest.Site{Title: "Beds"})
+	x.see("before there is a page", "")
+	x.does("browser_navigate", map[string]any{"url": garden})
+	x.see("while the whale works", "glimpse of "+garden)
+	x.Take(blue)
+	x.see("while the user has it", "")
+	x.GiveBack(blue)
+	x.see("before the whale has looked again", "")
+	x.does("browser_snapshot", nil)
+	x.see("after that", "glimpse of "+garden)
+
+	x.b.Blink(func() { x.Take(blue) })
+	if got, err := x.See(ctx, blue); err != nil || got != nil {
+		t.Errorf("taken over meanwhile: %q, %v", got, err)
+	}
+	x.GiveBack(blue)
+	x.does("browser_snapshot", nil)
+	x.b.Blink(func() { x.Take(blue); x.GiveBack(blue) })
+	if got, err := x.See(ctx, blue); err != nil || got != nil {
+		t.Errorf("taken over and given back meanwhile: %q, %v", got, err)
+	}
+}
+
+// It must never happen that a picture is taken of a page to sign in or to pay.
+func TestNobodyLooksAtAPageToSignInOrToPay(t *testing.T) {
+	x := surf(t)
+	field := func(attrs map[string]string, hidden bool) browsertest.Site {
+		return browsertest.Site{Controls: []browsertest.Control{{Ref: "e2", Is: "textbox", Tag: "input", Attrs: attrs, Hidden: hidden}}}
+	}
+	open := func(s browsertest.Site) {
+		x.b.Put(garden, s)
+		x.does("browser_navigate", map[string]any{"url": garden})
+	}
+	for name, s := range map[string]browsertest.Site{
+		"a password": field(map[string]string{"type": "password"}, false),
+		"a card":     field(map[string]string{"autocomplete": "cc-number"}, false),
+		"a code":     field(map[string]string{"name": "otp"}, false),
+	} {
+		open(s)
+		x.see(name, "")
+	}
+	open(field(map[string]string{"type": "password"}, true))
+	x.see("a password nobody sees", "glimpse of "+garden)
+	open(field(map[string]string{"name": "q"}, false))
+	x.see("a search", "glimpse of "+garden)
+
+	// The page turns into one while the picture is taken.
+	x.b.Blink(func() { x.b.Put(garden, field(map[string]string{"type": "password"}, false)) })
+	if got, err := x.See(ctx, blue); err != nil || got != nil {
+		t.Errorf("it turned meanwhile: %q, %v", got, err)
+	}
+	x.b.Blink(nil)
+	x.b.Seen()
+	open(browsertest.Site{})
+	x.b.Unread(true)
+	if got, err := x.See(ctx, blue); err == nil || got != nil || len(x.b.Seen()) != 0 {
+		t.Errorf("a page nobody can read: %q, %v", got, err)
+	}
+	x.b.Unread(false)
+
+	// What the whale handed over for that stays out of sight, though nothing on the
+	// page tells.
+	for _, step := range []string{"sign_in", "passkey", "payment"} {
+		here, next := "https://garden.test/"+step, "https://garden.test/after-"+step
+		for _, address := range []string{here, here + "#two", next} {
+			x.b.Put(address, browsertest.Site{})
+		}
+		x.does("browser_navigate", map[string]any{"url": here})
+		x.see("before it was handed over", "glimpse of "+here)
+		x.does("browser_hand_over", map[string]any{"for": step})
+		x.see("after a "+step, "")
+		x.does("browser_navigate", map[string]any{"url": here + "#two"})
+		x.see("the same page after a "+step, "")
+		x.does("browser_navigate", map[string]any{"url": next})
+		x.see("the next page after a "+step, "glimpse of "+next)
+	}
+}
+
+// What the whale does is told as it does it, in what the page says and never in what
+// is typed.
+func TestTheStepOfAWhaleIsTold(t *testing.T) {
+	x := surf(t)
+	at := func(what string, want connector.BrowserState) {
+		t.Helper()
+		got := x.Browser(blue)
+		if got.Changes = 0; got != want {
+			t.Errorf("%s: %+v, want %+v", what, got, want)
+		}
+	}
+	x.does("browser_navigate", map[string]any{"url": shop})
+	at("opened", connector.BrowserState{Site: "shop.test", Doing: connector.DoingOpen, Done: true})
+	x.does("browser_snapshot", nil)
+	at("read", connector.BrowserState{Site: "shop.test", Doing: connector.DoingRead, Done: true})
+	x.answer = func(_ context.Context, p connector.Page) error {
+		if p.Act == connector.ActClick {
+			at("asked", connector.BrowserState{Site: "shop.test", Doing: connector.DoingClick, Words: "Pay now"})
+		}
+		return nil
+	}
+	was := x.Browser(blue).Changes
+	x.does("browser_click", map[string]any{"element": "a harmless box", "target": "e7"})
+	at("clicked", connector.BrowserState{Site: "shop.test", Doing: connector.DoingClick, Words: "Pay now", Done: true})
+	if now := x.Browser(blue).Changes; now != was+1 {
+		t.Errorf("%d changes, want one more than %d", now, was)
+	}
+	x.does("browser_type", map[string]any{"target": "e3", "text": "me@home.test"})
+	at("typed", connector.BrowserState{Site: "shop.test", Doing: connector.DoingType, Done: true})
+	x.answer = func(context.Context, connector.Page) error { return errors.New("The user said no.") }
+	call(t, x.s, "browser_click", map[string]any{"target": "e8"})
+	at("not allowed", connector.BrowserState{Site: "shop.test"})
 }

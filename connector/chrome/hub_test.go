@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/liustack/mywhale/connector"
 )
 
 // The test binary plays Chrome when it is started like one.
@@ -27,7 +29,9 @@ func TestMain(m *testing.M) {
 }
 
 // playChrome speaks as much of the protocol as the hub needs. Every session that
-// calls Page.whoami is told which tab it is in, and Page.navigate has the page open another.
+// calls Page.whoami is told which tab it is in and how many pictures were taken so
+// far, and Page.navigate has the page open another. A page at about:slow never comes
+// up with its picture.
 func playChrome() {
 	in, out := os.NewFile(3, "in"), os.NewFile(4, "out")
 	say := func(v any) {
@@ -35,7 +39,7 @@ func playChrome() {
 		out.Write(append(b, 0))
 	}
 	type obj = map[string]any
-	sessions, n := map[string]string{}, 0
+	sessions, n, at, shots := map[string]string{}, 0, map[string]string{}, 0
 	made := func(id, opener string) {
 		say(obj{"method": "Target.targetCreated", "params": obj{"targetInfo": obj{"targetId": id, "type": "page", "openerId": opener}}})
 	}
@@ -63,7 +67,9 @@ func playChrome() {
 		case "Target.createTarget":
 			id := fmt.Sprint("tab-", n)
 			made(id, "")
-			result["targetId"] = id
+			result["targetId"], at[id] = id, p.URL
+		case "Target.getTargetInfo":
+			result["targetInfo"] = obj{"targetId": p.TargetID, "url": at[p.TargetID]}
 		case "Target.attachToTarget":
 			id := fmt.Sprint("session-", n)
 			sessions[id], result["sessionId"] = p.TargetID, id
@@ -73,7 +79,15 @@ func playChrome() {
 		case "Page.navigate":
 			made("popup-of-"+sessions[m.SessionID], sessions[m.SessionID])
 		case "Page.whoami":
-			result["tab"] = sessions[m.SessionID]
+			result["tab"], result["shots"] = sessions[m.SessionID], shots
+		case "DOMSnapshot.captureSnapshot":
+			result["strings"], result["documents"] = []string{at[sessions[m.SessionID]]}, []obj{{"documentURL": 0}}
+		case "Page.captureScreenshot":
+			shots++
+			if at[sessions[m.SessionID]] == "about:slow" {
+				continue
+			}
+			result["data"] = []byte("picture of " + sessions[m.SessionID])
 		}
 		say(obj{"id": m.ID, "sessionId": m.SessionID, "result": result})
 	}
@@ -341,5 +355,91 @@ func TestHearingThatTheTabsAreGone(t *testing.T) {
 	b.Close()
 	if _, _, err := dial(b, 2); err == nil {
 		t.Error("it is let in after the end")
+	}
+}
+
+// anyPage lets every page be looked at.
+func anyPage(connector.Reading) bool { return true }
+
+// A picture is of a tab of that whale and of nobody else's. What is not to be seen is
+// not taken, and not given when it only turned into that.
+func TestAGlimpseIsOfItsOwnTab(t *testing.T) {
+	b := fake(t)
+	if got, err := b.Glimpse(t.Context(), 1, "about:blank", anyPage); err == nil {
+		t.Errorf("without Chrome: %q", got)
+	}
+	one, two := play(t, b, 1), play(t, b, 2)
+	if got, err := b.Glimpse(t.Context(), 1, "about:blank", anyPage); err == nil {
+		t.Errorf("without a tab: %q", got)
+	}
+	first := one.open("https://a.test/")
+	last := one.open("https://a.test/last")
+	two.open("https://b.test/")
+	for address, want := range map[string]string{"https://a.test/": first, "https://a.test/last": last, "https://b.test/": last, "": last} {
+		if got, err := b.Glimpse(t.Context(), 1, address, anyPage); err != nil || string(got) != "picture of "+want {
+			t.Errorf("%q: got %q, %v, want one of %s", address, got, err, want)
+		}
+	}
+	was := two.shots()
+	if got, err := b.Glimpse(t.Context(), 1, "https://a.test/", func(now connector.Reading) bool { return now.URL != "https://a.test/" }); err != nil || got != nil {
+		t.Errorf("not to be seen: %q, %v", got, err)
+	}
+	if now := two.shots(); now != was {
+		t.Error("it was taken all the same")
+	}
+	looked := 0
+	if got, err := b.Glimpse(t.Context(), 1, "https://a.test/", func(connector.Reading) bool { looked++; return looked == 1 }); err != nil || got != nil {
+		t.Errorf("not to be seen any more: %q, %v", got, err)
+	}
+}
+
+// shots counts the pictures taken so far of any page.
+func (p *player) shots() (n int) {
+	p.t.Helper()
+	_, session, _ := strings.Cut(p.seen[0], "=")
+	got, _ := p.ask(session, "Page.whoami", "{}")
+	var r struct{ Shots int }
+	if err := json.Unmarshal([]byte(got), &r); err != nil {
+		p.t.Fatal(got, err)
+	}
+	return r.Shots
+}
+
+// It must never happen that a picture is taken of a page the user has, or is given
+// that was on its way when they took it.
+func TestNoGlimpseOfAPageTheUserHas(t *testing.T) {
+	b := fake(t)
+	one, two := play(t, b, 1), play(t, b, 2)
+	one.open("about:slow")
+	two.open("https://b.test/")
+	came := make(chan string, 1)
+	go func() {
+		got, err := b.Glimpse(context.Background(), 1, "about:slow", anyPage)
+		came <- fmt.Sprintf("%q %v", got, err)
+	}()
+	for deadline := time.Now().Add(5 * time.Second); two.shots() == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("no picture was asked for")
+		}
+	}
+	b.Take(1)
+	select {
+	case got := <-came:
+		if !strings.HasPrefix(got, `"" `) || strings.HasSuffix(got, "<nil>") {
+			t.Errorf("the one on its way came to %s", got)
+		}
+	default:
+		t.Error("the user has the page and somebody still waits for its picture")
+	}
+	short, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if got, err := b.Glimpse(short, 1, "about:slow", anyPage); err == nil || got != nil {
+		t.Errorf("with the user: %q, %v", got, err)
+	}
+	if n := two.shots(); n != 1 {
+		t.Errorf("%d pictures were taken", n)
+	}
+	if got, err := b.Glimpse(t.Context(), 2, "https://b.test/", anyPage); err != nil || got == nil {
+		t.Errorf("of another whale: %q, %v", got, err)
 	}
 }

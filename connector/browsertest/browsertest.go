@@ -27,6 +27,8 @@ type Control struct {
 	Words string
 	Value string
 	Frame string // address of the document it is in, when that is another one
+	// Hidden is for one that is there and that the user does not see.
+	Hidden bool
 }
 
 // Site is a page.
@@ -50,6 +52,8 @@ type Browser struct {
 	held    map[int64]bool
 	left    func(int64)
 	saved   map[int64][]string
+	seen    []string
+	blink   func()
 }
 
 // Put sets up a page, or changes one.
@@ -251,11 +255,7 @@ func (b *Browser) Read(_ context.Context, _ *mcp.ClientSession, whaleID int64, r
 		c := about(s.Focus)
 		r.Focus = &c
 	}
-	for _, c := range s.Controls {
-		if c.Tag == "input" {
-			r.Fields = append(r.Fields, connector.Field{Attrs: c.Attrs, Value: c.Value, Shown: true})
-		}
-	}
+	r.Fields = s.fields(true)
 	return r, nil
 }
 
@@ -271,6 +271,67 @@ func (b *Browser) Picture(_ context.Context, _ *mcp.ClientSession, whaleID int64
 		return s.Shot, nil
 	}
 	return []byte(strings.TrimSpace("picture of " + at + " " + strings.Join(refs, " "))), nil
+}
+
+// Glimpse implements connector.Browser.
+func (b *Browser) Glimpse(_ context.Context, whaleID int64, address string, may func(connector.Reading) bool) ([]byte, error) {
+	read := func() (now connector.Reading, shot []byte, err error) {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		at, s := b.page(whaleID)
+		if s == nil || b.held[whaleID] || b.unread || s.Dialog != "" {
+			return now, nil, errors.New("no answer from the page")
+		}
+		if shot = s.Shot; shot == nil {
+			shot = []byte("glimpse of " + at)
+		}
+		return connector.Reading{URL: at, Fields: s.fields(false)}, shot, nil
+	}
+	now, shot, err := read()
+	if err != nil || !may(now) {
+		return nil, err
+	}
+	b.mu.Lock()
+	b.seen = append(b.seen, fmt.Sprintf("%d %s", whaleID, now.URL))
+	blink := b.blink
+	b.mu.Unlock()
+	if blink != nil {
+		blink()
+	}
+	if now, _, err = read(); err != nil || !may(now) {
+		return nil, err
+	}
+	return shot, nil
+}
+
+func (s *Site) fields(values bool) (out []connector.Field) {
+	for _, c := range s.Controls {
+		if c.Tag != "input" {
+			continue
+		}
+		f := connector.Field{Attrs: c.Attrs, Shown: !c.Hidden}
+		if values {
+			f.Value = c.Value
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// Seen gives what Glimpse took since the last time, such as "1 https://shop.test/".
+func (b *Browser) Seen() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := b.seen
+	b.seen = nil
+	return out
+}
+
+// Blink has fn called while a Glimpse is taken. Nil ends it.
+func (b *Browser) Blink(fn func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.blink = fn
 }
 
 // Show implements connector.Browser.
