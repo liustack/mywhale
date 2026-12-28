@@ -80,7 +80,7 @@ func TestAConnectorWaitsForTheUser(t *testing.T) {
 		called(t, w, "the second time, before any answer")
 		w.Must(w.Deny(ctx, w.Waits().ID))
 		called(t, w, "after the no")
-		if len(got) != 2 || !strings.Contains(got[1], "not allowed") {
+		if len(got) != 2 || !strings.Contains(got[1], "The user said no") {
 			t.Errorf("the whale reads %q", got)
 		}
 		state(t, w, id, engine.Done)
@@ -177,7 +177,8 @@ func TestAConnectorGetsANoWhenTheStopFails(t *testing.T) {
 		w.Must(w.Stop(ctx, id))
 		w.Sleep(time.Minute)
 		called(t, w, "after the stop")
-		if len(got) != 1 || !strings.Contains(got[0], "not allowed") {
+		// The user said nothing, and the whale is not told that they did.
+		if len(got) != 1 || !strings.Contains(got[0], "could not be asked") || strings.Contains(got[0], "said no") {
 			t.Errorf("the whale reads %q", got)
 		}
 	})
@@ -446,7 +447,7 @@ func TestAConnectorCallDoesNotOutliveItsTurn(t *testing.T) {
 		}
 		select {
 		case text := <-answer:
-			contains(t, "the answer", text, "not allowed")
+			contains(t, "the answer", text, "could not be asked")
 		default:
 			t.Error("the call still waits")
 		}

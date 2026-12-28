@@ -90,8 +90,10 @@ func (e *Engine) askForTrash(ctx context.Context, at live, paths []string) (agre
 	}
 	err = e.gate(ctx, asked{Call: connector.Call{WhaleID: at.whale, Args: tools.Arguments(ctx)}, tool: AskTrash, shows: shows}, false)
 	switch {
-	case errors.Is(err, errNotAllowed):
-		return nil, refuse("This was not allowed, and nothing was moved. Do not use rm instead, nor any other way to delete them. Go on without it, or say what you wanted to do.")
+	case errors.Is(err, errSaidNo):
+		return nil, refuse("The user said no, and nothing was moved. Stop there. Do not use rm instead, nor any other way to delete them. Go on without it, or say what you wanted to do.")
+	case errors.Is(err, errUnasked):
+		return nil, refuse("The user could not be asked about this, so nothing was moved. Do not use rm instead, nor any other way to delete them. Go on without it, or say what you wanted to do.")
 	case errors.Is(err, errUnplaced), errors.Is(err, ErrClosed):
 		return nil, refuse("%v", err)
 	}
