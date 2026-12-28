@@ -141,10 +141,16 @@ func TestComputerControlIsOffUnlessAWhaleHasIt(t *testing.T) {
 		Limit  json.RawMessage `json:"approvalTimeoutMs"`
 		For    string          `json:"agentPreset"`
 		Helper string          `json:"helperPath"`
+		Hands  *bool           `json:"blockSystemInput"`
 	}
 	if err := json.Unmarshal(rows["cua-macos"].Config, &cua); err != nil || string(cua.Limit) != "false" || cua.For != "ptc" ||
 		cua.Helper != "/data/computer/Helper.app/Contents/MacOS/helper" {
 		t.Errorf("cua-macos = %s, %v, want our helper in it", rows["cua-macos"].Config, err)
+	}
+	// The pointer and the keyboard are the user's, who is at the computer too.
+	// dsh 0.4 lets a whale ask for them unless it is told not to.
+	if cua.Hands == nil || !*cua.Hands {
+		t.Errorf("cua-macos = %s, want the user's pointer and keyboard left alone", rows["cua-macos"].Config)
 	}
 	// These show the screen in the page of dsh, with a program ours has not got.
 	for _, id := range []string{"app-cast", "frame-forwarding"} {

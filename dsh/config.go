@@ -283,9 +283,10 @@ func (c Config) Patch() ([]byte, error) {
 	} else {
 		// dsh asks for each application. Half a minute without an answer is a
 		// no to it unless it is told to wait. Without helperPath it takes its own
-		// helper.
+		// helper. The user's own pointer and keyboard are never taken, whatever
+		// the dsh of the day does by itself: they are at the computer too.
 		rows = append(rows, patchRow{ID: "cua-macos", Config: obj{
-			"agentPreset": "ptc", "approvalTimeoutMs": false, "helperPath": c.Helper.Path,
+			"agentPreset": "ptc", "approvalTimeoutMs": false, "helperPath": c.Helper.Path, "blockSystemInput": true,
 		}}, patchRow{Insert: []patchRow{{ID: computerPartID, Name: c.computerFile()}}})
 		disabled = slices.Concat(disabled, previewRows)
 	}
