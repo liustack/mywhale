@@ -166,6 +166,28 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			d.click(t, locales.UpdateWaitThen(locales.BusyTask("Blue", "Sort the invoices")))
 			return d.Tester
 		}},
+		"update-downloading": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			u := &updater{s: update.Status{Phase: update.Idle}, then: []func(*update.Status){func(s *update.Status) {
+				ready(s)
+				s.Phase, s.Downloaded, s.Total = update.Downloading, 42, 100
+			}}}
+			d := updatingIn(t, tag, u, updates.News{Version: "1.0.0"})
+			d.command(t, "update")
+			d.until(t, "在下载", func() bool { return d.HasText("42%") })
+			return d.Tester
+		}},
+		"update-latest": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := updatingIn(t, tag, &updater{s: update.Status{Phase: update.Idle}}, updates.News{Version: "1.0.0", Notes: map[string]string{"en": "Whales remember better", "zh-Hans": "鲸鱼记得更牢了"}})
+			d.command(t, "update")
+			d.until(t, "已是最新", func() bool { return d.HasText(locales.UpdateLatest()) })
+			return d.Tester
+		}},
+		"update-failed": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
+			d := updatingIn(t, tag, &updater{s: update.Status{Phase: update.Idle}, fail: update.ErrNetwork}, updates.News{Version: "1.0.0"})
+			d.command(t, "update")
+			d.until(t, "没查成", func() bool { return d.HasText(locales.UpdateErrorNetwork()) })
+			return d.Tester
+		}},
 		"update-undone": {mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			return updatingIn(t, tag, &updater{}, updates.News{Undone: &update.Undone{Version: "1.1.0", Reason: "exit status 2"}}).Tester
 		}},

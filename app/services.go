@@ -40,7 +40,7 @@ type Services struct {
 	Notices       notices.Bell
 	Health        health.Monitor
 	Updates       updates.Updater
-	News          updates.News // 更新的结果，这次打开时说一次
+	News          updates.News // 现在用的是哪一版，和这次打开时要说一次的更新结果
 	Now           func() time.Time
 	// Faults 把没有地方返回的错交给 fn，比如读不出对话、存不下草稿。可能来自任何协程。
 	Faults func(fn func(error)) (stop func())

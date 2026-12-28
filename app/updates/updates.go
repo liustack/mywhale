@@ -1,5 +1,6 @@
-// Package updates 是更新的界面：有新版时工具栏右边的一颗胶囊，点开看改了什么，
-// 要不要现在换，还有打开时要说一次的更新结果。查、下载、核对和换包都归 update。
+// Package updates 是更新的界面。你点了检查，从在查到重启都在同一张小窗口上说，收起来就缩成工具栏右边的
+// 一颗胶囊。后台自己查到的只有那颗胶囊，下载好了才出来。还有打开时要说一次的更新结果。
+// 查、下载、核对和换包都归 update。
 package updates
 
 import (
@@ -26,9 +27,12 @@ type Updater interface {
 	SetAutomatic(on bool) error
 }
 
-// News 是这次打开要说一次的，都空着就什么都不说。
+// News 是现在用的这一版，和这次打开要说一次的。
 type News struct {
-	Updated string         // 刚更新到哪一版
+	Version string            // 现在用的是哪一版
+	Notes   map[string]string // 它改了什么，和 update.Manifest 里的一样
+
+	Updated bool           // 刚更新上来的
 	Undone  *update.Undone // 新版打不开，已经换回来了
 	Problem string         // 更新出了问题，也没能换回来
 	Backups string         // 数据库的备份在哪个文件夹

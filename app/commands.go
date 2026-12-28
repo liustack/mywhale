@@ -121,7 +121,7 @@ func (w *Window) Commands() []Group {
 	down.ID, down.Icon, down.Title, down.Key = "down", kit.SymDown, locales.MenuMoveDown, key(ui.Cmd|ui.Alt, ui.KeyDown)
 	return w.modal([]Group{
 		{id: menuApp, Title: func() string { return "MyWhale" }, Commands: []Command{
-			{ID: "update", Icon: kit.SymUpdate, Title: locales.MenuCheckUpdates, Ready: w.updates.CanCheck, Do: w.updates.Check},
+			{ID: "update", Icon: kit.SymUpdate, Title: w.updates.Command, Ready: w.updates.CanCheck, Do: w.updates.Check},
 			{ID: "settings", Icon: kit.SymSettings, Title: locales.MenuSettings, Key: key(ui.Cmd, ui.KeyComma), Ready: func() bool { return w.Settings != nil }, Do: func() { w.Settings("") }},
 		}},
 		{id: menuWhale, Title: locales.MenuWhale, Commands: []Command{

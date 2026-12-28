@@ -1283,6 +1283,24 @@ func (msgs Messages) MenuCheckUpdates() string {
 	return Catalog.Format(msgs.locale, "menuCheckUpdates", nil)
 }
 
+// MenuRestartToUpdate says "Restart to Update…"
+// in the language the app shows.
+//
+// Menu item in the place of Check for Updates… once a version is
+// downloaded. Opens the window that says what is new, where you restart.
+func MenuRestartToUpdate() string {
+	return Catalog.Say("menuRestartToUpdate", nil)
+}
+
+// MenuRestartToUpdate says "Restart to Update…"
+// in the language of msgs.
+//
+// Menu item in the place of Check for Updates… once a version is
+// downloaded. Opens the window that says what is new, where you restart.
+func (msgs Messages) MenuRestartToUpdate() string {
+	return Catalog.Format(msgs.locale, "menuRestartToUpdate", nil)
+}
+
 // MenuSettings says "Settings…"
 // in the language the app shows.
 //
@@ -22974,7 +22992,8 @@ func (msgs Messages) UpdateWaitThen(busy string) string {
 // UpdateReadyMessage says "{version} is ready"
 // in the language the app shows.
 //
-// Message after the user looked for updates.
+// Message when the update window was put away before the download ended.
+// Also read out by VoiceOver.
 func UpdateReadyMessage(version string) string {
 	return Catalog.Say("updateReadyMessage", map[string]any{"version": version})
 }
@@ -22982,9 +23001,46 @@ func UpdateReadyMessage(version string) string {
 // UpdateReadyMessage says "{version} is ready"
 // in the language of msgs.
 //
-// Message after the user looked for updates.
+// Message when the update window was put away before the download ended.
+// Also read out by VoiceOver.
 func (msgs Messages) UpdateReadyMessage(version string) string {
 	return Catalog.Format(msgs.locale, "updateReadyMessage", map[string]any{"version": version})
+}
+
+// UpdateReadyNow says "Downloaded. Restart to switch to it."
+// in the language the app shows.
+//
+// Below what is new in the version, over the buttons Skip This Version,
+// Later and Restart to Update.
+func UpdateReadyNow() string {
+	return Catalog.Say("updateReadyNow", nil)
+}
+
+// UpdateReadyNow says "Downloaded. Restart to switch to it."
+// in the language of msgs.
+//
+// Below what is new in the version, over the buttons Skip This Version,
+// Later and Restart to Update.
+func (msgs Messages) UpdateReadyNow() string {
+	return Catalog.Format(msgs.locale, "updateReadyNow", nil)
+}
+
+// UpdateNotYet says "{title}: {reason}"
+// in the language the app shows.
+//
+// In the place of updateReadyNow after a restart that did not work. title
+// is updateFailed, reason one of the updateError… sentences.
+func UpdateNotYet(title string, reason string) string {
+	return Catalog.Say("updateNotYet", map[string]any{"title": title, "reason": reason})
+}
+
+// UpdateNotYet says "{title}: {reason}"
+// in the language of msgs.
+//
+// In the place of updateReadyNow after a restart that did not work. title
+// is updateFailed, reason one of the updateError… sentences.
+func (msgs Messages) UpdateNotYet(title string, reason string) string {
+	return Catalog.Format(msgs.locale, "updateNotYet", map[string]any{"title": title, "reason": reason})
 }
 
 // UpdateSee says "See What’s New"
@@ -23019,6 +23075,22 @@ func (msgs Messages) UpdateCheckFailed() string {
 	return Catalog.Format(msgs.locale, "updateCheckFailed", nil)
 }
 
+// UpdateDownloadFailed says "Couldn’t download {version}"
+// in the language the app shows.
+//
+// Title of a message. The reason follows below.
+func UpdateDownloadFailed(version string) string {
+	return Catalog.Say("updateDownloadFailed", map[string]any{"version": version})
+}
+
+// UpdateDownloadFailed says "Couldn’t download {version}"
+// in the language of msgs.
+//
+// Title of a message. The reason follows below.
+func (msgs Messages) UpdateDownloadFailed(version string) string {
+	return Catalog.Format(msgs.locale, "updateDownloadFailed", map[string]any{"version": version})
+}
+
 // UpdateNeedsOS says "There’s a new version, but it needs macOS {version}"
 // in the language the app shows.
 //
@@ -23049,6 +23121,24 @@ func UpdateLatest() string {
 // Message.
 func (msgs Messages) UpdateLatest() string {
 	return Catalog.Format(msgs.locale, "updateLatest", nil)
+}
+
+// UpdateCurrent says "You have {version}"
+// in the language the app shows.
+//
+// Below the title of the update window, while it looks, when there is
+// nothing newer, and below the name of the new version.
+func UpdateCurrent(version string) string {
+	return Catalog.Say("updateCurrent", map[string]any{"version": version})
+}
+
+// UpdateCurrent says "You have {version}"
+// in the language of msgs.
+//
+// Below the title of the update window, while it looks, when there is
+// nothing newer, and below the name of the new version.
+func (msgs Messages) UpdateCurrent(version string) string {
+	return Catalog.Format(msgs.locale, "updateCurrent", map[string]any{"version": version})
 }
 
 // UpdateImpossible says "This copy can’t update itself"
@@ -23182,7 +23272,8 @@ func (msgs Messages) UpdateRestart() string {
 // UpdateNotes says "What’s New"
 // in the language the app shows.
 //
-// VoiceOver name of the text about the new version.
+// VoiceOver name of the text about the new version. Also the line that
+// unfolds it for the version you have.
 func UpdateNotes() string {
 	return Catalog.Say("updateNotes", nil)
 }
@@ -23190,7 +23281,8 @@ func UpdateNotes() string {
 // UpdateNotes says "What’s New"
 // in the language of msgs.
 //
-// VoiceOver name of the text about the new version.
+// VoiceOver name of the text about the new version. Also the line that
+// unfolds it for the version you have.
 func (msgs Messages) UpdateNotes() string {
 	return Catalog.Format(msgs.locale, "updateNotes", nil)
 }
@@ -23278,7 +23370,8 @@ func (msgs Messages) UpdateCancelRestart() string {
 // UpdateHide says "Hide"
 // in the language the app shows.
 //
-// Closes the window that shows how far an update is. The update goes on.
+// Puts the update window away. The update goes on, in the pill in the
+// toolbar.
 func UpdateHide() string {
 	return Catalog.Say("updateHide", nil)
 }
@@ -23286,7 +23379,8 @@ func UpdateHide() string {
 // UpdateHide says "Hide"
 // in the language of msgs.
 //
-// Closes the window that shows how far an update is. The update goes on.
+// Puts the update window away. The update goes on, in the pill in the
+// toolbar.
 func (msgs Messages) UpdateHide() string {
 	return Catalog.Format(msgs.locale, "updateHide", nil)
 }
