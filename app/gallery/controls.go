@@ -133,14 +133,16 @@ func (sit *sitting) about() string {
 // names, the head says the one that shows, and a tip any other's, soon. Space
 // alone parts it from the stage, and it shows no scroll bar: two fingers scroll
 // it, a click goes to a file, the arrows left and right turn the files as
-// anywhere on the page.
+// anywhere on the page. Files that all fit lie in the middle.
 func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
 		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip), ui.LiveOpacity(sit.light),
 			s.Overflow(s.ScrollX)). // a scroll view scrolls down unless told: the row is as wide as its files
 		Scrollbars(false)
 	list.Children(func() {
-		soon().Style(s.Direction(s.Horizontal), s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+		// At least as wide as the strip, to have a middle, and as wide as its files
+		// where they are more than fit, so that it scrolls from the first to the last.
+		soon().Style(s.Direction(s.Horizontal), s.MinWidth(s.Fill), s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			for i := range sit.paths {
 				sit.cell(i)
 			}

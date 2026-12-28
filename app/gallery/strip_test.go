@@ -24,7 +24,7 @@ func TestTheStripScrollsSideways(t *testing.T) {
 	}
 	last := func() ui.Rect {
 		t.Helper()
-		n, ok := r.AccessNamed(names[len(names)-1])
+		n, ok := r.AccessByRole(ui.RoleListItem, names[len(names)-1])
 		if !ok {
 			t.Fatal("the last file is not in the strip")
 		}
@@ -49,7 +49,42 @@ func TestTheStripScrollsSideways(t *testing.T) {
 		r.Key(0, ui.KeyRight)
 		r.settle()
 	}
-	if b := last(); b.X < 0 || b.X+theme.GalleryThumb > width {
-		t.Errorf("the file that shows lies from %v to %v, the strip ends at %v", b.X, b.X+theme.GalleryThumb, width)
+	if b := last(); b.X < 0 || b.X+b.W > width {
+		t.Errorf("the file that shows lies from %v to %v, the strip ends at %v", b.X, b.X+b.W, width)
 	}
+
+	// And back: the first lies past no edge, where nothing would scroll to it.
+	for range names[1:] {
+		r.Key(0, ui.KeyLeft)
+		r.settle()
+	}
+	n, ok := r.AccessByRole(ui.RoleListItem, names[0])
+	if !ok || n.Bounds.X < 0 || n.Bounds.X+n.Bounds.W > width {
+		t.Errorf("back at the first file, it lies at %v, there %v", n.Bounds, ok)
+	}
+}
+
+// Fewer files than fill the strip lie in the middle of it, wherever one is in them.
+func TestAFewFilesLieInTheMiddleOfTheStrip(t *testing.T) {
+	names := []string{"图0.png", "图1.png", "图2.png", "图3.png"}
+	r := enter(t, Trial{})
+	r.show(written(t, names...), 0, nil)
+	middle := func(when string) {
+		t.Helper()
+		first, ok := r.AccessByRole(ui.RoleListItem, names[0])
+		last, ok2 := r.AccessByRole(ui.RoleListItem, names[len(names)-1])
+		if !ok || !ok2 {
+			t.Fatal("the strip has not all the files")
+		}
+		left, right := first.Bounds.X, width-(last.Bounds.X+last.Bounds.W)
+		if left < theme.GalleryThumb || abs(left-right) > 1 {
+			t.Errorf("%s: %v left of the first file and %v right of the last", when, left, right)
+		}
+	}
+	middle("as it opens")
+	for range names[1:] {
+		r.Key(0, ui.KeyRight)
+		r.settle()
+	}
+	middle("at the last file")
 }
