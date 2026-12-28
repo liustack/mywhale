@@ -49,7 +49,8 @@ var (
 	IconPush = Icon{Size: SizeBody, Scale: sfsymbols.LargeScale}                           // 只有图标的圆按钮
 	IconNote = Icon{Size: SizeNote}                                                        // 11 号字旁边
 	IconTick = Icon{Size: 10, Weight: sfsymbols.Semibold}                                  // 箭头、叉，只指方向不表意思
-	IconHero = Icon{Size: 36}                                                              // 空着的一页
+	IconTile = Icon{Size: 20, Fixed: true}                                                 // 画廊底下那排里没有画面的文件，格子的大小是定死的，图标也不变
+	IconHero = Icon{Size: 36}                                                              // 空着的一页，画廊的总览和认不出的文件
 )
 
 // SideRest 是窗口退到后面时，左栏行首的图标。

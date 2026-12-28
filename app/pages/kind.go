@@ -15,7 +15,7 @@ import (
 // page runs while it is the one that shows, and only then. Beside it, and in the
 // strip, is its picture.
 func (v *Viewer) Kind(f files.File) gallery.Kind {
-	return gallery.Kind{Name: "web", Whole: true, Icon: gallery.System(f.Path).Icon,
+	return gallery.Kind{Name: "web", Whole: true,
 		Read: func(string) (gallery.Page, error) {
 			img, seen, err := v.Peek.Pictured(f)
 			o := files.Opening{File: f, Seen: seen}

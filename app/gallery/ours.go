@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"errors"
-	"image"
 	"io"
 	"os"
 	"path"
@@ -629,29 +628,21 @@ func readUnknown(p string) (Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	u := &unknownPage{name: filepath.Base(p), size: info.Size(), at: info.ModTime(), folder: info.IsDir()}
-	u.kind, u.icon = described(p, iconPixels)
+	u := &unknownPage{name: filepath.Base(p), size: info.Size(), at: info.ModTime(), folder: info.IsDir(), kind: kindOf(p), symbol: symbolOf(p)}
 	return u, nil
 }
 
-// iconPixels is how many pixels the icon of a file the gallery does not
-// show has on its side.
-const iconPixels = 256
-
 type unknownPage struct {
-	name, kind string
-	size       int64
-	at         time.Time
-	folder     bool
-	icon       image.Image
+	name, kind, symbol string
+	size               int64
+	at                 time.Time
+	folder             bool
 }
 
 func (u *unknownPage) View(h Here) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Column().Style(s.Align(s.Center), s.Gap(theme.SM), s.Padding(theme.SheetPad)).Children(func() {
-			if u.icon != nil {
-				ui.Image(ui.NewBitmap(u.icon)).Fit(ui.Contain).AccessHidden(true).Style(s.Width(theme.FileIcon), s.Height(theme.FileIcon))
-			}
+			kit.Icon(u.symbol, theme.IconHero, theme.Secondary)
 			ui.Text(u.name).Style(theme.Body, s.FontWeight(s.Semibold), s.MaxLines(2), s.TextAlign(s.Center))
 			about := u.kind
 			if !u.folder {
