@@ -24,12 +24,19 @@ type desk struct {
 	win   *app.Window
 	ui    *ui.Tester
 	saved app.Saved
+	dress func(w *app.Window) // 画第一帧之前给窗口接上的，nil 就是没有
 }
 
 func window(t *testing.T, f func(d *desk)) {
 	t.Helper()
+	windowWith(t, nil, f)
+}
+
+// windowWith 同 window，画第一帧之前先让 dress 接上一些东西。
+func windowWith(t *testing.T, dress func(w *app.Window), f func(d *desk)) {
+	t.Helper()
 	run(t, func(r *rig) {
-		d := &desk{rig: r}
+		d := &desk{rig: r, dress: dress}
 		d.open()
 		defer func() { d.shut() }()
 		f(d)
@@ -44,6 +51,9 @@ func (d *desk) shut() {
 
 func (d *desk) open() {
 	d.win = app.NewWindow(d.sv, d.saved)
+	if d.dress != nil {
+		d.dress(d.win)
+	}
 	d.ui = ui.NewTesterWith(d.win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: time.Now()})
 	d.ui.SetLocale("zh-CN")
 	d.pass(time.Second)

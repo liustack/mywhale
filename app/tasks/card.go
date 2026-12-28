@@ -264,7 +264,7 @@ func proofs(t Task, h Hands) {
 	}
 	for _, e := range t.Evidence {
 		if e.Path != "" {
-			paper(e, h)
+			paper(t.Whale, e, h)
 		} else {
 			proof(e)
 		}
@@ -272,8 +272,8 @@ func proofs(t Task, h Hands) {
 }
 
 // paper 是证据里的一个文件，点一下就地看。
-func paper(e Evidence, h Hands) {
-	p := h.Peek.Spot(files.At(e.Path))
+func paper(whale int64, e Evidence, h Hands) {
+	p := h.Peek.Spot(files.At(e.Path).By(whale))
 	under := func() string {
 		if p.Missing() && e.Verified { // 核对的时候还在。没核对上的，底下那句已经说了是为什么
 			return locales.CommonGone()

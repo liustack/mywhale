@@ -143,7 +143,7 @@ func (t Task) Asks() bool {
 func (t Task) Files() (out []files.File) {
 	for _, e := range t.Evidence {
 		if e.Path != "" {
-			out = append(out, files.At(e.Path))
+			out = append(out, files.At(e.Path).By(t.Whale))
 		}
 	}
 	return out

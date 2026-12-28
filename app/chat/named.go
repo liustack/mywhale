@@ -175,7 +175,7 @@ func (v *Stage) around(t *Thread) (out []files.File) {
 		out = append(out, v.files(l)...)
 		for _, m := range l.names {
 			if path, ok := found[m]; ok {
-				out = append(out, files.At(path))
+				out = append(out, files.At(path).By(t.Whale))
 			}
 		}
 	}
@@ -196,7 +196,7 @@ func (v *Stage) options(t *Thread) *markdown.Options {
 		found := t.found.Get()
 		for _, link := range []bool{true, false} {
 			if path, ok := found[mention{dest, link}]; ok {
-				return files.At(path), true
+				return files.At(path).By(t.Whale), true
 			}
 		}
 		return files.File{}, false
