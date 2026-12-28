@@ -157,13 +157,19 @@ func (b *Cupboard) View() {
 	ui.Shortcut(ui.Cmd, ui.KeyF, b.find)
 }
 
-// lead 是头上左边给红绿灯让出多宽。
-func lead() func() float32 {
-	bar := ui.Current().TitleBar()
-	return func() float32 { return theme.SM + bar.Get().Left }
+// margins 是头上左右两边空出多宽：头上的东西跟着那一列走，不跟着窗口边。返回和标题从那一列的左边起，
+// 右上角的按钮到那一列的右边止。窗口窄到那一列挤着红绿灯了，左边才让开红绿灯。
+func margins() (lead, trail func() float32) {
+	c := ui.Current()
+	size, bar, widest := c.Size(), c.TitleBar(), theme.Pt(theme.SkillsColumn)
+	trail = func() float32 { // 那一列居中，最宽 widest，两边至少留 LG，同 column
+		w := size.Get().Width
+		return (w - min(widest(), w-2*theme.LG)) / 2
+	}
+	return func() float32 { return max(theme.SM+bar.Get().Left, trail()) }, trail
 }
 
-// column 是居中的那一列，最宽 SkillsColumn，跟着字号走。
+// column 是居中的那一列，最宽 SkillsColumn，跟着字号走。头上的东西照它摆，见 margins。
 func column(fn func()) {
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SkillsColumn)), s.AlignSelf(s.Center), s.Gap(theme.LG), s.Shrink(0)).Children(fn)
 }
@@ -189,7 +195,8 @@ func (b *Cupboard) list() {
 		// 一个都没装、文件夹也好好的，整页是正中那一句话，没有能滚的东西。
 		ui.Show(func() bool { return !some() && b.root().Unread == "" }, b.blank, func() { b.scroller(some) })
 	})
-	kit.PageHead(kit.PageTop{Lead: lead(), Name: locales.SettingsSkills})
+	lead, _ := margins()
+	kit.PageHead(kit.PageTop{Lead: lead, Name: locales.SettingsSkills})
 }
 
 // found 是搜到的，没在搜就是装着的全部。
@@ -365,7 +372,8 @@ func (b *Cupboard) page(id int64) {
 		kit.Leaf(ui.NewScrollState(), ui.Untrack(name), func() {
 			column(func() { b.open(id) })
 		})
-		kit.PageHead(kit.PageTop{Lead: lead(), Trail: func() float32 { return theme.MD }, Name: name, Back: b.leave, Tools: func() {
+		lead, trail := margins()
+		kit.PageHead(kit.PageTop{Lead: lead, Trail: trail, Name: name, Back: b.leave, Tools: func() {
 			kit.Button(locales.FilesReveal(), kit.Plain, func() { b.reveal(ui.Untrack(k).Path) })
 		}})
 	})

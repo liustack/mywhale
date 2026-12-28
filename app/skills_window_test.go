@@ -567,3 +567,39 @@ func TestByNameOnlyIsQuietAtTheEndOfTheRow(t *testing.T) {
 		t.Errorf("点名才用在 %+v，那一行在 %+v", tag, row)
 	}
 }
+
+// 头上的东西跟着那一列走，不跟着窗口边：一页右上角的「在访达中显示」右边和那一列的右边对齐，
+// 返回和标题从那一列的左边起，窗口窄到那一列挤着红绿灯了，才往右让开红绿灯。那一列上的标题也是。
+func TestTheSkillsHeadFollowsTheColumn(t *testing.T) {
+	for _, wide := range []float32{theme.SkillsLeast, theme.SkillsWidth, 1000} {
+		d := skillsIn(t, prefsSetup{still: true, w: wide})
+		column := min(theme.SkillsColumn, wide-2*theme.LG)
+		left, right := (wide-column)/2, (wide+column)/2
+		start := max(left, theme.SM+78) // 测试里的红绿灯让到 78
+		near := func(a, b float32) bool { return a-b < 0.5 && b-a < 0.5 }
+		var title ui.Rect
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleHeading && a.Name == locales.SettingsSkills() {
+				title = a.Bounds
+			}
+		}
+		if !near(title.X, start) {
+			t.Errorf("窗口宽 %v，那一列上的标题从 %v 起，该从 %v", wide, title.X, start)
+		}
+		d.pick(t, "meeting-notes")
+		var back, reveal ui.AccessInfo
+		for _, a := range d.AccessAll() {
+			if a.Role == ui.RoleButton && a.Bounds.Y < theme.BarHeight {
+				switch a.Name {
+				case locales.CommonBack():
+					back = a
+				case locales.FilesReveal():
+					reveal = a
+				}
+			}
+		}
+		if !near(back.Bounds.X, start) || !near(reveal.Bounds.X+reveal.Bounds.W, right) {
+			t.Errorf("窗口宽 %v，那一列从 %v 到 %v，返回从 %v 起，在访达中显示到 %v 止", wide, left, right, back.Bounds.X, reveal.Bounds.X+reveal.Bounds.W)
+		}
+	}
+}
