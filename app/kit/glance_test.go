@@ -36,7 +36,8 @@ func TestAGlanceShowsTheLastPictureOnly(t *testing.T) {
 	then := func(err error) { got <- err }
 	wait := func() (err error) {
 		t.Helper()
-		for range 500 {
+		// 按真的时间等：带竞态检查时，缩一张大图就要一两秒。
+		for start := time.Now(); time.Since(start) < 30*time.Second; {
 			d.Advance(10 * time.Millisecond)
 			select {
 			case err := <-got:
