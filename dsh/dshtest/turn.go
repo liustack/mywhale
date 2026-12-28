@@ -1,6 +1,7 @@
 package dshtest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -18,11 +19,14 @@ type session struct {
 	id, cwd    string
 	preset     string
 	permission string
+	model      string
+	effort     string // empty is the default one of the model
 	log        []event
 	files      int
 
 	live     bool     // has an agent in the running dsh
 	header   []string // tools in the last request/header of this dsh, nil without one
+	asks     string   // the model and effort in it
 	loaded   []string // tools the model has loaded in this dsh
 	seen     map[string]bool
 	apps     map[string]bool // that dsh has asked about in this session
@@ -173,6 +177,12 @@ func (x *session) setPermission(level string) {
 func (x *session) prompt(rpcID string, content []json.RawMessage, steer bool) *failure {
 	if x.seen[rpcID] {
 		return nil
+	}
+	if m, ok := x.s.offered(x.model); ok && !m.Pictures && slices.ContainsFunc(content, func(raw json.RawMessage) bool {
+		var b struct{ Type string }
+		return json.Unmarshal(raw, &b) == nil && b.Type == "image"
+	}) {
+		return &failure{Code: "session/attachment-invalid", Message: fmt.Sprintf("Model %q does not support image input.", x.model), Details: obj{"reason": "MODEL_DOES_NOT_SUPPORT_IMAGES"}}
 	}
 	x.seen[rpcID] = true
 	p := Prompt{Session: x.id, ID: rpcID, Text: textOf(content), Steer: steer}
@@ -552,7 +562,11 @@ func (t *Turn) openStep() {
 			}
 		}
 	}
-	if x.header != nil && slices.Equal(x.header, names) {
+	effort := x.effort
+	if m, ok := s.offered(x.model); ok {
+		effort = cmp.Or(effort, m.DefaultEffort)
+	}
+	if x.header != nil && slices.Equal(x.header, names) && x.asks == x.model+" "+effort {
 		return
 	}
 	first, reason := x.header == nil, "initial"
@@ -561,8 +575,12 @@ func (t *Turn) openStep() {
 	} else if slices.ContainsFunc(x.log, func(e event) bool { return e.Type == "request/header" }) {
 		reason = "resume"
 	}
-	x.header = names
-	header := obj{"config": obj{"provider": "deepseek-account", "model": "deepseek-flash"}}
+	x.header, x.asks = names, x.model+" "+effort
+	config := obj{"provider": dsh.Provider, "model": x.model}
+	if effort != "" {
+		config["reasoningEffort"] = effort
+	}
+	header := obj{"config": config}
 	if len(names) > 0 {
 		tools := []obj{}
 		for _, name := range names {
@@ -574,7 +592,7 @@ func (t *Turn) openStep() {
 	if !first {
 		return
 	}
-	x.append("request/context", obj{"provider": "deepseek-account", "model": "deepseek-flash", "contextWindow": 1048576, "systemPromptUpdate": "in-history"})
+	x.append("request/context", obj{"provider": "deepseek-account", "model": x.model, "contextWindow": 1048576, "systemPromptUpdate": "in-history"})
 	if s.proc.upload {
 		x.append("session-log-deepseek/delivery-accepted", obj{"sessionId": x.id, "sessionFormatVersion": 4, "throughSeq": len(x.log) - 1})
 	}

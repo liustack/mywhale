@@ -47,6 +47,9 @@ type streamFunc func(value json.RawMessage, err error)
 type wireError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	Details struct {
+		Reason string `json:"reason"`
+	} `json:"details"`
 }
 
 func dial(ctx context.Context, address *url.URL, n int) (*link, error) {
@@ -220,7 +223,7 @@ func (l *link) call(ctx context.Context, method string, args, out any) error {
 		return &ProtocolError{Problem: method + " answered " + err.Error()}
 	}
 	if !answer.Result.OK {
-		return &RemoteError{Method: method, Code: answer.Result.Error.Code, Message: answer.Result.Error.Message}
+		return &RemoteError{Method: method, Code: answer.Result.Error.Code, Message: answer.Result.Error.Message, Reason: answer.Result.Error.Details.Reason}
 	}
 	if out == nil {
 		return nil

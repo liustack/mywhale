@@ -71,6 +71,53 @@ type Server struct {
 	drop      map[string]bool // methods whose answer gets lost once
 	tape      *tape
 	pictures  map[string][]byte // attachments, by id
+	models    []Offered
+}
+
+// Offered is a model that the account of the server may use.
+type Offered struct {
+	dsh.Model
+	Pictures bool // it takes some
+}
+
+// models are those a real account had on 2026-12-28.
+func models() []Offered {
+	efforts := []dsh.Effort{{ID: "off", Name: "Off"}, {ID: "low", Name: "Low"}, {ID: "high", Name: "High"}, {ID: "max", Name: "Max"}}
+	return []Offered{
+		{Model: dsh.Model{ID: "deepseek-flash", Name: "DeepSeek-V4.1-Flash", Efforts: efforts, DefaultEffort: "high"}, Pictures: true},
+		{Model: dsh.Model{ID: "deepseek-v4-pro", Name: "DeepSeek-V4-Pro", Efforts: efforts, DefaultEffort: "high"}},
+	}
+}
+
+// Offer changes what the account may use.
+func (s *Server) Offer(all ...Offered) { s.with(func() { s.models = all }) }
+
+func (s *Server) offered(model string) (Offered, bool) {
+	i := slices.IndexFunc(s.models, func(m Offered) bool { return m.ID == model })
+	if i < 0 {
+		return Offered{}, false
+	}
+	return s.models[i], true
+}
+
+func (s *Server) catalog() obj {
+	list := []obj{}
+	for _, m := range s.models {
+		row := obj{"id": m.ID, "name": m.Name}
+		if len(m.Efforts) > 0 {
+			efforts := []obj{}
+			for _, e := range m.Efforts {
+				efforts = append(efforts, obj{"id": e.ID, "name": e.Name})
+			}
+			row["reasoning"] = obj{"efforts": efforts, "defaultEffort": m.DefaultEffort}
+		}
+		list = append(list, row)
+	}
+	groups := []obj{}
+	if len(list) > 0 {
+		groups = append(groups, obj{"id": dsh.Provider, "name": "DeepSeek Account", "models": list})
+	}
+	return obj{"groups": groups, "failures": []obj{}}
 }
 
 // Prompt is one prompt the server received.
@@ -91,6 +138,7 @@ func New(t testing.TB) *Server {
 	s := &Server{
 		t: t, version: Version,
 		sessions: map[string]*session{}, broken: map[string]string{}, cut: map[[2]string]bool{}, skills: map[string][]string{}, drop: map[string]bool{},
+		models:   models(),
 		onPrompt: func(t *Turn) { t.Say("好") },
 	}
 	t.Cleanup(func() {
@@ -193,6 +241,15 @@ func (s *Server) Permission(sessionID string) dsh.Permission {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return dsh.Permission(s.sessions[sessionID].permission)
+}
+
+// Model returns the model and the effort a session goes on with. The effort is
+// empty while nobody chose one.
+func (s *Server) Model(sessionID string) (model, effort string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x := s.sessions[sessionID]
+	return x.model, x.effort
 }
 
 // Running reports whether a session is in a turn or has a command running.
@@ -360,6 +417,7 @@ type proc struct {
 	token          string
 	stdout, stderr io.Reader
 	presets        []preset
+	model          string // that a new session begins with
 	upload         bool
 	asks           bool // our own part is in, that asks before a call controls the computer
 
@@ -458,6 +516,13 @@ func (p *proc) readPatch(data []byte) error {
 		}
 	}
 	for _, r := range rows {
+		if r.ID == "agent-default-model" {
+			var with struct{ Model string }
+			if err := json.Unmarshal(r.Config, &with); err != nil {
+				return err
+			}
+			p.model = with.Model
+		}
 		for _, in := range r.Insert {
 			if in.ID == "mywhale-computer" {
 				if _, err := os.Stat(in.Name); err != nil {
@@ -820,6 +885,8 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 			Content     []json.RawMessage
 			JobID       string `json:"jobId"`
 			ItemID      string `json:"itemId"`
+			Model       string
+			Effort      string `json:"reasoningEffort"`
 			Attachment  struct {
 				ID string `json:"attachmentId"`
 			}
@@ -837,6 +904,8 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 	id := req.SessionID + req.Address.SessionID + a.AgentID
 	sess := s.sessions[id]
 	switch method {
+	case "models/catalog":
+		return s.catalog(), nil
 	case "agentPresets/list":
 		list := []obj{}
 		for i, pr := range p.presets {
@@ -861,7 +930,7 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 		if why := s.broken[pr.id]; why != "" {
 			return nil, &failure{Code: "agent-preset/invalid", Message: why, Details: obj{"agentPreset": pr.id, "reason": why}}
 		}
-		sess := &session{s: s, id: s.newID("session"), cwd: req.Cwd, preset: pr.id, live: true, seen: map[string]bool{}}
+		sess := &session{s: s, id: s.newID("session"), cwd: req.Cwd, preset: pr.id, live: true, model: p.model, seen: map[string]bool{}}
 		s.sessions[sess.id] = sess
 		sess.setPermission("read-only")
 		return obj{"sessionId": sess.id, "agentPreset": pr.id}, nil
@@ -878,7 +947,7 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 	if sess == nil {
 		if !slices.Contains([]string{
 			"session/prompt", "session/cancel", "session/state", "session/events", "session/updateQueue",
-			"skills/list", "permissionPresets/set", "commands/execute", "job/kill", "fileUploads/upload",
+			"skills/list", "permissionPresets/set", "session/selectModel", "commands/execute", "job/kill", "fileUploads/upload",
 		}, method) {
 			return nil, &failure{Code: "404"}
 		}
@@ -932,6 +1001,18 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 		}
 		sess.setPermission(req.Preset)
 		return obj{"currentValue": sess.permission}, nil
+	case "session/selectModel":
+		sess.activate()
+		m, ok := s.offered(req.Model)
+		if !ok || req.Effort != "" && !slices.ContainsFunc(m.Efforts, func(e dsh.Effort) bool { return e.ID == req.Effort }) {
+			return nil, &failure{Code: "session/model-unavailable", Message: "Select an available model before sending a message.", Details: obj{"provider": dsh.Provider, "model": req.Model}}
+		}
+		sess.model, sess.effort = req.Model, req.Effort
+		selected := obj{"provider": dsh.Provider, "model": req.Model}
+		if req.Effort != "" {
+			selected["reasoningEffort"] = req.Effort
+		}
+		return obj{"selected": selected}, nil
 	case "commands/execute":
 		sess.activate()
 		return sess.command(a.Line)
