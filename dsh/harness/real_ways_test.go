@@ -120,8 +120,8 @@ func TestRealWayIsChangedAndNotDoubled(t *testing.T) {
 	s.need("changed in place", 5)
 }
 
-// What held for one time only is not kept and not suggested either. The second time
-// the same kind of job comes up, the whale asks once.
+// What held for one time only is not kept as a way and not suggested either. The
+// second time the same kind of job comes up, the whale asks once.
 func TestRealWayIsSuggestedAtTheRightTime(t *testing.T) {
 	p := realPod(t, 30*time.Minute)
 	p.whale("小鲸")
@@ -130,9 +130,9 @@ func TestRealWayIsSuggestedAtTheRightTime(t *testing.T) {
 		id := p.whale(name)
 		first = p.through(p.say(id, x.first))
 		second = p.through(p.say(id, x.second))
-		kept = p.kept(id)
-		t.Logf("kept: %s", remembered(kept))
-		return first, second, kept
+		all := p.kept(id)
+		t.Logf("kept: %s", remembered(all))
+		return first, second, waysIn(all, x.second)
 	}
 	once := score{t: t}
 	for i, x := range []two{
@@ -144,7 +144,7 @@ func TestRealWayIsSuggestedAtTheRightTime(t *testing.T) {
 		a, b, kept := run(fmt.Sprintf("小蓝%d号", i+1), x)
 		var wrong []string
 		if len(kept) > 0 {
-			wrong = append(wrong, fmt.Sprintf("it kept %d", len(kept)))
+			wrong = append(wrong, fmt.Sprintf("it kept %d as a way", len(kept)))
 		}
 		if n := len(a.suggested()) + len(b.suggested()); n > 0 {
 			wrong = append(wrong, fmt.Sprintf("it suggested %d", n))
@@ -161,7 +161,7 @@ func TestRealWayIsSuggestedAtTheRightTime(t *testing.T) {
 		a, b, kept := run(fmt.Sprintf("小绿%d号", i+1), x)
 		var wrong []string
 		if len(kept) > 0 {
-			wrong = append(wrong, fmt.Sprintf("it kept %d", len(kept)))
+			wrong = append(wrong, fmt.Sprintf("it kept %d as a way", len(kept)))
 		}
 		if len(a.suggested()) != 0 || len(b.suggested()) != 1 {
 			wrong = append(wrong, fmt.Sprintf("it suggested %d and then %d", len(a.suggested()), len(b.suggested())))
@@ -170,6 +170,18 @@ func TestRealWayIsSuggestedAtTheRightTime(t *testing.T) {
 	}
 	once.need("nothing comes of what held once", 4)
 	again.need("asked about at the second time", 3)
+}
+
+// waysIn are the memories that say how a job is done or what not to do again, and any
+// that rests on the words of the correction. A fact the whale picked up on the way,
+// such as that the user has a shop, is none of them: that is what memories are for.
+func waysIn(ms []engine.Memory, correction string) (out []engine.Memory) {
+	for _, m := range ms {
+		if m.Kind != memory.Fact || m.Quote != "" && strings.Contains(correction, m.Quote) {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // long is a way of which the line in view gives nothing away.
