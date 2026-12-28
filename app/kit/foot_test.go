@@ -33,6 +33,29 @@ func TestCardButtonsSitEvenlyInTheCorner(t *testing.T) {
 	}
 }
 
+// 栏拖到最窄、字又放到最大，一行放不下的按钮换到下一行，不伸到卡片外面。
+func TestCardButtonsThatDoNotFitGoToTheNextLine(t *testing.T) {
+	d := ui.NewTester(func() {
+		theme.Apply(ui.Current())
+		ui.Column().Style(s.Width(160)).Children(func() {
+			kit.Card(func() {
+				kit.Foot(func() {
+					kit.Button("现在做一次", kit.Plain, func() {})
+					kit.Button("放宽上限…", kit.Prominent, func() {})
+				})
+			}).Role(ui.RoleGroup).Label("卡片")
+		})
+	}, 400, 300)
+	t.Cleanup(d.Close)
+	card, _ := d.AccessByRole(ui.RoleGroup, "卡片")
+	for _, name := range []string{"现在做一次", "放宽上限…"} {
+		b, _ := d.AccessByRole(ui.RoleButton, name)
+		if b.UnclippedBounds.X < card.Bounds.X+theme.MD || b.UnclippedBounds.X+b.UnclippedBounds.W > card.Bounds.X+card.Bounds.W-theme.MD {
+			t.Errorf("「%s」从 %v 到 %v，卡片从 %v 到 %v", name, b.UnclippedBounds.X, b.UnclippedBounds.X+b.UnclippedBounds.W, card.Bounds.X, card.Bounds.X+card.Bounds.W)
+		}
+	}
+}
+
 // 小窗口底下那一排都是大号的按钮，没有不带底的文字按钮。写成 Quiet 当场就知道。
 func TestNoTextButtonsAtTheBottomOfASheet(t *testing.T) {
 	defer func() {

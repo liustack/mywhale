@@ -635,7 +635,7 @@ const (
 const (
 	GridCell  float32 = 120
 	InfoWide  float32 = 280
-	InfoLabel float32 = 64
+	InfoLabel float32 = 76
 )
 
 // PlayLook 是放着的视频和声音多久看一次放到哪了。
