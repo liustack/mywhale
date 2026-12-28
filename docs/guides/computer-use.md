@@ -58,10 +58,18 @@ Both are a switch next to MyWhale Computer Use, under Privacy & Security.
 Say it in the chat, as you would to a person: "Open Notes and put today's list into a new note." The first time it wants an app, a question appears in the chat:
 
 - **Yes, but ask again later** is for now.
-- **Yes, and don't ask again** is for good.
+- **Yes, and don't ask again** is for good, and for all your whales.
 - **No** keeps it out. It finds another way or tells you it can't.
 
-To stop it, click the stop button in the chat. What it has already clicked can't be taken back.
+While it works, the top of the window says which app it is in. Click that to see the step it is on, with a picture of the app if the whale has looked at the screen.
+
+Only one whale uses the Mac at a time. A second one waits, and its chat says who it is waiting for. It goes on by itself when the first is done.
+
+To stop it, click the stop button in the chat. What it has already clicked can't be taken back, and the chat says which apps it was in.
+
+## Be asked about an app again {#be-asked-again}
+
+Apps you said "Yes, and don't ask again" to are listed under Computer Use in Connectors. Click the minus button next to one to remove it. The next time a whale wants that app, you are asked again, even in a chat that is already using it.
 
 ## Leave one whale out {#leave-one-whale-out}
 
