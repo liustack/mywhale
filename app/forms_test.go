@@ -126,7 +126,7 @@ func TestANewFormFitsItsWindow(t *testing.T) {
 	}
 }
 
-// 真装不下的时候和系统一样：滚动条滚的时候才出来，停下来自己淡掉，系统设成一直显示就一直在。
+// 真装不下的时候和系统一样：刚打开滚动条亮一下，自己淡掉，滚的时候再出来，系统设成一直显示就一直在。
 // 没有滚动条时，底下还没露出来的格子靠边上淡出去，滚到底不再淡。
 func TestAFormWithMoreBelowScrollsLikeTheSystem(t *testing.T) {
 	skill := func(dark bool) func(t *testing.T) (*drawer, func()) {
@@ -151,8 +151,11 @@ func TestAFormWithMoreBelowScrollsLikeTheSystem(t *testing.T) {
 			d, open := made(t)
 			d.mac(false)
 			open()
-			d.Advance(400 * time.Millisecond) // 小窗口落定了
+			d.Advance(400 * time.Millisecond) // 小窗口落定了，滚动条还没淡
 			_, fields := d.sheet(t)
+			if n := d.bar(fields); n < 40 {
+				t.Errorf("刚打开，底下还有，滚动条只有 %d 像素", n)
+			}
 			d.Advance(5 * time.Second)
 			if n := d.bar(fields); n > 0 {
 				t.Errorf("没在滚，却有一条 %d 像素的滚动条", n)

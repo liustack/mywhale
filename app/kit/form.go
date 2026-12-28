@@ -279,8 +279,13 @@ func Fields(panel ui.Element, label string, submit, fn func()) {
 	at := ui.NewScrollState()
 	// 往外让出一圈，聚焦的光晕才不会被切掉。右边让得多一点，滚动条落在那儿，不压着格子。
 	ui.Column().Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Shrink(1), s.Position(s.Relative), s.Margin(-theme.XS, -theme.MD, -theme.XS, -theme.XS)).Children(func() {
-		ui.ScrollView().TrackScroll(at).Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Padding(theme.XS, theme.MD, theme.XS, theme.XS)).Children(fn)
-		// 滚动条不滚就没了，上面下面还有格子靠边上淡出去看出来。
+		all := ui.ScrollView().TrackScroll(at).Label(label).ScrollPadding(func() (float32, float32) { return theme.XL, theme.XL }).Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1), s.Gap(theme.MD), s.Padding(theme.XS, theme.MD, theme.XS, theme.XS)).Children(fn)
+		// 一出来就装不下，或者摊开「更多」以后装不下，滚动条亮一下再淡掉，和系统的一样。平时靠边上淡出去看出还有。
+		ui.Watch(func() bool { return at.MaxY() > 0 }, func(over, _ bool) {
+			if over {
+				all.FlashScrollbars()
+			}
+		})
 		more := func(bottom bool, left func() float32) { // 最外面那圈留白不算还有
 			EdgeOn(func() float32 { return 0 }, bottom, func() s.Color { return theme.Raised }, theme.MD).
 				Style(ui.LiveOpacity(func() float32 { return min(max((left()-theme.XS)/theme.EdgeFade, 0), 1) }))
