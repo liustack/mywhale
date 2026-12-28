@@ -11,11 +11,35 @@ read_when:
 
 # 发布
 
-在一台有证书的 Mac 上跑 `make release`，打包、签名、公证、检查、上传一次做完。密钥都在这台 Mac 的钥匙串里，仓库和 GitHub 上都没有。MyWhale 还没发过版。
+推一个 `v<版本>` 的标签，GitHub 的机器跑 `make release`：打包、签名、公证、检查，传到 GitHub Releases 留成草稿。你下载草稿里的 DMG 试过，再一条命令公开。密钥放在仓库的 Secrets 里。在一台有证书的 Mac 上直接跑 `make release` 也行，是同一个脚本。MyWhale 还没发过版。
+
+```mermaid
+flowchart LR
+    tag["推 v0.1.0 标签"] --> ci["GitHub 的机器<br>make release"]
+    ci --> draft["Releases 上的草稿"]
+    draft --> try["下载 DMG，照清单试"]
+    try --> pub["gh release edit --draft=false"]
+    pub --> apps["装好的应用查到更新"]
+```
 
 ## 第一次之前
 
-缺了东西，`make release` 会一次列全并停下，什么都不动。
+GitHub 上发版要在仓库的 Secrets 里放六样（Settings → Secrets and variables → Actions，或者 `gh secret set <名字>`）。名字和隔壁 summono 的一样，多一个 `UPDATE_KEY`。
+
+| 名字 | 是什么 | 怎么来 |
+| --- | --- | --- |
+| `MAC_CERT_P12` | Developer ID Application 证书连私钥 | 在「钥匙串访问」里导出成 .p12，`base64 -i 证书.p12 \| gh secret set MAC_CERT_P12` |
+| `MAC_CERT_PASSWORD` | 导出时设的密码 | |
+| `APPLE_ID` | 公证用的 Apple ID | |
+| `APPLE_APP_SPECIFIC_PASSWORD` | 它的 App 专用密码 | 在 account.apple.com 的「登录与安全」里生成 |
+| `APPLE_TEAM_ID` | 证书所属的团队 | |
+| `UPDATE_KEY` | 签更新信息的私钥 | 先 `make update-key`，再 `security find-generic-password -s mywhale-update-key -w \| gh secret set UPDATE_KEY` |
+
+`release/ci-keychain.sh` 在那台机器上建一个只活这一次的钥匙串，把这六样放进去，后面的脚本和在自己的 Mac 上一样找。那台机器用 `xcode-27`，因为操作电脑的小程序要 macOS 27.3 的 SDK。对应版本的 DeepSeek Harness 由流程自己装。
+
+想先看那台机器编不编得出来：在 GitHub 的 Actions 里手动跑 release 这个流程。手动跑只打一个不带证书的包，不用密钥，什么都不上传。
+
+在自己的 Mac 上发版要下面这些。缺了东西，`make release` 会一次列全并停下，什么都不动。
 
 | 要什么 | 怎么来 |
 | --- | --- |
@@ -43,12 +67,14 @@ read_when:
 2. 写 `release/notes/<版本>.md`。用户在更新提示里看到的就是它，写他会感觉到的变化，不写改了哪些代码。
 3. 有迁移数据库的改动，拿一份真实的旧数据试一遍升级。迁移发出去以后不能再改，只能往后加。
 4. 跑 `make check`、`make test-update`（用真证书签的小应用走一遍换包和退回）、`make test-memory`、`make test-page`、`make test-browser`。
-5. 提交，推到 GitHub。版本标签会指向这个提交。
-6. 跑 `make release NO_UPLOAD=1`。打包、签名、公证，不上传。公证要等苹果几分钟。
-7. 打开 `dist/<版本>/` 里的 DMG，拖进「应用程序」，打开用一下。照 [testing.md](testing.md) 的「要用签过名的包在真机上验」走一遍。
-8. 跑 `make release UPLOAD_ONLY=1`。它把第 6 步的东西重新查一遍再上传，要求还停在同一个提交上。
+5. 提交，推到 GitHub。
+6. 打标签并推上去：`git tag v<版本> && git push origin v<版本>`。标签和 `release/version` 对不上，流程会停。公证要等苹果几分钟。
+7. 流程跑完，Releases 里多一个草稿。下载里面的 DMG，拖进「应用程序」，打开用一下。照 [testing.md](testing.md) 的「要用签过名的包在真机上验」走一遍。
+8. 公开：`gh release edit v<版本> --draft=false --latest`。公开之前装好的应用看不到它。
 
-第 6 和第 8 步可以合成一条 `make release`，只是没机会先自己看一眼。
+试出毛病就删掉草稿和标签（`gh release delete v<版本> --cleanup-tag`），改好了从第 5 步再来，版本号不用变。
+
+在自己的 Mac 上发：第 6 步换成 `make release NO_UPLOAD=1`（打包、签名、公证，不上传），第 7 步看 `dist/<版本>/` 里的 DMG，第 8 步换成 `make release UPLOAD_ONLY=1`（把第 6 步的东西重新查一遍再上传，要求还停在同一个提交上）。
 
 发完之后，打开一个装着上一版的应用，点「检查更新」，确认更新成功、鲸鱼和对话都在。
 
@@ -69,7 +95,7 @@ read_when:
 - zip 和 DMG 都没超过大小上限，现在是 31 MB（`release/release.sh` 里的 `BUDGET_MB`）。要调高就在提交里写明理由。
 - zip 里的应用和查过的那个一模一样，更新信息照装好的应用那套查法验过。
 
-上传时先在 GitHub 上建草稿，文件传齐了再一步公开，所以装好的应用不会读到指向空文件的更新信息。
+上传时先在 GitHub 上建草稿，文件传齐了再公开，所以装好的应用不会读到指向空文件的更新信息。GitHub 的流程停在草稿上（`DRAFT_ONLY=1`），等人试过再公开。在自己的 Mac 上 `UPLOAD_ONLY=1` 是传齐了接着公开，因为那时已经试过了。
 
 ## 出错了
 
@@ -77,6 +103,7 @@ read_when:
 | --- | --- |
 | 公证没通过 | 看 `dist/<版本>/notary-app-log.json`（DMG 是 `notary-dmg-log.json`），苹果在里面写了哪个文件、什么原因 |
 | 上传到一半断了 | GitHub 上会留下一个草稿。删掉它，再跑 `make release UPLOAD_ONLY=1` |
+| GitHub 的流程红了 | 点开看是哪一步。说缺哪个名字的，是那个 Secret 没设。改好以后删掉标签和草稿，重新推标签 |
 | 发出去的版本有问题 | 马上改好，发一个更高的版本号。装好的应用不收比自己旧的版本，把旧版重新标成最新没有用 |
 | 还没修好，先不想让人更新 | 在 GitHub 上把有问题的版本改回草稿。已经装上的不受影响 |
 
