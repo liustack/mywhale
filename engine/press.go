@@ -88,6 +88,20 @@ func (e *Engine) Press(ctx context.Context, p Press) error {
 	}
 }
 
+// Unanswered says whether the question that a PressReply is for can still be answered
+// with its words. When they did not count, as on a locked screen, they are kept
+// for its card. An approval never takes words, so it is false for one.
+func (e *Engine) Unanswered(ctx context.Context, p Press) (bool, error) {
+	if p.Do != PressReply {
+		return false, nil
+	}
+	r, err := e.approvals.Get(ctx, p.Ask)
+	if errors.Is(err, approval.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && e.objects(r, p) == nil, err
+}
+
 // objects says why a request is not decided by a press, nil when it is.
 func (e *Engine) objects(r approval.Request, p Press) error {
 	switch {

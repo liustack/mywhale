@@ -4905,6 +4905,28 @@ func (msgs Messages) NoticesNotTaken() string {
 	return Catalog.Format(msgs.locale, "noticesNotTaken", nil)
 }
 
+// NoticesNotSent says "Your answer didn’t count. It’s on the card now."
+// in the language the app shows.
+//
+// Message in the window after an answer typed on a system notification was
+// not taken while the question still waits: the words are now in the text
+// field on its card, to send from there. The reason follows, and a button
+// that shows the card.
+func NoticesNotSent() string {
+	return Catalog.Say("noticesNotSent", nil)
+}
+
+// NoticesNotSent says "Your answer didn’t count. It’s on the card now."
+// in the language of msgs.
+//
+// Message in the window after an answer typed on a system notification was
+// not taken while the question still waits: the words are now in the text
+// field on its card, to send from there. The reason follows, and a button
+// that shows the card.
+func (msgs Messages) NoticesNotSent() string {
+	return Catalog.Format(msgs.locale, "noticesNotSent", nil)
+}
+
 // NoticesLook says "Take a Look"
 // in the language the app shows.
 //

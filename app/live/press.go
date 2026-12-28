@@ -111,3 +111,12 @@ func (l *Live) Press(p engine.Press) error {
 	defer done()
 	return plain(l.eng.Press(l.ctx, p))
 }
+
+// Unanswered 报告通知上写的那句答的提问是不是还等着，等着就值得把字留给卡片。读不出来就当不等了，照实说一声。
+func (l *Live) Unanswered(p engine.Press) bool {
+	waits, err := l.eng.Unanswered(l.ctx, p)
+	if err != nil && l.ctx.Err() == nil {
+		l.faults.tell(plain(err))
+	}
+	return waits
+}

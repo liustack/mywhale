@@ -447,6 +447,64 @@ func TestWordsForAQuestionThatIsOverDoNothing(t *testing.T) {
 	})
 }
 
+// Words that did not count, as those typed on a locked screen, are worth keeping
+// only while the very question they are for can still be answered in words.
+func TestAQuestionWaitsForWordsUntilItIsOver(t *testing.T) {
+	waits := func(w *enginetest.World, p engine.Press) bool {
+		t.Helper()
+		ok, err := w.Unanswered(ctx, p)
+		w.Must(err)
+		return ok
+	}
+	ask := func(w *enginetest.World) (int64, engine.Press) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(engine.Question{ID: "q", Text: "哪天"}) })
+		w.Say(id, "订票")
+		p := press(*notified(t, w).About[0].Ask, engine.PressReply)
+		p.Text = "周五"
+		return id, p
+	}
+	enginetest.Run(t, func(w *enginetest.World) {
+		_, p := ask(w)
+		if !waits(w, p) {
+			t.Error("the question does not wait")
+		}
+		if _, err := w.Later(ctx, p.Ask); err != nil || !waits(w, p) {
+			t.Errorf("put off, which gave %v, it does not wait", err)
+		}
+		for name, change := range map[string]func(p *engine.Press){
+			"another one of that number": func(p *engine.Press) { p.At = p.At.Add(time.Millisecond) },
+			"none of that number":        func(p *engine.Press) { p.Ask += 100 },
+			"a button":                   func(p *engine.Press) { p.Do = engine.PressApprove },
+		} {
+			other := p
+			if change(&other); waits(w, other) {
+				t.Errorf("%s waits for words", name)
+			}
+		}
+		w.Must(w.Press(ctx, p))
+		if waits(w, p) {
+			t.Error("it is answered and still waits")
+		}
+	})
+	enginetest.Run(t, func(w *enginetest.World) {
+		_, p := ask(w)
+		w.Restart()
+		if waits(w, p) {
+			t.Error("it lapsed and still waits")
+		}
+	})
+	aHome(t)
+	enginetest.Run(t, func(w *enginetest.World) { // an approval never does
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"ls"}`, "") })
+		w.Say(id, "看看")
+		if p := press(*notified(t, w).About[0].Ask, engine.PressReply); waits(w, p) {
+			t.Error("an approval waits for words")
+		}
+	})
+}
+
 func TestAQuestionIsAnsweredOnItsNotification(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

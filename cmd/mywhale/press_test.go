@@ -133,11 +133,11 @@ func onReply(d *desk, dsh *enginetest.Harness) {
 			send(whale, p, " \n")
 			main(func() { fmt.Println("empty, tried:", len(came) > 1); d.locked = true })
 			send(whale, p, "周五")
-			main(func() { fmt.Println("locked, tried:", len(came) > 1); d.locked = false })
+			main(func() { fmt.Println("locked, tried:", len(came) > 1, "kept:", d.waits(p)); d.locked = false })
 			send(whale, p, " 周六 ")
 			fmt.Println("unlocked, done:", wait(func() bool { return len(came) == 2 && came[1] == nil && len(d.sv.Pending.Items()) == 0 }))
 			send(whale, p, "周日")
-			fmt.Println("again, refused:", wait(func() bool { return len(came) == 3 && came[2] != nil }))
+			fmt.Println("again, refused:", wait(func() bool { return len(came) == 3 && came[2] != nil }), "kept:", d.waits(p))
 			main(func() { fmt.Println("shown:", d.win.IsVisible()) })
 		}()
 	})
@@ -150,7 +150,7 @@ func TestAPressLeavesTheWindowAndCountsOnce(t *testing.T) {
 
 // 写的一句也一样。空的什么都没做，前后的空白不算，鲸鱼得到的就是写的那几个字。
 func TestWordsLeaveTheWindowAndCountOnce(t *testing.T) {
-	plays(t, "reply", "early, refused: true", "empty, tried: false", "locked, tried: false", "got: [{QuestionID:q Choices:[] Text:周六}]", "unlocked, done: true", "again, refused: true", "shown: false")
+	plays(t, "reply", "early, refused: true", "empty, tried: false", "locked, tried: false kept: true", "got: [{QuestionID:q Choices:[] Text:周六}]", "unlocked, done: true", "again, refused: true kept: false", "shown: false")
 }
 
 // plays 让测试程序当一回应用，演 mode 那一段，看它印出来的有没有这几行。

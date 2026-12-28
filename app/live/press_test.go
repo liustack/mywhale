@@ -122,6 +122,25 @@ func TestChoicesAreButtonsWhenAllOfItFits(t *testing.T) {
 	}
 }
 
+// 锁屏时写的那句没交出去，提问还等着就值得留下。答过了、作废了的不留。
+func TestAQuestionStillWaitsForWords(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小蓝", "")
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(engine.Question{ID: "q", Text: "哪天"}) })
+		r.Say(id, "订票")
+		_, _, all := r.news()
+		p := all[0].Press
+		p.Text = "周五"
+		if !r.live.Unanswered(p) {
+			t.Error("提问还等着，却说不等了")
+		}
+		r.again(r.Restart)
+		if r.live.Unanswered(p) {
+			t.Error("作废了还说等着")
+		}
+	})
+}
+
 // 应用重开以后，等在旧通知上的提问和命令都作废了，按了照实说，不去做。
 func TestAnOldButtonSaysItIsOver(t *testing.T) {
 	home := t.TempDir()

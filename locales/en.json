@@ -1515,6 +1515,10 @@
   "@noticesNotTaken": {
     "description": "Message in the window after a button of a system notification did nothing. The reason follows, and a button that shows the card."
   },
+  "noticesNotSent": "Your answer didn’t count. It’s on the card now.",
+  "@noticesNotSent": {
+    "description": "Message in the window after an answer typed on a system notification was not taken while the question still waits: the words are now in the text field on its card, to send from there. The reason follows, and a button that shows the card."
+  },
   "noticesLook": "Take a Look",
   "@noticesLook": {
     "description": "Button next to that message. It goes to the card."
