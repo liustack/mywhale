@@ -47,6 +47,9 @@ type Viewer struct {
 	dark *ui.Signal[bool]    // the squares under a see-through picture are dark, from one time to the next
 	kept map[string]any      // where one was in each file, as long as the app runs (Keeper)
 	talk *ui.Signal[float32] // how high the field to talk in is, under the strip
+	// again opens the gallery as it was, once the window is made anew, as when
+	// the language changes. Nil while nothing was open.
+	again func()
 }
 
 // NewViewer makes the gallery of a window, closed.
@@ -80,7 +83,7 @@ func (v *Viewer) Show(paths []string, at int, from func(i int) (ui.Rect, bool)) 
 		was.end()
 	}
 	at = min(max(at, 0), len(paths)-1)
-	sit := &sitting{v: v, paths: paths, start: at, opened: time.Now()}
+	sit := &sitting{v: v, paths: paths, start: at, place: from, opened: time.Now()}
 	sit.from = func(i int) (ui.Rect, bool) { // where the window has it, on the stage
 		r, ok := from(i)
 		o := sit.origin()
@@ -307,7 +310,8 @@ type sitting struct {
 	paths  []string
 	kinds  []Kind
 	start  int
-	from   func(int) (ui.Rect, bool)
+	place  func(int) (ui.Rect, bool) // where a file shows, in the window
+	from   func(int) (ui.Rect, bool) // the same, on the stage
 	opened time.Time
 
 	at *ui.Signal[int] // the file that shows, or that a turn heads for

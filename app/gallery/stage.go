@@ -34,12 +34,25 @@ func (sit *sitting) ground() s.Color {
 // View is the gallery, a page over all of the box it is laid out in. The
 // box is there while it is closed too, drawing nothing and letting the
 // pointer through, so that how large it is is known as it opens.
+//
+// The window is made anew as the language changes: what was open goes with the
+// old one, its views of the system's too, and opens again in the new one.
 func (v *Viewer) View() {
 	ui.OnCleanup(func() {
-		if sit := v.now.Peek(); sit != nil {
-			sit.end()
+		sit := v.now.Peek()
+		if sit == nil {
+			return
+		}
+		sit.end()
+		v.now.Set(nil)
+		if !sit.leaving.Peek() {
+			v.again = func() { v.Show(sit.paths, sit.at.Peek(), sit.place) }
 		}
 	})
+	if open := v.again; open != nil {
+		v.again = nil
+		ui.Current().Post(open)
+	}
 	box := ui.Box().PassThrough(func() bool { return v.now.Get() == nil }).Style(s.Position(s.Absolute), s.Insets(0))
 	v.box, v.size = box, box.Size()
 	box.Children(func() {

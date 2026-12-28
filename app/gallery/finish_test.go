@@ -322,3 +322,32 @@ func TestTheFieldUnderTheFile(t *testing.T) {
 		t.Errorf("after a turn there are %q", r.Texts())
 	}
 }
+
+// A change of the language makes the whole window anew, the gallery with it,
+// and lets go of its views. It opens again on the file one was at, and one that
+// was closed, or on its way out, stays so.
+func TestTheLanguageChangesUnderTheGallery(t *testing.T) {
+	r := enter(t, Trial{})
+	r.show(five(t), 0, nil)
+	r.Key(0, ui.KeyRight)
+	r.Advance(time.Second)
+	r.SetLocale("en-US")
+	r.settle()
+	if !ui.Untrack(r.v.Showing) || r.at() != 1 {
+		t.Fatalf("the gallery shows %v, want it at the second file still", ui.Untrack(r.v.Showing))
+	}
+	r.Key(0, ui.KeyRight)
+	r.Advance(time.Second)
+	if r.at() != 2 {
+		t.Errorf("the arrow went to %d", r.at())
+	}
+	if len(r.views) == 0 || len(r.views) > 2*most {
+		t.Errorf("%d views of the system's alive", len(r.views))
+	}
+	r.Key(0, ui.KeyEscape)
+	r.SetLocale("zh-CN")
+	r.settle()
+	if r.v.now.Peek() != nil || len(r.views) != 0 {
+		t.Errorf("closed as the language changed, it came back, with %d views", len(r.views))
+	}
+}

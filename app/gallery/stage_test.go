@@ -16,6 +16,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	_ "github.com/liustack/mywhale/app/apptest"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -242,6 +243,7 @@ func enter(t *testing.T, trial Trial) *room {
 	r.Tester = ui.NewTesterWith(func() {
 		r.c = ui.Current()
 		theme.Apply(r.c)
+		_ = locales.ChatLabel() // as the app's window, it is made anew as the language changes
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Children(func() {
 			ui.Text("the talk")
 			r.v.View()
