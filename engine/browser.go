@@ -7,11 +7,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/tools"
 )
 
 type (
@@ -57,6 +59,36 @@ const (
 	DoingAnswer = connector.DoingAnswer
 	DoingWait   = connector.DoingWait
 )
+
+// ConnectBrowser is the Detail of a NoticeConnect that is about the browser.
+const ConnectBrowser = browser
+
+func (b backend) offerBrowser(ctx context.Context, whaleID int64) (tools.Connection, error) {
+	all, err := b.e.connectors.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	is := tools.ConnectionOff
+	if i := slices.IndexFunc(all, func(c connector.Connector) bool { return c.Builtin == browser }); i >= 0 && !all[i].Off {
+		has, err := b.e.given(ctx, all[i].ID, all[i].Everyone, whaleID)
+		switch {
+		case err != nil:
+			return "", err
+		case !has:
+			is = tools.ConnectionLeftOut
+		case all[i].Problem == NoChrome:
+			is = tools.ConnectionNoChrome
+		case all[i].Problem != "":
+			is = tools.ConnectionDown
+		default:
+			is = tools.ConnectionOn
+		}
+	}
+	if is != tools.ConnectionOn {
+		b.e.pointTo(whaleID, ConnectBrowser)
+	}
+	return is, nil
+}
 
 // BrowserAsk is what a card about the browser is about. All of it was read from
 // the page but What.

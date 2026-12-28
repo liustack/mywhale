@@ -70,6 +70,8 @@ type pod struct {
 	key   int
 	clock fastClock
 	looks readPages
+	// operator answers for macOS what may be controlled.
+	operator *enginetest.Operator
 }
 
 // fastClock is the clock of the machine, put forward by hand. Timers go on as
@@ -92,7 +94,7 @@ func realPod(t *testing.T, limit time.Duration) *pod {
 	return newPod(t, limit, h, root)
 }
 
-func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) *pod {
+func newPod(t *testing.T, limit time.Duration, h engine.Harness, root string) *pod {
 	t.Helper()
 	bin := filepath.Join(root, "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
@@ -114,7 +116,7 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "mywhale"), "github.com/liustack/mywhale/cmd/whalekit").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	p := &pod{t: t, ctx: within(t, limit), root: root, clock: fastClock{ahead: &atomic.Int64{}}}
+	p := &pod{t: t, ctx: within(t, limit), root: root, clock: fastClock{ahead: &atomic.Int64{}}, operator: enginetest.NewOperator()}
 	d, err := db.Open(p.ctx, filepath.Join(root, "whales.db"), engine.Migrations...)
 	if err != nil {
 		t.Fatal(err)
@@ -136,11 +138,11 @@ func newPod(t *testing.T, limit time.Duration, h *harness.Harness, root string) 
 }
 
 // open starts the app on what is on record.
-func (p *pod) open(h *harness.Harness) {
+func (p *pod) open(h engine.Harness) {
 	p.t.Helper()
 	var err error
 	p.Engine, err = engine.New(engine.Config{
-		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true}), Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: enginetest.NewOperator(),
+		DB: p.d, Harness: h, Dir: p.root, Log: func(err error) { p.t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}, ConnectorEnv: realEnv(p.root), Browser: chrome.New(chrome.Config{Dir: filepath.Join(p.root, "connectors", "browser"), Hidden: true}), Trash: p.trash, Look: p.looks.look, Clock: p.clock, Operator: p.operator,
 	})
 	if err != nil {
 		p.t.Fatal(err)

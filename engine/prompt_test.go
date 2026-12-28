@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/skill"
@@ -231,4 +232,8 @@ func TestLongListOfChangesIsCut(t *testing.T) {
 
 func TestOffLimitsIsPinned(t *testing.T) {
 	pinned(t, "off_limits.txt", engine.OffLimitsText("1Password 7"))
+}
+
+func TestNoPermissionIsPinned(t *testing.T) {
+	pinned(t, "no_permission.txt", engine.NoPermissionText([]computer.Permission{computer.Accessibility, computer.ScreenRecording}))
 }

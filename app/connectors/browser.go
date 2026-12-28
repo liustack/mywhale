@@ -1,6 +1,8 @@
 package connectors
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
@@ -8,6 +10,9 @@ import (
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
+
+// BrowserName 是引擎说「鲸鱼要用浏览器」时的叫法。
+const BrowserName = "browser"
 
 const chrome = "https://www.google.com/chrome/"
 
@@ -71,6 +76,30 @@ func (k *Sockets) browsing() {
 			})
 		})
 	})
+}
+
+// OfferBrowser 是对话里那张卡片：鲸鱼要用浏览器，却用不了。
+func OfferBrowser(rack Rack, whale int64, open func()) {
+	beat := kit.NewBeat()
+	beat.Follow(rack.Watch)
+	kit.Lead(kit.SymBrowser, locales.BrowserSwitch(), locales.OfferBrowserReady(), func() kit.Lack {
+		beat.Heed()
+		all, b := rack.Connectors(), rack.Browser(whale)
+		i := slices.IndexFunc(all, func(c Connector) bool { return c.Browser })
+		switch {
+		case i < 0 || all[i].Off:
+			return kit.Lack{Why: locales.OfferBrowserOff(), Act: locales.OfferSwitch()}
+		case !b.On:
+			return kit.Lack{Why: locales.OfferLeftOut(), Act: locales.NoticesLook()}
+		case all[i].Trial == Trying || all[i].Trial == Untried: // 没试成之前不说能用了
+			return kit.Lack{Why: locales.ConnectorsTrying(), Act: locales.NoticesLook()}
+		case b.NoChrome:
+			return kit.Lack{Why: locales.BrowserNoChrome(), Act: locales.NoticesLook()}
+		case all[i].Trial == Broken:
+			return kit.Lack{Why: all[i].Why, Act: locales.NoticesLook()}
+		}
+		return kit.Lack{}
+	}, open)
 }
 
 // noChrome 是哪个浏览器都没装，装好再试。

@@ -70,17 +70,13 @@ func TestOneSwitchAndOneQuestionOfMacOS(t *testing.T) {
 		if u := events(w); u.On {
 			t.Errorf("switched off: %+v", u)
 		}
-		uses, err := w.WhaleConnectors(ctx, id)
-		w.Must(err)
-		if len(uses) != 1 || uses[0].State != engine.ConnectorOff {
-			t.Errorf("off is not off for a whale: %+v", uses)
+		if x := plug(w, id, "mac-calendar"); x.State != engine.ConnectorOff {
+			t.Errorf("off is not off for a whale: %+v", x)
 		}
 		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, true))
 		w.Sleep(3 * time.Second)
-		all, err := w.Connectors(ctx)
-		w.Must(err)
-		if len(all) != 1 || all[0].Everyone || all[0].Off {
-			t.Errorf("connectors: %+v", all)
+		if c := plug(w, id, "mac-calendar").Connector; c.Everyone || c.Off {
+			t.Errorf("the connector: %+v", c)
 		}
 		w.Dsh.Play(other, func(t *enginetest.Turn) { got, _ = t.Ours("connector_offer", map[string]any{"which": "calendar"}) })
 		w.Say(other, "明天有什么")

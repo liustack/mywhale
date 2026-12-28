@@ -334,13 +334,22 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err := e.tryOwn(ctx); err != nil {
 		return err
 	}
+	untried, err := e.haveBrowser(ctx)
+	if err != nil {
+		return err
+	}
 	if err := e.keeper.changed(ctx); err != nil {
 		return err
 	}
 	for _, c := range e.pod() {
 		c.publish()
 	}
-	e.keeper.post(e.keeper.start)
+	begin := func() { e.keeper.post(e.keeper.start) }
+	if untried == 0 {
+		begin()
+	} else {
+		e.afterFirstTry(untried, begin)
+	}
 	e.schedule.post(e.schedule.look)
 	return e.setGoing()
 }

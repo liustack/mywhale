@@ -46,7 +46,7 @@ folder_gone: The folder it works in is not there any more: bash: ls. Ask the use
 matter: It was not finished. The app gives no more than this as the reason: matter
 connect: It was not finished. The app gives no more than this as the reason: connect
 reached_kept: It was not finished. The app gives no more than this as the reason: reached_kept
-no_permission: macOS did not let it go on controlling the computer. The user has to allow that again before it goes on.
+no_permission: macOS did not let it go on controlling the computer. The user has to allow that before it can go on, and saw where. The same again ends the same way: first ask connector_offer with computer whether macOS allows it by now. As long as it does not, say what is missing and stop there. What is on a website does not need it: use the browser for that.
 app_left_out: It was not finished. The app gives no more than this as the reason: app_left_out
 off_limits: It was not finished. The app gives no more than this as the reason: off_limits
 from_a_later_version: It was not finished. The app gives no more than this as the reason: from_a_later_version

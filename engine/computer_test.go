@@ -351,6 +351,43 @@ func TestAPermissionTakenAwayStopsTheWork(t *testing.T) {
 	}, newSystem)
 }
 
+// The whale was cut off in the middle and read nothing of why. Unless it is told, it
+// runs into the same wall again with the next message.
+func TestAWhaleThatMacOSStoppedIsToldBeforeItGoesOn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetComputer(ctx, true))
+		w.Sleep(3 * time.Second)
+		w.Operator.Allow(computer.None, true)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Fault(t.Call("cua_run_code", `{}`), "Error: PERMISSION_DENIED: Accessibility is required")
+			t.Hang()
+		})
+		w.Say(id, "操作给我看看")
+		w.Sleep(time.Minute)
+		var got, offered string
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Prompt.Text
+			offered, _ = t.Ours("connector_offer", map[string]any{"which": "computer"})
+			t.Say("系统还没允许")
+		})
+		w.Say(id, "操作给我看看")
+		for _, want := range []string{"macOS did not let you control the computer", "clicking and typing", "connector_offer", "browser"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("no %q in what the whale reads with the next message:\n%s", want, got)
+			}
+		}
+		if !strings.Contains(offered, "macOS does not allow") {
+			t.Errorf("asked, it is told %q", offered)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) { got = t.Prompt.Text; t.Say("好") })
+		w.Say(id, "知道了")
+		if strings.Contains(got, "macOS did not let you") {
+			t.Errorf("it is told once more:\n%s", got)
+		}
+	}, newSystem)
+}
+
 // macOS is asked when a call begins and when it ends. The second answer may come
 // when the first one has stopped the whale already.
 func TestAPermissionTakenAwayIsToldOnce(t *testing.T) {

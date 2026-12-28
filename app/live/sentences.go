@@ -92,6 +92,8 @@ func sentence(n engine.Notice) string {
 		switch n.Detail {
 		case string(engine.CalendarReminders):
 			return locales.NoticeConnectReminders()
+		case engine.ConnectBrowser:
+			return locales.NoticeConnectBrowser()
 		case engine.ConnectComputer:
 			return locales.NoticeConnectComputer()
 		}

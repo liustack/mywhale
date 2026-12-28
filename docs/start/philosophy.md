@@ -141,7 +141,7 @@ The line between a thread and a new goal is one question: will you come back and
 | Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |
 | About Me | What you've told all whales about yourself |
 | Skill | A way of doing something, saved to reuse. Every whale has it by default, and decides from its "when to use" line whether to use it. To leave a whale out, open More in the Skills window |
-| Connector | An outside tool connected to whales. Every whale has it by default. To leave a whale out, open More in the Connectors window. The browser, computer use, Calendar and Reminders are turned on once, in that window |
+| Connector | An outside tool connected to whales. Every whale has it by default. To leave a whale out, open More in the Connectors window. The browser is on from the start. Computer use, Calendar and Reminders are turned on once, in that window |
 | Archive | Put a whale away when its goal is done or no longer needed. One message brings it back |
 
 ## What MyWhale leaves out {#what-mywhale-leaves-out}

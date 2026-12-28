@@ -20,9 +20,22 @@ func ledger(url string, values ...connectors.Value) connectors.Definition {
 	return connectors.Definition{Name: "ledger", Title: "账本", Transport: connectors.Web, URL: url, Values: values}
 }
 
+// joined 是你自己接的，自带的浏览器一开始就在，不算。
+func (r *rig) joined() []connectors.Connector {
+	return slices.DeleteFunc(r.sv.Connectors.Connectors(), func(c connectors.Connector) bool { return c.Browser })
+}
+
+// uses 是一头鲸鱼那里的 joined。
+func (r *rig) uses(whale int64) []connectors.Use {
+	mine := r.joined()
+	return slices.DeleteFunc(r.sv.Connectors.OfWhale(whale), func(u connectors.Use) bool {
+		return !slices.ContainsFunc(mine, func(c connectors.Connector) bool { return c.ID == u.Connector })
+	})
+}
+
 func (r *rig) plug(whale int64) connectors.Use {
 	r.T.Helper()
-	all := r.sv.Connectors.OfWhale(whale)
+	all := r.uses(whale)
 	if len(all) != 1 {
 		r.T.Fatalf("它的连接器是 %+v", all)
 	}
@@ -38,7 +51,7 @@ func TestAConnectorIsReadyOnlyWhenItIsThere(t *testing.T) {
 		c, err := r.sv.Connectors.Add(ledger(r.Servers.Up("ledger", "", "read", "write")), false)
 		r.must(err)
 		r.Sleep(3 * time.Second)
-		all := r.sv.Connectors.Connectors()
+		all := r.joined()
 		if len(all) != 1 || all[0].Trial != connectors.Works || len(all[0].Tools) != 2 || all[0].Tools[0].Tier != connectors.ToolAsk || told.Load() < 2 {
 			t.Fatalf("连接器是 %+v", all)
 		}
@@ -66,7 +79,7 @@ func TestAConnectorIsReadyOnlyWhenItIsThere(t *testing.T) {
 		r.must(r.sv.Whales.Delete(other))
 		r.must(r.sv.Connectors.Delete(c))
 		r.Sleep(5 * time.Second)
-		if len(r.sv.Connectors.Connectors()) != 0 || len(r.sv.Connectors.OfWhale(id)) != 0 {
+		if len(r.joined()) != 0 || len(r.uses(id)) != 0 {
 			t.Error("删了还在")
 		}
 	})
@@ -81,14 +94,14 @@ func TestAGroupOfToolsGoesThroughTheEngine(t *testing.T) {
 		r.Sleep(3 * time.Second)
 		is := func(what string, read, write connectors.Tier) {
 			t.Helper()
-			if k := rack.Connectors()[0]; k.Tools[0].Tier != read || k.Tools[1].Tier != write {
+			if k := r.joined()[0]; k.Tools[0].Tier != read || k.Tools[1].Tier != write {
 				t.Errorf("%s：%+v", what, k.Tools)
 			}
 		}
 		r.must(rack.SetTool(c, "write", connectors.ToolOff))
 		r.must(rack.SetTools(c, false, connectors.ToolOff))
 		is("整组关掉", connectors.ToolOff, connectors.ToolOff)
-		if tools := rack.Connectors()[0].Tools; !tools[0].Aside || tools[1].Aside {
+		if tools := r.joined()[0].Tools; !tools[0].Aside || tools[1].Aside {
 			t.Errorf("分不出哪个是单独关的：%+v", tools)
 		}
 		if err := rack.SetTools(c, false, connectors.ToolDirect); err == nil || err.Error() != "这一组都关着，先改成先问我" {
@@ -106,7 +119,7 @@ func TestAConnectorThatIsDownSaysWhy(t *testing.T) {
 		c, err := r.sv.Connectors.Add(ledger("https://ledger.test/mcp"), true)
 		r.must(err)
 		r.Sleep(3 * time.Second)
-		if k := r.sv.Connectors.Connectors()[0]; k.Trial != connectors.Broken || k.Why != "没连上" || k.Detail == "" {
+		if k := r.joined()[0]; k.Trial != connectors.Broken || k.Why != "没连上" || k.Detail == "" {
 			t.Errorf("连接器是 %+v", k)
 		}
 		if u := r.plug(id); u.State != connectors.Held || u.Why == "" {
@@ -137,7 +150,7 @@ func TestAKeyNeverComesBack(t *testing.T) {
 		seen := func() string {
 			return fmt.Sprintf("%+v %+v", r.sv.Connectors.Connectors(), r.sv.Connectors.OfWhale(r.first()))
 		}
-		k := r.sv.Connectors.Connectors()[0]
+		k := r.joined()[0]
 		if k.Trial != connectors.Broken || k.Why != "密钥不对，或者过期了" || strings.Contains(seen(), "sk-wrong") {
 			t.Errorf("错的密钥：%s", seen())
 		}
@@ -148,7 +161,7 @@ func TestAKeyNeverComesBack(t *testing.T) {
 		d.Values[0].Value = key
 		r.must(r.sv.Connectors.Update(c, d))
 		r.Sleep(3 * time.Second)
-		if k = r.sv.Connectors.Connectors()[0]; k.Trial != connectors.Works || strings.Contains(seen(), "sk-") {
+		if k = r.joined()[0]; k.Trial != connectors.Works || strings.Contains(seen(), "sk-") {
 			t.Errorf("对的密钥：%s", seen())
 		}
 		// 空着存回去就是不改。
@@ -156,7 +169,7 @@ func TestAKeyNeverComesBack(t *testing.T) {
 		d.Title = "新账本"
 		r.must(r.sv.Connectors.Update(c, d))
 		r.Sleep(3 * time.Second)
-		if k = r.sv.Connectors.Connectors()[0]; k.Trial != connectors.Works || k.Title != "新账本" {
+		if k = r.joined()[0]; k.Trial != connectors.Works || k.Title != "新账本" {
 			t.Errorf("改了名字以后 %+v", k)
 		}
 	})
@@ -195,7 +208,7 @@ func TestAConnectorFilledInWrong(t *testing.T) {
 			r.must(err)
 			r.Sleep(3 * time.Second)
 		}
-		all := r.sv.Connectors.Connectors()
+		all := r.joined()
 		if len(all) != 2 || all[0].Name == all[1].Name || all[0].Why != "这台电脑上没有这个程序" {
 			t.Errorf("连接器是 %+v", all)
 		}
@@ -230,11 +243,11 @@ func TestABrowserForAllWhales(t *testing.T) {
 	run(t, func(r *rig) {
 		id, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
 		b := r.sv.Connectors.Browser(id)
-		if b.On || b.State != connectors.Off || len(b.Unasked) != 0 || !b.OwnProfile || !b.StaysSigned || len(b.Blocked) == 0 {
-			t.Errorf("打开之前 %+v", b)
+		if !b.On || b.State == connectors.Held || len(b.Unasked) != 0 || !b.OwnProfile || !b.StaysSigned || len(b.Blocked) == 0 {
+			t.Errorf("一打开应用 %+v", b)
 		}
 		r.Browser.Miss(errors.New(connector.NoChrome))
-		r.must(r.sv.Connectors.SetBrowser(true))
+		r.must(r.sv.Connectors.Try(r.sv.Connectors.Connectors()[0].ID))
 		r.Sleep(3 * time.Second)
 		if b = r.sv.Connectors.Browser(id); !b.On || b.State != connectors.Held || !b.NoChrome || b.Why != "这台电脑没装 Google Chrome 或 Microsoft Edge" {
 			t.Errorf("没装 Chrome %+v", b)
@@ -294,6 +307,7 @@ func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 func TestTheCardOfTheBrowserUsesItsWords(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Connectors.Delete(r.sv.Connectors.Connectors()[0].ID)) // 短名让出来
 		d := ledger(r.Servers.Up("browser", "", "browser_click"))
 		d.Name, d.Title = "browser", "浏览器"
 		_, err := r.sv.Connectors.Add(d, true)
