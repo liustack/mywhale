@@ -181,6 +181,19 @@ func TestAFormWithMoreBelowScrollsLikeTheSystem(t *testing.T) {
 	}
 }
 
+// 摊开「更多」，新露出来的那几格自己滚到看得见的地方，不用你去找。
+func TestMoreShowsWhatItOpens(t *testing.T) {
+	d := skillsIn(t, prefsSetup{lang: "en"})
+	apptest.In(t, "en")
+	d.do(t, locales.SkillsNew())
+	d.more(t)
+	d.Advance(time.Second)
+	a, ok := d.AccessByRole(ui.RoleTextField, locales.CommonFieldShortName())
+	if _, fields := d.sheet(t); !ok || a.Bounds.H < a.UnclippedBounds.H || a.Bounds.Y+a.Bounds.H > fields.Bounds.Y+fields.Bounds.H-theme.EdgeFade {
+		t.Errorf("短名那一格在 %v，看得见的是 %v，能滚的那块是 %v", a.UnclippedBounds, a.Bounds, fields.Bounds)
+	}
+}
+
 // 表单跟着窗口走：开着表单把窗口关了，下次打开只有窗口，不会又弹出一张。写过字的给一句能接着写。
 func TestAFormGoesWithItsWindow(t *testing.T) {
 	again := func(t *testing.T, d *drawer, w interface {
