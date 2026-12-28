@@ -41,8 +41,10 @@ func furnish(dir string) {
 }
 
 func put(path string, data []byte) error {
-	if was, err := os.ReadFile(path); err == nil && bytes.Equal(was, data) {
-		return nil
+	if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() { // a link stood here once
+		if was, err := os.ReadFile(path); err == nil && bytes.Equal(was, data) {
+			return nil
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
