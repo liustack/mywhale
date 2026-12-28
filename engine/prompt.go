@@ -12,6 +12,7 @@ import (
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
@@ -422,6 +423,10 @@ type TaskBrief struct {
 	// Folder is the one of the user it changes, where it runs, empty for none.
 	// Copy is a git worktree of it on Branch, where it runs instead.
 	Folder, Copy, Branch string
+	// Skills are those that lie in Folder or Copy, and Unread those there that
+	// cannot be read.
+	Skills []skill.Found
+	Unread []string
 	// Run says why a routine set it off, empty when none did.
 	Run    string
 	Note   string // what it said about its progress
@@ -458,6 +463,7 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	default:
 		p("\nYour folder is %s. Put what you make there unless the job says otherwise. Commands do not start there but in %s, so use absolute paths. You may write to both.\n", b.Dir, b.Home)
 	}
+	folderSkills(p, b)
 	p(`
 How it goes:
 - Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
@@ -480,6 +486,47 @@ How it goes:
 	}
 	p("%s\n\n", noteClose)
 	return s.String()
+}
+
+// Of the skills in a folder maxFolderSkills are told with a description, of at most
+// folderSkillText characters. The others are named.
+const (
+	maxFolderSkills = 40
+	folderSkillText = 300
+)
+
+// folderSkills tells a long task what skills lie in its folder. dsh would only look
+// for them there if it did so for the chat too, where a whale could then give itself
+// some, see Whale.SkillDirs in package dsh.
+func folderSkills(p func(string, ...any), b TaskBrief) {
+	var offered, named, more []string
+	for _, k := range b.Skills {
+		switch {
+		case k.ByName:
+			named = append(named, fmt.Sprintf("%s (%s)", k.Name, oneLine(k.Path)))
+		case len(offered) == maxFolderSkills:
+			more = append(more, k.Name)
+		default:
+			offered = append(offered, fmt.Sprintf("- %s (%s): %s", k.Name, oneLine(k.Path), cut(oneLine(k.Description), folderSkillText)))
+		}
+	}
+	if len(offered)+len(named)+len(b.Unread) > 0 {
+		p("\nThat folder brings skills of its own, which say how something is done there. They do not go through the skill tool.")
+	}
+	if len(offered) > 0 {
+		p(" When one fits the job, read its file whole before you start, and do it that way. It goes before a skill of the same name in your list:\n%s\n", strings.Join(offered, "\n"))
+	} else if len(named)+len(b.Unread) > 0 {
+		p("\n")
+	}
+	if len(more) > 0 {
+		p("There are more, in the same places: %s.\n", strings.Join(more, ", "))
+	}
+	if len(named) > 0 {
+		p("Read these only if the user asked for one by its name: %s.\n", strings.Join(named, ", "))
+	}
+	if len(b.Unread) > 0 {
+		p("These could not be read, or lead out of the folder: %s.\n", oneLine(strings.Join(b.Unread, ", ")))
+	}
 }
 
 // TrialText puts a session in the picture of a routine that is tried out.

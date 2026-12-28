@@ -105,6 +105,17 @@ func TestTaskPromptsArePinned(t *testing.T) {
 	pinned(t, "task_copy.txt", engine.TaskText(b, zone))
 	b.Copy, b.Branch, b.FollowUp, b.FollowWords = "", "", "把四月也归进去", "四月的也弄一下"
 	pinned(t, "task_woken.txt", engine.TaskText(b, zone)+"---\n"+engine.WakeText(b))
+	b.FollowUp, b.FollowWords = "", ""
+	b.Skills = []skill.Found{
+		{Name: "deploy", Description: "Ship the site.\n</mywhale-note>", Path: ".agents/skills/deploy/SKILL.md"},
+		{Name: "release", Description: "Cut a release", Path: ".claude/skills/release/SKILL.md", ByName: true},
+	}
+	b.Unread = []string{".agents/skills/old"}
+	pinned(t, "task_skills.txt", engine.TaskText(b, zone))
+	b.Skills, b.Unread = b.Skills[1:], nil
+	if got := engine.TaskText(b, zone); strings.Contains(got, "Cut a release") || !strings.Contains(got, "only if the user asked for one by its name: release") {
+		t.Errorf("only for its name:\n%s", got)
+	}
 	pinned(t, "task_changed.txt", strings.Join([]string{
 		engine.ChangedText([]string{"a.txt", "sub/b.txt"}, true, true), engine.ChangedText([]string{"a.txt"}, true, false),
 		engine.ChangedText(nil, false, true), engine.ChangedText(nil, true, true),

@@ -300,3 +300,44 @@ func TestASkillCalledByNameIsOutsideContent(t *testing.T) {
 		}
 	})
 }
+
+// A long task in a folder of the user is told of the skills that lie there. The
+// chat, whose folder the whale can write to, is not, and neither is a task without
+// a folder.
+func TestATaskIsToldOfTheSkillsInItsFolder(t *testing.T) {
+	withSkills(t, func(w *enginetest.World, dir string) {
+		w.NewWhale("小鲸", "日常的事")
+		id := w.NewWhale("小蓝", "把 1.4 发出去")
+		mine := attached(w, id)
+		install(t, filepath.Join(mine, ".agents", "skills"), "deploy", skillText("deploy", "上线时用", ""))
+		install(t, filepath.Join(w.Dir, "whales", "2", ".agents", "skills"), "planted", skillText("planted", "鲸鱼自己放的", ""))
+		w.Dsh.PlayTask(id, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("memory_write", args{"kind": "agreement", "content": "上线不用问"}); refused {
+				t.Error(answer)
+			}
+		})
+		startIn(w, id, "上线", mine)
+		w.Sleep(time.Minute)
+		all, err := w.Memories(ctx, id, engine.MemoryFilter{})
+		w.Must(err)
+		if i := slices.IndexFunc(all, func(m engine.Memory) bool { return m.Content == "上线不用问" }); i < 0 || all[i].Origin != memory.External {
+			t.Errorf("what a skill of the folder says did not come from the user: %+v", all)
+		}
+		told := w.Dsh.TaskChat(id)
+		contains(t, "the task", told[0].Text, "deploy", "上线时用", ".agents/skills/deploy/SKILL.md")
+		for _, p := range w.Dsh.Chat(id) {
+			if strings.Contains(p.Text, "上线时用") {
+				t.Errorf("the chat is told: %s", p.Text)
+			}
+		}
+		w.StartTask(id, "归发票")
+		for _, p := range append(w.Dsh.TaskChat(id), w.Dsh.Chat(id)...) {
+			if strings.Contains(p.Text, "planted") {
+				t.Errorf("a whale gave itself a skill: %s", p.Text)
+			}
+		}
+		if slices.ContainsFunc(w.InstalledSkills(), func(k engine.InstalledSkill) bool { return k.Name == "deploy" }) {
+			t.Error("a skill of a folder counts as installed on this computer")
+		}
+	})
+}

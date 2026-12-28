@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools/toolname"
@@ -310,7 +311,7 @@ func (c *conversation) tell(kind, text string) {
 
 func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error) {
 	s := c.session
-	p.Text = o.text
+	p.Text, c.outsideNews = o.text, false
 	if o.message != 0 { // what the user said on the task's page
 		m, err := c.e.whales.Message(c.e.ctx, o.message)
 		if err != nil {
@@ -339,6 +340,7 @@ func (c *conversation) composeWork(o outgoing) (p Prompt, told func(), err error
 		p.Text += WakeText(b)
 		return p, func() {}, nil
 	}
+	c.outsideNews = len(b.Skills) > 0
 	if p.Text = TaskText(b, c.e.cfg.Location) + o.text; c.looks() {
 		p.Text = TrialText(b, c.e.cfg.Location) + o.text
 	}
@@ -356,6 +358,9 @@ func (c *conversation) brief() (TaskBrief, error) {
 	b := TaskBrief{
 		ID: k.id, Title: k.title, Brief: k.brief, Dir: k.dir, Home: c.e.whaleDir(c.whale), Folder: k.folder,
 		Copy: k.copy, Branch: k.branch, FollowUp: k.followUp, Note: k.note, Run: k.why,
+	}
+	if b.Folder != "" {
+		b.Skills, b.Unread = skill.InFolder(c.runDir())
 	}
 	if err := c.briefFrom(&b); err != nil {
 		return b, err
