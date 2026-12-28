@@ -41,8 +41,9 @@ type Message struct {
 	// words itself: a Notice, an Outcome, a Run, an Offer, a Trial, and a Handoff.
 	Text        string
 	Attachments []Attachment
-	Amends      int64 // the message this one takes the place of, 0 for none
-	AmendedBy   int64 // the message that took the place of this one, 0 for none
+	Spots       []Spot // what the user pointed at, for whale.KindUser
+	Amends      int64  // the message this one takes the place of, 0 for none
+	AmendedBy   int64  // the message that took the place of this one, 0 for none
 	At          time.Time
 
 	Tool    *ToolUse      // for whale.KindTool
@@ -202,6 +203,11 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 	out := Message{ID: m.ID, WhaleID: m.WhaleID, CardID: m.CardID, Kind: m.Kind, State: m.State, Text: m.Body, Attachments: m.Attachments,
 		Amends: m.Replaces, AmendedBy: m.ReplacedBy, At: m.CreatedAt}
 	switch m.Kind {
+	case whale.KindUser:
+		var err error
+		if out.Spots, err = spotsOf(m); err != nil {
+			return out, err
+		}
 	case whale.KindWhale:
 		if m.State == whale.StateStreaming {
 			if text, ok := e.live.get(m.ID); ok {

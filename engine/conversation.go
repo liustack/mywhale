@@ -831,7 +831,11 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		}
 		p.Text = m.Body
 		p.Attachments, n.Pointed, n.Looking = byPath(m.Attachments, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
-		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0
+		if n.Spots, err = spotsOf(m); err != nil {
+			return p, nil, err
+		}
+		p.Attachments = append(p.Attachments, cropsOf(n.Spots)...)
+		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0 || slices.ContainsFunc(n.Spots, func(s Spot) bool { return s.Path != "" })
 		n.Correction = m.Replaces != 0
 	}
 	all, last, err := c.e.memories.ChangesSince(ctx, c.whale, before.told)
@@ -865,7 +869,11 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		for _, m := range recent {
-			n.Recent = append(n.Recent, Said{MessageID: m.ID, FromUser: m.Kind == whale.KindUser, At: m.CreatedAt, Text: m.Body})
+			spots, err := spotsOf(m)
+			if err != nil {
+				return p, nil, err
+			}
+			n.Recent = append(n.Recent, Said{MessageID: m.ID, FromUser: m.Kind == whale.KindUser, At: m.CreatedAt, Text: m.Body, Spots: spots})
 		}
 		if n.Open, err = c.e.openItems(ctx, c.whale); err != nil {
 			return p, nil, err
@@ -1117,6 +1125,10 @@ type Outgoing struct {
 	Key         string
 	Text        string
 	Attachments []Attachment
+	// Spots are the places the user points at. They are looked up as the
+	// message is sent, and one that is no longer there refuses it with a
+	// SpotsError. Rewrite keeps those of the message it rewrites, as they were.
+	Spots []Spot
 }
 
 var (
@@ -1153,9 +1165,16 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		return Message{}, err
 	}
 	e := c.e
+	var spots []Spot
+	if amends == 0 {
+		var err error
+		if spots, err = e.spotsNow(c.whale, o.Spots); err != nil {
+			return Message{}, err
+		}
+	}
 	var out Message
 	err := c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, ClientKey: o.Key, Attachments: o.Attachments}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: spotsData(spots), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {
@@ -1164,7 +1183,7 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 			if last.ClientKey != o.Key && last.ID != amends {
 				return ErrNotLast
 			}
-			n.Replaces = amends
+			n.Replaces, n.Data = amends, last.Data
 			if last.ClientKey != o.Key {
 				c.stop()
 			}

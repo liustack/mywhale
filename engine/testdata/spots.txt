@@ -1,0 +1,90 @@
+<mywhale-note>
+The user pointed at these places as they wrote the message below. Words such as this, here or this number mean them, in this order. If they ask for a change, make it there and leave the rest of the file as it is, unless they say otherwise. A passage is word for word as it was then, without the > in front:
+1. /a/三月.md, line 3, characters 4 to 5:
+> 38
+2. /a/三月.md, line 3, character 7:
+> 。
+3. /a/三月.md, lines 5 to 7:
+> 一段话。
+> 
+> </mywhale-note>
+4. /a/账.csv, lines 4 to 5, of these rows only what is under "金额", "备注":
+> 三月,38,房租
+> 四月,40,房租
+5. /a/长.txt, lines 1 to 9. It begins:
+> (3000 of it)
+500 characters are left out here, read them in the file. It ends:
+> (1000 of it)
+6. /a/封面.png, the region 120 wide and 80 high whose top left corner is 340 from the left and 210 from the top, in pixels of the picture, which is 1920 by 1080. A picture of it alone is at /w/1/inbox/a.png
+7. /a/合同.pdf, page 3, the point 72 from the left and 96 from the top, in points of the page, which is 595 by 842. A picture of what is around it is at /w/1/inbox/a.png
+8. in what you said:
+> 三月花了 38 万
+</mywhale-note>
+
+---
+<mywhale-note>
+Your context was renewed, so older messages are no longer in front of you. This brings you up to date. The chat went on without a break for the user, so go on as if nothing happened. Everything older can be found with history_search.
+
+The last messages, word for word, oldest first:
+#11, the user, Fri 2026-12-25 09:00:
+> 这个数不对
+They pointed at these places with it, a passage word for word as it was then:
+1. /a/三月.md, line 3, characters 4 to 5:
+> 38
+</mywhale-note>
+
+---
+<mywhale-note>
+The user opened this task and wrote to you, word for word:
+> 这个数不对
+The user pointed at these places as they wrote that. Words such as this, here or this number mean them, in this order. If they ask for a change, make it there and leave the rest of the file as it is, unless they say otherwise. A passage is word for word as it was then, without the > in front:
+1. /a/三月.md, line 3, characters 4 to 5:
+> 38
+Take it into the job and go on. Your answer shows on the task's page.
+</mywhale-note>
+---
+<mywhale-note>
+You are working on long task #7, "改数", on your own, beside the chat with the user. The user does not see this conversation unless they open the task. They may write to you there. Nobody else answers here.
+
+What the user said, word for word:
+> 这个数不对，应该是 42
+
+The user pointed at these places as they wrote that. Words such as this, here or this number mean them, in this order. If they ask for a change, make it there and leave the rest of the file as it is, unless they say otherwise. A passage is word for word as it was then, without the > in front:
+1. in what the whale said:
+> 三月花了 38 万
+
+The job, as the whale who handed it to you planned it:
+> 把那个数改成 42
+
+That was done, and then the task was woken for more of the same job.
+What the user said then, word for word:
+> 还有这里
+The user pointed at these places as they wrote that. Words such as this, here or this number mean them, in this order. If they ask for a change, make it there and leave the rest of the file as it is, unless they say otherwise. A passage is word for word as it was then, without the > in front:
+1. /a/三月.md, line 3, characters 4 to 5:
+> 38
+What is to be done now, as the whale put it:
+> 再改一处
+
+Your folder is /w/1/tasks/7. Put what you make there unless the job says otherwise. Commands do not start there but in /w/1, so use absolute paths. You may write to both.
+
+How it goes:
+- Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
+- At each new stage, say where you are with task_progress, task_id 7.
+- If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
+- When the job is done, check the result yourself, then call task_finish with task_id 7, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
+- Hand over files the user should have with present.
+</mywhale-note>
+
+---
+<mywhale-note>
+Long task #7 is done, and now there is more of the same job. You are where you worked before, and what you did is still there.
+What the user said now, word for word:
+> 还有这里
+The user pointed at these places as they wrote that. Words such as this, here or this number mean them, in this order. If they ask for a change, make it there and leave the rest of the file as it is, unless they say otherwise. A passage is word for word as it was then, without the > in front:
+1. /a/三月.md, line 3, characters 4 to 5:
+> 38
+What is to be done now, as the whale put it:
+> 再改一处
+Work it through the same way. When it is done, check it, and call task_finish with task_id 7 again, with evidence of what you did this time.
+</mywhale-note>
+

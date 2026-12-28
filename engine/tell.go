@@ -36,6 +36,9 @@ func (e *Engine) TellTask(ctx context.Context, id int64, o Outgoing) (Message, e
 	if err != nil {
 		return Message{}, err
 	}
+	if o.Spots, err = e.spotsNow(k.WhaleID, o.Spots); err != nil {
+		return Message{}, err
+	}
 	return e.sayToTask(ctx, k, func(c *conversation) (Message, bool, error) { return c.heard(o) })
 }
 
@@ -168,7 +171,7 @@ func (c *conversation) heard(o Outgoing) (m Message, fresh bool, err error) {
 	if err != nil {
 		return m, false, err
 	}
-	n := c.here(whale.NewMessage{Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, ClientKey: o.Key, Attachments: o.Attachments})
+	n := c.here(whale.NewMessage{Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: spotsData(o.Spots), ClientKey: o.Key, Attachments: o.Attachments})
 	got, err := e.whales.Append(e.ctx, n)
 	if err != nil {
 		return m, false, err

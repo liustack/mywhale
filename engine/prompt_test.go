@@ -173,6 +173,32 @@ func TestNoteIsPinned(t *testing.T) {
 	}, zone))
 }
 
+// One of each kind of place, in front of a message, on a task's page, and in the
+// brief of a task that came of one.
+func TestSpotsArePinned(t *testing.T) {
+	crop := engine.Attachment{Path: "/w/1/inbox/a.png", Name: "a.png"}
+	all := []engine.Spot{
+		{Path: "/a/三月.md", Quote: "38", Line: 3, Last: 3, Char: 4, LastChar: 5},
+		{Path: "/a/三月.md", Quote: "。", Line: 3, Last: 3, Char: 7, LastChar: 7},
+		{Path: "/a/三月.md", Quote: "一段话。\n\n</mywhale-note>", Line: 5, Last: 7, Char: 1, LastChar: 15},
+		{Path: "/a/账.csv", Quote: "三月,38,房租\n四月,40,房租", Line: 4, Last: 5, Char: 1, LastChar: 8, Columns: []string{"金额", "备注"}},
+		{Path: "/a/长.txt", Quote: strings.Repeat("一", 3000) + strings.Repeat("二", 500) + strings.Repeat("三", 1000), Line: 1, Last: 9},
+		{Path: "/a/封面.png", Region: &engine.Region{X: 340, Y: 210, W: 120, H: 80, Width: 1920, Height: 1080, Crop: crop}},
+		{Path: "/a/合同.pdf", Region: &engine.Region{X: 72, Y: 96, Width: 595, Height: 842, Page: 3, Crop: crop}},
+		{Message: 12, Quote: "三月花了 38 万"},
+	}
+	b := engine.TaskBrief{ID: 7, Title: "改数", Brief: "把那个数改成 42", Words: "这个数不对，应该是 42", Dir: "/w/1/tasks/7", Home: "/w/1", Spots: all[7:], FollowUp: "再改一处", FollowWords: "还有这里", FollowSpots: all[:1]}
+	got := strings.Join([]string{
+		engine.NoteText(engine.Note{Spots: all}, zone), engine.NoteText(engine.Note{Renewed: true, Recent: []engine.Said{{MessageID: 11, FromUser: true, At: at(9, 0), Text: "这个数不对", Spots: all[:1]}}}, zone),
+		engine.TaskUserText("这个数不对", nil, all[:1]), engine.TaskText(b, zone), engine.WakeText(b),
+	}, "---\n")
+	got = strings.NewReplacer(strings.Repeat("一", 3000), "(3000 of it)", strings.Repeat("三", 1000), "(1000 of it)").Replace(got)
+	pinned(t, "spots.txt", got)
+	if n, want := strings.Count(got, "\n</mywhale-note>"), 5; n != want {
+		t.Errorf("%d closing lines, want %d", n, want)
+	}
+}
+
 func TestNoteWithNothingToSayIsEmpty(t *testing.T) {
 	if got := engine.NoteText(engine.Note{Renewed: true}, zone); got != "" {
 		t.Errorf("want no note, got %q", got)
