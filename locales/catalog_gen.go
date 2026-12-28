@@ -521,6 +521,24 @@ func (msgs Messages) CommonUndo() string {
 	return Catalog.Format(msgs.locale, "commonUndo", nil)
 }
 
+// CommonUndone says "Undone"
+// in the language the app shows.
+//
+// Where commonUndo was, once the user chose it: the line it was on stays as
+// it was, in gray.
+func CommonUndone() string {
+	return Catalog.Say("commonUndone", nil)
+}
+
+// CommonUndone says "Undone"
+// in the language of msgs.
+//
+// Where commonUndo was, once the user chose it: the line it was on stays as
+// it was, in gray.
+func (msgs Messages) CommonUndone() string {
+	return Catalog.Format(msgs.locale, "commonUndone", nil)
+}
+
 // CommonBack says "Back"
 // in the language the app shows.
 //

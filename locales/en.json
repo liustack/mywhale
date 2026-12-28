@@ -218,6 +218,10 @@
   "@commonUndo": {
     "description": "Button on a message that says what was just done."
   },
+  "commonUndone": "Undone",
+  "@commonUndone": {
+    "description": "Where commonUndo was, once the user chose it: the line it was on stays as it was, in gray."
+  },
   "commonBack": "Back",
   "@commonBack": {
     "description": "Button that goes back to the page before."

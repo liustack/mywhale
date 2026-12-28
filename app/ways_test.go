@@ -130,7 +130,7 @@ func TestSayingFromNowOn(t *testing.T) {
 		t.Errorf("没说从哪来：%q", d.Texts())
 	}
 	d.tap(t, "撤销")
-	if status() != memories.OfferUndone || len(d.learned(fake.Tokyo)) != 0 || !d.HasText("已撤销，"+kept) || d.HasText(firstWay) {
+	if status() != memories.OfferUndone || len(d.learned(fake.Tokyo)) != 0 || !d.HasText(kept) || !d.HasText("已撤销") || d.HasText(firstWay) {
 		t.Errorf("撤销以后是 %q，窗口里是 %q", status(), d.Texts())
 	}
 	d.tidy(t)
@@ -319,6 +319,75 @@ func (d *desk) keptButtons() (row string, undo ui.Rect) {
 	return row, undo
 }
 
+// spot 是「记住了」那一行上各样东西在哪：图标，两排字，撤销那颗按钮上的字从哪起、中线在哪。
+// 整行能点、又没有第二排的时候，第一排字和整行按钮同名，找到的是包着图标的按钮，这时 said 是零值。
+type spot struct {
+	icon, said, from ui.Rect
+	wordX, wordMid   float32
+}
+
+func (d *desk) spot() (at spot) {
+	for _, a := range d.AccessAll() {
+		switch {
+		case a.Role == ui.RoleButton && a.Name == "撤销":
+			// 小按钮里的字不单独念，从按钮左边留的那一截起，竖着居中。
+			at.wordX, at.wordMid = a.Bounds.X+theme.InsetSmall, a.Bounds.Y+a.Bounds.H/2
+		case a.Role == ui.RoleText && a.Name == "已撤销":
+			at.wordX, at.wordMid = a.Bounds.X, a.Bounds.Y+a.Bounds.H/2
+		}
+	}
+	at.icon, _ = d.Find(kit.Memory)
+	if r, ok := d.Find(kept); ok && r.X > at.icon.X {
+		at.said = r
+	}
+	at.from, _ = d.Find(keptFrom)
+	return at
+}
+
+// undone 查撤销以后的那一行：字原样留着，一个都没挪，什么都点不了。撤销那颗按钮换成「已撤销」，
+// 在按钮上的字原来那一处。读屏念得出它撤销了。
+func (d *desk) undone(t *testing.T, was spot) {
+	t.Helper()
+	now := d.spot()
+	if d.HasText("已撤销，" + kept) {
+		t.Error("还是拼成的那一句")
+	}
+	if !d.HasText(kept) {
+		t.Errorf("原来那句没了：%q", d.Texts())
+	}
+	if now.icon != was.icon || was.said != (ui.Rect{}) && now.said != was.said || now.from != was.from {
+		t.Errorf("图标和字从 %v、%v、%v 挪到了 %v、%v、%v", was.icon, was.said, was.from, now.icon, now.said, now.from)
+	}
+	if row, undo := d.keptButtons(); row != "" || undo != (ui.Rect{}) {
+		t.Errorf("撤销以后还能点：整行 %q，撤销在 %v", row, undo)
+	}
+	if was.wordX == 0 || abs(now.wordX-was.wordX) > 0.5 || abs(now.wordMid-was.wordMid) > 0.5 {
+		t.Errorf("「已撤销」从 %v 起、中线 %v，按钮上的字原来从 %v 起、中线 %v", now.wordX, now.wordMid, was.wordX, was.wordMid)
+	}
+	heard := false
+	for _, a := range d.AccessAll() {
+		heard = heard || a.Role == ui.RoleStatus && strings.HasPrefix(a.Name, kept) && strings.HasSuffix(a.Name, "已撤销")
+	}
+	if !heard {
+		t.Errorf("读屏念不出撤销了：%q", d.Texts())
+	}
+}
+
+// 直接记住的，撤销以后那一行的字原样留着，灰下去，按钮换成「已撤销」。
+func TestUndoingAKeptLineMovesNothing(t *testing.T) {
+	d := calm(t, setup{w: theme.WindowWidth, h: 1100, still: true}, fake.Tokyo)
+	d.world.Learn(fake.Tokyo, fake.Weekly)
+	d.Advance(time.Second)
+	was := d.spot()
+	d.pressLast(t, "撤销")
+	d.Advance(time.Second)
+	if len(d.learned(fake.Tokyo)) != 0 {
+		t.Error("撤销以后还记着")
+	}
+	d.undone(t, was)
+	d.tidy(t)
+}
+
 // 记住了是对话里发生的一件事，和提醒是一家：靠左，图标、字、底下那一排都和提醒的在同一条线上。
 // 一件活怎么做的整行能点，推进来那一篇。撤销是行尾一颗小按钮，不是蓝字。
 func TestKeptLinesUpWithTheReminder(t *testing.T) {
@@ -359,7 +428,7 @@ func TestKeptLinesUpWithTheReminder(t *testing.T) {
 	d.tidy(t)
 }
 
-// 点了「以后都这样」收成的那一行，和直接记住的是同一个样子。撤销以后只剩灰字，什么都点不了。
+// 点了「以后都这样」收成的那一行，和直接记住的是同一个样子，撤销以后也一样。
 func TestTakingAWayLeavesTheKeptLine(t *testing.T) {
 	d, status := wondering(t, reports)
 	d.tapIn(t, wondered, "以后都这样")
@@ -367,9 +436,11 @@ func TestTakingAWayLeavesTheKeptLine(t *testing.T) {
 	if row != kept || undo.H != theme.HeightSmall || d.HasText("看看") {
 		t.Fatalf("整行的按钮是 %q，撤销有 %v 高，窗口里是 %q", row, undo.H, d.Texts())
 	}
+	was := d.spot()
 	d.tap(t, "撤销")
-	if row, undo := d.keptButtons(); status() != memories.OfferUndone || row != "" || undo.H != 0 || !d.HasText("已撤销，"+kept) {
-		t.Errorf("撤销以后是 %q，整行的按钮是 %q，窗口里是 %q", status(), row, d.Texts())
+	if status() != memories.OfferUndone {
+		t.Errorf("撤销以后是 %q", status())
 	}
+	d.undone(t, was)
 	d.tidy(t)
 }

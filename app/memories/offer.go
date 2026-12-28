@@ -28,7 +28,7 @@ func Card(o Offer, book Book, fresh bool, see func(memory int64), still func()) 
 			Act: locales.CommonUndo(), Do: func() { kit.Tell(locales.ChatNotUndone(), book.TakeBack(o.ID)) }}.Line()
 		return
 	case OfferUndone:
-		kit.Event{Icon: kit.Memory, Top: locales.RememberUndone(locales.WayRemembered(o.Job)), Faded: true}.Line()
+		kit.Event{Icon: kit.Memory, Top: locales.WayRemembered(o.Job), Open: func() { see(o.Memory) }, Done: locales.CommonUndone()}.Line()
 		return
 	default:
 		kit.Outcome(kit.SymDenied, fresh, locales.WayOnceDone(), o.Job, func() {})

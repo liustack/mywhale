@@ -50,7 +50,7 @@ func TestAlwaysLikeThisGoesIntoItsMemory(t *testing.T) {
 			t.Fatalf("记住的是 %+v", m)
 		}
 		r.must(r.sv.Conversations.Undo(id, line.ID))
-		if now := r.last(id); now.Undo || now.Recalls != 0 || now.Text != "已撤销，记住了「周报」怎么做" {
+		if now := r.last(id); now.Undo || now.Text != "记住了「周报」怎么做" || now.Detail != line.Detail {
 			t.Errorf("撤销以后那一行是 %+v", now)
 		}
 		if _, ok := b.Find(id, m.ID); ok {

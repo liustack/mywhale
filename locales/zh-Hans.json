@@ -30,6 +30,7 @@
   "commonTryAgain": "再试一次",
   "commonRemoveNamed": "移除 {name}",
   "commonUndo": "撤销",
+  "commonUndone": "已撤销",
   "commonBack": "返回",
   "commonMore": "更多",
   "commonLess": "收起",

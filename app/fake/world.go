@@ -666,7 +666,7 @@ func (t talks) Retry(whale, entry int64) error {
 	return nil
 }
 
-// Undo 撤销「记住了」那一行：那条记忆没了，那一行说已撤销，不能再点。
+// Undo 撤销「记住了」那一行：那条记忆没了，那一行的字照旧，不能再撤销。
 func (t talks) Undo(whale, entry int64) error {
 	w := t.w
 	w.mu.Lock()
@@ -676,7 +676,7 @@ func (t talks) Undo(whale, entry int64) error {
 		return errNotFound
 	}
 	w.memories[whale] = slices.DeleteFunc(slices.Clone(w.memories[whale]), func(m memories.Memory) bool { return m.ID == id })
-	e.Undo, e.Recalls, e.Text = false, 0, locales.RememberUndone(e.Text)
+	e.Undo = false
 	ch := *e
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})

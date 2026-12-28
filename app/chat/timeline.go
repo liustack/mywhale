@@ -673,14 +673,16 @@ func (v *Stage) notice(t *Thread, e Entry) {
 }
 
 // kept 是记忆里的一处改动，和提醒是同一种行：记住了什么，底下是引的原话。一件活怎么做的整行能点，
-// 推进来那一篇。还能撤销的行尾一颗小按钮，撤销过的只剩灰字。
+// 推进来那一篇。还能撤销的行尾一颗小按钮，撤销过的整行灰下去，按钮的地方写「已撤销」。
 func (v *Stage) kept(t *Thread, e Entry) {
-	ev := kit.Event{Icon: kit.Memory, Top: e.Text, Under: e.Detail, Faded: !e.Undo}
+	ev := kit.Event{Icon: kit.Memory, Top: e.Text, Under: e.Detail}
 	if e.Recalls != 0 && v.Recall != nil {
 		ev.Open = func() { v.Recall(t.Whale, e.Recalls) }
 	}
 	if e.Undo {
 		ev.Act, ev.Do = locales.CommonUndo(), func() { kit.Tell(locales.ChatNotUndone(), t.src.Undo(t.Whale, e.ID)) }
+	} else {
+		ev.Done = locales.CommonUndone()
 	}
 	ev.Line()
 }
