@@ -463,7 +463,7 @@ DeepSeek Harness 自己的数据目录不被我们改动。现在只有真 dsh �
 ### 在没人看见的窗口里
 
 ```sh
-MYWHALE_UNSEEN=<放图的文件夹> go run -tags demo ./cmd/mywhale -harness fake -data <空文件夹> -gallery
+MYWHALE_UNSEEN=<放图的文件夹> go run -tags demo ./cmd/mywhale -harness fake -data <空文件夹>
 ```
 
 - 跑的是 `cmd/mywhale` 自己，真引擎、真数据库、假 dsh。另写一个小程序来查不算数：它连的包和应用不一样，以前就是这样漏掉的。
@@ -483,7 +483,7 @@ MYWHALE_UNSEEN=<放图的文件夹> go run -tags demo ./cmd/mywhale -harness fak
 先用演示的，不花额度，文件都是现成的：
 
 ```sh
-go run -tags demo ./cmd/mywhale -harness fake -data <空文件夹> -gallery
+go run -tags demo ./cmd/mywhale -harness fake -data <空文件夹>
 ```
 
 发一句「给我看看文件」，等文件都出来，点第一张图。
@@ -504,13 +504,13 @@ go run -tags demo ./cmd/mywhale -harness fake -data <空文件夹> -gallery
 再用真的走一遍，看的是你自己的文件：
 
 ```sh
-go run ./cmd/mywhale -gallery
+go run ./cmd/mywhale
 ```
 
 1. 把自己的一张手机照片、一份十页以上的 PDF、一份 Word、一份 Excel、一份 PPT、一段视频、一份 Markdown 拖进输入框，不用发，点第一个，照上面 2 到 7 走一遍。没发出去不花额度。
 2. 打开一头做过文件的鲸鱼，从右栏「产物」点一个，左右翻完它的产物。
 3. 叫鲸鱼改你正看着的那个文件（这一步花额度）。改完大图和那一格缩略图都换成新的，不用关了再开。
-4. 不带 `-gallery` 再开一次，点文件，出来的是系统的快速查看。
+4. 带 `-gallery=false` 再开一次，点文件，出来的是系统的快速查看。
 
 **算没过的：** 大图那块是空的，或者一直转圈。翻的时候 PDF、Office、视频停在原地、慢半拍、盖住头或缩略图。捏开没反应，或者没围着手指放大。放大以后移不动。缩略图是空格子。翻过以后窗口底下还留着上一个文件的画面。看着文件时应用退了。记下是哪个文件、第几步，带上那个文件。
 

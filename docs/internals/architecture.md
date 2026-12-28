@@ -898,7 +898,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 自动化试运行 | `engine/trial.go`，记录在 `routine/trial.go`，挡在 `tools/look.go` `connector/relay.go` `dsh/harness/harness.go`，画面 `app/routines/trial.go`，单子上的字在 `app/live/agenda.go` |
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
-| 画廊（带 `-gallery` 才用，不带是系统的快速查看） | `app/gallery`，各种文件怎么画在 `kinds.go` `system.go`，点文件从哪进、翻哪几个文件在 `app/files` 的 `Peek`，底下的输入框 `app/beside.go`，网页那一种 `app/pages/kind.go`，接上在 `cmd/mywhale/desk.go`。文件是哪头鲸鱼的，给出文件的地方用 `files.File.By` 写明，网页的画面和输入框都靠它 |
+| 画廊（带 `-gallery=false` 就不用它，用系统的快速查看） | `app/gallery`，各种文件怎么画在 `kinds.go` `system.go`，点文件从哪进、翻哪几个文件在 `app/files` 的 `Peek`，底下的输入框 `app/beside.go`，网页那一种 `app/pages/kind.go`，接上在 `cmd/mywhale/desk.go`。文件是哪头鲸鱼的，给出文件的地方用 `files.File.By` 写明，网页的画面和输入框都靠它 |
 | 在没人看见的窗口里查真的应用 | `cmd/mywhale/unseen`，只编进带 `-tags demo` 的程序，在 `cmd/mywhale/demo_on.go` 接上。用法见 [testing.md](testing.md)「画廊」 |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
 | 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，谁在用和答应过的应用在 `engine/operating.go`，先问我们的插件 `dsh/computer.mjs`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |

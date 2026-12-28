@@ -8,7 +8,7 @@
 // application, in a build with -tags demo and nowhere else, on the engine and
 // the database as they are:
 //
-//	MYWHALE_UNSEEN=<folder> go run -tags demo ./cmd/mywhale -harness fake -data <a new folder> -gallery
+//	MYWHALE_UNSEEN=<folder> go run -tags demo ./cmd/mywhale -harness fake -data <a new folder>
 //
 // What it does is a list of steps, apart by spaces, from MYWHALE_UNSEEN_STEPS,
 // or Tour:

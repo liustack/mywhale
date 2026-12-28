@@ -81,7 +81,7 @@ func start(args []string) int {
 		if o.fake == busy {
 			world = fake.New(time.Now, o.history)
 		}
-		if o.gallery {
+		if o.exhibit {
 			world.Exhibit()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -232,7 +232,8 @@ type options struct {
 	harness string // dsh 或 fake
 	history int
 	look    mygo.ThemeSource
-	gallery bool // 点文件打开画廊，不带就是系统的快速查看
+	gallery bool // 点文件打开画廊，-gallery=false 换回系统的快速查看
+	exhibit bool // 演的数据里每种文件摆一个，-fake 和 -gallery 都明说了才摆
 }
 
 // stage 是只看界面时演哪一份假数据，空的就是不演。写法是 -fake 或 -fake=busy。
@@ -267,7 +268,7 @@ func parse(args []string, home folder) (options, error) {
 	f.Var(&o.fake, "fake", "only the interface, with made up data: no engine, nothing is kept. An ordinary day, or -fake=busy for every state at once")
 	harness := f.String("harness", "dsh", "who does the work: dsh, or fake (the real engine and database with a pretended dsh, needs -data and a build with -tags demo)")
 	history := f.Int("history", 400, "how many old messages the data of -fake has")
-	f.BoolVar(&o.gallery, "gallery", false, "a click on a file opens it in the gallery, in the window, in place of the quick look. With -fake there is one of every kind to look at")
+	f.BoolVar(&o.gallery, "gallery", true, "a click on a file opens it in the gallery, in the window. -gallery=false has the system's quick look open it. Said along with -fake, there is a file of every kind to look at")
 	look := f.String("theme", "", "light or dark, by default as the system")
 	if err := f.Parse(args); err != nil {
 		return o, err
@@ -276,6 +277,11 @@ func parse(args []string, home folder) (options, error) {
 		return o, fmt.Errorf("unknown argument %q", f.Arg(0))
 	}
 	o.history = *history
+	f.Visit(func(f *flag.Flag) {
+		if f.Name == "gallery" {
+			o.exhibit = o.gallery && o.fake != ""
+		}
+	})
 	switch *look {
 	case "":
 		o.look = mygo.ThemeSystem
