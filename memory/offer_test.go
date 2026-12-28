@@ -102,6 +102,12 @@ func TestAWhaleHasOneOfferOpen(t *testing.T) {
 	d.Job, d.Content = "发票", "发票怎么归：按月"
 	_, err := f.s.Offer(ctx, d, f.facing())
 	wantErr(t, err, memory.ErrOfferOpen)
+	// Unless they are the one who brings it up.
+	d.Quote = "周报用中文"
+	other := f.offer(d, f.facing())
+	if err := f.s.DeclineOffer(ctx, other.ID); err != nil {
+		t.Fatal(err)
+	}
 	// Another try at the same job takes the place of the first.
 	d = guess()
 	d.Full = "1. 先写三件事"

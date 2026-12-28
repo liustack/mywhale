@@ -297,14 +297,39 @@ func (e *Engine) locate(ctx context.Context, c tools.Caller, tool string) (live,
 	}
 }
 
-// evidence is what is known about the turn a memory tool is called in. A call
-// that cannot be placed is trusted with nothing.
-func (e *Engine) evidence(ctx context.Context, c tools.Caller, tool string) (memory.Evidence, error) {
+// evidence is what is known about the turn a memory tool is called in, and that
+// turn. A call that cannot be placed is trusted with nothing.
+func (e *Engine) evidence(ctx context.Context, c tools.Caller, tool string) (memory.Evidence, live, error) {
 	ev := memory.Evidence{Speaker: c.WhaleID, Quotes: e.whales, ExternalSeen: true}
 	at, err := e.locate(ctx, c, tool)
 	if err == outOfTurn {
-		return ev, nil
+		return ev, live{}, nil
 	}
 	ev.Task, ev.MessageID, ev.ExternalSeen = at.task, at.message, at.outside
-	return ev, err
+	// Not merely a turn that came of something they said earlier.
+	ev.InFront = at.task == 0 && at.handoff == 0 && slices.Contains(at.heard, at.message)
+	return ev, at, err
+}
+
+// atTask says whether a long task of a whale has a session open.
+func (s *sessions) atTask(whaleID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.byID {
+		if l.whale == whaleID && l.task != 0 && l.running {
+			return true
+		}
+	}
+	return false
+}
+
+// remembers is evidence for a call that changes what a whale remembers. A long
+// task never does: it works from its brief, and nobody follows it. So a call
+// that cannot be placed is refused while one is at work.
+func (e *Engine) remembers(ctx context.Context, c tools.Caller, tool string) (memory.Evidence, live, error) {
+	ev, at, err := e.evidence(ctx, c, tool)
+	if err == nil && (ev.Task != 0 || at.whale == 0 && (c.TaskID != 0 || e.sessions.atTask(c.WhaleID))) {
+		err = notInTask
+	}
+	return ev, at, err
 }

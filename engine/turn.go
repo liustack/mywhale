@@ -870,6 +870,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 	if err := e.reconcileStopped(ctx); err != nil {
 		return err
 	}
+	if err := e.reconcileWays(ctx); err != nil {
+		return err
+	}
 	if err := e.reconcileOffers(ctx); err != nil {
 		return err
 	}

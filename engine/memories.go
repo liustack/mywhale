@@ -26,10 +26,14 @@ func (c *conversation) showMemories() {
 		return
 	}
 	was := map[int64]string{} // new memory to the text it replaced
+	redone := map[int64]bool{}
 	for _, ch := range all {
 		// The one that was named comes first, any with the same words after it.
 		if _, ok := was[ch.After.SupersededBy]; ch.Op == "supersede" && !ok {
 			was[ch.After.SupersededBy] = ch.After.Content
+		}
+		if ch.Op == "supersede" && ch.After.Full != "" {
+			redone[ch.After.SupersededBy] = true
 		}
 	}
 	for _, ch := range all {
@@ -45,6 +49,7 @@ func (c *conversation) showMemories() {
 			continue
 		}
 		line := changeOf(ch)
+		line.Redone = redone[ch.After.ID]
 		if old := was[ch.After.ID]; old != ch.After.Content {
 			line.Was = old
 		}
@@ -60,7 +65,7 @@ func changeOf(ch memory.Change) MemoryChange {
 	m := ch.After
 	return MemoryChange{
 		ChangeID: ch.ID, MemoryID: m.ID, Op: ch.Op, Content: m.Content, Quote: m.Quote,
-		Origin: m.Origin, Resident: m.Resident, Profile: m.WhaleID == memory.Profile,
+		Origin: m.Origin, Resident: m.Resident, Profile: m.WhaleID == memory.Profile, Job: m.Job,
 	}
 }
 
@@ -164,6 +169,20 @@ func (e *Engine) ConfirmMemory(ctx context.Context, id int64) error {
 // KeepMemoryInView pins a memory, or takes it out of view.
 func (e *Engine) KeepMemoryInView(ctx context.Context, id int64, on bool) error {
 	return e.changeMemory(ctx, id, func() error { return e.memories.SetResident(ctx, id, on) })
+}
+
+// RewriteMemory changes the line and the full text of a memory, was being what
+// the user had in front of them. When it has become another since, nothing is.
+func (e *Engine) RewriteMemory(ctx context.Context, was Memory, line, full string) error {
+	return e.changeMemory(ctx, was.ID, func() error { return e.memories.Rewrite(ctx, was, line, full) })
+}
+
+// MemoryVersion is how a memory read at one time.
+type MemoryVersion = memory.Version
+
+// MemoryVersions gives how a memory has read, the newest first.
+func (e *Engine) MemoryVersions(ctx context.Context, id int64) ([]MemoryVersion, error) {
+	return e.memories.Versions(ctx, id)
 }
 
 func (e *Engine) changeMemory(ctx context.Context, id int64, f func() error) error {

@@ -133,9 +133,9 @@ func TestATrialChangesNothing(t *testing.T) {
 			t.Errorf("trial %+v", x)
 		}
 		held := strings.Join(stepLines(x.Held), "\n")
-		contains(t, "held", held, "trash_put", "memory_write", "whale_ask", "present", "ask folder_request", "ask whale_propose",
+		contains(t, "held", held, "trash_put", "whale_ask", "present", "ask folder_request", "ask whale_propose",
 			`would_do {"kind":"command","what":"git push"}`, "ask peek", "\nwrite", "ask send")
-		for _, not := range []string{"routine_delete", "task_start", "find"} {
+		for _, not := range []string{"routine_delete", "task_start", "memory_write", "find"} {
 			if strings.Contains(held, not) {
 				t.Errorf("%s is on the list:\n%s", not, held)
 			}
@@ -187,7 +187,7 @@ func TestATrialEndsWhenItCannotSayWhatItWouldDo(t *testing.T) {
 			if _, err := w.DB.Exec(`CREATE TRIGGER full BEFORE INSERT ON routine_trial_steps BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
 				w.T.Error(err)
 			}
-			answer, refused := t.Ours("memory_write", map[string]any{"kind": "fact", "content": "x"})
+			answer, refused := t.Ours("whale_ask", map[string]any{"whale_id": 99, "message": "x"})
 			if !refused || !strings.Contains(answer, "Nothing was done") {
 				w.T.Errorf("it reads %q", answer)
 			}
@@ -403,7 +403,7 @@ func TestALookBesideTheWhaleAtWork(t *testing.T) {
 		same := func(answers *[]string) enginetest.Scene {
 			return func(t *enginetest.Turn) {
 				t.Pause(5 * time.Second)
-				answer, _ := t.Ours("memory_write", map[string]any{"kind": "fact", "content": "她喜欢晨跑"})
+				answer, _ := t.Ours("whale_ask", map[string]any{"whale_id": 99, "message": "她喜欢晨跑"})
 				*answers = append(*answers, answer)
 				answer, _ = t.Theirs("ledger", "write", entry)
 				*answers = append(*answers, answer)

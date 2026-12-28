@@ -362,7 +362,9 @@ func TestATaskCannotStartTasksOrPassForTheChat(t *testing.T) {
 			if answer, refused := turn.Ours("task_start", args{"title": "二", "brief": "x"}); !refused {
 				t.Errorf("a task started a task: %s", answer)
 			}
-			turn.Ours("memory_write", args{"kind": "fact", "content": "记自后台任务"})
+			if answer, refused := turn.Ours("memory_write", args{"kind": "fact", "content": "记自后台任务"}); !refused {
+				t.Errorf("a task saved a memory: %s", answer)
+			}
 			turn.Done("好了")
 		})
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
@@ -373,10 +375,9 @@ func TestATaskCannotStartTasksOrPassForTheChat(t *testing.T) {
 		w.Say(id, "收了吧")
 		changes, _, err := memory.NewStore(w.DB, time.Now, memory.Config{}).ChangesSince(ctx, id, 0)
 		w.Must(err)
-		if len(changes) != 1 || changes[0].Task != 1 {
+		if len(changes) != 0 {
 			t.Errorf("changes: %+v", changes)
 		}
-		contains(t, "what the chat is told", w.Dsh.Chat(id)[1].Text, "记自后台任务")
 	})
 }
 

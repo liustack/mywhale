@@ -275,7 +275,7 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 // nil when it is.
 func (e *Engine) unsaid(ctx context.Context, id int64, kind Kind) (*Message, error) {
 	switch kind {
-	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindOffer, whale.KindTrial, whale.KindHandoff, whale.KindApproval:
+	case whale.KindSystem, whale.KindTask, whale.KindRoutine, whale.KindOffer, whale.KindWay, whale.KindTrial, whale.KindHandoff, whale.KindApproval:
 	default:
 		return nil, nil
 	}

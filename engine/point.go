@@ -246,10 +246,13 @@ type userData struct {
 	// Teaches says that it is a way of doing something, to be kept as a skill,
 	// see TeachSkill.
 	Teaches bool `json:"teaches,omitempty"`
+	// Keeps is up to where in the chat it was done as they want it from now on,
+	// see KeepWay.
+	Keeps int64 `json:"keeps,omitempty"`
 }
 
 func (d userData) raw() json.RawMessage {
-	if len(d.Spots) == 0 && !d.Teaches {
+	if len(d.Spots) == 0 && !d.Teaches && d.Keeps == 0 {
 		return nil
 	}
 	b, err := json.Marshal(d)

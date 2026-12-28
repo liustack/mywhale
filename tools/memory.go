@@ -14,23 +14,37 @@ func (s *Server) addMemoryTools() {
 			"A result marked "+someWords+" does not have all your words and may be about something else, one marked "+otherForm+" has one of them only in another form: decided for decide, but also io for iOS. "+
 			"One marked "+byOtherName+" was found by one of the other ways of saying it you saved when you wrote the memory, not by the memory's own words. "+
 			"Resident memories are already in your context with their numbers, no need to search for those. "+
+			"One marked "+hasFull+" is how a job is done, of which you see one line: before you do that job, call this with open set to its number and no query, and follow what it says. "+
 			"For the exact words of past conversations use history_search instead.",
 		object(props{
 			"query": str("Words to look for, in the language they were likely written in. A few keywords work better than a question.", MaxQuery),
+			"open":  number("In place of query: the number of a memory with a full text, to read all of it."),
 			"also":  alsoArg(),
 			"limit": number(fmt.Sprintf("Most results to return, 1 to %d, default %d.", MaxResults, DefaultResults)),
-		}, "query"),
+		}),
 		func(ctx context.Context, c Caller, a struct {
 			Query string   `json:"query"`
+			Open  int64    `json:"open"`
 			Also  []string `json:"also"`
 			Limit int      `json:"limit"`
 		}) (string, error) {
 			var v check
-			v.text("query", &a.Query, MaxQuery, true)
+			v.optional("open", a.Open)
+			v.text("query", &a.Query, MaxQuery, a.Open == 0)
+			if a.Open != 0 && a.Query != "" {
+				v.fail("give either query or open.")
+			}
 			a.Also = v.phrasings("also", a.Also, MaxAlso, MaxQuery)
 			v.count("limit", &a.Limit, DefaultResults, MaxResults)
 			if v.err != nil {
 				return "", v.err
+			}
+			if a.Open != 0 {
+				m, err := s.cfg.Backend.OpenMemory(ctx, c, a.Open)
+				if err != nil {
+					return "", err
+				}
+				return s.memoryLine(m, AsTyped) + "\n\n" + m.Full, nil
 			}
 			found, err := s.cfg.Backend.SearchMemory(ctx, c, MemoryQuery{Query: a.Query, Also: a.Also, Limit: a.Limit})
 			if err != nil {
@@ -57,6 +71,10 @@ func (s *Server) addMemoryTools() {
 			"Do not save what only matters for the job at hand, and do not copy the chat: everything said stays searchable with history_search. "+
 			"One short statement per memory that makes sense on its own. "+
 			"If it changes something you already remember, give the old number in replaces so that two versions do not live side by side. "+
+			"How a job of several steps is done is one agreement too: its gist in content, the steps in full and what the job is called in job. "+
+			"If the user says in the message you are answering that it is to be done like this from now on, or each time, call this with those words in quote before you open, run or change anything, and then do the work: it is saved at once. "+
+			"In any other case the user is asked on a small card and it is saved only if they agree. "+
+			"Not inside a long task: say in its result what is worth keeping. "+
 			"The answer tells you how it was saved, do not claim more than that to the user.",
 		object(props{
 			"kind":    choice("fact: something true. agreement: how you and the user decided to do things. correction: something you got wrong and must not repeat.", Kinds),
@@ -68,6 +86,11 @@ func (s *Server) addMemoryTools() {
 			"quote": str("The user's own words this rests on, copied character for character from their message. "+
 				"No paraphrase, translation, fixed typos or added punctuation. The app looks the quote up in the chat and only then counts the memory as said by the user. "+
 				"Leave it out if the user did not say it.", MaxQuote),
+			"job": str("Only with full: what the user calls this job, a few words in their language, like weekly report. They see it in the question whether to do the weekly report like this from now on.", MaxJob),
+			"full": str("Only with kind agreement and job: how the job is done, in Markdown and in the user's language. The steps in order, what to watch out for, how the user wants the result, how to check it. "+
+				"Write it for somebody who has not seen this conversation. Leave out what only held this one time, and never put in passwords or keys. "+
+				"content is then the one line that stays in your context, and starts with the job. To change one that is there, open it first, and give the whole new text and its number in replaces.", MaxFull),
+			"not_like":   list("Only when an earlier call told you what the user turned down: the numbers of those, once you are sure that this is none of them in other words.", map[string]any{"type": "integer"}, MaxNotLike),
 			"about_user": boolean("true if it is about the user themselves (who they are, preferences that hold everywhere). It goes into the profile all whales share."),
 			"resident": boolean("true to have it in your context in every session. Only for what you need all the time: space is limited, " +
 				"and only what the user said or confirmed can be resident. " +
@@ -85,6 +108,9 @@ func (s *Server) addMemoryTools() {
 			Resident   *bool    `json:"resident"`
 			Importance int      `json:"importance"`
 			Replaces   int64    `json:"replaces"`
+			Job        string   `json:"job"`
+			Full       string   `json:"full"`
+			NotLike    []int64  `json:"not_like"`
 			inTask
 		}) (string, error) {
 			var v check
@@ -96,15 +122,29 @@ func (s *Server) addMemoryTools() {
 				v.fail("importance must be between 1 and 5.")
 			}
 			v.optional("replaces", a.Replaces)
+			v.text("job", &a.Job, MaxJob, false)
+			v.text("full", &a.Full, MaxFull, false)
+			switch {
+			case (a.Job == "") != (a.Full == ""):
+				v.fail("job and full go together: what the job is called, and how it is done.")
+			case a.Full != "" && a.Kind != "agreement":
+				v.fail("full only goes with kind agreement.")
+			case len(a.NotLike) > MaxNotLike:
+				v.fail("not_like has %d items, the most is %d.", len(a.NotLike), MaxNotLike)
+			}
 			if v.err != nil {
 				return "", v.err
 			}
 			r, err := s.cfg.Backend.WriteMemory(ctx, c, MemoryDraft{
 				Kind: a.Kind, Content: a.Content, Aliases: a.Aliases, Quote: a.Quote, AboutUser: a.AboutUser,
 				Resident: a.Resident, Importance: a.Importance, Replaces: a.Replaces,
+				Job: a.Job, Full: a.Full, NotLike: a.NotLike,
 			})
 			if err != nil {
 				return "", err
+			}
+			if r.Offered {
+				return "Not saved. The user is asked on a card whether to do it like this from now on, and it counts only once they agree. The card holds nothing up: go on, do not ask them in words as well, and do not say that you saved it.", nil
 			}
 			if r.Known {
 				return fmt.Sprintf("You have this one already: #%d, %s. Nothing was added.", r.Memory.ID, r.standing()), nil
@@ -123,7 +163,7 @@ func (s *Server) addMemoryTools() {
 	add(s, Standing, "memory_update",
 		"Change a memory you have by its number: edit its text, delete it, restore a deleted one, pin it (make it resident) or unpin it. "+
 			"Use it when a memory turns out wrong or out of date, when the user asks you to forget something, or to free resident space. "+
-			"When the new information is a different statement, prefer memory_write with replaces.",
+			"When the new information is a different statement, prefer memory_write with replaces. That is also how one with a full text is changed. Not inside a long task.",
 		object(props{
 			"id":      number("Number of the memory, the one after # in results."),
 			"action":  choice("What to do with it.", Actions),
@@ -158,6 +198,9 @@ func (s *Server) addMemoryTools() {
 		})
 }
 
+// hasFull marks a memory of which only a line is shown.
+const hasFull = "has full text"
+
 // memoryLine is a memory in a list.
 func (s *Server) memoryLine(m Memory, f Fit) string {
 	return fmt.Sprintf("%s %s, %s: %s", resultNumber(m.ID, f), m.traits(), s.date(m.Updated), oneLine(m.Content))
@@ -172,6 +215,9 @@ func (m Memory) traits() string {
 	}
 	if m.Profile {
 		t += ", about the user"
+	}
+	if m.HasFull {
+		t += ", " + hasFull
 	}
 	return t
 }

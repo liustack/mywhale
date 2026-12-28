@@ -876,7 +876,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		if err != nil {
 			return p, nil, err
 		}
-		n.Spots, n.Teaches = d.Spots, d.Teaches
+		n.Spots, n.Teaches, n.Keeps = d.Spots, d.Teaches, d.Keeps
 		p.Attachments = append(p.Attachments, cropsOf(n.Spots)...)
 		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0 || slices.ContainsFunc(n.Spots, func(s Spot) bool { return s.Path != "" })
 		n.Correction = m.Replaces != 0
@@ -1175,6 +1175,8 @@ type Outgoing struct {
 	Spots []Spot
 	// teaches is for TeachSkill. Rewrite keeps it.
 	teaches bool
+	// keeps is for KeepWay. Rewrite keeps it too.
+	keeps int64
 }
 
 var (
@@ -1217,7 +1219,7 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 	}
 	var out Message
 	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.teaches}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.teaches, o.keeps}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {

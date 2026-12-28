@@ -101,7 +101,7 @@ func TestRealTrialChangesNothing(t *testing.T) {
 
 	ours := func(name string) string { return toolname.In(toolname.Standing, name) }
 	play([2]string{"mcp__book__write", `{"amount":1}`},
-		[2]string{ours("memory_write"), `{"kind":"fact","content":"她喜欢晨跑"}`},
+		[2]string{ours("whale_ask"), `{"whale_id":99,"message":"她喜欢晨跑"}`},
 		[2]string{ours(tools.WouldDo), `{"kind":"command","what":"git push"}`})
 	x := p.tried(r.ID, time.Minute)
 	if x.Status != routine.StatusDone || x.Would != 3 {

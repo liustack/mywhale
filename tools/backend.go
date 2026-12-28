@@ -39,6 +39,8 @@ type Backend interface {
 
 	// SearchMemory looks in the whale's own memories and the profile.
 	SearchMemory(ctx context.Context, c Caller, q MemoryQuery) ([]FoundMemory, error)
+	// OpenMemory gives a memory with its full text.
+	OpenMemory(ctx context.Context, c Caller, id int64) (Memory, error)
 	WriteMemory(ctx context.Context, c Caller, d MemoryDraft) (MemoryResult, error)
 	UpdateMemory(ctx context.Context, c Caller, u MemoryChange) (MemoryResult, error)
 
@@ -151,6 +153,8 @@ type Memory struct {
 	Origin   string // "user", "inferred" or "external"
 	Resident bool
 	Updated  time.Time
+	HasFull  bool   // there is more than the line, how a job is done
+	Full     string // of OpenMemory
 }
 
 // FoundMemory is a result of a search.
@@ -184,6 +188,9 @@ type MemoryDraft struct {
 	Resident   *bool // nil to be as the one it replaces
 	Importance int   // 1 to 5, 0 for the default
 	Replaces   int64 // 0 for none
+	// Job and Full are how a job is done, both or neither.
+	Job, Full string
+	NotLike   []int64 // what was turned down before and this is not
 }
 
 // Actions of a MemoryChange.
@@ -204,6 +211,8 @@ type MemoryResult struct {
 	NotResident string
 	Replaced    []int64 // the memories this one took the place of
 	Known       bool    // the whale had this very memory, and nothing was written
+	// Offered: nothing was written either, the user is asked.
+	Offered bool
 	// Near are older memories that share many words with one just written, and
 	// still hold. It may make one of them wrong, which only the whale can tell.
 	Near []Memory

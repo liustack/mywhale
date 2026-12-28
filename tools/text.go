@@ -43,6 +43,11 @@ const (
 	MaxReason   = 300
 	MaxWould    = 2000
 
+	// MaxFull is of the full text of a memory, which package memory holds to as
+	// many bytes.
+	MaxFull = 40000
+	MaxJob  = 40
+
 	MaxSkillName        = 64
 	MaxSkillDescription = 1024
 	MaxSkillBody        = 40000

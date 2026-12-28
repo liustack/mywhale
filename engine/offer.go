@@ -154,6 +154,13 @@ func (b backend) ProposeRoutine(ctx context.Context, c tools.Caller, p tools.Rou
 			return refuse("The user turned these down before:\n%s\nIf what you have in mind is one of them in other words, leave it. "+
 				"If it is something else, call this again and give their numbers in not_like.", strings.Join(unread, "\n"))
 		}
+		ways, err := e.memories.Offers(e.ctx, at.whale, WayOpen)
+		if err != nil {
+			return err
+		}
+		if len(ways) > 0 {
+			return routineRefusal(routine.ErrOfferOpen)
+		}
 		o, err := e.routines.Offer(e.ctx, at.whale, spec, at.outside)
 		if err != nil {
 			return routineRefusal(err)

@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -155,6 +156,15 @@ type Evidence struct {
 	// them. It is no routine, no round of tidying up and no other whale asking.
 	InFront bool
 	Quotes  QuoteFinder
+}
+
+// Says tells whether quote is in the very message this turn answers.
+func (e Evidence) Says(ctx context.Context, quote string) (bool, error) {
+	if strings.TrimSpace(quote) == "" || e.MessageID == 0 {
+		return false, nil
+	}
+	id, ok, err := e.Quotes.FindUserQuote(ctx, e.Speaker, quote)
+	return ok && id == e.MessageID, err
 }
 
 // Draft is a memory a whale asks to write.

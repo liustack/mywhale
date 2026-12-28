@@ -249,6 +249,9 @@ type Note struct {
 	Spots []Spot
 	// Teaches: the user wrote the message to have it kept as a skill.
 	Teaches bool
+	// Keeps is the message up to which the user wants a job done like it was from
+	// now on, 0 for none. They pressed a button for it.
+	Keeps int64
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -349,6 +352,11 @@ func NoteText(n Note, loc *time.Location) string {
 	if n.Teaches {
 		add("The user wrote the message below in the app's window for skills. They are teaching you a way of doing something, so that they need not explain it again. Do not do the work now, and do not save it with memory_write: write it as a skill with skill_draft. If a skill in skill_list is about the same thing, make that one better with improves. If you cannot write it without knowing one more thing, ask that one question and write it once they have answered.")
 	}
+	if n.Keeps != 0 {
+		add("The user pressed a button in the app: what was done here is to be done like that from now on. The message below is what the button says, and it counts as their word. It is about message #%d and what led to it. If that is not in front of you, read it with history_read. "+
+			"Write down how it was done, with what they corrected on the way, and save it with memory_write now: kind agreement, with job and full, and before you use any other tool than history_read and memory_search. If one of your agreements is about the same job, open it, and change that one with replaces. "+
+			"Do not do the work again. If nothing there is worth keeping, save nothing and say why.", n.Keeps)
+	}
 	if n.Correction {
 		add("The user rewrote their last message. The one below takes its place: drop what you were doing for the old one where they differ.")
 	}
@@ -382,7 +390,12 @@ func changeText(c memory.Change, self int64) string {
 		by = "by another whale"
 	}
 	text := oneLine(m.Content)
+	if m.Full != "" {
+		text += " (has full text)"
+	}
 	switch {
+	case c.Before == nil && c.By == 0 && m.Origin == memory.Inferred:
+		return fmt.Sprintf("#%d is an agreement now. The user said yes to what you suggested: %s", m.ID, text)
 	case !m.DeletedAt.IsZero():
 		return fmt.Sprintf("#%d deleted %s: %s", m.ID, by, text)
 	case m.SupersededBy != 0:
@@ -393,6 +406,8 @@ func changeText(c memory.Change, self int64) string {
 		return fmt.Sprintf("#%d brought back %s: %s", m.ID, by, text)
 	case c.Before.Content != m.Content:
 		return fmt.Sprintf("#%d changed %s: %s (was: %s)", m.ID, by, text, oneLine(c.Before.Content))
+	case c.Before.Full != m.Full:
+		return fmt.Sprintf("#%d has another full text %s, so open it again before you go by it: %s", m.ID, by, text)
 	case m.Resident && !c.Before.Resident:
 		return fmt.Sprintf("#%d made resident %s: %s", m.ID, by, text)
 	case !m.Resident && c.Before.Resident:

@@ -82,17 +82,14 @@ func (s *Store) Offer(ctx context.Context, d Draft, e Evidence) (Offer, error) {
 	if !e.ExternalSeen {
 		m.Aliases = aliasText(d.Aliases)
 	}
-	// Who brings it up themselves may have changed their mind.
-	asked := false
-	if strings.TrimSpace(d.Quote) != "" && e.MessageID != 0 {
-		id, ok, err := e.Quotes.FindUserQuote(ctx, e.Speaker, d.Quote)
-		if err != nil {
-			return Offer{}, err
-		}
-		asked = ok && id == e.MessageID
+	// Who brings it up themselves may have changed their mind, and is not told
+	// to wait for another card.
+	asked, err := e.Says(ctx, d.Quote)
+	if err != nil {
+		return Offer{}, err
 	}
 	var out Offer
-	err := s.change(ctx, e.Speaker, func(t *txn) error {
+	err = s.change(ctx, e.Speaker, func(t *txn) error {
 		var was Memory
 		if d.Replaces != 0 {
 			var err error
@@ -123,7 +120,7 @@ func (s *Store) Offer(ctx context.Context, d Draft, e Evidence) (Offer, error) {
 		}
 		for _, o := range all {
 			switch {
-			case o.Status == OfferOpen && !strings.EqualFold(o.Job, m.Job):
+			case !asked && o.Status == OfferOpen && !strings.EqualFold(o.Job, m.Job):
 				return ErrOfferOpen
 			case !asked && o.turnedDown(m, d.Replaces):
 				return ErrOfferDeclined
