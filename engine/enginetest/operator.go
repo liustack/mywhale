@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/engine"
@@ -24,6 +25,7 @@ type Operator struct {
 	guides  int
 	renewed int
 	looks   int
+	slow    time.Duration
 }
 
 // NewOperator makes one that may do everything.
@@ -43,6 +45,13 @@ func (o *Operator) Break(err error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.fail = err
+}
+
+// Slow has every answer about its permissions take that long.
+func (o *Operator) Slow(d time.Duration) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.slow = d
 }
 
 // Install has applications of that name, by their bundle identifiers.
@@ -72,6 +81,10 @@ func (o *Operator) Counts() (looks, renewed int) {
 }
 
 func (o *Operator) Access(ctx context.Context) (computer.Access, error) {
+	o.mu.Lock()
+	slow := o.slow
+	o.mu.Unlock()
+	time.Sleep(slow)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.looks++

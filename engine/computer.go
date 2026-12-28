@@ -408,17 +408,23 @@ func (c *conversation) operated(t *turn, ended bool, output string, failed bool)
 	})
 }
 
-// barredBySystem stops a whale that macOS does not let go on.
+// barredBySystem stops a whale that macOS does not let go on. That is found out with
+// each call, so more than once when several come close together.
 func (c *conversation) barredBySystem(t *turn, needs []computer.Permission) {
 	defer c.publish()
+	if t.barred {
+		return
+	}
 	why := Notice{Kind: NoticeNoPermission, Needs: needs}
 	switch {
 	case c.turn != t && c.work != nil, c.stopping != nil:
 	case c.turn != t:
+		t.barred = true
 		c.notice(why, "") // it gave up by itself
 	case c.work != nil:
 		c.breakOff(task.Interrupted, why, false)
 	default:
+		t.barred = true
 		c.notice(why, "")
 		c.quiet = true
 		c.halt(&stopping{silent: true})

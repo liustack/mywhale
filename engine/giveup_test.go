@@ -200,6 +200,25 @@ func TestTheCardGoesWithTheRoutine(t *testing.T) {
 	})
 }
 
+// The trigger is the user who deletes the routine at the very moment its last run
+// is written down.
+func TestARoutineDeletedAsItsRunEndsLeavesNothing(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		makeRoutine(w, id, often("比价"))
+		_, err := w.DB.Exec(`CREATE TRIGGER deleted AFTER INSERT ON approval BEGIN DELETE FROM routines; END`)
+		w.Must(err)
+		w.Dsh.PlayTask(id, bad, bad, bad)
+		w.Sleep(16 * time.Minute)
+		if all, err := w.Routines(ctx, id); err != nil || len(all) != 0 || len(stopped(w)) != 0 {
+			t.Errorf("routines %+v, %v, cards %+v, want neither", all, err, stopped(w))
+		}
+		if n := strings.Count(chat(w, id), "task outcome failed"); n != 3 {
+			t.Errorf("%d failures told, want 3:\n%s", n, chat(w, id))
+		}
+	})
+}
+
 // The application can go away after the card was made and before the routine was
 // turned off. Then the routine is on, and there must be no card that says
 // otherwise.

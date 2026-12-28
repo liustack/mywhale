@@ -118,9 +118,10 @@ func (c *conversation) closeRun(r routine.Run, status routine.Status, how Outcom
 		return false, err
 	}
 	was, err := e.routines.GiveUp(ctx, r.ID, status, note)
-	if err != nil || !was { // the user turned it off at this moment
+	if err != nil || !was { // the user turned it off or deleted it at this moment
 		_, drop := e.approvals.Cancel(ctx, ask.ID)
-		return false, errors.Join(err, drop)
+		c.check(drop)
+		return false, err
 	}
 	c.post(func() { // below the line on how the run went
 		c.showRequest(ask)

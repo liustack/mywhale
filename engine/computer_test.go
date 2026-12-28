@@ -351,6 +351,30 @@ func TestAPermissionTakenAwayStopsTheWork(t *testing.T) {
 	}, newSystem)
 }
 
+// macOS is asked when a call begins and when it ends. The second answer may come
+// when the first one has stopped the whale already.
+func TestAPermissionTakenAwayIsToldOnce(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetComputer(ctx, true))
+		w.Sleep(3 * time.Second)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Use("cua_run_code", `{}`, "done")
+			t.Pause(time.Minute)
+			w.Operator.Allow(computer.None, true)
+			w.Operator.Slow(time.Second)
+			t.Fault(t.Call("cua_run_code", `{}`), "Error: PERMISSION_DENIED: Accessibility is required")
+			t.Hang()
+		})
+		w.Say(id, "把这些贴进去")
+		w.Sleep(2 * time.Minute)
+		state(t, w, id, engine.Idle)
+		if n := notices(t, w, id, engine.NoticeNoPermission); len(n) != 1 {
+			t.Errorf("told %d times, want once\n%s", len(n), chat(w, id))
+		}
+	}, newSystem)
+}
+
 func TestAPermissionTakenAwayEndsATask(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

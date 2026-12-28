@@ -44,17 +44,28 @@ func stand(t *testing.T, l dsh.Launcher, tools bool) (app.Services, *pane) {
 			t.Errorf("没关干净：%v", err)
 		}
 	})
-	at.Tester = win
+	at.Tester, at.up = win, h.up
 	return sv, at
 }
 
 type pane struct {
 	*ui.Tester
 	t      *testing.T
-	opened []string // 用浏览器打开过的
+	opened []string        // 用浏览器打开过的
+	up     <-chan struct{} // 引擎起完了就关上
 }
 
+// say 在窗口里说一句。引擎正在起的那一小会儿不收，字会留在输入框里，所以等它起完。
 func (p *pane) say(text string) {
+	p.t.Helper()
+	until(p.t, "引擎起完", func() bool {
+		select {
+		case <-p.up:
+			return true
+		default:
+			return false
+		}
+	})
 	p.Type(text)
 	p.Key(0, ui.KeyEnter)
 	p.Advance(50 * time.Millisecond)
@@ -134,9 +145,14 @@ func TestDshTalksAndAsks(t *testing.T) {
 	win.say("发版")
 	win.shows("我来看看。")
 	win.shows("git push --tags")
-	if heard := strings.Join(win.Announcements(), "\n"); !strings.Contains(heard, "小鲸，等你批准：") || !strings.Contains(heard, "我来看看。") {
-		t.Errorf("读屏只听到 %q", heard)
-	}
+	// 对话里先看到命令，待处理的那份随后才重读，读屏说的也从那里来。
+	until(t, "待处理里有这一件", func() bool { return len(sv.Pending.Items()) == 1 })
+	var heard string
+	until(t, "读屏说完", func() bool {
+		win.Advance(50 * time.Millisecond)
+		heard += strings.Join(win.Announcements(), "\n") + "\n"
+		return strings.Contains(heard, "小鲸，等你批准：") && strings.Contains(heard, "我来看看。")
+	})
 	r := sv.Pending.Items()[0].Request
 	if len(r.Commands) != 1 || r.Commands[0] != "git push --tags" {
 		t.Fatalf("要批准的命令是 %q", r.Commands)

@@ -44,6 +44,7 @@ type turn struct {
 	// About controlling the computer: questions of dsh about an application that is
 	// being looked up, and those the user is told not to have allowed.
 	lookups, leftOut []string
+	barred           bool // it was told that macOS does not let it go on
 	hands            hands
 }
 
