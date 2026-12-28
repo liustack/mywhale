@@ -6,15 +6,17 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
-// knows 是右栏最下面一组：记忆、技能、连接器各一行，再加它能改哪里的文件。
+// knows 是右栏最下面一组：记忆、技能、连接器各一行，再加收着的「高级」。
 // 前三行平常只有几个，出了事才多一句。记忆点开是推进来的一页，技能和连接器直接打开它们的窗口，
 // 停在出事的那一个上。
 func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func() hand) {
@@ -65,26 +67,46 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 				return count()
 			}).Style(kit.TallWhen(func() bool { return said() != "" }))
 		}
-		w.Roster.PermissionRow(id)
 		w.special(id)
 	})
 }
 
-// special 是收着的「高级」，多半用不着：这头鲸鱼另用哪个模型。改过的一打开就摊着。
+// special 是收着的「高级」，多半用不着：这头鲸鱼另用哪个模型，能改你的哪些文件夹。改过的一打开就摊着。
 func (w *Window) special(id int64) {
-	now := func() models.Choice { return w.Roster.Find(id).Model }
-	w.advanced = ui.NewSignal(ui.Untrack(now) != models.Choice{})
-	list := kit.Follow(w.sv.Models.Watch, w.sv.Models.List)
-	open := w.advanced
-	ui.Show(func() bool { return list.Get().Some() }, func() {
-		title := locales.HandAdvanced()
-		kit.Opener(title, open.Get, func() { open.Set(!open.Peek()) }, func() {
-			ui.Text(title).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+	k := func() whales.Whale { return w.Roster.Find(id) }
+	first := ui.Untrack(k)
+	open := ui.NewSignal(first.Model != models.Choice{} || first.Permission != whales.OwnFolders)
+	w.advanced = open
+	title := locales.HandAdvanced()
+	kit.Opener(title, open.Get, func() { open.Set(!open.Peek()) }, func() {
+		ui.Text(title).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+	})
+	kit.Reveal(open.Get, func() {
+		w.models = ui.Column().Style(s.Width(s.Fill))
+		w.models.Children(func() {
+			models.Rows(w.sv.Models, func() models.Choice { return k().Model }, func(c models.Choice) error { return w.Roster.Pod.SetModel(id, c) })
 		})
-		kit.Reveal(open.Get, func() {
-			models.Rows(w.sv.Models, now, func(c models.Choice) error { return w.Roster.Pod.SetModel(id, c) })
+		w.Roster.PermissionRow(id)
+		ui.Show(func() bool { return k().Permission == whales.OwnFolders }, func() {
+			var add func()
+			if w.PickFolder != nil {
+				add = func() { w.addFolder(id) }
+			}
+			folders.Given(w.sv.Folders, id, add)
 		})
 	})
+}
+
+// addFolder 打开系统的选文件夹窗口，选中的挂到这头鲸鱼的目标上。
+func (w *Window) addFolder(id int64) {
+	go func() {
+		dir := w.PickFolder()
+		w.c.Post(func() {
+			if dir != "" {
+				w.hang(id, dir)
+			}
+		})
+	}()
 }
 
 // chooseModel 带你去换这头鲸鱼的模型：它自己选过的在右栏的「高级」里，没选过的在设置里。
@@ -101,7 +123,9 @@ func (w *Window) chooseModel(id int64) {
 	}
 	w.right.Set(true)
 	w.advanced.Set(true)
-	w.c.After(theme.Slide.Spring.Duration, func() { w.about.ScrollTo(0, ui.Untrack(w.about.MaxY), theme.Quick) })
+	w.c.After(theme.Slide.Spring.Duration, func() {
+		w.models.ScrollIntoView(ui.ScrollIntoViewOptions{Animation: &theme.Quick, NearestContainer: true})
+	})
 }
 
 // loudest 是最该先说的那一样：等你的，没成的，正在弄的。都好好的就是零值。

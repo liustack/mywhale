@@ -1021,33 +1021,33 @@
   "@handNone": {
     "description": "Beside a row that has nothing in it."
   },
-  "permissionTitle": "Changing files",
+  "permissionTitle": "Folders it may change",
   "@permissionTitle": {
-    "description": "Row in the panel on the right, with a menu that says which files the whale may change."
+    "description": "Under Advanced in the panel on the right, above a menu that says which of your folders the whale may change files in."
   },
-  "permissionRead": "Read only",
-  "@permissionRead": {
-    "description": "Choice of Changing files."
+  "permissionNone": "None",
+  "@permissionNone": {
+    "description": "Choice of Folders it may change."
   },
-  "permissionReadDetail": "Asks you before it changes any file",
-  "@permissionReadDetail": {
-    "description": "Under Read only, in the menu."
+  "permissionNoneDetail": "It only tells you what it would change.",
+  "@permissionNoneDetail": {
+    "description": "Under None, in the menu."
   },
-  "permissionOwn": "Own folders",
-  "@permissionOwn": {
-    "description": "Choice of Changing files, and what a new whale has."
+  "permissionSome": "Selected folders",
+  "@permissionSome": {
+    "description": "Choice of Folders it may change, and what a new whale has. The folders are listed below it."
   },
-  "permissionOwnDetail": "Changes its own folder and the ones you added. Asks you first anywhere else.",
-  "@permissionOwnDetail": {
-    "description": "Under Own folders, in the menu. The ones you added are those in Settings, Folders."
+  "permissionSomeDetail": "Asks you first for any other folder.",
+  "@permissionSomeDetail": {
+    "description": "Under Selected folders, in the menu."
   },
-  "permissionAnywhere": "Anywhere",
-  "@permissionAnywhere": {
-    "description": "Choice of Changing files."
+  "permissionAll": "All folders",
+  "@permissionAll": {
+    "description": "Choice of Folders it may change."
   },
-  "permissionAnywhereDetail": "Changes files anywhere without asking",
-  "@permissionAnywhereDetail": {
-    "description": "Under Anywhere, in the menu."
+  "permissionAllDetail": "Never asks.",
+  "@permissionAllDetail": {
+    "description": "Under All folders, in the menu."
   },
   "modelTitle": "Model",
   "@modelTitle": {
@@ -2871,7 +2871,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to read only still ask.",
+  "foldersDetail": "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to None still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },

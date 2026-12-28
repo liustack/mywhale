@@ -8,12 +8,12 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Permission 是它能改哪里的文件，什么时候先问你。
+// Permission 是它的支线能改你的哪些文件夹，什么时候先问你。它自己的那个文件夹总能改，不在这里说。
 type Permission string
 
 const (
-	ReadOnly   Permission = "read-only" // 改什么都先问
-	OwnFolders Permission = "own"       // 自己的和交出来的文件夹随便改，别处先问，新来的都是它
+	ReadOnly   Permission = "read-only" // 都不能改，要改什么先问
+	OwnFolders Permission = "own"       // 加给它的那几个随便改，别处先问，新来的都是它
 	Anywhere   Permission = "anywhere"  // 哪里都能改，不问
 )
 
@@ -24,21 +24,21 @@ var Permissions = []Permission{ReadOnly, OwnFolders, Anywhere}
 func (p Permission) Words() (name, detail string) {
 	switch p {
 	case ReadOnly:
-		return locales.PermissionRead(), locales.PermissionReadDetail()
+		return locales.PermissionNone(), locales.PermissionNoneDetail()
 	case OwnFolders:
-		return locales.PermissionOwn(), locales.PermissionOwnDetail()
+		return locales.PermissionSome(), locales.PermissionSomeDetail()
 	case Anywhere:
-		return locales.PermissionAnywhere(), locales.PermissionAnywhereDetail()
+		return locales.PermissionAll(), locales.PermissionAllDetail()
 	}
 	return "", ""
 }
 
-// PermissionRow 是右栏里挑它能改哪里的那一行：行尾写着这会儿是哪一档，每一档能做什么写在菜单里。
+// PermissionRow 是右栏「高级」里挑它能改你哪些文件夹的那一格：名字长，菜单放在它底下。每一档能做什么写在菜单里。
 func (r *Roster) PermissionRow(id int64) {
 	now := func() Permission { return r.Find(id).Permission }
-	kit.Entry(theme.Row, func() { kit.Icon(kit.SymFolder, theme.IconRow, theme.Secondary) }, func() {
-		ui.Text(locales.PermissionTitle).Style(theme.Body, theme.OneLine, s.Shrink(0))
-		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Justify(s.End)).Children(func() {
+	kit.Entry(theme.Row, func() {}, func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS)).Children(func() {
+			ui.Text(locales.PermissionTitle).Style(theme.Body)
 			kit.PopUp(locales.PermissionTitle(), func() string { name, _ := now().Words(); return name }, func(m *ui.Menu) {
 				on := ui.Untrack(now)
 				for _, p := range Permissions {
@@ -49,7 +49,7 @@ func (r *Roster) PermissionRow(id int64) {
 						}
 					}).Subtitle(detail)
 				}
-			}).Style(s.AlignSelf(s.Center))
+			})
 		})
 	})
 }

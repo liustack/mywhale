@@ -3305,120 +3305,120 @@ func (msgs Messages) HandNone() string {
 	return Catalog.Format(msgs.locale, "handNone", nil)
 }
 
-// PermissionTitle says "Changing files"
+// PermissionTitle says "Folders it may change"
 // in the language the app shows.
 //
-// Row in the panel on the right, with a menu that says which files the
-// whale may change.
+// Under Advanced in the panel on the right, above a menu that says which of
+// your folders the whale may change files in.
 func PermissionTitle() string {
 	return Catalog.Say("permissionTitle", nil)
 }
 
-// PermissionTitle says "Changing files"
+// PermissionTitle says "Folders it may change"
 // in the language of msgs.
 //
-// Row in the panel on the right, with a menu that says which files the
-// whale may change.
+// Under Advanced in the panel on the right, above a menu that says which of
+// your folders the whale may change files in.
 func (msgs Messages) PermissionTitle() string {
 	return Catalog.Format(msgs.locale, "permissionTitle", nil)
 }
 
-// PermissionRead says "Read only"
+// PermissionNone says "None"
 // in the language the app shows.
 //
-// Choice of Changing files.
-func PermissionRead() string {
-	return Catalog.Say("permissionRead", nil)
+// Choice of Folders it may change.
+func PermissionNone() string {
+	return Catalog.Say("permissionNone", nil)
 }
 
-// PermissionRead says "Read only"
+// PermissionNone says "None"
 // in the language of msgs.
 //
-// Choice of Changing files.
-func (msgs Messages) PermissionRead() string {
-	return Catalog.Format(msgs.locale, "permissionRead", nil)
+// Choice of Folders it may change.
+func (msgs Messages) PermissionNone() string {
+	return Catalog.Format(msgs.locale, "permissionNone", nil)
 }
 
-// PermissionReadDetail says "Asks you before it changes any file"
+// PermissionNoneDetail says "It only tells you what it would change."
 // in the language the app shows.
 //
-// Under Read only, in the menu.
-func PermissionReadDetail() string {
-	return Catalog.Say("permissionReadDetail", nil)
+// Under None, in the menu.
+func PermissionNoneDetail() string {
+	return Catalog.Say("permissionNoneDetail", nil)
 }
 
-// PermissionReadDetail says "Asks you before it changes any file"
+// PermissionNoneDetail says "It only tells you what it would change."
 // in the language of msgs.
 //
-// Under Read only, in the menu.
-func (msgs Messages) PermissionReadDetail() string {
-	return Catalog.Format(msgs.locale, "permissionReadDetail", nil)
+// Under None, in the menu.
+func (msgs Messages) PermissionNoneDetail() string {
+	return Catalog.Format(msgs.locale, "permissionNoneDetail", nil)
 }
 
-// PermissionOwn says "Own folders"
+// PermissionSome says "Selected folders"
 // in the language the app shows.
 //
-// Choice of Changing files, and what a new whale has.
-func PermissionOwn() string {
-	return Catalog.Say("permissionOwn", nil)
+// Choice of Folders it may change, and what a new whale has. The folders
+// are listed below it.
+func PermissionSome() string {
+	return Catalog.Say("permissionSome", nil)
 }
 
-// PermissionOwn says "Own folders"
+// PermissionSome says "Selected folders"
 // in the language of msgs.
 //
-// Choice of Changing files, and what a new whale has.
-func (msgs Messages) PermissionOwn() string {
-	return Catalog.Format(msgs.locale, "permissionOwn", nil)
+// Choice of Folders it may change, and what a new whale has. The folders
+// are listed below it.
+func (msgs Messages) PermissionSome() string {
+	return Catalog.Format(msgs.locale, "permissionSome", nil)
 }
 
-// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// PermissionSomeDetail says "Asks you first for any other folder."
 // in the language the app shows.
 //
-// Under Own folders, in the menu. The ones you added are those in Settings,
-// Folders.
-func PermissionOwnDetail() string {
-	return Catalog.Say("permissionOwnDetail", nil)
+// Under Selected folders, in the menu.
+func PermissionSomeDetail() string {
+	return Catalog.Say("permissionSomeDetail", nil)
 }
 
-// PermissionOwnDetail says "Changes its own folder and the ones you added. Asks you first anywhere else."
+// PermissionSomeDetail says "Asks you first for any other folder."
 // in the language of msgs.
 //
-// Under Own folders, in the menu. The ones you added are those in Settings,
-// Folders.
-func (msgs Messages) PermissionOwnDetail() string {
-	return Catalog.Format(msgs.locale, "permissionOwnDetail", nil)
+// Under Selected folders, in the menu.
+func (msgs Messages) PermissionSomeDetail() string {
+	return Catalog.Format(msgs.locale, "permissionSomeDetail", nil)
 }
 
-// PermissionAnywhere says "Anywhere"
+// PermissionAll says "All folders"
 // in the language the app shows.
 //
-// Choice of Changing files.
-func PermissionAnywhere() string {
-	return Catalog.Say("permissionAnywhere", nil)
+// Choice of Folders it may change.
+func PermissionAll() string {
+	return Catalog.Say("permissionAll", nil)
 }
 
-// PermissionAnywhere says "Anywhere"
+// PermissionAll says "All folders"
 // in the language of msgs.
 //
-// Choice of Changing files.
-func (msgs Messages) PermissionAnywhere() string {
-	return Catalog.Format(msgs.locale, "permissionAnywhere", nil)
+// Choice of Folders it may change.
+func (msgs Messages) PermissionAll() string {
+	return Catalog.Format(msgs.locale, "permissionAll", nil)
 }
 
-// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// PermissionAllDetail says "Never asks."
 // in the language the app shows.
 //
-// Under Anywhere, in the menu.
-func PermissionAnywhereDetail() string {
-	return Catalog.Say("permissionAnywhereDetail", nil)
+// Under All folders, in the menu.
+func PermissionAllDetail() string {
+	return Catalog.Say("permissionAllDetail", nil)
 }
 
-// PermissionAnywhereDetail says "Changes files anywhere without asking"
+// PermissionAllDetail says "Never asks."
 // in the language of msgs.
 //
-// Under Anywhere, in the menu.
-func (msgs Messages) PermissionAnywhereDetail() string {
-	return Catalog.Format(msgs.locale, "permissionAnywhereDetail", nil)
+// Under All folders, in the menu.
+func (msgs Messages) PermissionAllDetail() string {
+	return Catalog.Format(msgs.locale, "permissionAllDetail", nil)
 }
 
 // ModelTitle says "Model"

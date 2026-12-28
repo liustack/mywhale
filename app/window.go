@@ -93,6 +93,7 @@ type Window struct {
 	tidied   *ui.Signal[bool] // 看着记忆的整理记录
 	counts   *ui.Signal[bool] // 右栏的「怎么才算」点开了
 	advanced *ui.Signal[bool] // 右栏的「高级」点开了，换一头鲸鱼重新算
+	models   ui.Element       // 「高级」里选模型的那两行
 	updates  *updates.Desk
 	replies  *approvals.Replies
 	inbox    *pending.Page
