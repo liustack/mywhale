@@ -197,7 +197,7 @@ func (p *soundPage) View(h Here) {
 				ui.Text(filepath.Base(p.path)).Style(theme.Body, s.FontWeight(s.Semibold), s.SingleLine(true)).TruncateMiddle()
 			})
 			ui.Text(locales.GallerySoundAbout(kit.Clip(p.length), ext)).Style(theme.Note, s.TextColor(theme.Secondary))
-			playbar(p, h, theme.Label, theme.Secondary)
+			playbar(p, h, ui.NewSignal(false), theme.Label, theme.Secondary)
 		})
 	})
 }
@@ -227,9 +227,9 @@ func (p *soundPage) Seek(at time.Duration) {
 
 // playbar is what plays a Player and tells where it is: a button, the time,
 // a bar to go anywhere along, and how long it is. It follows the player
-// while it shows, a few times a second.
-func playbar(p Player, h Here, ink, soft s.Color) {
-	pos, on := ui.NewSignal(0.0), ui.NewSignal(false)
+// while it shows, a few times a second, and on whether it plays.
+func playbar(p Player, h Here, on *ui.Signal[bool], ink, soft s.Color) {
+	pos := ui.NewSignal(0.0)
 	length := ui.NewSignal(time.Duration(0))
 	c := ui.Current()
 	var again func()
@@ -340,11 +340,22 @@ func (sit *sitting) playPause() bool {
 }
 
 // filmBar is the bar a video plays on, along the foot of its picture, which
-// comes and goes with the stage's controls.
-func (sit *sitting) filmBar(p Player) {
+// comes and goes with the stage's controls. It comes by itself as the video
+// i shows and waits, turned to, paused or played to its end: the bar is the
+// way to play it.
+func (sit *sitting) filmBar(i int, p Player) {
+	on := ui.NewSignal(false)
+	waits := func() bool { return sit.at.Get() == i && !on.Get() }
+	come := func(yes, _ bool) {
+		if yes {
+			sit.poke(true)
+		}
+	}
+	ui.Watch(waits, come)
+	come(ui.Untrack(waits), false)
 	kit.Raise(ui.Box(), theme.Float).Style(s.Position(s.Absolute), s.Left(theme.SM), s.Right(theme.SM), s.Bottom(theme.SM), s.Padding(theme.XS, theme.SM), ui.LiveOpacity(sit.shown)).
 		IgnoreInput(func() bool { return sit.shown.Target() == 0 }).Children(func() {
-		playbar(p, Here{Back: func() { sit.root.Focus() }}, theme.Label, theme.Secondary)
+		playbar(p, Here{Back: func() { sit.root.Focus() }}, on, theme.Label, theme.Secondary)
 	})
 }
 

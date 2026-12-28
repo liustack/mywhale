@@ -333,7 +333,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 					sit.stillOf(l, w.still, s.Radius(radius), ui.LiveOpacity(l.cover))
 				}
 				if p, ok := w.live.(Player); ok && w.sized {
-					sit.filmBar(p)
+					sit.filmBar(i, p)
 				}
 				if f, ok := w.live.(Finder); ok {
 					sit.findBar(l, f)
