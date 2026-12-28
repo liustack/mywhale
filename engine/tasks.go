@@ -66,6 +66,8 @@ type Task struct {
 	// Wait is what it cannot begin before.
 	Wait  Wait
 	Retry Retry // see Status
+	// Drafting is as in Status.
+	Drafting string
 	// Resumes says that ContinueTask goes on in the same session. Without it an
 	// interrupted task begins again, from its brief and what it said so far.
 	Resumes bool
@@ -205,7 +207,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		if atWork(k.Phase) {
 			out.Trail = s.trail
 		}
-		out.Stopping, out.Wait, out.Retry = s.stopping, s.wait, s.retry
+		out.Stopping, out.Wait, out.Retry, out.Drafting = s.stopping, s.wait, s.retry, s.drafting
 		if s.left != "" {
 			out.Left = strings.Split(s.left, "\n")
 		}

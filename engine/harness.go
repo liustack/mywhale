@@ -217,7 +217,15 @@ type (
 	// TextSettled gives the whole reply of a step once it is written. It
 	// replaces what TextGrew gave, which may have holes after a reconnect.
 	TextSettled struct{ Text string }
-	// TextDropped takes back the reply of a step that failed and is tried again.
+	// ToolDrafted tells of a call the whale is still writing, each time one more
+	// argument is complete. Args are those that are. Nothing of it has begun, and
+	// ToolStarted or TextDropped ends it.
+	ToolDrafted struct {
+		Tool string
+		Args json.RawMessage
+	}
+	// TextDropped takes back the reply of a step that failed and is tried again,
+	// and the calls it was writing.
 	TextDropped struct{}
 	// ThinkingGrew is more of the thinking.
 	ThinkingGrew struct{ Text string }
@@ -384,6 +392,7 @@ func (MessageDropped) what()    {}
 func (TextGrew) what()          {}
 func (TextSettled) what()       {}
 func (TextDropped) what()       {}
+func (ToolDrafted) what()       {}
 func (ThinkingGrew) what()      {}
 func (ToolStarted) what()       {}
 func (ToolEnded) what()         {}

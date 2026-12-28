@@ -715,6 +715,79 @@ func TestStatesOfAWhale(t *testing.T) {
 	})
 }
 
+// Writing out a long file takes minutes, and the call for it comes at the end. Which
+// file it is shows before.
+func TestAFileBeingWrittenIsTold(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		drafts := func(t *enginetest.Turn) {
+			t.Draft("bash", `{"description":"look"}`)
+			t.Pause(time.Second)
+			t.Draft("write", `{"content":"<p>"}`)
+			t.Pause(time.Second)
+			t.Draft("write", `{"file_path":"/tmp/a.html"}`)
+			t.Pause(time.Second)
+			t.Drop()
+			t.Pause(time.Second)
+			t.Draft("edit", `{"file_path":"/tmp/b.html"}`)
+			t.Pause(time.Second)
+			t.Return(t.Call("edit", `{"file_path":"/tmp/b.html"}`), "ok")
+			t.Pause(time.Second)
+		}
+		want := []string{"", "", "write: /tmp/a.html", "", "edit: /tmp/b.html", ""}
+		w.Dsh.Play(id, drafts)
+		w.Say(id, "写个网页")
+		for i, file := range want {
+			s := w.Whale(id).Status
+			if s.Drafting != file || s.State != engine.Thinking || !s.Answering {
+				t.Errorf("step %d of the chat: %+v, want %q drafted", i, s, file)
+			}
+			w.Sleep(time.Second)
+		}
+		if s := w.Whale(id).Status; s.Answering || s.Drafting != "" {
+			t.Errorf("at the end: %+v", s)
+		}
+
+		k := w.StartTask(id, "写网页", func(t *enginetest.Turn) { drafts(t); t.Hang() })
+		for i, file := range want {
+			if k := phase(t, w, k.ID, engine.TaskRunning); k.Drafting != file {
+				t.Errorf("step %d of the task: %q, want %q", i, k.Drafting, file)
+			}
+			w.Sleep(time.Second)
+		}
+	})
+}
+
+// State says what the user has to know first. Whether the whale itself is at it in
+// the chat is another thing: it can wait there, or leave the work to a long task.
+func TestAWhaleAnswersOnlyWhileItIsAtItItself(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		answering := func(when string, want bool, st engine.WhaleState) {
+			t.Helper()
+			if s := w.Whale(id).Status; s.Answering != want || s.State != st {
+				t.Errorf("%s: %+v, want %v in state %s", when, s, want, st)
+			}
+		}
+		k := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Pause(time.Hour); t.Do("bash", rm, ""); t.Hang() })
+		answering("while its task works", false, engine.Working)
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(2 * time.Hour) })
+		w.Say(id, "在吗")
+		answering("next to its task", true, engine.Thinking)
+		w.Sleep(time.Hour + time.Minute)
+		phase(t, w, k.ID, engine.TaskAwaitingApproval)
+		answering("while the task asks", true, engine.Waiting)
+		w.Sleep(time.Hour)
+		answering("when only the task asks", false, engine.Waiting)
+
+		other := w.NewWhale("阿白", "")
+		id = other
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", rm, ""); t.Pause(time.Hour) })
+		w.Say(id, "清理")
+		answering("while it asks itself", false, engine.Waiting)
+	})
+}
+
 func TestAPowerCutIsTold(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, quiet := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")

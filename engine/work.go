@@ -89,6 +89,7 @@ type workState struct {
 	stopping bool
 	wait     Wait
 	retry    Retry
+	drafting string
 	left     string
 }
 
@@ -480,7 +481,7 @@ func (c *conversation) publishWork() {
 		}
 	}
 	if c.turn != nil {
-		s.retry = c.turn.retry
+		s.retry, s.drafting = c.turn.retry, c.turn.drafting
 	}
 	if reflect.DeepEqual(s, k.shown) {
 		return
