@@ -2787,6 +2787,10 @@
   "@offerComputerOff": {
     "description": "The same for using this Mac."
   },
+  "offerBrowserOff": "It’s off. Once it’s on, your whales look at web pages in a window of their own, and ask before they do anything there.",
+  "@offerBrowserOff": {
+    "description": "The same for the browser."
+  },
   "offerBarred": "It’s on, but macOS doesn’t let it through yet.",
   "@offerBarred": {
     "description": "On that card when the switch is on and the permission is missing."
@@ -2819,9 +2823,13 @@
   "@offerComputerReady": {
     "description": "The same for using this Mac."
   },
+  "offerBrowserReady": "Whales can use the browser now",
+  "@offerBrowserReady": {
+    "description": "The same for the browser."
+  },
   "offerReadyAgain": "Ask again",
   "@offerReadyAgain": {
-    "description": "Beside either of the two above, in grey: the whale stopped, so the person has to ask it once more."
+    "description": "Beside any of the lines above, in grey: the whale stopped, so the person has to ask it once more."
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {
@@ -8665,6 +8673,10 @@
   "noticeConnectReminders": "To use your reminders, it needs you to allow that in Connectors.",
   "@noticeConnectReminders": {
     "description": "The same for the Reminders app of the Mac."
+  },
+  "noticeConnectBrowser": "To use the browser, it needs you to allow that in Connectors.",
+  "@noticeConnectBrowser": {
+    "description": "The same for the browser whales have."
   },
   "noticeConnectComputer": "To use this Mac, it needs you to allow that in Connectors.",
   "@noticeConnectComputer": {

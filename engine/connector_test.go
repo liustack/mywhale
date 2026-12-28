@@ -240,6 +240,19 @@ func TestAKeychainThatIsLockedLeavesTheConnectorOut(t *testing.T) {
 	})
 }
 
+func theBrowser(w *enginetest.World) engine.Connector {
+	w.T.Helper()
+	all, err := w.Connectors(ctx)
+	w.Must(err)
+	i := slices.IndexFunc(all, func(c engine.Connector) bool { return c.Builtin == "browser" })
+	if i < 0 {
+		w.T.Fatalf("no browser: %+v", all)
+	}
+	return all[i]
+}
+
+func errOf[T any](_ T, err error) error { return err }
+
 // It is switched once, for whales yet to come too. One that is left out stays so.
 func TestTheBrowserIsForAllWhales(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {

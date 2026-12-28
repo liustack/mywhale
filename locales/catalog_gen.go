@@ -9085,6 +9085,22 @@ func (msgs Messages) OfferComputerOff() string {
 	return Catalog.Format(msgs.locale, "offerComputerOff", nil)
 }
 
+// OfferBrowserOff says "It’s off. Once it’s on, your whales look at web pages in a window of their own, and ask before they do anything t…"
+// in the language the app shows.
+//
+// The same for the browser.
+func OfferBrowserOff() string {
+	return Catalog.Say("offerBrowserOff", nil)
+}
+
+// OfferBrowserOff says "It’s off. Once it’s on, your whales look at web pages in a window of their own, and ask before they do anything t…"
+// in the language of msgs.
+//
+// The same for the browser.
+func (msgs Messages) OfferBrowserOff() string {
+	return Catalog.Format(msgs.locale, "offerBrowserOff", nil)
+}
+
 // OfferBarred says "It’s on, but macOS doesn’t let it through yet."
 // in the language the app shows.
 //
@@ -9213,10 +9229,26 @@ func (msgs Messages) OfferComputerReady() string {
 	return Catalog.Format(msgs.locale, "offerComputerReady", nil)
 }
 
+// OfferBrowserReady says "Whales can use the browser now"
+// in the language the app shows.
+//
+// The same for the browser.
+func OfferBrowserReady() string {
+	return Catalog.Say("offerBrowserReady", nil)
+}
+
+// OfferBrowserReady says "Whales can use the browser now"
+// in the language of msgs.
+//
+// The same for the browser.
+func (msgs Messages) OfferBrowserReady() string {
+	return Catalog.Format(msgs.locale, "offerBrowserReady", nil)
+}
+
 // OfferReadyAgain says "Ask again"
 // in the language the app shows.
 //
-// Beside either of the two above, in grey: the whale stopped, so the person
+// Beside any of the lines above, in grey: the whale stopped, so the person
 // has to ask it once more.
 func OfferReadyAgain() string {
 	return Catalog.Say("offerReadyAgain", nil)
@@ -9225,7 +9257,7 @@ func OfferReadyAgain() string {
 // OfferReadyAgain says "Ask again"
 // in the language of msgs.
 //
-// Beside either of the two above, in grey: the whale stopped, so the person
+// Beside any of the lines above, in grey: the whale stopped, so the person
 // has to ask it once more.
 func (msgs Messages) OfferReadyAgain() string {
 	return Catalog.Format(msgs.locale, "offerReadyAgain", nil)
@@ -24543,6 +24575,22 @@ func NoticeConnectReminders() string {
 // The same for the Reminders app of the Mac.
 func (msgs Messages) NoticeConnectReminders() string {
 	return Catalog.Format(msgs.locale, "noticeConnectReminders", nil)
+}
+
+// NoticeConnectBrowser says "To use the browser, it needs you to allow that in Connectors."
+// in the language the app shows.
+//
+// The same for the browser whales have.
+func NoticeConnectBrowser() string {
+	return Catalog.Say("noticeConnectBrowser", nil)
+}
+
+// NoticeConnectBrowser says "To use the browser, it needs you to allow that in Connectors."
+// in the language of msgs.
+//
+// The same for the browser whales have.
+func (msgs Messages) NoticeConnectBrowser() string {
+	return Catalog.Format(msgs.locale, "noticeConnectBrowser", nil)
 }
 
 // NoticeConnectComputer says "To use this Mac, it needs you to allow that in Connectors."

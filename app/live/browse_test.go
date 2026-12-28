@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"image"
 	"image/jpeg"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/connector/browsertest"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
@@ -154,6 +156,29 @@ func TestWatchingAWhaleInItsBrowser(t *testing.T) {
 		d.pass(2 * time.Second)
 		if got := line(); got != "买好了" {
 			t.Errorf("做完了左栏写着「%s」", got)
+		}
+	})
+}
+
+// 鲸鱼要用浏览器，你把它关了：和日历走同一条路，一张卡片，什么都没替你打开。
+func TestAskingForTheBrowserShowsTheWay(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Connectors.SetBrowser(false))
+		r.Sleep(3 * time.Second)
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("connector_offer", map[string]any{"which": "browser"})
+			t.Say("浏览器还关着，上面那张卡片带你去打开。")
+		})
+		r.send(id, "你能操作浏览器么，操作给我看看")
+		var cards []string
+		for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
+			if e.Connect != "" {
+				cards = append(cards, e.Connect+"："+e.Text)
+			}
+		}
+		if !slices.Equal(cards, []string{connectors.BrowserName + "：要用浏览器，得你在连接器里打开。"}) || r.sv.Connectors.Browser(id).On {
+			t.Errorf("卡片是 %q，开着 %v", cards, r.sv.Connectors.Browser(id).On)
 		}
 	})
 }

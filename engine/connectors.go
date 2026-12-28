@@ -455,6 +455,13 @@ func (e *Engine) setBuiltin(ctx context.Context, key string, on bool) (c connect
 	return c, err
 }
 
+// given says whether a whale is among those a connector is for.
+func (e *Engine) given(ctx context.Context, id int64, everyone bool, whaleID int64) (bool, error) {
+	own, err := e.connectors.Switches(ctx, id)
+	on, set := own[whaleID]
+	return on || !set && everyone, err
+}
+
 // NoChrome is the Problem of the browser without Google Chrome.
 const NoChrome = connector.NoChrome
 

@@ -209,8 +209,12 @@ func NewWindow(sv Services, saved Saved) *Window {
 		Look: w.openWork, Learn: w.learn, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Due: w.due, Settle: w.settle,
 		CanPoint: func() bool { return true },
 		Connect: func(whale int64, which string) {
-			if which == computer.Name {
+			switch which {
+			case computer.Name:
 				computer.Offer(sv.Computer, whale, func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) })
+				return
+			case connectors.BrowserName:
+				connectors.OfferBrowser(sv.Connectors, whale, func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) })
 				return
 			}
 			d := connectors.Diary(which)

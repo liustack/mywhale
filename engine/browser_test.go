@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/connector/browsertest"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -447,5 +448,62 @@ func TestThePictureOfAPageIsKeptNowhere(t *testing.T) {
 			}
 			return err
 		}))
+	})
+}
+
+// A whale that needs the browser gets a card to the switch, and turns nothing itself.
+func TestAWhaleWithoutTheBrowserGetsACard(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		a, b := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "")
+		offer := func(id int64) (answer string) {
+			t.Helper()
+			w.Dsh.Play(id, func(t *enginetest.Turn) {
+				answer, _ = t.Ours("connector_offer", map[string]any{"which": "browser"})
+				t.Ours("connector_offer", map[string]any{"which": "browser"})
+				t.Say("要你打开一下")
+			})
+			w.Say(id, "你能操作浏览器么，操作给我看看")
+			w.Sleep(time.Minute)
+			return answer
+		}
+		check := func(when string, id int64, cards int, want string) {
+			t.Helper()
+			got, n := offer(id), 0
+			for _, x := range notices(t, w, id, engine.NoticeConnect) {
+				if x.Detail == engine.ConnectBrowser {
+					n++
+				}
+			}
+			if !strings.Contains(got, want) || n != cards {
+				t.Errorf("%s: the whale reads %q, %d cards, want %q and %d", when, got, n, want, cards)
+			}
+		}
+		w.Must(errOf(w.SetBrowser(ctx, true)))
+		w.Must(errOf(w.SetBrowser(ctx, false)))
+		w.Sleep(3 * time.Second)
+		check("switched off", a, 1, "switched off")
+		if !theBrowser(w).Off {
+			t.Error("the whale switched it on itself")
+		}
+
+		w.Browser.Miss(errors.New(connector.NoChrome))
+		c, err := w.SetBrowser(ctx, true)
+		w.Must(err)
+		w.Must(errOf(w.TryConnector(ctx, c.ID)))
+		check("no Chrome", a, 2, "neither Google Chrome nor Microsoft Edge")
+		w.Browser.Miss(errors.New("it fell over"))
+		w.Must(errOf(w.TryConnector(ctx, c.ID)))
+		check("it does not start", a, 3, "does not start")
+		w.Browser.Miss(nil)
+		w.Must(errOf(w.TryConnector(ctx, c.ID)))
+		w.Sleep(3 * time.Second)
+		check("on", a, 3, "on already")
+
+		w.Must(w.SetConnectorForWhale(ctx, c.ID, b, false))
+		w.Sleep(3 * time.Second)
+		check("left out", b, 1, "has not let you use it")
+		w.Must(errOf(w.SetBrowser(ctx, false)))
+		w.Sleep(3 * time.Second)
+		check("off again", a, 4, "switched off")
 	})
 }

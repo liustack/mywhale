@@ -232,6 +232,55 @@ func TestACardLeadsToTheCalendarSwitch(t *testing.T) {
 	d.tidy(t)
 }
 
+// 鲸鱼要用浏览器也是这张卡片，变的是写着的那一句。
+func TestACardLeadsToTheBrowserSwitch(t *testing.T) {
+	d := calm(t, setup{still: true}, fake.Tokyo)
+	rack := d.world.Services().Connectors
+	browser := func() connectors.Browser { return rack.Browser(fake.Tokyo) }
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	went := connectors.At{}
+	d.win.Connectors = func(at connectors.At) { went = at }
+	shows := func(why, act string) {
+		t.Helper()
+		d.Advance(time.Second)
+		if !d.HasText("让鲸鱼用浏览器") || !d.HasText(why) {
+			t.Fatalf("没写「%s」：%q", why, d.Texts())
+		}
+		went = connectors.At{}
+		d.tap(t, act)
+		if went.ID != connectors.BrowserID {
+			t.Errorf("「%s」去了 %+v", act, went)
+		}
+	}
+	must(rack.SetBrowser(false))
+	d.world.Offer(fake.Tokyo, connectors.BrowserName)
+	shows("现在关着。打开以后它在自己的窗口里看网页，要动手先问你。", "去打开…")
+	if browser().On {
+		t.Error("点了卡片，浏览器自己开了")
+	}
+	must(rack.SetBrowser(true))
+	d.world.LoseChrome()
+	shows("这台电脑没装 Google Chrome 或 Microsoft Edge", "去看看")
+	id := slices.IndexFunc(rack.Connectors(), func(c connectors.Connector) bool { return c.Browser })
+	must(rack.Try(rack.Connectors()[id].ID))
+	shows("正在试", "去看看") // 还没试成，不能说能用了
+	for range 60 {
+		d.world.Step()
+	}
+	d.Advance(time.Second)
+	if !d.HasText("能用浏览器了") || !d.HasText("再跟它说一声") || d.HasText("让鲸鱼用浏览器") {
+		t.Errorf("都好了还写着 %q", d.Texts())
+	}
+	must(rack.SetForWhale(rack.Connectors()[id].ID, fake.Tokyo, false))
+	shows("开着，没给这头鲸鱼。谁能用由你定。", "去看看")
+	d.tidy(t)
+}
+
 // changes 是要改日历的几张审批，各种样子都有。
 func changes() map[string]approvals.Request {
 	return map[string]approvals.Request{
@@ -321,6 +370,32 @@ func TestTourCalendar(t *testing.T) {
 			d.world.Asks(fake.Tokyo, r)
 			d.Advance(time.Second)
 			d.shoot(t, "approval-"+name+tag)
+		}
+	}
+}
+
+// TestTourBrowserOffer 把要用浏览器的那张卡片的每种样子都拍一张，给人看，不比对。
+func TestTourBrowserOffer(t *testing.T) {
+	if shots() == "" {
+		t.Skip("要看图才跑")
+	}
+	for tag, o := range map[string]setup{"-light": {still: true}, "-dark": {still: true, dark: true}, "-en": {still: true, lang: "en"}} {
+		for _, name := range []string{"off", "left-out", "no-chrome", "ready"} {
+			d := calm(t, o, fake.Tokyo)
+			rack := d.world.Services().Connectors
+			err := rack.SetBrowser(name != "off")
+			switch i := slices.IndexFunc(rack.Connectors(), func(c connectors.Connector) bool { return c.Browser }); name {
+			case "left-out":
+				err = rack.SetForWhale(rack.Connectors()[i].ID, fake.Tokyo, false)
+			case "no-chrome":
+				d.world.LoseChrome()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			d.world.Offer(fake.Tokyo, connectors.BrowserName)
+			d.Advance(time.Second)
+			d.shoot(t, "offer-browser-"+name+tag)
 		}
 	}
 }

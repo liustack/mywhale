@@ -309,10 +309,13 @@ func (e *Engine) pointTo(whaleID int64, which string) {
 	})
 }
 
-// OfferConnection tells a whale how it stands to the Calendar, the Reminders or the
-// computer itself. It never switches anything on.
+// OfferConnection tells a whale how it stands to the browser, the Calendar, the
+// Reminders or the computer itself. It never switches anything on.
 func (b backend) OfferConnection(ctx context.Context, c tools.Caller, which string) (tools.Connection, error) {
-	if which == ConnectComputer {
+	switch which {
+	case ConnectBrowser:
+		return b.offerBrowser(ctx, c.WhaleID)
+	case ConnectComputer:
 		return b.offerComputer(ctx, c.WhaleID)
 	}
 	if b.e.canReadCalendar() != nil {
@@ -329,13 +332,11 @@ func (b backend) OfferConnection(ctx context.Context, c tools.Caller, which stri
 		b.e.pointTo(c.WhaleID, which)
 		return tools.ConnectionOff, nil
 	}
-	own, err := b.e.connectors.Switches(ctx, u.Connector)
-	if err != nil {
-		return "", err
-	}
-	has, set := own[c.WhaleID]
+	has, err := b.e.given(ctx, u.Connector, u.Everyone, c.WhaleID)
 	switch {
-	case !has && (set || !u.Everyone):
+	case err != nil:
+		return "", err
+	case !has:
 		b.e.pointTo(c.WhaleID, which)
 		return tools.ConnectionLeftOut, nil
 	case u.Access != calendar.All:
