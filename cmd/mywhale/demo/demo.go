@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,12 +37,25 @@ func New() *Harness {
 }
 
 // complain 让测试用的 Harness 在测试外面也能用：不合规矩的调用记进日志。
-type complain struct{ testing.TB }
+type complain struct {
+	testing.TB
+	dir string // TempDir 建在哪，空的是系统的临时文件夹
+}
 
 func (complain) Helper()                   {}
+func (complain) Cleanup(func())            {} // 开到退出为止
 func (complain) Error(a ...any)            { log.Println(a...) }
 func (complain) Errorf(f string, a ...any) { log.Printf(f, a...) }
 func (complain) Fatal(a ...any)            { log.Panicln(a...) }
+func (complain) Fatalf(f string, a ...any) { log.Panicf(f, a...) }
+
+func (c complain) TempDir() string {
+	dir, err := os.MkdirTemp(c.dir, "")
+	if err != nil {
+		log.Panicln(err)
+	}
+	return dir
+}
 
 func (d *Harness) NewSession(ctx context.Context, preset, dir string) (string, error) {
 	id, err := d.Harness.NewSession(ctx, preset, dir)

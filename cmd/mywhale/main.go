@@ -119,6 +119,9 @@ func start(args []string) int {
 	if unseen != nil {
 		p.show = nil // 不往用户的桌面上弹通知
 	}
+	if err := pretendUpdates(&p); err != nil {
+		return stop(locales.StartFailed(), err)
+	}
 	// 开发版、别处的数据和假的 dsh 都不更新，也不去动真数据那边的更新记录，也不替用户打开访达右键菜单。
 	if build.Released() && o.data == home {
 		if p.launch, err = conf.Begin(); err != nil {
