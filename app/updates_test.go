@@ -340,7 +340,7 @@ func TestAskingIsAnsweredInOnePlace(t *testing.T) {
 
 	u.set(waits)
 	close(u.hold)
-	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启就换上") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上") })
 	sheet("下载好了", "MyWhale 1.1.0", "现在用的是 1.0.0", "更牢")
 	if d.HasText("42%") {
 		t.Error("下载好了，进度还在")
@@ -359,7 +359,7 @@ func TestAskingIsAnsweredInOnePlace(t *testing.T) {
 	d.click(t, "取消重启")
 	d.until(t, "反悔", func() bool { return u.did("cancel") })
 	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Ready, "" })
-	sheet("反悔了", "下载好了，重启就换上")
+	sheet("反悔了", "下载好了，重启 MyWhale 就换上")
 
 	u.set(func(s *update.Status) { s.Phase = update.Restarting })
 	sheet("要退出了", "正在重启")
@@ -581,7 +581,7 @@ func TestOnlyAskedChecksSpeak(t *testing.T) {
 	u.s.NeedsOS = ""
 	u.then = []func(*update.Status){waits}
 	d.command(t, "update")
-	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启就换上") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上") })
 }
 
 func TestAskedDownloadShowsProgress(t *testing.T) {
@@ -594,7 +594,7 @@ func TestAskedDownloadShowsProgress(t *testing.T) {
 	d.command(t, "update")
 	d.until(t, "看得到进度", func() bool { return d.HasText("42%") })
 	u.set(waits)
-	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启就换上") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上") })
 }
 
 // 不能更新的地方说清怎么办。没有更新器的，菜单里那一项是灰的。

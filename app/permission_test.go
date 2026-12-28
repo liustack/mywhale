@@ -54,7 +54,7 @@ func TestPickingWhichFoldersAWhaleMayChange(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		want whales.Permission
-	}{{"全部", whales.Anywhere}, {"都不能改", whales.ReadOnly}, {"指定的文件夹", whales.OwnFolders}} {
+	}{{"全部", whales.Anywhere}, {"都先问", whales.ReadOnly}, {"指定的文件夹", whales.OwnFolders}} {
 		d.permit(t, c.name)
 		if got := d.whale(fake.Accounts).Permission; got != c.want {
 			t.Errorf("挑了「%s」，存的是 %s", c.name, got)

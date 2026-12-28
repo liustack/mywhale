@@ -12,7 +12,7 @@ import (
 type Permission string
 
 const (
-	ReadOnly   Permission = "read-only" // 都不能改，要改什么先问
+	ReadOnly   Permission = "read-only" // 都先问，改什么都问一遍
 	OwnFolders Permission = "own"       // 加给它的那几个随便改，别处先问，新来的都是它
 	Anywhere   Permission = "anywhere"  // 哪里都能改，不问
 )

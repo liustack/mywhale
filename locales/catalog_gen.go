@@ -3341,7 +3341,7 @@ func (msgs Messages) PermissionTitle() string {
 	return Catalog.Format(msgs.locale, "permissionTitle", nil)
 }
 
-// PermissionNone says "None"
+// PermissionNone says "Always ask"
 // in the language the app shows.
 //
 // Choice of Folders it may change.
@@ -3349,7 +3349,7 @@ func PermissionNone() string {
 	return Catalog.Say("permissionNone", nil)
 }
 
-// PermissionNone says "None"
+// PermissionNone says "Always ask"
 // in the language of msgs.
 //
 // Choice of Folders it may change.
@@ -3357,18 +3357,18 @@ func (msgs Messages) PermissionNone() string {
 	return Catalog.Format(msgs.locale, "permissionNone", nil)
 }
 
-// PermissionNoneDetail says "It only tells you what it would change."
+// PermissionNoneDetail says "Asks before changing anything"
 // in the language the app shows.
 //
-// Under None, in the menu.
+// Under Always ask, in the menu.
 func PermissionNoneDetail() string {
 	return Catalog.Say("permissionNoneDetail", nil)
 }
 
-// PermissionNoneDetail says "It only tells you what it would change."
+// PermissionNoneDetail says "Asks before changing anything"
 // in the language of msgs.
 //
-// Under None, in the menu.
+// Under Always ask, in the menu.
 func (msgs Messages) PermissionNoneDetail() string {
 	return Catalog.Format(msgs.locale, "permissionNoneDetail", nil)
 }
@@ -3391,7 +3391,7 @@ func (msgs Messages) PermissionSome() string {
 	return Catalog.Format(msgs.locale, "permissionSome", nil)
 }
 
-// PermissionSomeDetail says "Asks you first for any other folder."
+// PermissionSomeDetail says "Asks before changing other folders"
 // in the language the app shows.
 //
 // Under Selected folders, in the menu.
@@ -3399,7 +3399,7 @@ func PermissionSomeDetail() string {
 	return Catalog.Say("permissionSomeDetail", nil)
 }
 
-// PermissionSomeDetail says "Asks you first for any other folder."
+// PermissionSomeDetail says "Asks before changing other folders"
 // in the language of msgs.
 //
 // Under Selected folders, in the menu.
@@ -3423,7 +3423,7 @@ func (msgs Messages) PermissionAll() string {
 	return Catalog.Format(msgs.locale, "permissionAll", nil)
 }
 
-// PermissionAllDetail says "Never asks."
+// PermissionAllDetail says "Never asks"
 // in the language the app shows.
 //
 // Under All folders, in the menu.
@@ -3431,7 +3431,7 @@ func PermissionAllDetail() string {
 	return Catalog.Say("permissionAllDetail", nil)
 }
 
-// PermissionAllDetail says "Never asks."
+// PermissionAllDetail says "Never asks"
 // in the language of msgs.
 //
 // Under All folders, in the menu.
@@ -3457,7 +3457,7 @@ func (msgs Messages) ModelTitle() string {
 	return Catalog.Format(msgs.locale, "modelTitle", nil)
 }
 
-// ModelFollows says "Same as in Settings"
+// ModelFollows says "Same as Settings"
 // in the language the app shows.
 //
 // In the menu of models of one whale: it uses the one chosen for all
@@ -3466,7 +3466,7 @@ func ModelFollows() string {
 	return Catalog.Say("modelFollows", nil)
 }
 
-// ModelFollows says "Same as in Settings"
+// ModelFollows says "Same as Settings"
 // in the language of msgs.
 //
 // In the menu of models of one whale: it uses the one chosen for all
@@ -3475,7 +3475,7 @@ func (msgs Messages) ModelFollows() string {
 	return Catalog.Format(msgs.locale, "modelFollows", nil)
 }
 
-// ModelFlashDetail says "Fast and cheap, enough for most things"
+// ModelFlashDetail says "Fast and low-cost, good for most things"
 // in the language the app shows.
 //
 // Says what DeepSeek Flash is like, under its name.
@@ -3483,7 +3483,7 @@ func ModelFlashDetail() string {
 	return Catalog.Say("modelFlashDetail", nil)
 }
 
-// ModelFlashDetail says "Fast and cheap, enough for most things"
+// ModelFlashDetail says "Fast and low-cost, good for most things"
 // in the language of msgs.
 //
 // Says what DeepSeek Flash is like, under its name.
@@ -3491,7 +3491,7 @@ func (msgs Messages) ModelFlashDetail() string {
 	return Catalog.Format(msgs.locale, "modelFlashDetail", nil)
 }
 
-// ModelProDetail says "For hard problems. Costs far more, can’t see images"
+// ModelProDetail says "For hard problems. Costs far more and can’t see images or your screen."
 // in the language the app shows.
 //
 // Says what DeepSeek Pro is like, under its name.
@@ -3499,7 +3499,7 @@ func ModelProDetail() string {
 	return Catalog.Say("modelProDetail", nil)
 }
 
-// ModelProDetail says "For hard problems. Costs far more, can’t see images"
+// ModelProDetail says "For hard problems. Costs far more and can’t see images or your screen."
 // in the language of msgs.
 //
 // Says what DeepSeek Pro is like, under its name.
@@ -3591,7 +3591,7 @@ func (msgs Messages) EffortHighDetail() string {
 	return Catalog.Format(msgs.locale, "effortHighDetail", nil)
 }
 
-// EffortMaxDetail says "Thinks longest. Slowest, and costs the most"
+// EffortMaxDetail says "Thinks longest, so it’s slowest and costs the most"
 // in the language the app shows.
 //
 // Under Max, in the menu of reasoning efforts.
@@ -3599,7 +3599,7 @@ func EffortMaxDetail() string {
 	return Catalog.Say("effortMaxDetail", nil)
 }
 
-// EffortMaxDetail says "Thinks longest. Slowest, and costs the most"
+// EffortMaxDetail says "Thinks longest, so it’s slowest and costs the most"
 // in the language of msgs.
 //
 // Under Max, in the menu of reasoning efforts.
@@ -8469,7 +8469,7 @@ func (msgs Messages) ComputerMouseSays(words string) string {
 	return Catalog.Format(msgs.locale, "computerMouseSays", map[string]any{"words": words})
 }
 
-// ComputerMouseWarn says "While it does, the pointer moves and text appears by itself. Touch the mouse or a key, and it finishes the one move i…"
+// ComputerMouseWarn says "You’ll see the pointer move and text appear on screen. If you move the mouse or press a key, it finishes its curren…"
 // in the language the app shows.
 //
 // Below that question.
@@ -8477,7 +8477,7 @@ func ComputerMouseWarn() string {
 	return Catalog.Say("computerMouseWarn", nil)
 }
 
-// ComputerMouseWarn says "While it does, the pointer moves and text appears by itself. Touch the mouse or a key, and it finishes the one move i…"
+// ComputerMouseWarn says "You’ll see the pointer move and text appear on screen. If you move the mouse or press a key, it finishes its curren…"
 // in the language of msgs.
 //
 // Below that question.
@@ -8501,7 +8501,7 @@ func (msgs Messages) ComputerMouseYes() string {
 	return Catalog.Format(msgs.locale, "computerMouseYes", nil)
 }
 
-// ComputerMouseYesMore says "In any app you’ve allowed, until you quit MyWhale at the latest."
+// ComputerMouseYesMore says "Applies to every app you’ve allowed. Ends when you quit MyWhale, or sooner."
 // in the language the app shows.
 //
 // Below that answer.
@@ -8509,7 +8509,7 @@ func ComputerMouseYesMore() string {
 	return Catalog.Say("computerMouseYesMore", nil)
 }
 
-// ComputerMouseYesMore says "In any app you’ve allowed, until you quit MyWhale at the latest."
+// ComputerMouseYesMore says "Applies to every app you’ve allowed. Ends when you quit MyWhale, or sooner."
 // in the language of msgs.
 //
 // Below that answer.
@@ -8535,7 +8535,7 @@ func (msgs Messages) ComputerMouseUsing(app string) string {
 	return Catalog.Format(msgs.locale, "computerMouseUsing", map[string]any{"app": app})
 }
 
-// ComputerMouseNow says "With your mouse and keyboard"
+// ComputerMouseNow says "Using your mouse and keyboard"
 // in the language the app shows.
 //
 // In the panel on the right, below the name of the app.
@@ -8543,7 +8543,7 @@ func ComputerMouseNow() string {
 	return Catalog.Say("computerMouseNow", nil)
 }
 
-// ComputerMouseNow says "With your mouse and keyboard"
+// ComputerMouseNow says "Using your mouse and keyboard"
 // in the language of msgs.
 //
 // In the panel on the right, below the name of the app.
@@ -8551,7 +8551,7 @@ func (msgs Messages) ComputerMouseNow() string {
 	return Catalog.Format(msgs.locale, "computerMouseNow", nil)
 }
 
-// ComputerMouse says "It works in the background, not with your mouse and keyboard"
+// ComputerMouse says "It usually leaves your mouse and keyboard alone"
 // in the language the app shows.
 //
 // Something to know.
@@ -8559,7 +8559,7 @@ func ComputerMouse() string {
 	return Catalog.Say("computerMouse", nil)
 }
 
-// ComputerMouse says "It works in the background, not with your mouse and keyboard"
+// ComputerMouse says "It usually leaves your mouse and keyboard alone"
 // in the language of msgs.
 //
 // Something to know.
@@ -8567,7 +8567,7 @@ func (msgs Messages) ComputerMouse() string {
 	return Catalog.Format(msgs.locale, "computerMouse", nil)
 }
 
-// ComputerMouseMore says "If that doesn’t work somewhere, it asks you first. Touch either while it has them, and it waits for you to stop."
+// ComputerMouseMore says "When it can’t do a step in the background, it asks before using them. Move the mouse or press a key, and it waits u…"
 // in the language the app shows.
 //
 // Below that line.
@@ -8575,7 +8575,7 @@ func ComputerMouseMore() string {
 	return Catalog.Say("computerMouseMore", nil)
 }
 
-// ComputerMouseMore says "If that doesn’t work somewhere, it asks you first. Touch either while it has them, and it waits for you to stop."
+// ComputerMouseMore says "When it can’t do a step in the background, it asks before using them. Move the mouse or press a key, and it waits u…"
 // in the language of msgs.
 //
 // Below that line.
@@ -9453,7 +9453,7 @@ func (msgs Messages) OfferComputerOff() string {
 	return Catalog.Format(msgs.locale, "offerComputerOff", nil)
 }
 
-// OfferBrowserOff says "It’s off. Once it’s on, your whales look at web pages in a window of their own, and ask before they do anything t…"
+// OfferBrowserOff says "It’s off. Once it’s on, your whales browse in a window of their own, and ask before they do anything there."
 // in the language the app shows.
 //
 // The same for the browser.
@@ -9461,7 +9461,7 @@ func OfferBrowserOff() string {
 	return Catalog.Say("offerBrowserOff", nil)
 }
 
-// OfferBrowserOff says "It’s off. Once it’s on, your whales look at web pages in a window of their own, and ask before they do anything t…"
+// OfferBrowserOff says "It’s off. Once it’s on, your whales browse in a window of their own, and ask before they do anything there."
 // in the language of msgs.
 //
 // The same for the browser.
@@ -9647,7 +9647,7 @@ func (msgs Messages) FoldersAdd() string {
 	return Catalog.Format(msgs.locale, "foldersAdd", nil)
 }
 
-// FoldersDetail says "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those…"
+// FoldersDetail says "A whale can create, change and delete files in the folders added for it without asking each time. Whales set to “Al…"
 // in the language the app shows.
 //
 // Below the list of folders.
@@ -9655,7 +9655,7 @@ func FoldersDetail() string {
 	return Catalog.Say("foldersDetail", nil)
 }
 
-// FoldersDetail says "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those…"
+// FoldersDetail says "A whale can create, change and delete files in the folders added for it without asking each time. Whales set to “Al…"
 // in the language of msgs.
 //
 // Below the list of folders.
@@ -21985,18 +21985,18 @@ func (msgs Messages) FilesPageStuck() string {
 	return Catalog.Format(msgs.locale, "filesPageStuck", nil)
 }
 
-// FilesSound says "Turn Sound On"
+// FilesSound says "Unmute"
 // in the language the app shows.
 //
-// Button shown while an open web page plays a sound nobody hears yet
+// Button shown once an open web page has made a sound and the user muted it
 func FilesSound() string {
 	return Catalog.Say("filesSound", nil)
 }
 
-// FilesSound says "Turn Sound On"
+// FilesSound says "Unmute"
 // in the language of msgs.
 //
-// Button shown while an open web page plays a sound nobody hears yet
+// Button shown once an open web page has made a sound and the user muted it
 func (msgs Messages) FilesSound() string {
 	return Catalog.Format(msgs.locale, "filesSound", nil)
 }
@@ -22004,7 +22004,8 @@ func (msgs Messages) FilesSound() string {
 // FilesMute says "Mute"
 // in the language the app shows.
 //
-// Button shown while an open web page can be heard
+// Button shown once an open web page has made a sound, while it is not
+// muted
 func FilesMute() string {
 	return Catalog.Say("filesMute", nil)
 }
@@ -22012,7 +22013,8 @@ func FilesMute() string {
 // FilesMute says "Mute"
 // in the language of msgs.
 //
-// Button shown while an open web page can be heard
+// Button shown once an open web page has made a sound, while it is not
+// muted
 func (msgs Messages) FilesMute() string {
 	return Catalog.Format(msgs.locale, "filesMute", nil)
 }
@@ -23389,7 +23391,7 @@ func (msgs Messages) UpdateReadyMessage(version string) string {
 	return Catalog.Format(msgs.locale, "updateReadyMessage", map[string]any{"version": version})
 }
 
-// UpdateReadyNow says "Downloaded. Restart to switch to it."
+// UpdateReadyNow says "Downloaded. Restart MyWhale to update."
 // in the language the app shows.
 //
 // Below what is new in the version, over the buttons Skip This Version,
@@ -23398,7 +23400,7 @@ func UpdateReadyNow() string {
 	return Catalog.Say("updateReadyNow", nil)
 }
 
-// UpdateReadyNow says "Downloaded. Restart to switch to it."
+// UpdateReadyNow says "Downloaded. Restart MyWhale to update."
 // in the language of msgs.
 //
 // Below what is new in the version, over the buttons Skip This Version,
@@ -24569,7 +24571,7 @@ func (msgs Messages) HealthModelGoneShort() string {
 	return Catalog.Format(msgs.locale, "healthModelGoneShort", nil)
 }
 
-// HealthModelGone says "This account can’t use the chosen model. Choose another to go on."
+// HealthModelGone says "This account can’t use the selected model. Choose another to go on."
 // in the language the app shows.
 //
 // Above the message box, with healthChooseModel as the button.
@@ -24577,7 +24579,7 @@ func HealthModelGone() string {
 	return Catalog.Say("healthModelGone", nil)
 }
 
-// HealthModelGone says "This account can’t use the chosen model. Choose another to go on."
+// HealthModelGone says "This account can’t use the selected model. Choose another to go on."
 // in the language of msgs.
 //
 // Above the message box, with healthChooseModel as the button.
@@ -24585,7 +24587,7 @@ func (msgs Messages) HealthModelGone() string {
 	return Catalog.Format(msgs.locale, "healthModelGone", nil)
 }
 
-// HealthChooseModel says "Choose Model"
+// HealthChooseModel says "Choose Model…"
 // in the language the app shows.
 //
 // Button that leads to the menu of models.
@@ -24593,7 +24595,7 @@ func HealthChooseModel() string {
 	return Catalog.Say("healthChooseModel", nil)
 }
 
-// HealthChooseModel says "Choose Model"
+// HealthChooseModel says "Choose Model…"
 // in the language of msgs.
 //
 // Button that leads to the menu of models.
@@ -25035,7 +25037,7 @@ func (msgs Messages) NoticeOffLimits(app string) string {
 	return Catalog.Format(msgs.locale, "noticeOffLimits", map[string]any{"app": app})
 }
 
-// NoticeConnectCalendar says "To use your calendar, it needs you to allow that in Connectors."
+// NoticeConnectCalendar says "It can’t use your calendar. Check Connectors."
 // in the language the app shows.
 //
 // Line in a chat list and for VoiceOver. In the chat it is a card with a
@@ -25044,7 +25046,7 @@ func NoticeConnectCalendar() string {
 	return Catalog.Say("noticeConnectCalendar", nil)
 }
 
-// NoticeConnectCalendar says "To use your calendar, it needs you to allow that in Connectors."
+// NoticeConnectCalendar says "It can’t use your calendar. Check Connectors."
 // in the language of msgs.
 //
 // Line in a chat list and for VoiceOver. In the chat it is a card with a
@@ -25053,7 +25055,7 @@ func (msgs Messages) NoticeConnectCalendar() string {
 	return Catalog.Format(msgs.locale, "noticeConnectCalendar", nil)
 }
 
-// NoticeConnectReminders says "To use your reminders, it needs you to allow that in Connectors."
+// NoticeConnectReminders says "It can’t use your reminders. Check Connectors."
 // in the language the app shows.
 //
 // The same for the Reminders app of the Mac.
@@ -25061,7 +25063,7 @@ func NoticeConnectReminders() string {
 	return Catalog.Say("noticeConnectReminders", nil)
 }
 
-// NoticeConnectReminders says "To use your reminders, it needs you to allow that in Connectors."
+// NoticeConnectReminders says "It can’t use your reminders. Check Connectors."
 // in the language of msgs.
 //
 // The same for the Reminders app of the Mac.
@@ -25069,7 +25071,7 @@ func (msgs Messages) NoticeConnectReminders() string {
 	return Catalog.Format(msgs.locale, "noticeConnectReminders", nil)
 }
 
-// NoticeConnectBrowser says "To use the browser, it needs you to allow that in Connectors."
+// NoticeConnectBrowser says "It can’t use the browser. Check Connectors."
 // in the language the app shows.
 //
 // The same for the browser whales have.
@@ -25077,7 +25079,7 @@ func NoticeConnectBrowser() string {
 	return Catalog.Say("noticeConnectBrowser", nil)
 }
 
-// NoticeConnectBrowser says "To use the browser, it needs you to allow that in Connectors."
+// NoticeConnectBrowser says "It can’t use the browser. Check Connectors."
 // in the language of msgs.
 //
 // The same for the browser whales have.
@@ -25085,7 +25087,7 @@ func (msgs Messages) NoticeConnectBrowser() string {
 	return Catalog.Format(msgs.locale, "noticeConnectBrowser", nil)
 }
 
-// NoticeConnectComputer says "To use this Mac, it needs you to allow that in Connectors."
+// NoticeConnectComputer says "It can’t use this Mac. Check Connectors."
 // in the language the app shows.
 //
 // The same for controlling this Mac.
@@ -25093,7 +25095,7 @@ func NoticeConnectComputer() string {
 	return Catalog.Say("noticeConnectComputer", nil)
 }
 
-// NoticeConnectComputer says "To use this Mac, it needs you to allow that in Connectors."
+// NoticeConnectComputer says "It can’t use this Mac. Check Connectors."
 // in the language of msgs.
 //
 // The same for controlling this Mac.
@@ -25633,7 +25635,7 @@ func (msgs Messages) ProblemTooLong() string {
 	return Catalog.Format(msgs.locale, "problemTooLong", nil)
 }
 
-// ProblemModelGone says "this account can’t use the chosen model"
+// ProblemModelGone says "this account can’t use the selected model"
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -25641,7 +25643,7 @@ func ProblemModelGone() string {
 	return Catalog.Say("problemModelGone", nil)
 }
 
-// ProblemModelGone says "this account can’t use the chosen model"
+// ProblemModelGone says "this account can’t use the selected model"
 // in the language of msgs.
 //
 // Goes into noticeFailed.
@@ -25649,7 +25651,7 @@ func (msgs Messages) ProblemModelGone() string {
 	return Catalog.Format(msgs.locale, "problemModelGone", nil)
 }
 
-// ProblemNoPictures says "this model can’t see pictures. Choose another and try again"
+// ProblemNoPictures says "this model can’t see images. Choose another and try again"
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -25657,7 +25659,7 @@ func ProblemNoPictures() string {
 	return Catalog.Say("problemNoPictures", nil)
 }
 
-// ProblemNoPictures says "this model can’t see pictures. Choose another and try again"
+// ProblemNoPictures says "this model can’t see images. Choose another and try again"
 // in the language of msgs.
 //
 // Goes into noticeFailed.
@@ -27919,7 +27921,7 @@ func (msgs Messages) ReadFolders() string {
 	return Catalog.Format(msgs.locale, "readFolders", nil)
 }
 
-// ReadModels says "the models to choose from"
+// ReadModels says "the list of models"
 // in the language the app shows.
 //
 // Goes into readFailed.
@@ -27927,7 +27929,7 @@ func ReadModels() string {
 	return Catalog.Say("readModels", nil)
 }
 
-// ReadModels says "the models to choose from"
+// ReadModels says "the list of models"
 // in the language of msgs.
 //
 // Goes into readFailed.

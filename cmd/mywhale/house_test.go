@@ -254,7 +254,7 @@ func TestUpdateWaitsForTheWhale(t *testing.T) {
 			}
 		}
 	}
-	shows("下载好了，重启就换上")
+	shows("下载好了，重启 MyWhale 就换上")
 	shows("1.1.0 的说明")
 	shows("现在用的是 1.0.0")
 	press("重启更新")

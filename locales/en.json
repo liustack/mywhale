@@ -1029,19 +1029,19 @@
   "@permissionTitle": {
     "description": "Under Advanced in the panel on the right, above a menu that says which of your folders the whale may change files in."
   },
-  "permissionNone": "None",
+  "permissionNone": "Always ask",
   "@permissionNone": {
     "description": "Choice of Folders it may change."
   },
-  "permissionNoneDetail": "It only tells you what it would change.",
+  "permissionNoneDetail": "Asks before changing anything",
   "@permissionNoneDetail": {
-    "description": "Under None, in the menu."
+    "description": "Under Always ask, in the menu."
   },
   "permissionSome": "Selected folders",
   "@permissionSome": {
     "description": "Choice of Folders it may change, and what a new whale has. The folders are listed below it."
   },
-  "permissionSomeDetail": "Asks you first for any other folder.",
+  "permissionSomeDetail": "Asks before changing other folders",
   "@permissionSomeDetail": {
     "description": "Under Selected folders, in the menu."
   },
@@ -1049,7 +1049,7 @@
   "@permissionAll": {
     "description": "Choice of Folders it may change."
   },
-  "permissionAllDetail": "Never asks.",
+  "permissionAllDetail": "Never asks",
   "@permissionAllDetail": {
     "description": "Under All folders, in the menu."
   },
@@ -1057,15 +1057,15 @@
   "@modelTitle": {
     "description": "The model whales run on. A row in settings and, for one whale, under Advanced on the right. Followed by a menu."
   },
-  "modelFollows": "Same as in Settings",
+  "modelFollows": "Same as Settings",
   "@modelFollows": {
     "description": "In the menu of models of one whale: it uses the one chosen for all whales."
   },
-  "modelFlashDetail": "Fast and cheap, enough for most things",
+  "modelFlashDetail": "Fast and low-cost, good for most things",
   "@modelFlashDetail": {
     "description": "Says what DeepSeek Flash is like, under its name."
   },
-  "modelProDetail": "For hard problems. Costs far more, can’t see images",
+  "modelProDetail": "For hard problems. Costs far more and can’t see images or your screen.",
   "@modelProDetail": {
     "description": "Says what DeepSeek Pro is like, under its name."
   },
@@ -1089,7 +1089,7 @@
   "@effortHighDetail": {
     "description": "Under High, in the menu of reasoning efforts."
   },
-  "effortMaxDetail": "Thinks longest. Slowest, and costs the most",
+  "effortMaxDetail": "Thinks longest, so it’s slowest and costs the most",
   "@effortMaxDetail": {
     "description": "Under Max, in the menu of reasoning efforts."
   },
@@ -2610,7 +2610,7 @@
       }
     }
   },
-  "computerMouseWarn": "While it does, the pointer moves and text appears by itself. Touch the mouse or a key, and it finishes the one move it’s making, then waits for you to stop.",
+  "computerMouseWarn": "You’ll see the pointer move and text appear on screen. If you move the mouse or press a key, it finishes its current click or keystroke, then waits until you stop.",
   "@computerMouseWarn": {
     "description": "Below that question."
   },
@@ -2618,7 +2618,7 @@
   "@computerMouseYes": {
     "description": "Answer to that question."
   },
-  "computerMouseYesMore": "In any app you’ve allowed, until you quit MyWhale at the latest.",
+  "computerMouseYesMore": "Applies to every app you’ve allowed. Ends when you quit MyWhale, or sooner.",
   "@computerMouseYesMore": {
     "description": "Below that answer."
   },
@@ -2631,15 +2631,15 @@
       }
     }
   },
-  "computerMouseNow": "With your mouse and keyboard",
+  "computerMouseNow": "Using your mouse and keyboard",
   "@computerMouseNow": {
     "description": "In the panel on the right, below the name of the app."
   },
-  "computerMouse": "It works in the background, not with your mouse and keyboard",
+  "computerMouse": "It usually leaves your mouse and keyboard alone",
   "@computerMouse": {
     "description": "Something to know."
   },
-  "computerMouseMore": "If that doesn’t work somewhere, it asks you first. Touch either while it has them, and it waits for you to stop.",
+  "computerMouseMore": "When it can’t do a step in the background, it asks before using them. Move the mouse or press a key, and it waits until you stop.",
   "@computerMouseMore": {
     "description": "Below that line."
   },
@@ -2890,7 +2890,7 @@
   "@offerComputerOff": {
     "description": "The same for using this Mac."
   },
-  "offerBrowserOff": "It’s off. Once it’s on, your whales look at web pages in a window of their own, and ask before they do anything there.",
+  "offerBrowserOff": "It’s off. Once it’s on, your whales browse in a window of their own, and ask before they do anything there.",
   "@offerBrowserOff": {
     "description": "The same for the browser."
   },
@@ -2938,7 +2938,7 @@
   "@foldersAdd": {
     "description": "Button."
   },
-  "foldersDetail": "Threads of the whale a folder was added for can create, change and delete files in it without asking each time. Those of whales set to None still ask.",
+  "foldersDetail": "A whale can create, change and delete files in the folders added for it without asking each time. Whales set to “Always ask” still ask.",
   "@foldersDetail": {
     "description": "Below the list of folders."
   },
@@ -7775,13 +7775,13 @@
   "@filesPageStuck": {
     "description": "Shown over an open web page that hangs. A Reload button follows"
   },
-  "filesSound": "Turn Sound On",
+  "filesSound": "Unmute",
   "@filesSound": {
-    "description": "Button shown while an open web page plays a sound nobody hears yet"
+    "description": "Button shown once an open web page has made a sound and the user muted it"
   },
   "filesMute": "Mute",
   "@filesMute": {
-    "description": "Button shown while an open web page can be heard"
+    "description": "Button shown once an open web page has made a sound, while it is not muted"
   },
   "filesRevealNamed": "Show {name} in Finder",
   "@filesRevealNamed": {
@@ -8278,7 +8278,7 @@
       }
     }
   },
-  "updateReadyNow": "Downloaded. Restart to switch to it.",
+  "updateReadyNow": "Downloaded. Restart MyWhale to update.",
   "@updateReadyNow": {
     "description": "Below what is new in the version, over the buttons Skip This Version, Later and Restart to Update."
   },
@@ -8611,11 +8611,11 @@
   "@healthModelGoneShort": {
     "description": "A few words in the list, for healthModelGone."
   },
-  "healthModelGone": "This account can’t use the chosen model. Choose another to go on.",
+  "healthModelGone": "This account can’t use the selected model. Choose another to go on.",
   "@healthModelGone": {
     "description": "Above the message box, with healthChooseModel as the button."
   },
-  "healthChooseModel": "Choose Model",
+  "healthChooseModel": "Choose Model…",
   "@healthChooseModel": {
     "description": "Button that leads to the menu of models."
   },
@@ -8815,19 +8815,19 @@
       }
     }
   },
-  "noticeConnectCalendar": "To use your calendar, it needs you to allow that in Connectors.",
+  "noticeConnectCalendar": "It can’t use your calendar. Check Connectors.",
   "@noticeConnectCalendar": {
     "description": "Line in a chat list and for VoiceOver. In the chat it is a card with a button."
   },
-  "noticeConnectReminders": "To use your reminders, it needs you to allow that in Connectors.",
+  "noticeConnectReminders": "It can’t use your reminders. Check Connectors.",
   "@noticeConnectReminders": {
     "description": "The same for the Reminders app of the Mac."
   },
-  "noticeConnectBrowser": "To use the browser, it needs you to allow that in Connectors.",
+  "noticeConnectBrowser": "It can’t use the browser. Check Connectors.",
   "@noticeConnectBrowser": {
     "description": "The same for the browser whales have."
   },
-  "noticeConnectComputer": "To use this Mac, it needs you to allow that in Connectors.",
+  "noticeConnectComputer": "It can’t use this Mac. Check Connectors.",
   "@noticeConnectComputer": {
     "description": "The same for controlling this Mac."
   },
@@ -9054,11 +9054,11 @@
   "@problemTooLong": {
     "description": "Goes into noticeFailed."
   },
-  "problemModelGone": "this account can’t use the chosen model",
+  "problemModelGone": "this account can’t use the selected model",
   "@problemModelGone": {
     "description": "Goes into noticeFailed."
   },
-  "problemNoPictures": "this model can’t see pictures. Choose another and try again",
+  "problemNoPictures": "this model can’t see images. Choose another and try again",
   "@problemNoPictures": {
     "description": "Goes into noticeFailed."
   },
@@ -9758,7 +9758,7 @@
   "@readFolders": {
     "description": "Goes into readFailed."
   },
-  "readModels": "the models to choose from",
+  "readModels": "the list of models",
   "@readModels": {
     "description": "Goes into readFailed."
   },

@@ -351,7 +351,7 @@ func TestAskingForTheComputerShowsTheWay(t *testing.T) {
 				cards = append(cards, e.Connect+"："+e.Text)
 			}
 		}
-		if !slices.Equal(cards, []string{page.Name + "：要操作这台电脑，得你在连接器里打开。"}) || r.sv.Computer.Computer().On {
+		if !slices.Equal(cards, []string{page.Name + "：操作不了这台电脑，去连接器里看看。"}) || r.sv.Computer.Computer().On {
 			t.Errorf("卡片是 %q，开着 %v", cards, r.sv.Computer.Computer().On)
 		}
 	}, on("27.3"))

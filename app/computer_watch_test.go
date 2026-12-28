@@ -49,7 +49,7 @@ func TestTheCapsuleSaysWhichAppAWhaleIsIn(t *testing.T) {
 	// 用的是你的鼠标和键盘，胶囊和右栏都说出来，不用了就不说。
 	d.world.Hands(computer.At{Whale: fake.Tokyo, App: "Pages", Doing: computer.Clicking, Pointer: true}, nil)
 	d.Advance(time.Second)
-	if !d.HasText("正用你的鼠标操作「Pages」") || !d.HasText("用的是你的鼠标和键盘") {
+	if !d.HasText("正用你的鼠标操作「Pages」") || !d.HasText("正在用你的鼠标和键盘") {
 		t.Errorf("没说用的是你的鼠标：%q", d.Texts())
 	}
 	d.world.Hands(computer.At{Whale: fake.Tokyo, App: "Pages", Doing: computer.Clicking}, nil)
