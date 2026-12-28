@@ -385,6 +385,7 @@ func TestTheUserSeesWhatAWhaleDoesInTheBrowser(t *testing.T) {
 func TestAWhaleThatDoesSomethingElseIsNotInTheBrowser(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := surfer(w)
+		w.Browser.Put(shop, browsertest.Site{Title: "Shop"})
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Theirs("browser", "browser_navigate", toShop)
 			t.Pause(30 * time.Second)
