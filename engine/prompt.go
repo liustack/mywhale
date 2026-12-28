@@ -241,6 +241,8 @@ type Note struct {
 	Looking []Attachment
 	// Spots are the places the user pointed at.
 	Spots []Spot
+	// Teaches: the user wrote the message to have it kept as a skill.
+	Teaches bool
 	// Correction: the message takes the place of the one before it.
 	Correction bool
 }
@@ -337,6 +339,9 @@ func NoteText(n Note, loc *time.Location) string {
 	}
 	if len(n.Spots) > 0 {
 		add("%s", spotsText("the message below", "you", n.Spots))
+	}
+	if n.Teaches {
+		add("The user wrote the message below in the app's window for skills. They are teaching you a way of doing something, so that they need not explain it again. Do not do the work now, and do not save it with memory_write: write it as a skill with skill_draft. If a skill in skill_list is about the same thing, make that one better with improves. If you cannot write it without knowing one more thing, ask that one question and write it once they have answered.")
 	}
 	if n.Correction {
 		add("The user rewrote their last message. The one below takes its place: drop what you were doing for the old one where they differ.")

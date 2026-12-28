@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/whale"
 )
 
 type (
@@ -484,6 +485,22 @@ func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (Sk
 		e.events.emit(Event{Kind: SkillsChanged})
 	}
 	return d, err
+}
+
+// TeachSkill says to the main whale what the user wrote in the window of the
+// skills, in their words, to have it kept as a skill. key is as in Outgoing.
+// The whale can ask back, and what it writes takes the user's yes on its card as
+// any draft does.
+func (e *Engine) TeachSkill(ctx context.Context, key, text string) (Message, error) {
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return Message{}, err
+	}
+	i := slices.IndexFunc(all, func(w whale.Whale) bool { return w.Primary })
+	if i < 0 {
+		return Message{}, whale.ErrWhaleNotFound
+	}
+	return e.Send(ctx, all[i].ID, Outgoing{Key: key, Text: text, teaches: true})
 }
 
 // draftOver is for a turn that was to write a draft and has ended, or was never

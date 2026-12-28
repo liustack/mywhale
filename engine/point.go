@@ -243,26 +243,34 @@ func (s *Spot) count(text string) {
 // userData is what a message of the user is stored with besides its words.
 type userData struct {
 	Spots []Spot `json:"spots,omitempty"`
+	// Teaches says that it is a way of doing something, to be kept as a skill,
+	// see TeachSkill.
+	Teaches bool `json:"teaches,omitempty"`
 }
 
-func spotsData(all []Spot) json.RawMessage {
-	if len(all) == 0 {
+func (d userData) raw() json.RawMessage {
+	if len(d.Spots) == 0 && !d.Teaches {
 		return nil
 	}
-	b, err := json.Marshal(userData{Spots: all})
+	b, err := json.Marshal(d)
 	if err != nil {
 		panic(err) // only strings and numbers
 	}
 	return b
 }
 
+// userDataOf reads what a message of the user is stored with, nothing for any
+// other.
+func userDataOf(m whale.Message) (d userData, err error) {
+	if m.Kind != whale.KindUser || len(m.Data) == 0 {
+		return d, nil
+	}
+	return d, json.Unmarshal(m.Data, &d)
+}
+
 // spotsOf reads the spots of a stored message.
 func spotsOf(m whale.Message) ([]Spot, error) {
-	if m.Kind != whale.KindUser || len(m.Data) == 0 {
-		return nil, nil
-	}
-	var d userData
-	err := json.Unmarshal(m.Data, &d)
+	d, err := userDataOf(m)
 	return d.Spots, err
 }
 

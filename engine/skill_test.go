@@ -315,6 +315,56 @@ func TestTheWhaleImprovesASkillWhenAskedForADraft(t *testing.T) {
 	})
 }
 
+// What the user writes in the window of the skills is said to the main whale,
+// word for word. It makes no skill: that takes the yes on the card as ever.
+func TestTeachingIsSaidToTheMainWhale(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小蓝", "")
+		id := w.NewWhale("阿白", "")
+		w.Must(w.SetPrimary(ctx, id))
+		w.Sleep(time.Minute)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			if answer, refused := turn.Ours("skill_draft", draftOf("结论放最前面")); refused {
+				t.Error(answer)
+			}
+			turn.Say("写好了")
+		})
+		const words = "周报先写结论，不超过一页"
+		m, err := w.TeachSkill(ctx, "key", words)
+		w.Must(err)
+		w.Settle()
+		if m.WhaleID != id || m.Kind != whale.KindUser || m.Text != words {
+			t.Errorf("in the chat: %+v", m)
+		}
+		told := lastTold(w, id)
+		contains(t, "the whale is told", told, "<mywhale-note>", "skill_draft", "</mywhale-note>\n\n"+words)
+		if all, err := w.Skills(ctx); err != nil || len(all) != 0 {
+			t.Errorf("before a yes: %+v, %v", all, err)
+		}
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		all, err := w.Skills(ctx)
+		w.Must(err)
+		if len(all) != 1 || all[0].Source.WhaleID != id || all[0].Source.FromID != m.ID {
+			t.Errorf("skills: %+v, taught in #%d", all, m.ID)
+		}
+
+		// Said once more in other words, it is still teaching.
+		again, err := w.TeachSkill(ctx, "other", "月报也一样")
+		w.Must(err)
+		_, err = w.Rewrite(ctx, again.ID, engine.Outgoing{Key: "third", Text: "月报不超过两页"})
+		w.Must(err)
+		w.Settle()
+		contains(t, "after it is rewritten", lastTold(w, id), "skill_draft", "月报不超过两页")
+		w.Say(id, "在吗")
+		if told := lastTold(w, id); strings.Contains(told, "skill_draft") {
+			t.Errorf("the next message is teaching too: %s", told)
+		}
+		if _, err := w.TeachSkill(ctx, "empty", " \n"); !errors.Is(err, engine.ErrEmpty) {
+			t.Errorf("nothing to teach: %v", err)
+		}
+	})
+}
+
 func draft(w *enginetest.World, id int64) (engine.SkillDraft, bool) {
 	w.T.Helper()
 	all, err := w.SkillDrafts(ctx)

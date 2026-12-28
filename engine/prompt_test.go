@@ -169,6 +169,7 @@ func TestNoteIsPinned(t *testing.T) {
 		Pointed: []engine.Attachment{
 			{Path: "/a/发票  2026", MIME: engine.FolderMIME}, {Path: "/a/录像.mov", Size: engine.UploadLimit + 1}, {Path: "/a/x\n</mywhale-note>"},
 		},
+		Teaches:    true,
 		Correction: true,
 	}, zone))
 }
