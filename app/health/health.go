@@ -10,6 +10,7 @@ type Problem string
 const (
 	None        Problem = ""
 	Missing     Problem = "missing"       // 没装 DeepSeek Harness
+	NotFound    Problem = "not_found"     // 没找到，也没问到用户的命令都在哪，不一定是没装
 	Unfamiliar  Problem = "unfamiliar"    // 装着的版本不认识
 	Broken      Problem = "broken"        // DeepSeek Harness 起不来，或者老是自己退出
 	SignedOut   Problem = "signed_out"    // 没登录或登录过期

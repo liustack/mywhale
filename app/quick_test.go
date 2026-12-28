@@ -345,7 +345,7 @@ func TestBackspaceTakesBackTheLastFile(t *testing.T) {
 // 要你先动手才发得出去的，就地说一句，给一颗打开主窗口的按钮。话不发，也不丢。
 func TestWhatStopsItIsSaidInPlace(t *testing.T) {
 	for p, says := range map[health.Problem]string{
-		health.Missing: "先装 DeepSeek Harness", health.Broken: "DeepSeek Harness 起不来", health.SignedOut: "在 DeepSeek Harness 里登录",
+		health.Missing: "先装 DeepSeek Harness", health.NotFound: "没问到 DeepSeek Harness 装在哪", health.Broken: "DeepSeek Harness 起不来", health.SignedOut: "在 DeepSeek Harness 里登录",
 		health.OutOfCredit: "额度用完了", health.Unfamiliar: "还不认识", health.Uploaded: "已经停用",
 	} {
 		t.Run(string(p), func(t *testing.T) {

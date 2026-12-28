@@ -128,6 +128,7 @@ type Harness struct {
 // Faults makes calls go wrong. The zero value has everything work.
 type Faults struct {
 	Start       []error       // for the next starts, one each
+	StartLags   time.Duration // the errors of Start come this late
 	AddPreset   []error       // for the next whales that join
 	Send        []error       // for the next messages, before they are taken
 	SendLost    []error       // for the next messages, after they are taken
@@ -394,8 +395,10 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	if fallsOver {
 		h.Faults.FallsOver--
 	}
+	lags := h.Faults.StartLags
 	h.mu.Unlock()
 	if err != nil {
+		time.Sleep(lags)
 		return err
 	}
 	select {

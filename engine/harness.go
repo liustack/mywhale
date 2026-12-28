@@ -99,7 +99,7 @@ var (
 
 // StartError is why dsh cannot be used, in terms the user can act on.
 type StartError struct {
-	Problem Problem // NotInstalled, SignedOut, UnknownVersion, LogUploaded or Broken
+	Problem Problem // NotInstalled, NotFound, SignedOut, UnknownVersion, LogUploaded or Broken
 	Detail  string
 }
 

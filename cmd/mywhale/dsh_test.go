@@ -27,6 +27,12 @@ import (
 
 func stand(t *testing.T, l dsh.Launcher, tools bool) (app.Services, *pane) {
 	t.Helper()
+	return standWith(t, l, tools, nil)
+}
+
+// standWith 同 stand，found 见 plan。
+func standWith(t *testing.T, l dsh.Launcher, tools bool, found <-chan struct{}) (app.Services, *pane) {
+	t.Helper()
 	data := folder(filepath.Join(t.TempDir(), "data"))
 	// 登录文件的路径指着一个没有的地方：这里谁也不该去开它。
 	var real engine.Harness = harness.New(harness.Config{Dir: data.dsh(), CredentialsFile: filepath.Join(t.TempDir(), "login"), Model: model, Launcher: l})
@@ -35,6 +41,7 @@ func stand(t *testing.T, l dsh.Launcher, tools bool) (app.Services, *pane) {
 	}
 	at := &pane{t: t}
 	p := planned(t, data, real)
+	p.found = found
 	p.open = func(url string) error { at.opened = append(at.opened, url); return nil }
 	h, sv := moved(t, p)
 	win := ui.NewTesterWith(app.NewWindow(sv, app.Saved{}).View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: time.Now()})
@@ -202,7 +209,7 @@ func TestDshInstalledMeanwhile(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin:/bin")
 	apps := t.TempDir()
 	srv := dshtest.New(t)
-	l := finding{checked{srv}, func() []string { return findDsh([]string{apps}) }}
+	l := finding{checked{srv}, func() []string { return findDsh([]string{apps}) }, whole}
 	sv, win := stand(t, l, false)
 	win.shows("先装 DeepSeek Harness")
 
@@ -227,6 +234,9 @@ func TestDshInstalledMeanwhile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// whole 是 PATH 早就齐了。
+func whole(context.Context) bool { return true }
 
 // checked 在没找到命令时像真的那样说没装。
 type checked struct{ dsh.Launcher }

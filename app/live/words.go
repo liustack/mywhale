@@ -296,7 +296,7 @@ func notice(e *chat.Entry, n engine.Notice) {
 
 // problems 是引擎说的毛病在界面上叫什么。
 var problems = map[engine.Problem]health.Problem{
-	engine.NotInstalled: health.Missing, engine.UnknownVersion: health.Unfamiliar, engine.Broken: health.Broken,
+	engine.NotInstalled: health.Missing, engine.NotFound: health.NotFound, engine.UnknownVersion: health.Unfamiliar, engine.Broken: health.Broken,
 	engine.SignedOut: health.SignedOut, engine.OutOfCredit: health.OutOfCredit, engine.Offline: health.Offline,
 	engine.NoMemory: health.NoMemory, engine.NoKit: health.NoKit, engine.ModelError: health.ModelError,
 	engine.RateLimited: health.RateLimited, engine.ServerError: health.ServerError, engine.WhaleBroken: health.WhaleBroken,

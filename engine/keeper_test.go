@@ -349,7 +349,7 @@ func TestCrashesFarApartAreNotCountedTogether(t *testing.T) {
 }
 
 func TestProblemsAtStart(t *testing.T) {
-	for _, p := range []engine.Problem{engine.NotInstalled, engine.SignedOut, engine.UnknownVersion, engine.Broken} {
+	for _, p := range []engine.Problem{engine.NotInstalled, engine.NotFound, engine.SignedOut, engine.UnknownVersion, engine.Broken} {
 		t.Run(string(p), func(t *testing.T) {
 			enginetest.Run(t, func(w *enginetest.World) {
 				id := w.NewWhale("小蓝", "")
@@ -369,6 +369,34 @@ func TestProblemsAtStart(t *testing.T) {
 				if len(w.Health()) != 0 || w.Lines(id)[0] != "user sent: 在吗" {
 					t.Errorf("after trying again: %+v, %v", w.Health(), w.Lines(id))
 				}
+			})
+		})
+	}
+}
+
+// What is asked for while dsh starts is not lost, however that start ends.
+func TestTryingAgainWhileDshStarts(t *testing.T) {
+	for name, fails := range map[string][]error{"it comes up": nil, "it does not": {&engine.StartError{Problem: engine.NotFound, Detail: "why"}}} {
+		t.Run(name, func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				id := w.NewWhale("小蓝", "")
+				w.Dsh.Do(func(f *enginetest.Faults) { f.Start, f.StartLags = fails, time.Second })
+				before := len(w.Dsh.Starts())
+				w.Dsh.Crash()
+				for len(w.Dsh.Starts()) == before {
+					time.Sleep(100 * time.Millisecond)
+				}
+				w.Must(w.TryAgain(ctx, engine.NotFound))
+				w.Sleep(time.Minute)
+				if n := len(w.Dsh.Starts()) - before; n != 2 {
+					t.Errorf("started %d times, want 2: one under way, one asked for", n)
+				}
+				if h := w.Health(); len(h) != 0 {
+					t.Errorf("health: %+v", h)
+				}
+				w.Say(id, "在吗")
+				lines(t, w, id, "user sent: 在吗", "whale done: ok")
+				w.Logged()
 			})
 		})
 	}

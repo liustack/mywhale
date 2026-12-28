@@ -663,7 +663,7 @@ func whyText(n Notice) string {
 // problemText says what went wrong, in the middle of a sentence.
 func problemText(p Problem) string {
 	text, ok := map[Problem]string{
-		NotInstalled: "DeepSeek Harness is not installed", UnknownVersion: "the app does not know this version of DeepSeek Harness",
+		NotInstalled: "DeepSeek Harness is not installed", NotFound: "DeepSeek Harness was not found, though it may be installed", UnknownVersion: "the app does not know this version of DeepSeek Harness",
 		Broken: "DeepSeek Harness does not start", SignedOut: "the user has to sign in first", OutOfCredit: "the account is out of credit",
 		Offline: "there was no network", NoMemory: "its memory could not be reached", NoKit: "some of its tools could not be reached", ModelError: "the model failed",
 		RateLimited: "there were too many requests", ServerError: "the servers of DeepSeek failed",

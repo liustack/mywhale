@@ -13,6 +13,7 @@ quit: The app was closed before it was finished.
 quit with commands: The app was closed before it was finished, which also ended these commands: make
 lapsed: It was not finished. The app gives no more than this as the reason: lapsed
 failed not_installed: It was not finished: DeepSeek Harness is not installed.
+failed not_found: It was not finished: DeepSeek Harness was not found, though it may be installed.
 failed unknown_version: It was not finished: the app does not know this version of DeepSeek Harness.
 failed broken: It was not finished: DeepSeek Harness does not start.
 failed signed_out: It was not finished: the user has to sign in first.

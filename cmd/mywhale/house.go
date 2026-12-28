@@ -70,6 +70,8 @@ type plan struct {
 	// pages 做出打开网页看一眼的那个，quit 一结束它就放手。没有就是 nil，网页都算没看成。
 	pages  func(quit context.Context, log func(error)) (*view.Viewer, error)
 	launch *update.Launch
+	// found 收到一样东西，就是 dsh 找过、起过以后才问到用户的 PATH，见 userPath。没有就是 nil。
+	found <-chan struct{}
 	// finder 是访达右键菜单里那一项，没打包的应用没有，就是 nil。offer 是头一次打开时替用户打开它。
 	finder *finderMenu
 	offer  bool
@@ -219,6 +221,17 @@ func (h *house) settled() {
 			h.work.Go(func() {
 				if err := h.finder.offer(h.ctx, h.engine.FirstTime); err != nil {
 					h.log(fmt.Errorf("the item in Finder's menu: %w", err))
+				}
+			})
+		}
+		if h.found != nil {
+			h.work.Go(func() {
+				select {
+				case <-h.found: // 现在找得到 dsh 了，鲸鱼也用得上用户装的命令了。鲸鱼都歇下来才重起
+					if err := h.engine.TryAgain(h.ctx, engine.NotFound); err != nil {
+						h.log(err)
+					}
+				case <-h.ctx.Done():
 				}
 			})
 		}

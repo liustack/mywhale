@@ -22,7 +22,7 @@ import (
 
 // troubles 是引擎说的毛病放在一句话中间的说法。
 var troubles = map[engine.Problem]func() string{
-	engine.NotInstalled: locales.ProblemNotInstalled, engine.UnknownVersion: locales.ProblemUnknownVersion, engine.Broken: locales.ProblemBroken,
+	engine.NotInstalled: locales.ProblemNotInstalled, engine.NotFound: locales.ProblemNotFound, engine.UnknownVersion: locales.ProblemUnknownVersion, engine.Broken: locales.ProblemBroken,
 	engine.SignedOut: locales.ProblemSignedOut, engine.OutOfCredit: locales.ProblemNoCredit, engine.Offline: locales.ProblemOffline,
 	engine.NoMemory: locales.ProblemNoMemory, engine.NoKit: locales.ProblemNoKit, engine.ModelError: locales.ProblemModel, engine.RateLimited: locales.ProblemTooMany,
 	engine.ServerError: locales.ProblemServer, engine.LogUploaded: locales.ProblemUploaded, engine.WhaleBroken: locales.ProblemWhale,

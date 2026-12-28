@@ -14,7 +14,10 @@ import (
 type Problem string
 
 const (
-	NotInstalled   Problem = "not_installed"
+	NotInstalled Problem = "not_installed"
+	// NotFound says that dsh was not found while it is not known where the user
+	// has their commands. It may well be installed.
+	NotFound       Problem = "not_found"
 	UnknownVersion Problem = "unknown_version" // of dsh
 	Broken         Problem = "broken"          // does not start, or keeps ending
 	SignedOut      Problem = "signed_out"      // never signed in, or expired
@@ -46,7 +49,7 @@ const (
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, NoKit, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
+	NotInstalled, NotFound, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, NoKit, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
 }
 
 // without is the problem of a whale that a set of our tools is not connected for.
