@@ -53,8 +53,8 @@ const (
 // Status is everything an interface shows about updates.
 type Status struct {
 	Phase             Phase
-	Version           string // the version being downloaded or waiting
-	Notes             string // what is new in it, Markdown
+	Version           string            // the version being downloaded or waiting
+	Notes             map[string]string // what is new in it, as in Manifest. Not to be changed
 	Downloaded, Total int64
 	Postponed         bool      // it waits, but the user does not want to be asked now
 	WaitingFor        string    // what still runs, in the words of Options.Hold
@@ -163,7 +163,7 @@ func (s *Status) ready(m Manifest, postponed bool) {
 }
 
 func (s *Status) idle() {
-	s.Phase, s.Version, s.Notes, s.Postponed, s.WaitingFor = Idle, "", "", false, ""
+	s.Phase, s.Version, s.Notes, s.Postponed, s.WaitingFor = Idle, "", nil, false, ""
 	s.Downloaded, s.Total = 0, 0
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/update"
 )
@@ -51,6 +52,14 @@ func (none) CancelRestart()                {}
 func (none) Postpone(time.Time) error      { return update.ErrDevBuild }
 func (none) Skip() error                   { return update.ErrDevBuild }
 func (none) SetAutomatic(bool) error       { return update.ErrDevBuild }
+
+// inLanguage 是界面这种语言的那份说明，没有就用英文的，英文也没有是空的。
+func inLanguage(notes map[string]string) string {
+	if text := notes[i18n.Match([]string{i18n.Locale()}, locales.Catalog.Languages())]; text != "" {
+		return text
+	}
+	return notes[locales.Catalog.Source()]
+}
 
 // said 是给用户的说法。原来的错留在里面，记日志时看得到。
 type said struct {

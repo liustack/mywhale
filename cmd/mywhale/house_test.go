@@ -256,7 +256,7 @@ func TestUpdateWaitsForTheWhale(t *testing.T) {
 	}
 	shows("1.1.0 下载好了")
 	press("重启更新")
-	shows("notes of 1.1.0")
+	shows("1.1.0 的说明")
 	press("重启更新")
 	shows("小鲸正在回话，完了就重启")
 	if quits.Load() != 0 {

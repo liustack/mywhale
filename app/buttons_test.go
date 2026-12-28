@@ -88,7 +88,7 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 		"有新版": {func(t *testing.T) *desk {
 			u := &updater{}
 			u.set(func(s *update.Status) {
-				s.Phase, s.Version, s.Notes = update.Ready, "1.1.0", "修了三处小毛病。"
+				s.Phase, s.Version, s.Notes = update.Ready, "1.1.0", map[string]string{"zh-Hans": "修了三处小毛病。"}
 			})
 			d := updating(t, u, updates.News{})
 			d.click(t, locales.UpdateRestart())

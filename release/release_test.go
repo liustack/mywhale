@@ -5,11 +5,14 @@ import (
 	"debug/buildinfo"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/liustack/mywhale/update"
 )
 
 // The scripts run here with stand-ins for the programs that need a
@@ -70,6 +73,8 @@ esac
 	}
 	write(t, filepath.Join(main, "go.sum"), string(sum), 0o644)
 
+	write(t, filepath.Join(r.dir, "notes", "en.md"), "- Fixed a thing\n", 0o644)
+	write(t, filepath.Join(r.dir, "notes", "zh-Hans.md"), "- 修好了一件事\n", 0o644)
 	r.env = map[string]string{
 		"PATH":        bin + ":" + os.Getenv("PATH"),
 		"GOFLAGS":     "-mod=mod",
@@ -77,7 +82,7 @@ esac
 		"OUT":         filepath.Join(r.dir, "dist"),
 		"VERSION":     "1.2.3",
 		"UPDATE_KEYS": write(t, filepath.Join(r.dir, "keys.pub"), base64.StdEncoding.EncodeToString(pub)+"\n", 0o644),
-		"NOTES":       write(t, filepath.Join(r.dir, "notes.md"), "- 修好了一件事\n", 0o644),
+		"NOTES":       filepath.Join(r.dir, "notes"),
 		// The real one needs the source in the installed dsh, and minutes.
 		"COMPUTER": write(t, filepath.Join(bin, "computer"), `#!/bin/bash
 [ "$1" = --check ] && exit 0
@@ -142,13 +147,69 @@ func TestEverythingMissingIsSaidAtOnce(t *testing.T) {
 	if err == nil {
 		t.Fatalf("released with nothing there:\n%s", out)
 	}
-	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes", "icon", "notarytool keychain profile", "uploader", "dsh it is made for"} {
+	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes in " + gone + "/en.md", "Release notes in " + gone + "/zh-Hans.md", "icon", "notarytool keychain profile", "uploader", "dsh it is made for"} {
 		if !strings.Contains(out, what) {
 			t.Errorf("the missing %s is not mentioned:\n%s", what, out)
 		}
 	}
 	if _, err := os.Stat(r.env["OUT"]); err == nil {
 		t.Error("something was built")
+	}
+}
+
+// The app says what is new in its own language, so a release has the notes in all
+// of them.
+func TestNotesMissingInOneLanguageStopTheRelease(t *testing.T) {
+	r := prepared(t, app)
+	r.env["TRIAL"] = "1"
+	en, zh := filepath.Join(r.env["NOTES"], "en.md"), filepath.Join(r.env["NOTES"], "zh-Hans.md")
+	stops := func(missing, there string) {
+		t.Helper()
+		out, err := r.run()
+		if err == nil || !strings.Contains(out, "Release notes in "+missing) || strings.Contains(out, there) {
+			t.Errorf("err %v, want a word about %s alone:\n%s", err, missing, out)
+		}
+	}
+	write(t, zh, " \n\n", 0o644)
+	stops(zh, en)
+	write(t, zh, "- 修好了一件事\n", 0o644)
+	if err := os.Remove(en); err != nil {
+		t.Fatal(err)
+	}
+	stops(en, zh)
+}
+
+// A trial from end to end. Installed apps get the notes in every language, the
+// page on GitHub has them one after the other.
+func TestNotesOfEveryLanguageAreReleased(t *testing.T) {
+	r := prepared(t, app)
+	r.signs("")
+	if err := os.Remove(filepath.Join(r.dir, "bin", "hdiutil")); err != nil { // the real one
+		t.Fatal(err)
+	}
+	if out, err := r.run(); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	built := filepath.Join(r.env["OUT"], "1.2.3")
+	page, err := os.ReadFile(filepath.Join(built, "notes.md"))
+	if want := "- Fixed a thing\n\n- 修好了一件事\n"; err != nil || string(page) != want {
+		t.Errorf("the page on GitHub says %q, %v, want %q", page, err, want)
+	}
+	feed, err := os.ReadFile(filepath.Join(built, "update-darwin-arm64.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := os.ReadFile(r.env["UPDATE_KEYS"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := update.ParsePublicKey(strings.TrimSpace(string(keys)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := update.OpenManifest(feed, []ed25519.PublicKey{key})
+	if want := map[string]string{"en": "- Fixed a thing", "zh-Hans": "- 修好了一件事"}; err != nil || !maps.Equal(m.Notes, want) {
+		t.Errorf("installed apps get the notes %q, %v, want %q", m.Notes, err, want)
 	}
 }
 

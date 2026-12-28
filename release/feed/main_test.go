@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/liustack/mywhale/update"
 )
 
 func TestSignedInformationIsVerifiedAgainstTheArchive(t *testing.T) {
@@ -18,6 +21,9 @@ func TestSignedInformationIsVerifiedAgainstTheArchive(t *testing.T) {
 	}
 	file := func(name, text string) string {
 		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -27,8 +33,12 @@ func TestSignedInformationIsVerifiedAgainstTheArchive(t *testing.T) {
 	keys := file("keys.pub", base64.StdEncoding.EncodeToString(pub)+"\n")
 	archive := file("app.zip", "the app")
 	feed := filepath.Join(dir, "feed.json")
+	notes := func(name, en, zh string) string {
+		file(filepath.Join(name, "zh-Hans.md"), zh)
+		return filepath.Dir(file(filepath.Join(name, "en.md"), en))
+	}
 	about := []string{"-feed", feed, "-archive", archive, "-version", "1.2.3", "-app", "a.b", "-target", "darwin-arm64", "-url", "https://example.com/app.zip"}
-	sign := append([]string{"sign", "-minimum-os", "13.0", "-notes", file("notes.md", "- better\n")}, about...)
+	sign := append([]string{"sign", "-minimum-os", "13.0", "-notes", notes("notes", "- better\n", "- 更好了\n")}, about...)
 	verify := append([]string{"verify", "-keys", keys}, about...)
 
 	var out bytes.Buffer
@@ -41,6 +51,14 @@ func TestSignedInformationIsVerifiedAgainstTheArchive(t *testing.T) {
 	if err := run(verify, nil, &out); err != nil {
 		t.Fatalf("verify: %v", err)
 	}
+	signed, err := os.ReadFile(feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := update.OpenManifest(signed, []ed25519.PublicKey{pub})
+	if want := map[string]string{"en": "- better", "zh-Hans": "- 更好了"}; err != nil || !maps.Equal(m.Notes, want) {
+		t.Fatalf("the notes are %q, %v, want %q", m.Notes, err, want)
+	}
 
 	for name, args := range map[string][]string{
 		"another version": append(verify, "-version", "1.2.4"),
@@ -52,8 +70,13 @@ func TestSignedInformationIsVerifiedAgainstTheArchive(t *testing.T) {
 			t.Errorf("%s: verified", name)
 		}
 	}
-	if err := run(append(sign, "-notes", file("empty.md", " \n")), strings.NewReader(seed), &out); err == nil {
-		t.Error("signed a release that says nothing about itself")
+	for missing, folder := range map[string]string{
+		"en.md":      notes("no-english", " \n", "- 更好了\n"),
+		"zh-Hans.md": filepath.Dir(file("no-chinese/en.md", "- better\n")),
+	} {
+		if err := run(append(sign, "-notes", folder), strings.NewReader(seed), &out); err == nil || !strings.Contains(err.Error(), filepath.Join(folder, missing)) {
+			t.Errorf("signed a release that says nothing in %s: %v", missing, err)
+		}
 	}
 	if err := run(sign, strings.NewReader("not a key"), &out); err == nil {
 		t.Error("signed without a key")

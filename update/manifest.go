@@ -25,10 +25,11 @@ type Manifest struct {
 	Target    string    `json:"target"`     // such as darwin-arm64
 	MinimumOS string    `json:"minimum_os"` // oldest macOS it runs on
 	Published time.Time `json:"published"`
-	Notes     string    `json:"notes"` // Markdown
-	URL       string    `json:"url"`   // the archive, a zip with the app in it
-	Size      int64     `json:"size"`
-	SHA256    string    `json:"sha256"`
+	// Notes say what is new, Markdown, by the tag of the language, such as "en".
+	Notes  map[string]string `json:"notes"`
+	URL    string            `json:"url"` // the archive, a zip with the app in it
+	Size   int64             `json:"size"`
+	SHA256 string            `json:"sha256"`
 }
 
 // signedManifest is the file that the feed address serves. The manifest is

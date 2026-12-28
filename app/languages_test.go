@@ -26,7 +26,7 @@ var han = regexp.MustCompile(`\p{Han}`)
 // 名字后面带着语言。走到一个画面靠 locales 里的名字，不写死哪种语言。
 // 英文里还看得到汉字的，就是漏了没换。还掺着别的字的画面标上 mixed，换完了再去掉。
 func TestScreensInEveryLanguage(t *testing.T) {
-	const notes = "- Whales remember **better**\n- Search is faster"
+	notes := map[string]string{"en": "- Whales remember **better**\n- Search is faster", "zh-Hans": "- 鲸鱼记得**更牢**了\n- 搜得更快"}
 	ready := func(s *update.Status) { s.Phase, s.Version, s.Notes = update.Ready, "1.1.0", notes }
 	type screen struct {
 		show  func(t *testing.T, tag string) *ui.Tester

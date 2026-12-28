@@ -21,9 +21,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/update"
 )
 
@@ -50,7 +52,7 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	minimum := fs.String("minimum-os", "", "oldest macOS it runs on")
 	url := fs.String("url", "", "address of the archive")
 	archive := fs.String("archive", "", "the archive")
-	notes := fs.String("notes", "", "file with the release notes")
+	notes := fs.String("notes", "", "folder with the release notes, a file for each language of the app, such as en.md")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -80,16 +82,13 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		text, err := os.ReadFile(*notes)
+		said, err := readNotes(*notes)
 		if err != nil {
 			return err
 		}
-		if strings.TrimSpace(string(text)) == "" {
-			return fmt.Errorf("%s says nothing about the release", *notes)
-		}
 		file, err := update.SignManifest(update.Manifest{
 			App: *app, Version: *version, Target: *target, MinimumOS: *minimum,
-			Published: time.Now().UTC().Truncate(time.Second), Notes: strings.TrimSpace(string(text)),
+			Published: time.Now().UTC().Truncate(time.Second), Notes: said,
 			URL: *url, Size: size, SHA256: sum,
 		}, secret)
 		if err != nil {
@@ -173,6 +172,24 @@ func keygen(keychain string, out io.Writer) error {
 	}
 	_, err = fmt.Fprintln(out, base64.StdEncoding.EncodeToString(pub))
 	return err
+}
+
+// readNotes reads what the release says about itself in every language of the app.
+func readNotes(folder string) (map[string]string, error) {
+	notes := map[string]string{}
+	for _, tag := range locales.Catalog.Languages() {
+		path := filepath.Join(folder, tag+".md")
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		text := strings.TrimSpace(string(b))
+		if text == "" {
+			return nil, fmt.Errorf("%s says nothing about the release", path)
+		}
+		notes[tag] = text
+	}
+	return notes, nil
 }
 
 func readSecret(in io.Reader) (ed25519.PrivateKey, error) {

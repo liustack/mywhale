@@ -961,6 +961,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 1. `locales/` 放新 JSON，条目和参数齐全。
 2. `make generate`。
 3. `cmd/finder` 加同名 `.lproj`，加进 `release/Info.plist` 的 `CFBundleLocalizations` 和 `app/apptest` 的 `Languages`。别的代码不用动。
+4. 从下一次发版起，`release/notes/<版本>/` 里多写一份这种语言的，缺了打包会停。
 
 ### 一个业务包
 
