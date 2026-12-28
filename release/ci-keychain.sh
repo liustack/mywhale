@@ -50,7 +50,12 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password
 
 xcrun notarytool store-credentials "$NOTARY_PROFILE" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
 	--password "$APPLE_APP_SPECIFIC_PASSWORD" --keychain "$keychain" >/dev/null || {
-	echo "ci-keychain: Apple took none of APPLE_ID (${#APPLE_ID} characters), APPLE_APP_SPECIFIC_PASSWORD (${#APPLE_APP_SPECIFIC_PASSWORD}, one is 19 with its dashes) and APPLE_TEAM_ID (${#APPLE_TEAM_ID}, one is 10)." >&2
+	# The log is public: it says which looks wrong by its shape, and no more.
+	why="Apple refused APPLE_ID with APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID."
+	[ ${#APPLE_APP_SPECIFIC_PASSWORD} = 19 ] || why+=" The password is not shaped like an app-specific one (xxxx-xxxx-xxxx-xxxx)."
+	[ ${#APPLE_TEAM_ID} = 10 ] || why+=" The team ID is not 10 characters."
+	[[ "$APPLE_ID" == *@* ]] || why+=" The Apple ID is not an address."
+	echo "ci-keychain: $why" >&2
 	exit 1
 }
 
