@@ -5018,6 +5018,98 @@
   "@browserYours": {
     "description": "Below the site in the panel at the right, while the user has taken over the whale’s browser."
   },
+  "browserUsing": "Browsing {site}",
+  "@browserUsing": {
+    "description": "Beside the name of a whale while it works on a site in its browser.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserPicture": "What {site} looks like now",
+  "@browserPicture": {
+    "description": "For VoiceOver, a picture of the page in the side panel. Clicking it brings the browser window to the front.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browserOpening": "Opening a page",
+  "@browserOpening": {
+    "description": "Under the name of a site in the side panel: what the whale does there."
+  },
+  "browserOpened": "Opened a page",
+  "@browserOpened": {
+    "description": "The same, once it is done."
+  },
+  "browserReading": "Reading",
+  "@browserReading": {
+    "description": "What the whale does on a site: it looks at the page."
+  },
+  "browserClicking": "About to click “{words}”",
+  "@browserClicking": {
+    "description": "It is about to click a button or a link. words are what that says.",
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "browserClicked": "Clicked “{words}”",
+  "@browserClicked": {
+    "description": "The same, once it is done.",
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "browserClickingBare": "About to click",
+  "@browserClickingBare": {
+    "description": "It is about to click something without a name."
+  },
+  "browserClickedBare": "Clicked",
+  "@browserClickedBare": {
+    "description": "The same, once it is done."
+  },
+  "browserTyping": "Filling something in",
+  "@browserTyping": {
+    "description": "It writes in a field, or in a whole form."
+  },
+  "browserTyped": "Filled something in",
+  "@browserTyped": {
+    "description": "The same, once it is done."
+  },
+  "browserPicking": "Choosing something",
+  "@browserPicking": {
+    "description": "It chooses from a list."
+  },
+  "browserPicked": "Chose something",
+  "@browserPicked": {
+    "description": "The same, once it is done."
+  },
+  "browserKeying": "About to press a key",
+  "@browserKeying": {
+    "description": "It is about to press a key."
+  },
+  "browserKeyed": "Pressed a key",
+  "@browserKeyed": {
+    "description": "The same, once it is done."
+  },
+  "browserAnswering": "About to answer a box",
+  "@browserAnswering": {
+    "description": "The page has put up a box, and the whale is about to answer it."
+  },
+  "browserAnswered": "Answered a box",
+  "@browserAnswered": {
+    "description": "The same, once it is done."
+  },
+  "browserWaiting": "Waiting for the page",
+  "@browserWaiting": {
+    "description": "It waits until something is there on the page."
+  },
   "browserNoWindow": "This whale has no page open in its browser.",
   "@browserNoWindow": {
     "description": "Said when the user wanted to take over a browser that is gone."

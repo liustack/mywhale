@@ -44,6 +44,7 @@ func (l *Live) readPod() error {
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
 		})
+		out[len(out)-1].Hands = browsers{l}.Of(w.ID).Line()
 		if at.Whale == w.ID {
 			out[len(out)-1].Hands = at.Line()
 		}

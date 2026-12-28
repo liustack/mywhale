@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"image"
 	"image/jpeg"
 
 	"github.com/liustack/mywhale/app/approvals"
@@ -68,7 +69,18 @@ func (l *Live) layBrowser(r *approvals.Request, b *engine.BrowserAsk, tool strin
 	}
 }
 
-func (b browsers) Of(whaleID int64) browse.State { return browse.State(b.l.eng.Browser(whaleID)) }
+func (b browsers) Of(whaleID int64) browse.State {
+	is := b.l.eng.Browser(whaleID)
+	return browse.State{Site: is.Site, Held: is.Held, Working: is.Working, Doing: browse.Doing(is.Doing), Words: oneLine(is.Words), Done: is.Done, Changes: is.Changes}
+}
+
+func (b browsers) View(whaleID int64) (image.Image, error) {
+	data, err := b.l.eng.BrowserView(b.l.ctx, whaleID)
+	if err != nil || data == nil {
+		return nil, err
+	}
+	return jpeg.Decode(bytes.NewReader(data))
+}
 
 func (b browsers) Show(whaleID int64) error {
 	return b.l.using(func() error { return b.l.eng.ShowBrowser(b.l.ctx, whaleID) })

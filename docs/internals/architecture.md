@@ -650,6 +650,8 @@ flowchart LR
 - **要你自己做的一步。** 往密码、验证码、卡号框里填，哪一档都不转发，改成一张「请你来」的卡片。鲸鱼碰到登录、验证码、通行密钥、付款，也可以自己用 `browser_hand_over` 停下来，这个工具是 `Relay` 加的，不是 Playwright 的。
 - **接手。** 浏览器在用户手上时，`Relay` 一次调用都不转发，看页面和截图也不行。交还以后，鲸鱼先重新看一遍页面才能动手。它的网页都关了，接手跟着结束。dsh 重启不影响。
 - **填了什么不外传。** 用户填进密码、验证码、卡号框的字，从转给鲸鱼的文字里抹掉。页面上露着这种字时不截图，也不写成文件。读网络请求只给返回的正文，请求头里有登录信息。
+- **给用户看的画面**（`Relay.See`，`connector/see.go`）由 `hub` 直接向 Chrome 要，不经鲸鱼的 Playwright，也不看屏幕，所以窗口盖着、最小化、在别的桌面上都拍得到，不要录屏权限，鲸鱼也不用等。拍之前 `hub` 自己找一遍页面和所有嵌着的页面里的输入框（`DOMSnapshot`，不跑脚本，网页骗不了它），拍完再找一遍，两次都过关才给出去。用户接着手、交还以后鲸鱼还没重新看过、页面上露着密码、验证码、卡号框、鲸鱼交给用户登录或付款的那一页，都不拍。看不出来的也不拍。画面不存盘，不进数据库和日志，也不给鲸鱼。
+- **正在做哪一步**由 `Relay` 记着（`BrowserState.Doing`）。要点的按钮写网页上的字，填了什么从不写。引擎看工具的起止知道它在不在用浏览器（`BrowserState.Working`）：对话和支线都算，这一回合完了，或者一分钟没碰，就不算了。不在用就不拍（`Engine.BrowserView`）。谁要看谁来取，引擎不留。
 - **读页面**用 `connector/chrome/read.js`，跑在 Playwright 自己的隔离环境里，页面上的脚本改不了它的结果。读不出来就不调用。
 
 引擎把卡片存进 `approval`。要你自己做的只存网站和是哪一步，不存鲸鱼原来想填的参数（`engine/browser.go`）。
@@ -902,7 +904,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
 | 对话里「你不在时」那一行 | `engine/away.go`，`whale` 的 `Unseen`，画面 `app/chat/away.go`，什么时候算来了、走了在 `app/window.go` 的 `arrive` `depart` |
-| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse` |
+| 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse`，右栏的画面在 `connector/see.go` `connector/chrome/glimpse.go` `app/kit/glance.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |
 | 引擎的话怎么变界面句子 | `app/live/sentences.go` `app/live/words.go` |
 | 主窗口、左栏、右栏 | `app/window.go` `app/inspector.go`，各块在 `app/<业务>/` |

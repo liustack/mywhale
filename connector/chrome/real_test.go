@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/connector/chrome"
 )
 
@@ -62,6 +64,32 @@ func startShop(t *testing.T) string {
 			fmt.Fprint(w, `<title>Two</title><h1>Two</h1>`)
 		case "/long":
 			fmt.Fprint(w, `<title>Long</title><body style="margin:0"><div style="height:9000px"></div><button style="background:red;border:0;width:100vw;height:900px">Pay</button>`)
+		case "/red":
+			fmt.Fprint(w, `<title>Red</title><body style="margin:0;background:#f00"><div style="height:9000px"></div><script>
+				window.moves = 0;
+				for (const e of ['resize', 'scroll', 'focus', 'blur']) addEventListener(e, () => window.moves++);
+				document.addEventListener('visibilitychange', () => window.moves++);
+			</script>`)
+		case "/fields/password":
+			fmt.Fprint(w, `<input type="password" value="hunter22">`)
+		case "/fields/hidden":
+			fmt.Fprint(w, `<input type="password" hidden><div style="display:none"><input type="password"></div><div style="visibility:hidden"><input type="password"></div>`)
+		case "/fields/shadow":
+			fmt.Fprint(w, `<div id="a"></div><div id="b"></div><script>
+				a.attachShadow({mode: 'open'}).innerHTML = '<input type="password">';
+				b.attachShadow({mode: 'closed'}).innerHTML = '<input type="password">';
+			</script>`)
+		case "/fields/lies":
+			fmt.Fprint(w, `<input type="password"><script>
+				Element.prototype.getAttribute = () => 'text';
+				Document.prototype.querySelectorAll = () => [];
+				Object.defineProperty(HTMLInputElement.prototype, 'type', {get: () => 'text'});
+			</script>`)
+		case "/around":
+			fmt.Fprintf(w, `<iframe src="%s/fields/password"></iframe>`, r.URL.RawQuery)
+		case "/twice":
+			out, in, _ := strings.Cut(r.URL.RawQuery, "|")
+			fmt.Fprintf(w, `<iframe src="%s/around?%s"></iframe>`, out, in)
 		case "/ask":
 			fmt.Fprint(w, `<title>Ask</title><button onclick="confirm('Really delete?')">Delete</button>`)
 		default:
@@ -194,6 +222,103 @@ func TestRealPictureShowsTheButton(t *testing.T) {
 		}
 		return err
 	}))
+}
+
+// The user sees in the app what a whale does, while no window is to be seen: the tab
+// is behind another one, and then the window is minimized. The page hears nothing of
+// it.
+func TestRealGlimpseOfAPageNobodySees(t *testing.T) {
+	url := startShop(t)
+	b := chrome.New(chrome.Config{Dir: t.TempDir(), Hidden: true})
+	t.Cleanup(b.Close)
+	one, leave := join(t, b, 1)
+	call(t, one, "browser_navigate", map[string]any{"url": url + "/red"})
+	two, _ := join(t, b, 2)
+	call(t, two, "browser_navigate", map[string]any{"url": url + "/two"})
+	any := func(connector.Reading) bool { return true }
+	red := func(when, visible string) {
+		t.Helper()
+		is := func() string {
+			t.Helper()
+			got, err := b.Ask(ctx, 1, `document.visibilityState + ' ' + window.moves`)
+			must(t, err)
+			return got
+		}
+		before, at := is(), time.Now()
+		limited, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		shot, err := b.Glimpse(limited, 1, url+"/red", any)
+		if err != nil || shot == nil {
+			t.Errorf("%s: %d bytes, %v", when, len(shot), err)
+			return
+		}
+		took, after := time.Since(at), is()
+		img, err := jpeg.Decode(bytes.NewReader(shot))
+		must(t, err)
+		t.Logf("%s: %v, %d KB in %v, the page says %s", when, img.Bounds().Size(), len(shot)>>10, took, after)
+		if r, g, _, _ := img.At(img.Bounds().Dx()/2, img.Bounds().Dy()/2).RGBA(); r < 0xf000 || g > 0x1000 {
+			t.Errorf("%s: it is of another page", when)
+		}
+		if before != after || !strings.Contains(after, visible) {
+			t.Errorf("%s: the page went from %s to %s, want %s all along", when, before, after, visible)
+		}
+	}
+	red("in front of nobody", "visible")
+	must(t, b.Show(ctx, 2)) // the other tab comes to the front of the window
+	red("behind another tab", "visible")
+	must(t, b.Minimize(ctx, 1))
+	if is, err := b.Window(ctx, 1); err != nil || is != "minimized" {
+		t.Fatalf("the window is %q, %v", is, err)
+	}
+	red("minimized", "visible")
+	b.Take(1)
+	if shot, err := b.Glimpse(ctx, 1, url+"/red", any); err == nil || shot != nil {
+		t.Errorf("while the user has it: %d bytes, %v", len(shot), err)
+	}
+	b.Back(1)
+	// Playwright tells every page that it is in front. Without it the page knows.
+	leave()
+	time.Sleep(time.Second)
+	red("without Playwright", "hidden")
+}
+
+// Whether a picture may be taken hangs on the fields that are found, also in frames of
+// other sites and behind what a page puts around them.
+func TestRealGlimpseFindsTheFields(t *testing.T) {
+	url := startShop(t)
+	b := chrome.New(chrome.Config{Dir: t.TempDir(), Hidden: true})
+	t.Cleanup(b.Close)
+	s, _ := join(t, b, 1)
+	other := strings.Replace(url, "127.0.0.1", "localhost", 1) // another site to Chrome
+	for path, want := range map[string][]string{
+		"/two":                        nil,
+		"/fields/password":            {"password true"},
+		"/fields/hidden":              {"password false", "password false", "password false"},
+		"/fields/shadow":              {"password true", "password true"},
+		"/fields/lies":                {"password true"},
+		"/around?" + url:              {"password true"},
+		"/around?" + other:            {"password true"},
+		"/twice?" + other + "|" + url: {"password true"},
+	} {
+		call(t, s, "browser_navigate", map[string]any{"url": url + path})
+		var now connector.Reading
+		looked, at := 0, time.Now()
+		shot, err := b.Glimpse(ctx, 1, url+path, func(r connector.Reading) bool { now = r; looked++; return true })
+		if err != nil || shot == nil || looked != 2 {
+			t.Errorf("%s: %d bytes, looked %d times, %v", path, len(shot), looked, err)
+		}
+		t.Logf("%s took %v", path, time.Since(at))
+		var got []string
+		for _, f := range now.Fields {
+			got = append(got, fmt.Sprintf("%s %v", f.Attrs["type"], f.Shown))
+			if f.Value != "" {
+				t.Errorf("%s: it takes over what was typed", path)
+			}
+		}
+		if !slices.Equal(got, want) || now.URL != url+path {
+			t.Errorf("%s: found %q at %s, want %q", path, got, now.URL, want)
+		}
+	}
 }
 
 // Those who have only the desktop application of DeepSeek Harness get the Node.js

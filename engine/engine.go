@@ -191,6 +191,7 @@ type Engine struct {
 	keeper   *keeper
 	desk     *desk
 	console  console
+	surfers  surfers
 	diaries  diaries
 	schedule *schedule
 	notices  *notifications
@@ -271,6 +272,7 @@ func New(cfg Config) (*Engine, error) {
 	e.events = hub{subs: map[*Subscription]bool{}}
 	e.sessions = sessions{byID: map[string]*live{}, called: make(chan struct{})}
 	e.live = liveText{text: map[int64]string{}}
+	e.surfers = surfers{at: map[who]bool{}}
 	e.relay = connector.NewRelay(connector.RelayConfig{Store: e.connectors, Dir: e.connectorDir, Ask: e.askFirst, Agreed: e.agreedTo, Moved: e.browserMoved, Hold: e.holdCall})
 	e.tools = tools.New(tools.Config{
 		Backend: backend{e: e}, Log: cfg.Log, Location: cfg.Location, OnConnection: e.toolsConnected, Relay: e.relay.Serve,

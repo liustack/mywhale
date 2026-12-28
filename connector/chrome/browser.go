@@ -60,6 +60,7 @@ type Browser struct {
 	keys   map[string]int64
 	held   map[int64]bool     // whales whose tabs the user has
 	saved  map[int64][]string // see Saved
+	shots  map[*glimpse]bool  // under way
 	left   func(whaleID int64)
 	closed bool
 }
@@ -77,7 +78,7 @@ func New(cfg Config) *Browser {
 	if cfg.Getenv == nil {
 		cfg.Getenv = os.Getenv
 	}
-	return &Browser{cfg: cfg, keys: map[string]int64{}, held: map[int64]bool{}, saved: map[int64][]string{}}
+	return &Browser{cfg: cfg, keys: map[string]int64{}, held: map[int64]bool{}, saved: map[int64][]string{}, shots: map[*glimpse]bool{}}
 }
 
 // playwright unpacks it once in a run of the app.
@@ -157,12 +158,22 @@ func (b *Browser) Closed(fn func(whaleID int64)) {
 }
 
 // Take cuts the Playwright of a whale off, so that nothing the user does in its tabs
-// is seen or kept anywhere, until Back.
+// is seen or kept anywhere, until Back. No Glimpse of them is under way after it.
 func (b *Browser) Take(whaleID int64) {
 	b.mu.Lock()
 	b.held[whaleID] = true
 	h := b.hub
+	var cut []*glimpse
+	for g := range b.shots {
+		if g.whale == whaleID {
+			cut = append(cut, g)
+		}
+	}
 	b.mu.Unlock()
+	for _, g := range cut {
+		g.end()
+		<-g.over
+	}
 	if h == nil {
 		return
 	}
@@ -206,6 +217,8 @@ func (b *Browser) Drop(ctx context.Context, whaleID int64) error {
 	return errors.Join(errs...)
 }
 
+var errNoTab = errors.New("chrome: this whale has no tab open")
+
 // Show brings the newest tab of a whale to the front, and the window with it.
 func (b *Browser) Show(ctx context.Context, whaleID int64) error {
 	b.mu.Lock()
@@ -216,7 +229,7 @@ func (b *Browser) Show(ctx context.Context, whaleID int64) error {
 	}
 	tabs := h.of(whaleID)
 	if len(tabs) == 0 {
-		return errors.New("chrome: this whale has no tab open")
+		return errNoTab
 	}
 	at := map[string]any{"targetId": tabs[len(tabs)-1]}
 	if err := h.do(ctx, "", "Target.activateTarget", at, nil); err != nil {

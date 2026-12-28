@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -27,6 +28,13 @@ type Browser interface {
 	// Picture is what the user would see of the page a server has open, as a JPEG,
 	// once the first of these controls has been scrolled to.
 	Picture(ctx context.Context, s *mcp.ClientSession, whaleID int64, refs []string) ([]byte, error)
+	// Glimpse is what the page of a whale at this address looks like now, as a JPEG, or
+	// its newest page when none is there. The window may be out of sight, and nothing
+	// on the page changes. It is taken only when may says yes to the page, and given
+	// only when may still does afterwards. Otherwise it is nil. The Reading has the
+	// address and the fields, without what is in them. Between Take and Back nothing is
+	// read or taken, and what was under way ends with an error.
+	Glimpse(ctx context.Context, whaleID int64, address string, may func(Reading) bool) ([]byte, error)
 	// Show brings the window with the page of a whale to the front.
 	Show(ctx context.Context, whaleID int64) error
 	// Take gives the pages of a whale to the user: nothing is connected to them
@@ -118,6 +126,13 @@ type BrowserState struct {
 	Site string // where it is, empty when it has no page open
 	// Held says that the user has it: nothing the whale does gets there.
 	Held bool
+	// Doing is what the whale does there, or did last when Done. It is empty when
+	// there is nothing to tell, as after a call that was not made.
+	Doing Doing
+	Words string // what the button or link says, of a DoingClick
+	Done  bool
+	// Changes counts the calls that may have changed the page.
+	Changes int64
 }
 
 // lap is what the Relay knows about the browser of one whale.
@@ -127,10 +142,17 @@ type lap struct {
 	one chan struct{}
 
 	mu   sync.Mutex
-	site string
+	is   BrowserState // but Held
+	url  string       // of the page the last call was about
 	hold *hold
+	// takes is how often the user has had it. It is only added to with mu, and read
+	// without it by those a Take waits for.
+	takes atomic.Int64
 	// stale: the user had the page, and the whale has not looked at it since.
 	stale bool
+	// secret is the page the whale last left to the user to sign in or to pay, without
+	// its fragment. See does not show it.
+	secret string
 }
 
 // hold is a time the user has the browser.
@@ -166,7 +188,9 @@ func (r *Relay) Browser(whaleID int64) BrowserState {
 	b := r.lap(whaleID)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return BrowserState{Site: b.site, Held: b.hold != nil}
+	is := b.is
+	is.Held = b.hold != nil
+	return is
 }
 
 // Take gives the browser of a whale to the user. From here on no call gets
@@ -175,12 +199,18 @@ func (r *Relay) Take(whaleID int64) {
 	b := r.lap(whaleID)
 	b.mu.Lock()
 	if b.hold == nil {
-		b.hold = &hold{back: make(chan struct{})}
+		b.lent()
 	}
 	b.hold.taken = true
 	r.cfg.Store.cfg.Browser.Take(whaleID)
 	b.mu.Unlock()
 	r.moved(whaleID)
+}
+
+// lent begins a hold. mu is held.
+func (b *lap) lent() {
+	b.hold = &hold{back: make(chan struct{})}
+	b.takes.Add(1)
 }
 
 // GiveBack lets the whale go on. It has to look at the page before it does
@@ -204,7 +234,7 @@ func (r *Relay) GiveBack(whaleID int64) {
 func (r *Relay) shut(whaleID int64) {
 	b := r.lap(whaleID)
 	b.mu.Lock()
-	b.site = ""
+	b.is, b.url = BrowserState{}, ""
 	b.mu.Unlock()
 	r.GiveBack(whaleID)
 }
@@ -225,10 +255,12 @@ func (r *Relay) Show(ctx context.Context, whaleID int64) error {
 func (r *Relay) lend(ctx context.Context, k Call) error {
 	b := r.lap(k.WhaleID)
 	b.mu.Lock()
+	if b.hold == nil {
+		b.lent()
+	}
 	h := b.hold
-	if h == nil {
-		h = &hold{back: make(chan struct{})}
-		b.hold = h
+	if slices.Contains([]Step{StepSignIn, StepPasskey, StepPayment}, k.Page.Step) {
+		b.secret = page(b.url)
 	}
 	first := !h.asked
 	h.asked = true
@@ -354,7 +386,7 @@ func secretStep(attrs map[string]string) (Step, bool) {
 }
 
 // browse is call for the browser.
-func (r *Relay) browse(ctx context.Context, to route, c Connector, p *mcp.CallToolParamsRaw) (*mcp.CallToolResult, error) {
+func (r *Relay) browse(ctx context.Context, to route, c Connector, p *mcp.CallToolParamsRaw) (res *mcp.CallToolResult, err error) {
 	k := Call{WhaleID: to.whale, Connector: c, Tool: p.Name, Args: arguments(p), Seat: new(Seat)}
 	b := r.lap(to.whale)
 	if p.Name == HandOver {
@@ -366,6 +398,12 @@ func (r *Relay) browse(ctx context.Context, to route, c Connector, p *mcp.CallTo
 	if t := c.tool(p.Name); t == nil || t.Tier == Off {
 		return nil, errOff
 	}
+	defer func() {
+		if err != nil || res == nil || res.IsError {
+			b.does(func(is *BrowserState) { is.Doing, is.Words, is.Done = "", "", false })
+			r.moved(to.whale)
+		}
+	}()
 	var said *Page // what the user has agreed to
 	for {
 		if had, err := r.waitForUser(ctx, b, k); err != nil {
@@ -432,7 +470,7 @@ func orNotNow(ctx context.Context, err error) error {
 func (r *Relay) waitForUser(ctx context.Context, b *lap, k Call) (had bool, err error) {
 	for {
 		b.mu.Lock()
-		h, at := b.hold, b.site
+		h, at := b.hold, b.is.Site
 		b.mu.Unlock()
 		if h == nil {
 			return had, nil
@@ -513,6 +551,10 @@ func (r *Relay) attempt(ctx context.Context, to route, b *lap, k Call, said *Pag
 	if held {
 		return nil, nil, errLookAgain // the user has taken it this very moment
 	}
+	if said == nil {
+		b.does(func(is *BrowserState) { is.Doing, is.Words, is.Done = doings[k.Tool], "", false })
+		r.moved(to.whale)
+	}
 	if need, err = r.weigh(ctx, l, *t, k, said, stale); err != nil {
 		return nil, nil, err
 	} else if need != nil {
@@ -537,6 +579,13 @@ func (r *Relay) attempt(ctx context.Context, to route, b *lap, k Call, said *Pag
 		b.stale = false
 		b.mu.Unlock()
 	}
+	b.does(func(is *BrowserState) {
+		is.Done = true
+		if is.Doing != DoingRead {
+			is.Changes++
+		}
+	})
+	r.moved(to.whale)
 	return res, nil, nil
 }
 
@@ -557,6 +606,10 @@ func (r *Relay) weigh(ctx context.Context, l *line, t Tool, k Call, said *Page, 
 		now, err := r.cfg.Store.cfg.Browser.Read(ctx, l.session, k.WhaleID, about)
 		if err != nil {
 			return nil, errUnread
+		}
+		if k.Tool == "browser_click" && len(now.Controls) == 1 && slices.Contains([]kind{kindButton, kindLink}, kindOf(now.Controls[0])) {
+			r.lap(k.WhaleID).does(func(is *BrowserState) { is.Words = now.Controls[0].Words })
+			r.moved(k.WhaleID)
 		}
 		if now.URL == "" { // a box is in the way
 			now.URL = "https://" + r.Browser(k.WhaleID).Site
@@ -631,9 +684,9 @@ func (r *Relay) veil(ctx context.Context, l *line, b *lap, whaleID int64, k Call
 		texts = append(texts, part)
 		if m := pageURL.FindStringSubmatch(part.Text); m != nil {
 			b.mu.Lock()
-			was := b.site
-			b.site = site(m[1])
-			changed := was != b.site
+			was := b.is.Site
+			b.is.Site, b.url = site(m[1]), m[1]
+			changed := was != b.is.Site
 			b.mu.Unlock()
 			if changed {
 				r.moved(whaleID)

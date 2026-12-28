@@ -84,8 +84,7 @@ func (g *guest) leave() {
 		}
 	}
 	h.mu.Unlock()
-	b, _ := json.Marshal(map[string]string{"sessionId": g.root})
-	h.send(message{Method: "Target.detachFromTarget", Params: b}, func(message) {})
+	h.quit(g.root)
 	g.end()
 	g.conn.CloseNow()
 }

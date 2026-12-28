@@ -20,6 +20,7 @@ import (
 // 空的组不出现。工具栏那一排在右栏上面只有窗口右上角那颗开关，第一组从工具栏底下起，
 // 它是谁已经写在左栏和胶囊里，这里不再写第三遍。
 func (w *Window) inspector() {
+	hidden := ui.Current().WindowHidden()
 	head := func() float32 { return theme.BarHeight + theme.MD } // 第一组标题上面留多少
 	ui.DynamicOn(w.whale.Get, func(id int64) {
 		if id == 0 {
@@ -37,7 +38,7 @@ func (w *Window) inspector() {
 		})).Children(func() {
 			w.goal(id)
 			computer.Panel(w.sv.Screen, id)
-			browse.Panel(w.sv.Browsers, id)
+			browse.Panel(w.sv.Browsers, id, func() bool { return w.sides[1].open.Get() && !w.pushed() && !hidden.Get() })
 			tasks.Panel(ts, w.sv.Now, w.openWork)
 			w.chores.Panel(rs, id, func(routine int64) { w.into(choreLeaf, routine) })
 			w.shelf(id).Panel(fs, func() { w.into(filesLeaf, 0) })

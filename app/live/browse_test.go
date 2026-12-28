@@ -98,3 +98,62 @@ func TestTheCardSaysWhatItWillDoOnThePage(t *testing.T) {
 		})
 	}
 }
+
+// 鲸鱼在用浏览器：左栏写在哪个网站，右栏说得出这一步、看得到网页，你接过来就看不到了。做完了左栏不再写。
+func TestWatchingAWhaleInItsBrowser(t *testing.T) {
+	window(t, func(d *desk) {
+		const shop = "https://shop.test/tea"
+		var shot bytes.Buffer
+		d.must(jpeg.Encode(&shot, image.NewGray(image.Rect(0, 0, 40, 20)), nil))
+		id := d.main()
+		d.Browser.Put(shop, browsertest.Site{Title: "Shop", Shot: shot.Bytes(), Controls: []browsertest.Control{{Ref: "e7", Is: "button", Tag: "button", Words: "Order\nnow"}}})
+		d.must(d.sv.Connectors.SetBrowser(true))
+		d.pass(3 * time.Second)
+		d.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Theirs("browser", "browser_navigate", `{"url":"`+shop+`"}`)
+			turn.Pause(20 * time.Second)
+			turn.Theirs("browser", "browser_click", `{"target":"e7"}`)
+			turn.Say("买好了")
+		})
+		line := func() string {
+			for _, k := range d.sv.Whales.Whales() {
+				if k.ID == id {
+					return k.Line()
+				}
+			}
+			return ""
+		}
+		d.say("买茶")
+		d.pass(2 * time.Second)
+		if got := line(); got != "正在浏览 shop.test" {
+			t.Errorf("左栏写着「%s」", got)
+		}
+		d.shows("打开了网页")
+		d.pass(time.Second)
+		if len(d.Browser.Seen()) == 0 {
+			t.Error("没去拍网页")
+		}
+		if img, err := d.sv.Browsers.View(id); err != nil || img == nil || img.Bounds().Dx() != 40 {
+			t.Errorf("画面是 %v，%v", img, err)
+		}
+		d.pass(20 * time.Second)
+		d.shows("正要点「Order now」")
+		d.must(d.sv.Browsers.Take(id))
+		d.pass(time.Second)
+		d.shows("你在用，它在等")
+		d.Browser.Seen()
+		d.pass(20 * time.Second)
+		if took := d.Browser.Seen(); len(took) != 0 {
+			t.Errorf("在你手上还在拍：%q", took)
+		}
+		if got := line(); got == "正在浏览 shop.test" {
+			t.Error("在你手上，左栏还写着它在浏览")
+		}
+		d.must(d.sv.Browsers.GiveBack(id))
+		d.must(d.sv.Desk.Deny(d.sv.Pending.Items()[0].Request.ID))
+		d.pass(2 * time.Second)
+		if got := line(); got != "买好了" {
+			t.Errorf("做完了左栏写着「%s」", got)
+		}
+	})
+}

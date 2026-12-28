@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/connector"
@@ -17,9 +19,17 @@ type (
 	BrowserStep = connector.Step
 	// BrowserAct is what the user is asked to agree to there.
 	BrowserAct = connector.Act
-	// BrowserState is how the browser of a whale stands.
-	BrowserState = connector.BrowserState
+	// BrowserDoing is what a whale does there.
+	BrowserDoing = connector.Doing
 )
+
+// BrowserState is how the browser of a whale stands.
+type BrowserState struct {
+	connector.BrowserState
+	// Working says that the whale is at work there, in its chat or in a long task.
+	// What it is Doing is empty else.
+	Working bool
+}
 
 const (
 	StepSignIn  = connector.StepSignIn
@@ -37,6 +47,15 @@ const (
 	ActDialog  = connector.ActDialog
 	ActUnknown = connector.ActUnknown
 	ActTool    = connector.ActTool
+
+	DoingOpen   = connector.DoingOpen
+	DoingRead   = connector.DoingRead
+	DoingClick  = connector.DoingClick
+	DoingType   = connector.DoingType
+	DoingPick   = connector.DoingPick
+	DoingKey    = connector.DoingKey
+	DoingAnswer = connector.DoingAnswer
+	DoingWait   = connector.DoingWait
 )
 
 // BrowserAsk is what a card about the browser is about. All of it was read from
@@ -117,7 +136,110 @@ var ErrNoBrowser = errors.New("engine: this whale has no page open in the browse
 
 // Browser says how the browser of a whale stands. BrowserChanged tells when to
 // read it again.
-func (e *Engine) Browser(whaleID int64) BrowserState { return e.relay.Browser(whaleID) }
+func (e *Engine) Browser(whaleID int64) BrowserState {
+	b := BrowserState{BrowserState: e.relay.Browser(whaleID), Working: e.surfers.has(whaleID)}
+	if !b.Working {
+		b.Doing, b.Words, b.Done = "", "", false
+	}
+	return b
+}
+
+// BrowserView is what the page of a whale looks like now, a JPEG, however little of its
+// window can be seen. It is taken when this is called and kept nowhere. It is nil
+// unless the whale is at work there, while the user has the page, and on a page to
+// sign in or to pay.
+func (e *Engine) BrowserView(ctx context.Context, whaleID int64) ([]byte, error) {
+	if !e.surfers.has(whaleID) {
+		return nil, nil
+	}
+	return e.relay.See(ctx, whaleID)
+}
+
+// surfers are the chats and long tasks at work in the browser.
+type surfers struct {
+	mu sync.Mutex
+	at map[who]bool
+}
+
+func (s *surfers) has(whaleID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for w := range s.at {
+		if w.whale == whaleID {
+			return true
+		}
+	}
+	return false
+}
+
+// set says whether that is news.
+func (s *surfers) set(w who, on bool) (news bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.at[w] == on {
+		return false
+	}
+	if on {
+		s.at[w] = true
+	} else {
+		delete(s.at, w)
+	}
+	return true
+}
+
+// surfing is what a turn has to do with the browser.
+type surfing struct {
+	calls map[string]bool // under way
+	rest  func()          // stops the time after the last one
+}
+
+// surfs is for a call that begins. One that only looks gets to no page.
+func (c *conversation) surfs(t *turn, tool, callID string) {
+	if c.looks() || !strings.HasPrefix(tool, connector.ToolName(browser, "")) {
+		return
+	}
+	s := &t.surfing
+	if s.rest != nil {
+		s.rest()
+		s.rest = nil
+	}
+	if s.calls == nil {
+		s.calls = map[string]bool{}
+	}
+	s.calls[callID] = true
+	if c.e.surfers.set(c.who(), true) {
+		c.e.browserMoved(c.whale)
+	}
+}
+
+// surfed is for a call that is over. As with the computer, a while without another one
+// means that the whale is at something else.
+func (c *conversation) surfed(t *turn, callID string) {
+	s := &t.surfing
+	if !s.calls[callID] {
+		return
+	}
+	delete(s.calls, callID)
+	if len(s.calls) > 0 {
+		return
+	}
+	s.rest = c.e.cfg.Clock.AfterFunc(restsAfter, func() {
+		c.post(func() {
+			if c.turn == t && len(s.calls) == 0 {
+				c.leaveBrowser()
+			}
+		})
+	})
+}
+
+func (c *conversation) leaveBrowser() {
+	if t := c.turn; t != nil && t.surfing.rest != nil {
+		t.surfing.rest()
+	}
+	if c.e.surfers.set(c.who(), false) {
+		c.e.browserMoved(c.whale)
+	}
+}
 
 // ShowBrowser brings the window to the front, on the page of this whale, which
 // goes on meanwhile.

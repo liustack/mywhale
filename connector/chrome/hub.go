@@ -44,9 +44,10 @@ type hub struct {
 	last     int64
 	waits    map[int64]func(message)
 	tabs     []tab
-	guests   map[int64]*guest  // by whale
-	sessions map[string]*guest // whose session it is
-	loads    map[string]int64  // downloads, and the whale each is of
+	guests   map[int64]*guest    // by whale
+	sessions map[string]*guest   // whose session it is
+	loads    map[string]int64    // downloads, and the whale each is of
+	framed   map[string][]string // sessions of the frames in one of ours, see framesIn
 	over     bool
 }
 
@@ -57,7 +58,7 @@ type tab struct {
 }
 
 func newHub(in io.Writer) *hub {
-	return &hub{in: in, gone: make(chan struct{}), left: func(int64) {}, held: func(int64) bool { return false }, saved: func(int64, string) {}, waits: map[int64]func(message){}, guests: map[int64]*guest{}, sessions: map[string]*guest{}, loads: map[string]int64{}}
+	return &hub{in: in, gone: make(chan struct{}), left: func(int64) {}, held: func(int64) bool { return false }, saved: func(int64, string) {}, waits: map[int64]func(message){}, guests: map[int64]*guest{}, sessions: map[string]*guest{}, loads: map[string]int64{}, framed: map[string][]string{}}
 }
 
 // open has Chrome tell of its pages and downloads.
@@ -188,6 +189,15 @@ func (h *hub) take(m message) {
 	var p struct{ SessionID string }
 	h.mu.Lock()
 	g := h.sessions[m.SessionID]
+	if frames, ours := h.framed[m.SessionID]; ours && json.Unmarshal(m.Params, &p) == nil {
+		switch m.Method {
+		case "Target.attachedToTarget":
+			h.framed[m.SessionID] = append(frames, p.SessionID)
+		case "Target.detachedFromTarget":
+			h.framed[m.SessionID] = slices.DeleteFunc(frames, func(f string) bool { return f == p.SessionID })
+			h.forget(p.SessionID)
+		}
+	}
 	if g != nil && json.Unmarshal(m.Params, &p) == nil {
 		switch m.Method {
 		case "Target.attachedToTarget":

@@ -72,6 +72,7 @@ type World struct {
 	refuse bool
 
 	browsing map[int64]browse.State
+	surf     surf
 	extras   extras
 	watchers map[int]func()
 	listen   map[int]listener
@@ -392,6 +393,7 @@ func (p pod) Whales() []whales.Whale {
 	out := slices.Clone(p.w.whales)
 	items := p.w.undecided()
 	for i := range out {
+		out[i].Hands = p.w.browsing[out[i].ID].Line()
 		if at := p.w.extras.at; at.Whale == out[i].ID {
 			out[i].Hands = at.Line()
 		}

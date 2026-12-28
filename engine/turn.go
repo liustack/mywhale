@@ -46,6 +46,7 @@ type turn struct {
 	lookups, leftOut []string
 	barred           bool // it was told that macOS does not let it go on
 	hands            hands
+	surfing          surfing
 }
 
 func (t *turn) hears(text string) {
@@ -364,6 +365,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 	t.calls[w.CallID] = k
 	t.order = append(t.order, k)
 	t.retry = Retry{}
+	c.surfs(t, w.Tool, w.CallID)
 	defer func() { t.final = false }()
 	if t.hidden {
 		// What it says before it is done with its tools is not the note.
@@ -380,6 +382,7 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 
 func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 	c.gateLeft(w.CallID)
+	c.surfed(t, w.CallID)
 	k := t.calls[w.CallID]
 	if k == nil || k.done {
 		return
@@ -449,6 +452,7 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 	c.cancelAsks()
 	c.closeGates(t)
 	c.leaveComputer()
+	c.leaveBrowser()
 	if c.work != nil {
 		c.work.touched = slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.work.touched, touched([]*turn{t})))))
 	}
