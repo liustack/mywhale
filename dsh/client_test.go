@@ -838,8 +838,11 @@ func TestSlowReaderLosesNothingAndApprovalsGetThrough(t *testing.T) {
 	_, s := start(t, srv)
 	send(t, s, "读很多")
 	// Nobody reads a single event while 9 MB come in. The approval behind them
-	// must get to us all the same.
-	ctx := testContext(t)
+	// must get to us all the same. What is asked is that nothing is lost and
+	// nothing waits behind the rest, not how fast: with the race detector on a
+	// busy machine 9 MB take longer than the limit the other tests share.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	t.Cleanup(cancel)
 	err := dsh.ErrUnknownRequest
 	for errors.Is(err, dsh.ErrUnknownRequest) {
 		time.Sleep(10 * time.Millisecond)
