@@ -136,7 +136,9 @@ func (sit *sitting) about() string {
 // anywhere on the page.
 func (sit *sitting) scrubber() {
 	list := ui.ScrollView().Role(ui.RoleList).Label(locales.GalleryThumbnails()).
-		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip), ui.LiveOpacity(sit.light)).Scrollbars(false)
+		Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(sit.under), s.Height(theme.GalleryStrip), ui.LiveOpacity(sit.light),
+			s.Overflow(s.ScrollX)). // a scroll view scrolls down unless told: the row is as wide as its files
+		Scrollbars(false)
 	list.Children(func() {
 		soon().Style(s.Direction(s.Horizontal), s.Height(s.Fill), s.Padding(theme.SM), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
 			for i := range sit.paths {
