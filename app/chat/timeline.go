@@ -105,7 +105,8 @@ func (v *Stage) timeline(t *Thread, top func() float32) ui.Element {
 		box.HighlightText(v.Found)
 	}
 	box.Children(func() {
-		t.list = ui.List(t.lines, func(l *line) int64 { return l.id }, func(l *line, r ui.ListRow) {
+		v.attend(t)
+		t.list = ui.List(t.rows, func(l *line) int64 { return l.id }, func(l *line, r ui.ListRow) {
 			l.el = r.Element()
 			v.row(t, l)
 		}).FollowEnd().EstimatedRowHeight(96).Label(locales.ChatLabel)
@@ -229,6 +230,8 @@ func (v *Stage) dateline(l *line) {
 
 func (v *Stage) entry(t *Thread, l *line) {
 	switch l.kind {
+	case tail:
+		v.ending(t)
 	case User:
 		v.yours(t, l)
 	case Whale:
@@ -254,7 +257,18 @@ func (v *Stage) entry(t *Thread, l *line) {
 				l.fresh = false
 				switch l.kind {
 				case Tool:
-					v.activity(t, l, *e.Activity)
+					ui.DynamicOn(func() string { // 接着上一步在写的，也在这一行说
+						if !t.drafts(l) {
+							return ""
+						}
+						return t.drafting.Get().Doing()
+					}, func(making string) {
+						a := *e.Activity
+						if making != "" {
+							a.Running, a.Steps = true, append(slices.Clone(a.Steps), t.drafting.Peek())
+						}
+						v.activity(t, l, a)
+					})
 				case Approval:
 					if r := e.Request; r.PutOff() {
 						approvals.AwayCard(r.ID, r.Title, r.Later, v.Now(), v.Desk)
@@ -426,20 +440,10 @@ func badge(icon func()) {
 // theirs 是鲸鱼的话。不装框，直接写在底上，读着像文章。还没写出字时是「在想」。
 func (v *Stage) theirs(t *Thread, l *line) {
 	ui.Show(func() bool { return !l.done.Get() && l.text.Get() == "" }, func() {
-		ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center), kit.Arrive).Children(func() {
-			ui.DynamicOn(t.Pace.Get, func(p Pace) {
-				switch p {
-				case Stopping:
-					kit.Busy(theme.SpinSmall)
-					ui.Text(locales.ChatStopping).Style(theme.Body, s.TextColor(theme.Secondary))
-					return
-				case Unstopped: // 停不掉的写在卡片上
-					return
-				}
-				ui.Show(func() bool { return !t.led(l) }, func() { kit.Busy(theme.SpinSmall) })
-				ui.Text(locales.ChatThinking).Style(theme.Body, s.TextColor(theme.Secondary))
-			})
-		}).Role(ui.RoleStatus)
+		row := v.busy(t, func() bool { return !t.led(l) }, locales.ChatThinking)
+		if !l.took { // 末尾那一行刚才就写着「在想」，换成这一条不用再出来一次
+			row.Style(kit.Arrive)
+		}
 	}, func() {
 		ui.Box().Style(s.Width(s.Fill)).Children(func() {
 			markdown.Stream(l.text, l.done, v.options(t)).Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Prose)))

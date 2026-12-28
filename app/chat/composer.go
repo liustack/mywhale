@@ -105,7 +105,7 @@ func (t *Thread) write(w writing) {
 // controls 是右端的按钮。停止永远是灰底黑方块，发送永远是强调色。最右的那个闲着是发送，鲸鱼忙着、你又没写字时变成停止。
 // 忙着又写了字，它回到发送，左边多出一个停止：能插话，也能停。
 func (t *Thread) controls(empty *ui.Memo[bool]) {
-	working := func() bool { p := t.Pace.Get(); return p == Busy || p == Stopping }
+	working := func() bool { p := t.Pace.Get(); return p.CanStop() || p == Stopping }
 	// face 是按钮此刻画的是哪一样，和上面写什么字分开。
 	const send, stop, halting = "send", "stop", "stopping"
 	stopping := func() string {

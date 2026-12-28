@@ -638,6 +638,9 @@ const (
 	InfoLabel float32 = 76
 )
 
+// TurnQuiet 是一轮还没完，对话末尾多久没有动静才写「在想」。两步之间、字和字之间的停顿比它短，不会闪。
+const TurnQuiet = 500 * time.Millisecond
+
 // PlayLook 是放着的视频和声音多久看一次放到哪了。
 const PlayLook = 250 * time.Millisecond
 

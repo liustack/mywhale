@@ -36,6 +36,7 @@ type line struct {
 	named *whales.Amending // 起名那一行改到一半的样子
 	el    ui.Element
 	fresh bool      // 刚刚变过，还没画出来
+	took  bool      // 来的时候末尾正写着「在想」，它占了那一行的地方
 	heard int       // 正文念到哪了，读屏用
 	names []mention // 正文里点到的文件，read 是看的哪一版
 	read  string
@@ -89,6 +90,12 @@ type Thread struct {
 	Files  *ui.Signal[[]Attachment]
 	Points *ui.Signal[[]kit.Pointed]
 	Pace   *ui.Signal[Pace]
+	// drafting 是它正写着、写完才动手的那一步，见 Event。
+	drafting *ui.Signal[Step]
+	// tail 是末尾说还在干的那一行，跟在 room 这一条后面占着地方，0 是没有。hushed 是安静得够久，它有话说。
+	tail   *line
+	room   *ui.Signal[int64]
+	hushed *ui.Signal[bool]
 	// News 是你翻在上面时底下新到了几条。
 	News *ui.Signal[int]
 
@@ -129,7 +136,7 @@ func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, st
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
 		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil),
-		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), missed: ui.NewSignalFunc(whales.Missed{}, nil),
+		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), drafting: ui.NewSignalFunc(Step{}, nil), room: ui.NewSignal[int64](0), hushed: ui.NewSignal(false), missed: ui.NewSignalFunc(whales.Missed{}, nil),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
 	t.Pace, t.lines = ui.NewSignal(pace), ui.NewSignalFunc(t.fill(now), nil)
@@ -179,6 +186,7 @@ func (t *Thread) apply(ev Event) {
 			return
 		}
 		l := newLine(ev.Entry, nil)
+		l.took = t.hushed.Peek()
 		t.byID[l.id] = l
 		if t.list != nil && !ui.Untrack(t.list.AtEnd) && l.kind != User {
 			t.News.Update(func(n int) int { return n + 1 })
@@ -209,6 +217,8 @@ func (t *Thread) apply(ev Event) {
 		t.setLines(slices.DeleteFunc(slices.Clone(t.lines.Peek()), func(l *line) bool { return l.id == ev.Entry.ID }))
 	case Paced:
 		t.Pace.Set(ev.Pace)
+	case Drafting:
+		t.drafting.Set(ev.Step)
 	}
 }
 
@@ -321,7 +331,7 @@ func (t *Thread) Turns(entry int64, n int) []Entry {
 
 // Stop 让鲸鱼停下。
 func (t *Thread) Stop() {
-	if t.Pace.Peek() == Busy {
+	if t.Pace.Peek().CanStop() {
 		kit.Tell(locales.ChatNotStopped(), t.src.Stop(t.Whale))
 	}
 }

@@ -52,6 +52,7 @@ func TestLook(t *testing.T) {
 			d.world.GiveUp()
 			d.Key(ui.Cmd|ui.Shift, ui.KeyI)
 		}},
+		"writing": {make: fake.Calm, saved: app.Saved{Whale: fake.Accounts}, do: func(d *desk) { d.world.Write(fake.Accounts) }}, // 埋头写一个很长的文件，还没动手
 		"bring": {make: fake.Calm, do: func(d *desk) { // 输入区里有一个文件和一个文件夹，手上还拖着，停在左栏一头鲸鱼上
 			dir := filepath.Join(t.TempDir(), "三月发票")
 			sheet := filepath.Join(filepath.Dir(dir), "报价.xlsx")

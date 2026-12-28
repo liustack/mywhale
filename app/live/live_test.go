@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -94,6 +95,7 @@ type view struct {
 	paces   []chat.Pace
 	grew    []string
 	stop    func()
+	step    atomic.Pointer[chat.Step] // 正写着的那一步，看的那一刻就可能有
 }
 
 func (r *rig) watch(whale int64, n int) *view {
@@ -105,6 +107,10 @@ func (r *rig) watch(whale int64, n int) *view {
 }
 
 func (v *view) take(ev chat.Event) {
+	if ev.What == chat.Drafting {
+		v.step.Store(&ev.Step)
+		return
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	id := ev.Entry.ID
@@ -242,6 +248,14 @@ func (v *view) state() (entries []chat.Entry, pace chat.Pace) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return slices.Clone(v.entries), v.pace
+}
+
+// drafts 是这一刻正写着哪一步。
+func (v *view) drafts() string {
+	if st := v.step.Load(); st != nil && st.Do != "" {
+		return string(st.Do) + " " + st.Object
+	}
+	return ""
 }
 
 func (v *view) all() []chat.Entry { es, _ := v.state(); return es }

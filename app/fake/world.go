@@ -44,6 +44,7 @@ type World struct {
 	whales   []whales.Whale
 	talks    map[int64][]chat.Entry
 	paces    map[int64]chat.Pace
+	drafting map[int64]chat.Step // 正写着、写完才动手的那一步
 	drafts   map[int64]string
 	replies  map[int64]*reply
 	tasks    []tasks.Task
@@ -120,7 +121,7 @@ func NewIn(dir string, now func() time.Time, history int) *World {
 func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
-		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
+		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
 		memories: map[int64][]memories.Memory{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
@@ -226,6 +227,10 @@ func (w *World) Step() {
 			}
 			delete(w.replies, id)
 			w.paces[id] = chat.Resting
+			if w.drafting[id].Do != "" {
+				delete(w.drafting, id)
+				outs = append(outs, out{id, chat.Event{What: chat.Drafting}})
+			}
 			if e := w.entry(id, r.entry); e != nil {
 				if e.Text == "" {
 					w.drop(id, r.entry)
@@ -555,6 +560,9 @@ func (t talks) Watch(whale int64, n int, fn func(chat.Event)) ([]chat.Entry, cha
 	t.w.watchID++
 	id := t.w.watchID
 	t.w.listen[id] = listener{whale, fn}
+	if st := t.w.drafting[whale]; st.Do != "" {
+		fn(chat.Event{What: chat.Drafting, Step: st})
+	}
 	return t.page(whale, 0, n), t.w.pace(whale), func() {
 		t.w.mu.Lock()
 		defer t.w.mu.Unlock()
@@ -608,7 +616,10 @@ func (t talks) settle(whale, id int64, ok bool) {
 	ch := *e
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
-	if ok {
+	switch {
+	case ok && writes(ch.Text):
+		w.Write(whale)
+	case ok:
 		w.Reply(whale, cmp.Or(about(ch.Text).says, answer))
 	}
 }
