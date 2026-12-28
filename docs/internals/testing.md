@@ -25,7 +25,7 @@ read_when:
 | 改了 `app/gallery`，升级了 mygo 或 macOS | 照下面「画廊」走，图要一张一张看 |
 | 改了界面 | 照 [design.md](design.md) 第 13 节看图 |
 
-GitHub 上的 check（`.github/workflows/check.yml`）也跑 `make check`，但主窗口、设置、技能、连接器和控件一览的基准截图跳过（`app/look_test.go` 的 `onTheDevMac`）：截图是在开发用的 Mac 上出的，换一个 macOS 版本，图标的宽窄和笔画就不一样。小面板和对话里的文件那几张在那边也比，所以图标要占定好的一格，不能让后面的字跟着它挪。
+GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR 时跑 `make check`，要二十来分钟，排机器有时要等更久。没排上机器的那次显示成取消、一步都没跑，用 `gh run rerun <编号>` 再来。它跳过主窗口、设置、技能、连接器和控件一览的基准截图（`app/look_test.go` 的 `onTheDevMac`）：截图是在开发用的 Mac 上出的，换一个 macOS 版本，图标的宽窄和笔画就不一样。小面板和对话里的文件那几张在那边也比，所以图标要占定好的一格，不能让后面的字跟着它挪。
 
 `make test-dsh`、`make test-memory`、`make test-page`、`make test-browser` 不在 `make check` 里。前两个要联网和账号，花额度。它们的输出全文都留在系统的临时文件夹里，开头和失败时打印路径。
 

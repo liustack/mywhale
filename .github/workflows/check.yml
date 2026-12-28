@@ -1,11 +1,14 @@
 # Lint and tests only, with no secret. Releases have a workflow of their own
 # (release.yml).
 #
-# Started by hand only for now. Once a run is green, add
-#   push: {branches: [main]}
-#   pull_request:
+# A newer push to the same branch takes the place of a run still waiting. The
+# machines are few: a run that no machine took shows as cancelled with no step
+# done, and gh run rerun starts it again.
 name: check
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
