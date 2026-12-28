@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	page "github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
+	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -200,6 +201,46 @@ func TestAskingAboutAnApp(t *testing.T) {
 		r.Settle()
 		if !allowed {
 			t.Error("答应了，它却没得到")
+		}
+	}, on("27.3"))
+}
+
+// 说了「以后不问」，那个应用就到了操作电脑那一页上。在那里拿掉，下一次又来问。
+func TestAnAppTakenBackOnThePageIsAskedAboutAgain(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Computer.Set(true))
+		r.Sleep(3 * time.Second)
+		r.Operator.Install("备忘录", "com.apple.Notes")
+		ask := func() []pending.Item {
+			t.Helper()
+			r.Dsh.Play(id, func(t *enginetest.Turn) {
+				t.Operate("备忘录")
+				t.Say("看过了")
+			})
+			r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "看看备忘录"}))
+			r.Settle()
+			return r.sv.Pending.Items()
+		}
+		q := ask()[0].Question
+		i := slices.IndexFunc(q.Options, func(o approvals.Option) bool { return o.Title == "可以，以后不问" })
+		r.must(r.sv.Desk.Answer(q.ID, []int{i}, ""))
+		r.Settle()
+		if all := ask(); len(all) != 0 {
+			t.Fatalf("说了以后不问，还在问 %+v", all)
+		}
+		d, shut := r.inside()
+		defer shut()
+		if !d.ui.HasText("备忘录") {
+			t.Fatalf("页上没有它：%q", d.ui.Texts())
+		}
+		d.press("移除 备忘录")
+		d.pass(time.Second)
+		if d.ui.HasText("备忘录") {
+			t.Errorf("拿掉了还在页上：%q", d.ui.Texts())
+		}
+		if all := ask(); len(all) != 1 || all[0].Question == nil {
+			t.Errorf("拿掉以后没再问：%+v", all)
 		}
 	}, on("27.3"))
 }

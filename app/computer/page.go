@@ -45,6 +45,7 @@ func Page(sw Switch, pod func() []whales.Whale) {
 				ui.Show(func() bool { return use().On }, func() { rights(sw, use) })
 			}
 		})
+		trusted(sw, use)
 		kit.Group(locales.OnceOnHeading(), "", facts)
 		ui.Show(func() bool { u := use(); return u.Open() && u.On }, func() {
 			kit.Unfold(ui.NewSignal(!ui.Untrack(access.Usual)), locales.CommonMore(), func() { kit.Group("", "", access.Row) })
@@ -130,6 +131,23 @@ func right(sw Switch, p Permission, icon, name, why string, now func() Grant, ho
 					kit.Away(locales.CommonNotOpened(), func() error { return sw.Allow(p, way) })
 				}).Label(locales.ComputerAllowNamed(name))
 			}
+		})
+	})
+}
+
+// trusted 是你说过「以后不问」的应用，一个一个拿得掉。开关关着也列着，再打开时它们还算数。
+func trusted(sw Switch, use func() Use) {
+	ui.Show(func() bool { return len(use().Apps) > 0 }, func() {
+		kit.Group(locales.ComputerTrusted(), locales.ComputerTrustedMore(), func() {
+			ui.For(func() []App { return use().Apps }, func(a App) int64 { return a.ID }, func(a App) {
+				kit.Setting(a.Name, func() string { return "" }, func() {
+					kit.TakeOut(a.Name, func() {
+						if err := sw.TakeBack(a.ID); err != nil {
+							kit.Tell(locales.CommonNotChanged(), err)
+						}
+					})
+				})
+			})
 		})
 	})
 }

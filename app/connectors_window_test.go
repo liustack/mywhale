@@ -573,6 +573,35 @@ func TestComputerSaysWhatItMeans(t *testing.T) {
 	none(old, "要 macOS 14 或更新的。")
 }
 
+// 说过「以后不问」的应用列在这一页，一个一个拿得掉。一个都没有就没有这一组。
+// 开关关着也列着：再打开时它们还算数，得看得见。
+func TestAppsItNoLongerAsksAboutCanBeTakenBack(t *testing.T) {
+	const heading = "以后不问的应用"
+	if d := operating(t, prefsSetup{still: true, h: 1000}, func(u *computer.Use) { u.On = true }); d.HasText(heading) {
+		t.Errorf("一个都没答应过，还有这一组：%q", d.Texts())
+	}
+	for _, on := range []bool{true, false} {
+		d := operating(t, prefsSetup{still: true, h: 1000}, func(u *computer.Use) {
+			u.On, u.Apps = on, []computer.App{{ID: 1, Name: "备忘录"}, {ID: 2, Name: "访达"}}
+		})
+		sv := d.world.Services()
+		if !d.HasText(heading) || !d.HasText("备忘录") || !d.HasText("访达") {
+			t.Fatalf("开着 %v，没列出来：%q", on, d.Texts())
+		}
+		d.do(t, "移除 备忘录")
+		d.after()
+		if d.HasText("备忘录") || !d.HasText("访达") || len(sv.Computer.Computer().Apps) != 1 {
+			t.Errorf("开着 %v，拿掉一个以后 %q", on, d.Texts())
+		}
+		d.do(t, "移除 访达")
+		d.after()
+		if d.HasText(heading) || len(sv.Computer.Computer().Apps) != 0 {
+			t.Errorf("开着 %v，都拿掉了 %q", on, d.Texts())
+		}
+		d.tidy(t)
+	}
+}
+
 // uses 是一个连接器开给了哪几头，every 是所有鲸鱼都有。
 func (d *drawer) uses(t *testing.T, title string) (on []int64, every bool) {
 	t.Helper()
@@ -902,6 +931,10 @@ func TestTourComputer(t *testing.T) {
 		d := take("all", granted(computer.All, computer.All))
 		d.do(t, "更多")
 		d.shoot(t, "computer-all-more"+tag)
+		take("apps", func(u *computer.Use) {
+			granted(computer.All, computer.All)(u)
+			u.Apps = []computer.App{{ID: 1, Name: "Numbers 表格"}, {ID: 2, Name: "备忘录"}, {ID: 3, Name: "访达"}}
+		})
 		take("unusable", func(u *computer.Use) { u.Usable = false })
 		w := fake.New(func() time.Time { return noon }, 0)
 		w.AgeSystem()

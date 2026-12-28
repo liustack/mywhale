@@ -553,7 +553,7 @@ func (c control) Computer() computer.Use {
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	u := c.w.extras.control
-	u.Except, u.Only, u.Supported, u.Needs = slices.Clone(u.Except), slices.Clone(u.Only), !c.w.extras.prefs.old, "14"
+	u.Except, u.Only, u.Apps, u.Supported, u.Needs = slices.Clone(u.Except), slices.Clone(u.Only), slices.Clone(u.Apps), !c.w.extras.prefs.old, "14"
 	return u
 }
 
@@ -603,6 +603,13 @@ func (c control) Allow(p computer.Permission, _ string) error {
 				u.Control = computer.All
 			}
 		})
+	})
+	return nil
+}
+
+func (c control) TakeBack(app int64) error {
+	c.edit(func(u *computer.Use) {
+		u.Apps = slices.DeleteFunc(slices.Clone(u.Apps), func(a computer.App) bool { return a.ID == app })
 	})
 	return nil
 }

@@ -292,9 +292,17 @@ func (l *Live) readControl(int64) ([]computer.Use, error) {
 	if err != nil {
 		return nil, err
 	}
+	allowed, err := l.eng.AllowedApps(l.ctx)
+	if err != nil {
+		return nil, err
+	}
+	var apps []computer.App
+	for _, a := range allowed {
+		apps = append(apps, computer.App{ID: a.ID, Name: a.Name})
+	}
 	return []computer.Use{{
 		On: u.On, Everyone: u.Everyone, Except: u.Except, Only: u.Only, Pending: u.Pending, Supported: u.Supported, Needs: u.Needs, System: u.System, Usable: u.Usable,
-		Control: grants[u.Control], Screen: grants[u.Screen],
+		Control: grants[u.Control], Screen: grants[u.Screen], Apps: apps,
 	}}, nil
 }
 
@@ -313,6 +321,10 @@ func (c control) SetEveryone(everyone bool) error {
 
 func (c control) LetWhale(whaleID int64, may bool) error {
 	return c.l.using(func() error { return c.l.eng.LetOperate(c.l.ctx, whaleID, may) })
+}
+
+func (c control) TakeBack(app int64) error {
+	return c.l.using(func() error { return c.l.eng.TakeAppBack(c.l.ctx, app) })
 }
 
 // asked 是界面上的两样在系统里各叫什么。

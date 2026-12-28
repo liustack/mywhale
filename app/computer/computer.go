@@ -39,6 +39,14 @@ type Use struct {
 	// Usable 是真正动手的那个程序在，也对得上。
 	Usable          bool
 	Control, Screen Grant
+	// Apps 是你说过「以后不问」的应用，哪头鲸鱼都直接用得了。
+	Apps []App
+}
+
+// App 是你说过「以后不问」的一个应用。
+type App struct {
+	ID   int64
+	Name string
 }
 
 // Has 报告这一头能不能用。
@@ -76,4 +84,6 @@ type Switch interface {
 	LetWhale(whale int64, may bool) error
 	// Allow 打开系统设置里给这种权限的那一页，旁边一张卡片写着 how。
 	Allow(p Permission, how string) error
+	// TakeBack 收回一个「以后不问」，下一次要动它又来问你。
+	TakeBack(app int64) error
 }

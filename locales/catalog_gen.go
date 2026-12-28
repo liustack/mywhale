@@ -8097,7 +8097,7 @@ func (msgs Messages) ComputerAsks() string {
 	return Catalog.Format(msgs.locale, "computerAsks", nil)
 }
 
-// ComputerAsksMore says "It can remember your answer and not ask again."
+// ComputerAsksMore says "It can remember your answer and not ask again. You can take that back on this page."
 // in the language the app shows.
 //
 // Below that line.
@@ -8105,12 +8105,44 @@ func ComputerAsksMore() string {
 	return Catalog.Say("computerAsksMore", nil)
 }
 
-// ComputerAsksMore says "It can remember your answer and not ask again."
+// ComputerAsksMore says "It can remember your answer and not ask again. You can take that back on this page."
 // in the language of msgs.
 //
 // Below that line.
 func (msgs Messages) ComputerAsksMore() string {
 	return Catalog.Format(msgs.locale, "computerAsksMore", nil)
+}
+
+// ComputerTrusted says "Apps It No Longer Asks About"
+// in the language the app shows.
+//
+// Heading over the apps the user said yes, and don't ask again, to.
+func ComputerTrusted() string {
+	return Catalog.Say("computerTrusted", nil)
+}
+
+// ComputerTrusted says "Apps It No Longer Asks About"
+// in the language of msgs.
+//
+// Heading over the apps the user said yes, and don't ask again, to.
+func (msgs Messages) ComputerTrusted() string {
+	return Catalog.Format(msgs.locale, "computerTrusted", nil)
+}
+
+// ComputerTrustedMore says "Every whale can use these without asking. Remove one, and you’re asked again the next time."
+// in the language the app shows.
+//
+// Below that list.
+func ComputerTrustedMore() string {
+	return Catalog.Say("computerTrustedMore", nil)
+}
+
+// ComputerTrustedMore says "Every whale can use these without asking. Remove one, and you’re asked again the next time."
+// in the language of msgs.
+//
+// Below that list.
+func (msgs Messages) ComputerTrustedMore() string {
+	return Catalog.Format(msgs.locale, "computerTrustedMore", nil)
 }
 
 // ComputerSees says "It sees your screen, and it can click and type"

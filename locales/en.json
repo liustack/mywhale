@@ -2512,9 +2512,17 @@
   "@computerAsks": {
     "description": "Something to know."
   },
-  "computerAsksMore": "It can remember your answer and not ask again.",
+  "computerAsksMore": "It can remember your answer and not ask again. You can take that back on this page.",
   "@computerAsksMore": {
     "description": "Below that line."
+  },
+  "computerTrusted": "Apps It No Longer Asks About",
+  "@computerTrusted": {
+    "description": "Heading over the apps the user said yes, and don't ask again, to."
+  },
+  "computerTrustedMore": "Every whale can use these without asking. Remove one, and you’re asked again the next time.",
+  "@computerTrustedMore": {
+    "description": "Below that list."
   },
   "computerSees": "It sees your screen, and it can click and type",
   "@computerSees": {
