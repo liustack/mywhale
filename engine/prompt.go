@@ -93,7 +93,7 @@ func countsText(w whale.Whale) string {
 	case w.Kept():
 		b.WriteString("It has no end: it is to stay true.\n")
 	case w.DutyKind == whale.DutyEvidence:
-		b.WriteString("It ends once there is proof the app can check.\n")
+		b.WriteString("It ends once there is proof the app can check. When the user tells you it is done and you have no proof to give, use goal_reached without any: the card says so and they decide.\n")
 	case w.DutyKind == whale.DutyUserSays:
 		b.WriteString("It ends once the user says it is done.\n")
 	}
