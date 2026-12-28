@@ -561,6 +561,7 @@ const (
 const (
 	SwipeSlope float32 = 0.5
 	Throw      float64 = 0.998
+	ThrowRest          = 100 * time.Millisecond // 手指停了这么久才松开，不算甩，和 mygo 的 maxJumpGap 一样
 )
 
 // 画廊的控件自己藏：鼠标停多久开始淡、淡出多久、动一下再出来多快。初值照 Telegram，要试了再定。

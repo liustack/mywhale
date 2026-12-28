@@ -418,10 +418,11 @@ type leaf struct {
 // the way they go once that shows.
 type gesture struct {
 	on     bool
-	from   float32 // pos as they touched
-	moved  float32 // in points
-	lock   int     // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in, 4 zooming a picture that fits
-	flings bool    // the momentum after they left, which the stage takes
+	from   float32   // pos as they touched
+	moved  float32   // in points
+	last   time.Time // when they last moved the files
+	lock   int       // 0 not known, 1 sideways, 2 up and down, 3 moving a picture zoomed in, 4 zooming a picture that fits
+	flings bool      // the momentum after they left, which the stage takes
 	wheel  time.Time
 	// pan is the picture zoomed in as they touched, and its edge that
 	// showed, by which they turn instead: -1 the left, 1 the right, 2 both.
@@ -1018,6 +1019,7 @@ func (sit *sitting) scroll(ev ui.ScrollEvent) bool {
 	}
 	if g.lock == 1 {
 		sit.pos.Jump(sit.band(g.from + g.moved/stride))
+		g.last = sit.c.Now()
 		sit.heads()
 		sit.poke(false)
 	}
@@ -1043,9 +1045,13 @@ const bandGive = 0.55
 
 // settle lets the pages go where the fingers threw them: the next file once
 // they would have gone past half the way, the one they started from
-// otherwise.
+// otherwise. Fingers that lay still before they left throw nothing: pos keeps
+// the velocity of their last move.
 func (sit *sitting) settle(from float32) {
 	v := sit.pos.Velocity()
+	if sit.c.Now().Sub(sit.g.last) > theme.ThrowRest {
+		v = 0
+	}
 	thrown := sit.pos.Peek() + v*float32(theme.Throw/(1000*(1-theme.Throw)))
 	to := int(math.Round(float64(thrown)))
 	start := int(math.Round(float64(from)))

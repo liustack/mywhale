@@ -415,6 +415,21 @@ func TestTwoFingersTurn(t *testing.T) {
 	if r.at() != 2 {
 		t.Errorf("thrown far, it went to %d: one file at most", r.at())
 	}
+	// Pulled aside and back quickly, then held still: lifted, the fingers
+	// throw nothing.
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollBegan})
+	for _, dx := range []float32{0.3 * stride, -0.3 * stride} {
+		for range 3 {
+			r.Advance(8 * time.Millisecond)
+			r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollMoved, DX: dx / 3})
+		}
+		r.Advance(300 * time.Millisecond)
+	}
+	r.SendScroll(mid, ui.ScrollEvent{Precise: true, Phase: ui.ScrollEnded})
+	r.Advance(time.Second)
+	if r.at() != 2 {
+		t.Errorf("held still where it was, it went to %d", r.at())
+	}
 	swipe(30, 300, 10, 16*time.Millisecond)
 	if r.at() != 2 || sit.pos.Peek() != 2 {
 		t.Errorf("up and down moved the files to %v", sit.pos.Peek())
