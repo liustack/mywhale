@@ -23,6 +23,9 @@ var han = regexp.MustCompile(`\p{Han}`)
 // busyDays 让两头鲸鱼把会给鲸鱼留话的事都碰一遍：支线做完、没核对上、没做成、被停、断了、
 // 花到上限，问别的鲸鱼有回话和没回话，自动化，记忆，审批，最后断一次电。人写的和鲸鱼说的
 // 全是英文，除了假的 dsh 自己的那几句，见 pretend。heard 是鲸鱼一路听到的。
+//
+// 支线和被问到的鲸鱼都过一会儿才说完：真的也是。一点时间都不花的话，它和派活的那头谁先说完
+// 要看运气，对话里的两行就会换位置。
 func busyDays(r *rig) (blue, bai int64, heard string) {
 	r.T.Helper()
 	blue, bai = r.NewWhale("Blue", "Reports"), r.NewWhale("Bai", "Accounts")
@@ -30,15 +33,22 @@ func busyDays(r *rig) (blue, bai int64, heard string) {
 		t.Ours("whale_ask", map[string]any{"whale_id": bai, "message": "How much?"})
 		t.Say("Asked")
 	}
-	r.StartTask(blue, "Sort", func(t *enginetest.Turn) { t.Done("Sorted", map[string]any{"kind": "file", "path": "/no/such.md"}) })
-	r.StartTask(blue, "Fetch", func(t *enginetest.Turn) {
+	after := func(scene enginetest.Scene) enginetest.Scene {
+		return func(t *enginetest.Turn) { t.Pause(time.Second); scene(t) }
+	}
+	task := func(title string, scene enginetest.Scene) {
+		r.StartTask(blue, title, after(scene))
+		r.Sleep(time.Minute)
+	}
+	task("Sort", func(t *enginetest.Turn) { t.Done("Sorted", map[string]any{"kind": "file", "path": "/no/such.md"}) })
+	task("Fetch", func(t *enginetest.Turn) {
 		t.Ours("task_finish", map[string]any{"task_id": t.Task(), "summary": "It wants a login", "failed": true})
 	})
-	r.StartTask(blue, "Send", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+	task("Send", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
 	k := r.StartTask(blue, "Clean", func(t *enginetest.Turn) { t.Use("bash", `{"command":"ls"}`, "x"); t.Pause(time.Hour) })
 	r.must(r.sv.Tasks.Stop(k.ID))
 	r.Dsh.Play(blue, asks)
-	r.Dsh.Play(bai, func(t *enginetest.Turn) { t.Say("300") })
+	r.Dsh.Play(bai, after(func(t *enginetest.Turn) { t.Say("300") }))
 	r.send(blue, "Ask Bai")
 	r.Sleep(time.Minute)
 	r.Dsh.Play(blue, asks)
@@ -54,7 +64,7 @@ func busyDays(r *rig) (blue, bai int64, heard string) {
 	_, err := r.sv.Routines.Create(blue, routines.Spec{Title: "Morning", Prompt: "Look", Timezone: "UTC", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 	r.must(err)
 	r.must(r.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000_000, Task: 100, Run: 100}))
-	r.StartTask(blue, "Dig", func(t *enginetest.Turn) {
+	task("Dig", func(t *enginetest.Turn) {
 		t.Spend(200, 0, 1, 100_000)
 		t.Pause(time.Second)
 		t.Use("bash", `{"command":"ls"}`, "x")
