@@ -1423,7 +1423,6 @@
   "updateWaitThen": "{busy}，完了就重启",
   "updateReadyMessage": "{version} 下载好了",
   "updateReadyNow": "下载好了，重启 MyWhale 就换上",
-  "updateNotYet": "{title}：{reason}",
   "updateSee": "看看",
   "updateCheckFailed": "没查成",
   "updateDownloadFailed": "{version} 没下载成",

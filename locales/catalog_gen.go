@@ -23409,24 +23409,6 @@ func (msgs Messages) UpdateReadyNow() string {
 	return Catalog.Format(msgs.locale, "updateReadyNow", nil)
 }
 
-// UpdateNotYet says "{title}: {reason}"
-// in the language the app shows.
-//
-// In the place of updateReadyNow after a restart that did not work. title
-// is updateFailed, reason one of the updateError… sentences.
-func UpdateNotYet(title string, reason string) string {
-	return Catalog.Say("updateNotYet", map[string]any{"title": title, "reason": reason})
-}
-
-// UpdateNotYet says "{title}: {reason}"
-// in the language of msgs.
-//
-// In the place of updateReadyNow after a restart that did not work. title
-// is updateFailed, reason one of the updateError… sentences.
-func (msgs Messages) UpdateNotYet(title string, reason string) string {
-	return Catalog.Format(msgs.locale, "updateNotYet", map[string]any{"title": title, "reason": reason})
-}
-
 // UpdateSee says "See What’s New"
 // in the language the app shows.
 //

@@ -8282,18 +8282,6 @@
   "@updateReadyNow": {
     "description": "Below what is new in the version, over the buttons Skip This Version, Later and Restart to Update."
   },
-  "updateNotYet": "{title}: {reason}",
-  "@updateNotYet": {
-    "description": "In the place of updateReadyNow after a restart that did not work. title is updateFailed, reason one of the updateError… sentences.",
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
   "updateSee": "See What’s New",
   "@updateSee": {
     "description": "Button on that message."
