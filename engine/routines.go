@@ -417,7 +417,11 @@ func (c *conversation) endRun(id int64, status routine.Status, how Outcome) (tel
 	if err != nil {
 		panic(err) // only strings, numbers and times
 	}
-	if tell, err = c.closeRun(r, status, how, string(note)); err != nil {
+	tell, err = c.closeRun(r, status, how, string(note))
+	if errors.Is(err, routine.ErrNotFound) {
+		return true, nil // deleted at this moment, and the run with it
+	}
+	if err != nil {
 		return true, err
 	}
 	c.e.schedule.post(func() { c.e.schedule.ended(r.RoutineID) })
