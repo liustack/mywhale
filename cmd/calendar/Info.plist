@@ -10,6 +10,8 @@
 	<string>mywhale-calendar</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>mywhale</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.liustack.mywhale.calendar</string>
 	<key>CFBundleInfoDictionaryVersion</key>

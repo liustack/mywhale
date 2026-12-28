@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="16" height="16">
-  <title>MyWhale, for 16 and 32 pixels: no spout, no grain</title>
+  <title>MyWhale, for 16 and 32 pixels: no spout</title>
   <defs><clipPath id="tile"><rect width="1000" height="1000" rx="225"/></clipPath></defs>
   <g transform="translate(94 94) scale(.8125)">
   <g clip-path="url(#tile)">

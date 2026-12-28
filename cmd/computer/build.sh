@@ -13,6 +13,7 @@
 #                 the dsh in PATH
 #   ARCH          arm64 or amd64 (arm64)
 #   ICON          icon file (brand/mywhale.icns)
+#   ICON_CAR      the layered icon, compiled (brand/mywhale.car)
 #
 # For another version of dsh: put it into harness-version, see that the patch
 # still fits, write source.sha256 again with --checksums, and go through the list
@@ -53,6 +54,7 @@ cmp "$tmp/source/LICENSE" "$here/licenses/deepseek-harness/LICENSE" && cmp "$tmp
 
 ARCH=${ARCH:-arm64}
 ICON=${ICON:-$root/brand/mywhale.icns}
+ICON_CAR=${ICON_CAR:-$root/brand/mywhale.car}
 cpu=$ARCH
 [ "$cpu" = amd64 ] && cpu=x86_64
 # The first one with the calls that tell some applications from all of them.
@@ -90,6 +92,8 @@ printf 'APPL????' >"$bundle/Contents/PkgInfo"
 iconutil -c iconset -o "$tmp/icon.iconset" "$ICON"
 rm -f "$tmp"/icon.iconset/*512x512* "$tmp"/icon.iconset/icon_256x256@2x.png
 iconutil -c icns -o "$bundle/Contents/Resources/AppIcon.icns" "$tmp/icon.iconset"
+# What macOS 26 and later draw the icon from. Info.plist names it.
+cp "$ICON_CAR" "$bundle/Contents/Resources/Assets.car"
 cp "$tmp/source/LICENSE" "$bundle/Contents/Resources/LICENSE.deepseek-harness"
 cp "$tmp/source/LICENSE.cua-driver" "$bundle/Contents/Resources/LICENSE.cua-driver"
 xattr -cr "$bundle"

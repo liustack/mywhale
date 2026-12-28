@@ -1,6 +1,7 @@
 package release_test
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"debug/buildinfo"
 	"encoding/base64"
@@ -92,6 +93,7 @@ cp '`+filepath.Join(root, "cmd", "computer", "Info.plist")+`' "$b/Info.plist"
 for k in CFBundleShortVersionString CFBundleVersion; do plutil -replace $k -string "$2" "$b/Info.plist"; done
 plutil -replace MyWhaleHarnessVersion -string "$(tr -d '[:space:]' <'`+filepath.Join(root, "cmd", "computer", "harness-version")+`')" "$b/Info.plist"
 echo 'int main(void) { return 0; }' | cc -x c -target arm64-apple-macos14 -o "$b/MacOS/mywhale-computer" -
+mkdir -p "$b/Resources" && cp "$ICON_CAR" "$b/Resources/Assets.car"
 `, 0o755),
 		// The real one wants a real icon, and takes half a minute.
 		"CALENDAR": write(t, filepath.Join(bin, "calendar"), `#!/bin/bash
@@ -101,6 +103,7 @@ cp '`+filepath.Join(root, "cmd", "calendar", "Info.plist")+`' "$b/Info.plist"
 for k in CFBundleShortVersionString CFBundleVersion; do plutil -replace $k -string "$2" "$b/Info.plist"; done
 plutil -replace MyWhaleCaller -string "$CALLER" "$b/Info.plist"
 echo 'int main(void) { return 0; }' | cc -x c -target arm64-apple-macos14 -o "$b/MacOS/mywhale-calendar" -
+mkdir -p "$b/Resources" && cp "$ICON_CAR" "$b/Resources/Assets.car"
 `, 0o755),
 		"ICON":     write(t, filepath.Join(r.dir, "icon.icns"), "icns", 0o644),
 		"UPLOADER": write(t, filepath.Join(bin, "upload"), "#!/bin/bash\n[ \"$1\" = --check ] || touch '"+filepath.Join(r.dir, "uploaded")+"'\n", 0o755),
@@ -137,7 +140,7 @@ func main() { fmt.Println(update.Current().Version) }
 func TestEverythingMissingIsSaidAtOnce(t *testing.T) {
 	r := prepared(t, app)
 	gone := filepath.Join(r.dir, "gone")
-	for _, k := range []string{"MAIN", "UPDATE_KEYS", "NOTES", "ICON", "UPLOADER"} {
+	for _, k := range []string{"MAIN", "UPDATE_KEYS", "NOTES", "ICON", "ICON_CAR", "UPLOADER"} {
 		r.env[k] = gone
 	}
 	write(t, r.env["COMPUTER"], "#!/bin/bash\necho 'computer: the dsh it is made for is not here.' >&2\nexit 1\n", 0o755)
@@ -147,7 +150,7 @@ func TestEverythingMissingIsSaidAtOnce(t *testing.T) {
 	if err == nil {
 		t.Fatalf("released with nothing there:\n%s", out)
 	}
-	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes in " + gone + "/en.md", "Release notes in " + gone + "/zh-Hans.md", "icon", "notarytool keychain profile", "uploader", "dsh it is made for"} {
+	for _, what := range []string{"main package", "Developer ID Application certificate", "public key", "Release notes in " + gone + "/en.md", "Release notes in " + gone + "/zh-Hans.md", "The icon", "The layered icon", "notarytool keychain profile", "uploader", "dsh it is made for"} {
 		if !strings.Contains(out, what) {
 			t.Errorf("the missing %s is not mentioned:\n%s", what, out)
 		}
@@ -510,6 +513,47 @@ func TestAnUnfitProgramForTheCalendarStopsTheRelease(t *testing.T) {
 			}
 		})
 	}
+}
+
+// From macOS 26 the system draws an icon from its layers. One that only brings a
+// picture of a tile is made small and put on a grey plate, in the Dock and in
+// System Settings alike. So each bundle people see has to bring the layers.
+func TestABundleWithoutTheLayeredIconStopsTheRelease(t *testing.T) {
+	for name, c := range map[string]struct{ builder, undo, want string }{
+		"the program for the computer": {builder: "COMPUTER", undo: `rm "$b/Resources/Assets.car"`, want: "MyWhale Computer Use.app is without the layered icon"},
+		"the program for the calendar": {builder: "CALENDAR", undo: `plutil -remove CFBundleIconName "$b/Info.plist"`, want: "MyWhale Calendar and Reminders.app is without the layered icon"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := prepared(t, app)
+			r.signs("")
+			made, err := os.ReadFile(r.env[c.builder])
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(t, r.env[c.builder], string(made)+c.undo+"\n", 0o755)
+			out, err := r.run()
+			if err == nil || !strings.Contains(out, c.want) || strings.Contains(out, "Developer ID, hardened runtime, timestamp.") {
+				t.Errorf("err %v, want %q:\n%s", err, c.want, out)
+			}
+		})
+	}
+	t.Run("the app", func(t *testing.T) {
+		r := prepared(t, app)
+		out, err := r.run("app")
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		made := filepath.Join(r.env["OUT"], "1.2.3", "MyWhale.app", "Contents")
+		name, err := exec.Command("/usr/libexec/PlistBuddy", "-c", "Print :CFBundleIconName", filepath.Join(made, "Info.plist")).Output()
+		if err != nil || strings.TrimSpace(string(name)) != "mywhale" {
+			t.Errorf("CFBundleIconName is %q (%v), want mywhale", name, err)
+		}
+		layers, err := os.ReadFile(filepath.Join(made, "Resources", "Assets.car"))
+		want, _ := os.ReadFile(filepath.Join(r.root, "brand", "mywhale.car"))
+		if err != nil || len(want) == 0 || !bytes.Equal(layers, want) {
+			t.Errorf("Assets.car in the app is not brand/mywhale.car (%v)", err)
+		}
+	})
 }
 
 // What the Dock and Open With offer the app. It takes what people hand to a

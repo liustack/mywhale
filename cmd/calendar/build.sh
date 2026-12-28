@@ -6,6 +6,7 @@
 #
 #   ARCH     arm64 or amd64 (arm64)
 #   ICON     icon file (brand/mywhale.icns)
+#   ICON_CAR the layered icon, compiled (brand/mywhale.car)
 #   CALLER   identifier of the only application it works for. Without it, as when
 #            a developer builds it, it works for any
 set -euo pipefail
@@ -15,6 +16,7 @@ out=${1:?say where to put it}
 version=${2:-0.0.0}
 ARCH=${ARCH:-arm64}
 ICON=${ICON:-$root/brand/mywhale.icns}
+ICON_CAR=${ICON_CAR:-$root/brand/mywhale.car}
 cpu=$ARCH
 [ "$cpu" = amd64 ] && cpu=x86_64
 
@@ -37,4 +39,6 @@ strip -x "$bundle/Contents/MacOS/mywhale-calendar"
 iconutil -c iconset -o "$tmp/icon.iconset" "$ICON"
 rm -f "$tmp"/icon.iconset/*512x512* "$tmp"/icon.iconset/icon_256x256@2x.png
 iconutil -c icns -o "$bundle/Contents/Resources/AppIcon.icns" "$tmp/icon.iconset"
+# What macOS 26 and later draw the icon from. Info.plist names it.
+cp "$ICON_CAR" "$bundle/Contents/Resources/Assets.car"
 xattr -cr "$bundle"

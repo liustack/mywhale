@@ -10,6 +10,8 @@
 	<string>mywhale-computer</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>mywhale</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.liustack.mywhale.computer</string>
 	<key>CFBundleInfoDictionaryVersion</key>

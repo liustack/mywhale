@@ -64,7 +64,7 @@ gh secret list
 | Developer ID Application 证书 | 在苹果开发者网站申请，装进钥匙串。有好几个时用 `SIGN_IDENTITY=<SHA-1>` 指定 |
 | 公证凭据 | `xcrun notarytool store-credentials <名字>` 存进钥匙串。默认找 `swanslides-notary`，别的名字用 `NOTARY_PROFILE=` 指定 |
 | 更新密钥 | `make update-key`，只做一次。公钥写进 `release/update-keys.pub`，要提交。私钥进钥匙串 |
-| 应用图标 | `brand/mywhale.icns`，`brand/build.sh` 出图 |
+| 应用图标 | `brand/mywhale.car`（分层的，macOS 26 起用）和 `brand/mywhale.icns`（更早的系统用），`brand/build.sh` 出图 |
 | Swift 编译器 | 装 Xcode，或者 `xcode-select --install`。编访达右键菜单、操作电脑的和读写日历的小程序用，`make app` 也要。操作电脑的那个还要 macOS 27.3 以上的 SDK |
 | 对应版本的 DeepSeek Harness | 操作电脑的小程序从它带的源码编，版本在 `cmd/computer/harness-version`。装在别处的用 `DSH_PACKAGE=<目录>` 指定。`make app` 也要 |
 | GitHub 登录 | `gh auth login` |

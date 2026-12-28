@@ -621,7 +621,7 @@ read_when:
 
 头像由 `avatar` 生成，新建时定下来，改名不换，尽量避开别的鲸鱼用掉的底色。四种大小：36（左栏），24（胶囊、来源行、⌘K），18（句子里），64（新建和空页）。干活和思考靠姿态和很小的晃动表示，晃动只在胶囊里。右上角的小标只画在 64 的头像上：在等你和停住了都是一个橙圆。忙完了没有绿勾。
 
-应用图标是一块毛毡质感的方块：奶白的天、蓝的海、黑鲸鱼，水线下露出浅蓝肚子，带水柱。橙色不进图标。源文件在 `brand/`：`mywhale-icon.svg` 是大图，`mywhale-icon-16.svg` 只管 16 和 32 像素（去掉水柱和颗粒）。256 像素以上再叠一层毛毡颗粒。改了源文件跑 `brand/build.sh`，重出 `mywhale.icns` 和 `mywhale-icon.png`。README 头图是 `mywhale-banner.png`，分享卡是 `mywhale-og.jpg`（要在 GitHub 仓库设置里手动传）。图上的字用 Fredoka（名字）和 Nunito（一句话），都是 OFL 授权。SF 字体只许用来画界面样稿，不上这些图。
+应用图标是平的：奶白的天、蓝的海、黑鲸鱼，水线下露出浅蓝肚子，带水柱。橙色不进图标。形状、边上的高光和影子都交给系统画，我们不画方块的边，不加立体效果和纹理。源文件在 `brand/`：`mywhale.icon` 是分层的图标（Icon Composer 的格式，天是底色，海、肚子、鲸鱼、水柱各一层），macOS 26 起系统用它。`mywhale-icon.svg` 是同一幅画做成的方块，给更早的系统，`mywhale-icon-16.svg` 只管 16 和 32 像素（去掉水柱）。改了源文件跑 `brand/build.sh`，重出 `mywhale.car`、`mywhale.icns` 和 `mywhale-icon.png`。应用和两个小程序（操作电脑、日历和提醒事项）都带这两份，只带 `.icns` 的话，新系统会把它缩小了垫在一块灰板上。README 头图是 `mywhale-banner.png`，分享卡是 `mywhale-og.jpg`（要在 GitHub 仓库设置里手动传）。图上的字用 Fredoka（名字）和 Nunito（一句话），都是 OFL 授权。SF 字体只许用来画界面样稿，不上这些图。
 
 ### 对话里的每一种东西
 

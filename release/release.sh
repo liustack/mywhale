@@ -27,6 +27,8 @@
 #   NOTES            folder with the release notes, one file for each language of the
 #                    app, such as en.md
 #   ICON, OUT        icon file and output folder
+#   ICON_CAR         the layered icon that macOS 26 and later draw, compiled
+#                    (brand/mywhale.car)
 set -euo pipefail
 # A release is built from go.mod as it is committed, never from a go.work that
 # points at folders on this Mac.
@@ -50,6 +52,7 @@ NOTARY_PROFILE=${NOTARY_PROFILE:-swanslides-notary}
 UPDATE_KEY_ITEM=mywhale-update-key
 UPDATE_KEYS=${UPDATE_KEYS:-$here/update-keys.pub}
 ICON=${ICON:-$root/brand/mywhale.icns}
+ICON_CAR=${ICON_CAR:-$root/brand/mywhale.car}
 ARCH=${ARCH:-arm64}
 MAIN=${MAIN:-$root/cmd/mywhale}
 UPLOADER=${UPLOADER:-$here/upload-github.sh}
@@ -137,6 +140,7 @@ esac
 case "$mode" in
 all | build)
 	[ -f "$ICON" ] || missing+=("The icon, $ICON (brand/build.sh makes it).")
+	[ -f "$ICON_CAR" ] || missing+=("The layered icon, $ICON_CAR (brand/build.sh makes it).")
 	if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
 		missing+=("The notarytool keychain profile '$NOTARY_PROFILE' (save one with xcrun notarytool store-credentials, or name another with NOTARY_PROFILE=).")
 	fi
@@ -209,6 +213,7 @@ build_app() {
 	fi
 	build_menu
 	if [ -f "$ICON" ]; then export ICON; fi
+	if [ -f "$ICON_CAR" ]; then export ICON_CAR; fi
 	ARCH=$ARCH "$COMPUTER" "$app/Contents/Helpers" "$version"
 	ARCH=$ARCH CALLER=$(plist CFBundleIdentifier) "$CALENDAR" "$app/Contents/Helpers" "$version"
 	# What is in the two Go programs is read from them, so nothing can be left out.
@@ -229,6 +234,12 @@ build_app() {
 	if [ -f "$ICON" ]; then
 		cp "$ICON" "$app/Contents/Resources/AppIcon.icns"
 		plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
+	fi
+	# From macOS 26 the system draws the icon from its layers. With the .icns
+	# alone it puts the tile on a grey plate.
+	if [ -f "$ICON_CAR" ]; then
+		cp "$ICON_CAR" "$app/Contents/Resources/Assets.car"
+		plutil -replace CFBundleIconName -string mywhale "$app/Contents/Info.plist"
 	fi
 	xattr -cr "$app"
 }
@@ -284,6 +295,17 @@ check_calendar() {
 	[ "$signed" = true ] || die "the program that reads the calendar is not signed with the entitlement for it, macOS would never ask the user."
 }
 
+# From macOS 26 the system draws an icon from its layers. One that brings only the
+# picture of a tile is made small and put on a grey plate, in the Dock and in
+# System Settings alike.
+check_icons() {
+	local b
+	for b in "$app" "$computer" "$calendar"; do
+		[ "$(plist CFBundleIconName "$b" 2>/dev/null)" = mywhale ] && [ -s "$b/Contents/Resources/Assets.car" ] ||
+			die "${b##*/} is without the layered icon (Contents/Resources/Assets.car and CFBundleIconName, from brand/mywhale.car)."
+	done
+}
+
 if [ "$mode" = app ]; then
 	build_app
 	codesign --force --sign - "$helper"
@@ -295,6 +317,7 @@ if [ "$mode" = app ]; then
 	check_menu
 	check_computer
 	check_calendar
+	check_icons
 	echo "$app"
 	exit 0
 fi
@@ -330,6 +353,7 @@ $found"
 	check_menu
 	check_computer
 	check_calendar
+	check_icons
 	d=$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)
 	if grep -q 'get-task-allow' <<<"$d"; then die "the app can be debugged by others (get-task-allow)."; fi
 	if grep -Eq 'com\.apple\.developer\.|com\.apple\.application-identifier' <<<"$d" && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
