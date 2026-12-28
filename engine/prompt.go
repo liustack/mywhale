@@ -835,6 +835,8 @@ func SkillAskText(d SkillDraft) string {
 	fmt.Fprintf(&b, "Write it now with skill_draft and draft_id %d", d.ID)
 	if d.SkillID != 0 {
 		fmt.Fprintf(&b, ". It is to make skill #%d better: load that one first, and give the whole new text", d.SkillID)
+	} else {
+		b.WriteString(". If a skill in skill_list is about the same thing, make that one better with improves instead of writing a second one")
 	}
 	b.WriteString(". If nothing there is worth keeping, do not write one and say why.\n" + noteClose)
 	return b.String()

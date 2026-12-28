@@ -277,6 +277,44 @@ func TestTheUserAsksForASkillAndEditsTheDraft(t *testing.T) {
 	})
 }
 
+// Nobody asks the user whether it is a new skill or a better one: the whale
+// sees that itself, for a draft the app asked for too.
+func TestTheWhaleImprovesASkillWhenAskedForADraft(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := newSkill(w, weekly("先列要点"), false)
+		said := w.Say(id, "周报结论放最前面")
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			a := draftOf("结论放最前面")
+			a["draft_id"] = 1
+			if answer, refused := turn.Ours("skill_draft", a); !refused {
+				t.Errorf("a second skill of that name: %s", answer)
+			}
+			a["improves"] = 99
+			if answer, refused := turn.Ours("skill_draft", a); !refused || !strings.Contains(answer, "no skill #99") {
+				t.Errorf("a skill that is not there: %s", answer)
+			}
+			a["improves"] = k.ID
+			if answer, refused := turn.Ours("skill_draft", a); refused {
+				t.Error(answer)
+			}
+			turn.Say("写好了")
+		})
+		d, err := w.AskForSkill(ctx, id, engine.SkillAsk{From: said.ID})
+		w.Must(err)
+		w.Settle()
+		if d, _ = draft(w, d.ID); d.State != skill.DraftReady || d.SkillID != k.ID {
+			t.Fatalf("draft: %+v", d)
+		}
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		got, err := w.Skill(ctx, k.ID)
+		w.Must(err)
+		if all, err := w.Skills(ctx); err != nil || len(all) != 1 || got.Body != "结论放最前面" || got.Everyone {
+			t.Errorf("skills: %+v, %+v, %v", all, got, err)
+		}
+	})
+}
+
 func draft(w *enginetest.World, id int64) (engine.SkillDraft, bool) {
 	w.T.Helper()
 	all, err := w.SkillDrafts(ctx)

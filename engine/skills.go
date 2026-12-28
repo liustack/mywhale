@@ -712,17 +712,21 @@ func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c 
 		if errors.Is(err, skill.ErrNotFound) || err == nil && d.Source.WhaleID != at.whale {
 			return d, false, refuse("Nobody asked you for draft #%d. Leave draft_id out.", t.DraftID)
 		}
-		if err == nil && d.State != skill.DraftWriting {
+		if err != nil {
+			return d, false, err
+		}
+		if d.State != skill.DraftWriting {
 			return d, false, refuse("Draft #%d is written already. Leave draft_id out to give the user another one.", t.DraftID)
 		}
-	} else {
-		if t.Improves != 0 {
-			if _, err := e.skills.Skill(ctx, t.Improves); errors.Is(err, skill.ErrNotFound) {
-				return d, false, refuse("There is no skill #%d. Take the number from skill_list.", t.Improves)
-			} else if err != nil {
-				return d, false, err
-			}
+	}
+	if t.Improves != 0 {
+		if _, err := e.skills.Skill(ctx, t.Improves); errors.Is(err, skill.ErrNotFound) {
+			return d, false, refuse("There is no skill #%d. Take the number from skill_list.", t.Improves)
+		} else if err != nil {
+			return d, false, err
 		}
+	}
+	if t.DraftID == 0 {
 		from := at.message
 		last, err := e.whales.Before(ctx, at.whale, 0, 0, 1)
 		if err != nil {
@@ -742,10 +746,7 @@ func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c 
 			return d, false, err
 		}
 	}
-	if err != nil {
-		return d, false, err
-	}
-	filled, err := e.skills.FillDraft(ctx, d.ID, c)
+	filled, err := e.skills.FillDraft(ctx, d.ID, c, t.Improves)
 	if err == nil {
 		return filled, mine, nil
 	}

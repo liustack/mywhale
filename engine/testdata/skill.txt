@@ -2,7 +2,7 @@
 The user pressed a button in the app: keep the way something was done here as a skill, so that it is done the same way next time. It is about messages #4 to #9. If they are not in front of you, read them with history_read.
 What they said about it:
 > 写周报的办法
-Write it now with skill_draft and draft_id 3. If nothing there is worth keeping, do not write one and say why.
+Write it now with skill_draft and draft_id 3. If a skill in skill_list is about the same thing, make that one better with improves instead of writing a second one. If nothing there is worth keeping, do not write one and say why.
 </mywhale-note>
 <mywhale-note>
 The user pressed a button in the app: keep the way something was done here as a skill, so that it is done the same way next time. It is about message #9 and what led to it. If they are not in front of you, read them with history_read.
