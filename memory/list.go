@@ -56,6 +56,7 @@ func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) erro
 			AND NOT EXISTS (SELECT 1 FROM memory_changes c WHERE c.batch_id = b.id AND c.whale_id <> ?1)`,
 		`DELETE FROM memory_changes WHERE whale_id = ?1`,
 		`DELETE FROM memories WHERE whale_id = ?1`,
+		`DELETE FROM memory_offers WHERE whale_id = ?1`,
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, whaleID); err != nil {
 			return err

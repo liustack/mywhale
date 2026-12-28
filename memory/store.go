@@ -55,6 +55,10 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 	m := Memory{
 		WhaleID: d.WhaleID, Kind: d.Kind, Content: d.Content, Aliases: aliasText(d.Aliases),
 		Importance: d.Importance, Origin: Inferred, MessageID: e.MessageID, Resident: d.Resident,
+		Job: d.Job, Full: d.Full,
+	}
+	if err := checkFull(&m); err != nil {
+		return Result{}, err
 	}
 	switch {
 	case e.ExternalSeen:
@@ -69,6 +73,12 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 		if ok {
 			m.Origin, m.MessageID, m.Quote = FromUser, id, d.Quote
 		}
+	}
+	if m.Full != "" {
+		if !agreed(m, e) {
+			return Result{}, ErrNotAgreed
+		}
+		m.Resident = true
 	}
 	var res Result
 	if m.Resident {
@@ -90,16 +100,29 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 			if err != nil {
 				return err
 			}
-			if named.WhaleID != m.WhaleID {
+			switch {
+			case named.WhaleID != m.WhaleID:
 				return ErrOtherOwner
+			case named.Full != "" && m.Full == "":
+				return &ReplaceError{named.ID, ErrHasFull}
+			case named.Full != "" && !named.Resident:
+				m.Resident = false // the user took it out of view
 			}
 			old = append(old, named)
 			same = slices.DeleteFunc(same, func(s Memory) bool { return s.ID == named.ID })
-		} else if i := slices.IndexFunc(same, func(s Memory) bool { return !stronger(m, s) }); i >= 0 {
+		} else if i := slices.IndexFunc(same, func(s Memory) bool { return !stronger(m, s) && !tellsMore(m, s) }); i >= 0 {
 			res.Memory, res.Known = same[i], true
 			return nil
 		}
+		if m.Full != "" {
+			if err := t.oneJob(m, e.Speaker, d.Replaces); err != nil {
+				return err
+			}
+		}
 		for _, o := range append(old, same...) {
+			if m.Full == "" {
+				m.Job, m.Full = o.Job, o.Full
+			}
 			if e.ExternalSeen && trusted(o) {
 				return &ReplaceError{o.ID, ErrExternalSeen}
 			}
@@ -112,7 +135,10 @@ func (s *Store) Write(ctx context.Context, d Draft, e Evidence) (Result, error) 
 			res.Replaced = append(res.Replaced, o.ID)
 		}
 		t.by, t.task = e.Speaker, e.Task
-		res.Memory, err = t.add(m, res.Replaced...)
+		if res.Memory, err = t.add(m, res.Replaced...); err != nil || d.Full == "" {
+			return err
+		}
+		res.Dropped, err = t.dropOffers(e.Speaker, m.Job)
 		return err
 	})
 	if err != nil {
@@ -138,6 +164,12 @@ func aliasText(aliases []string) string {
 // is no better than what a page said: it may well come from there.
 func stronger(m, old Memory) bool {
 	return m.Origin == FromUser && !trusted(old) || m.Resident && !old.Resident
+}
+
+// tellsMore says whether m has another full text than old, which has the same
+// line. One without any leaves the one there is.
+func tellsMore(m, old Memory) bool {
+	return m.Full != "" && (m.Full != old.Full || m.Job != old.Job)
 }
 
 // WriteByUser saves what the user typed into the interface. It is the user's
@@ -244,7 +276,7 @@ type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-const columns = `id, whale_id, kind, content, aliases, origin, message_id, quote, resident,
+const columns = `id, whale_id, kind, content, aliases, job, full_text, origin, message_id, quote, resident,
 	confirmed, importance, created_at, updated_at, superseded_by, deleted_at`
 
 // active is the condition of a memory that is neither deleted nor replaced.
@@ -260,7 +292,7 @@ func list(ctx context.Context, q querier, tail string, args ...any) ([]Memory, e
 	for rows.Next() {
 		var m Memory
 		var created, updated, deleted int64
-		if err := rows.Scan(&m.ID, &m.WhaleID, &m.Kind, &m.Content, &m.Aliases, &m.Origin, &m.MessageID,
+		if err := rows.Scan(&m.ID, &m.WhaleID, &m.Kind, &m.Content, &m.Aliases, &m.Job, &m.Full, &m.Origin, &m.MessageID,
 			&m.Quote, &m.Resident, &m.Confirmed, &m.Importance, &created, &updated,
 			&m.SupersededBy, &deleted); err != nil {
 			return nil, err
@@ -410,10 +442,10 @@ func (t *txn) add(m Memory, replaces ...int64) (Memory, error) {
 	}
 	m.CreatedAt, m.UpdatedAt = t.now, t.now
 	err := t.tx.QueryRowContext(t.ctx, `INSERT INTO memories
-		(whale_id, kind, content, aliases, origin, message_id, quote, resident, confirmed,
+		(whale_id, kind, content, aliases, job, full_text, origin, message_id, quote, resident, confirmed,
 		 importance, created_at, updated_at, superseded_by, deleted_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0) RETURNING id`,
-		m.WhaleID, m.Kind, m.Content, m.Aliases, m.Origin, m.MessageID, m.Quote, m.Resident,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0) RETURNING id`,
+		m.WhaleID, m.Kind, m.Content, m.Aliases, m.Job, m.Full, m.Origin, m.MessageID, m.Quote, m.Resident,
 		m.Confirmed, m.Importance, millis(m.CreatedAt), millis(m.UpdatedAt)).Scan(&m.ID)
 	if err != nil {
 		return m, err
@@ -444,10 +476,10 @@ func (t *txn) save(op string, old, m Memory) error {
 	if err := t.touch(m.WhaleID); err != nil {
 		return err
 	}
-	_, err := t.tx.ExecContext(t.ctx, `UPDATE memories SET kind = ?, content = ?, aliases = ?, resident = ?,
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE memories SET kind = ?, content = ?, aliases = ?, job = ?, full_text = ?, resident = ?,
 		confirmed = ?, importance = ?, updated_at = ?, superseded_by = ?, deleted_at = ?
 		WHERE id = ?`,
-		m.Kind, m.Content, m.Aliases, m.Resident, m.Confirmed, m.Importance, millis(m.UpdatedAt),
+		m.Kind, m.Content, m.Aliases, m.Job, m.Full, m.Resident, m.Confirmed, m.Importance, millis(m.UpdatedAt),
 		m.SupersededBy, millis(m.DeletedAt), m.ID)
 	if err != nil {
 		return err

@@ -120,7 +120,10 @@ type Memory struct {
 	// Aliases are other ways the user may refer to what the memory is about,
 	// each on a line, searched but never shown. A whale gives them when it
 	// writes the memory, and a change of Content clears them.
-	Aliases    string
+	Aliases string
+	// Job and Full are how a job is done, see full.go. Both or neither.
+	Job        string // what the job is called, a few words
+	Full       string // Markdown
 	Origin     Origin
 	MessageID  int64  // the message it came from, 0 for none
 	Quote      string // the user's words, set when Origin is FromUser
@@ -148,7 +151,10 @@ type Evidence struct {
 	// ExternalSeen: since the last user message the whale read a web page, a
 	// file or a tool result.
 	ExternalSeen bool
-	Quotes       QuoteFinder
+	// InFront: the user is in the chat with this whale, and the turn answers
+	// them. It is no routine, no round of tidying up and no other whale asking.
+	InFront bool
+	Quotes  QuoteFinder
 }
 
 // Draft is a memory a whale asks to write.
@@ -158,9 +164,12 @@ type Draft struct {
 	Content string
 	// Aliases are other ways to say what the memory is about, found but never
 	// shown. Dropped when this turn read outside content.
-	Aliases  []string
-	Quote    string // what the whale claims the user said, may be empty
-	Resident bool
+	Aliases []string
+	// Job and Full are how a job is done. They take more than a line does, see
+	// ErrNotAgreed, and such a memory is resident whatever is asked.
+	Job, Full string
+	Quote     string // what the whale claims the user said, may be empty
+	Resident  bool
 	// NotResident asks for it to stay out of view. With neither, it is resident
 	// if what it replaces was: an agreement does not leave the context of a
 	// whale unless somebody says so.
@@ -186,4 +195,5 @@ type Result struct {
 	// Known says that the whale had this very memory, and nothing was written.
 	Known    bool
 	Replaced []int64 // the memories this one took the place of
+	Dropped  []int64 // the open offers it settles, since the user has now said so
 }
