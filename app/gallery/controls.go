@@ -158,7 +158,7 @@ func (sit *sitting) cell(i int) {
 			}
 			return s.Of()
 		}))
-	b.Children(func() { sit.thumbTile(i) })
+	b.Children(func() { sit.thumbTile(i, s.Of(s.Size(theme.GalleryThumb), s.Shrink(0))) })
 	ui.Watch(now, func(on, _ bool) {
 		if on {
 			b.ScrollIntoView(ui.ScrollIntoViewOptions{})
@@ -166,13 +166,13 @@ func (sit *sitting) cell(i int) {
 	})
 }
 
-// thumbTile is the square of a file in the strip, every one the same size. As
-// Photos has it, the picture
-// fills the square and is cut to it, a document from the top of its first
-// page. A faint edge keeps white paper apart from the white page in light mode,
-// and a dark picture from the dark one.
-func (sit *sitting) thumbTile(i int) {
-	box := s.Of(s.Size(theme.GalleryThumb), s.Shrink(0), s.Radius(theme.RadiusRow), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center))
+// thumbTile is the square of a file, in the strip and in the overview, as
+// large as size says. As Photos has it, the picture fills the square and is
+// cut to it, a document from the top of its first page. A faint edge keeps
+// white paper apart from the white page in light mode, and a dark picture from
+// the dark one.
+func (sit *sitting) thumbTile(i int, size s.Attr) {
+	box := s.Of(size, s.Radius(theme.RadiusRow), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center))
 	top := sit.kinds[i].Paper || sit.kinds[i].Sheet || sit.kinds[i].Whole
 	pic := sit.thumbOf(i)
 	ui.Box().PassThrough(true).AccessHidden(true).Style(box, s.Dynamic(func() s.Attr {
@@ -265,19 +265,3 @@ func (sit *sitting) makeThumb(i int) {
 
 // thumbs are the thumbnails made at once, at most: the overview asks for all.
 var thumbs = make(chan struct{}, 4)
-
-// square is what the column and the overview show of the file i: a picture
-// of it, fitted so, or the system's icon of it, in the middle. Nothing shows
-// until one comes.
-func (sit *sitting) square(i int, fit ui.Fit) {
-	pic := sit.thumbOf(i)
-	ui.DynamicOn(pic.Get, func(p squared) {
-		switch {
-		case p.pic == nil:
-		case p.icon:
-			ui.Image(p.pic).Fit(ui.Contain).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.XS))
-		default:
-			ui.Image(p.pic).Fit(fit).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
-		}
-	})
-}

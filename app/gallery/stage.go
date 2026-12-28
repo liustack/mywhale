@@ -15,10 +15,10 @@ import (
 )
 
 // looks are the colors of the page and of what floats on its stage.
-type looks struct{ ground, ink, soft, hover, held s.Color }
+type looks struct{ ground, ink s.Color }
 
 func (sit *sitting) looks() looks {
-	return looks{theme.Stage, theme.Label, theme.Secondary, theme.Hover, theme.Held}
+	return looks{theme.Stage, theme.Label}
 }
 
 // ground is the stage's color as it is now, for the views of the system's
