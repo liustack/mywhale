@@ -285,7 +285,7 @@ func (t *talk) attachments(m engine.Message) []chat.Attachment {
 	as := make([]chat.Attachment, len(m.Attachments))
 	for i, a := range m.Attachments {
 		as[i] = chat.Attachment{Name: a.Name, Path: a.Path, Size: a.Size, Folder: a.MIME == engine.FolderMIME, Shape: files.Shape{W: float32(a.Width), H: float32(a.Height)}}
-		if as[i].Shape == (files.Shape{}) && !as[i].Folder { // sent before this was kept, or too soon to know
+		if as[i].Shape == (files.Shape{}) && !as[i].Folder { // not measured when it was sent
 			as[i].Shape = files.Measure(a.Path)
 		}
 	}

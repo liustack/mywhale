@@ -67,7 +67,7 @@ func (f File) Changed(now files.Sight) bool {
 	switch {
 	case !now.Here:
 		return false
-	case f.Modified.IsZero(): // 以前交的只知道是哪一刻交的，放过登记慢的那一秒
+	case f.Modified.IsZero(): // 只知道是哪一刻交的（产物列表里的），放过登记慢的那一秒
 		return now.Modified.After(f.At.Add(time.Second))
 	}
 	return !now.Modified.Equal(f.Modified)
