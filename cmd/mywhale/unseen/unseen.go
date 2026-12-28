@@ -1101,6 +1101,15 @@ func (ck *check) deep() {
 				line += fmt.Sprintf(" layer %s %.0f,%.0f %.0fx%.0f opaque %v opacity %.2f hidden %v z %.0f subs %d mask %v", text(l.Send(sel("className"))), lf.X, lf.Y, lf.W, lf.H,
 					objc.Send[bool](l, sel("isOpaque")), objc.Send[float32](l, sel("opacity")), objc.Send[bool](l, sel("isHidden")), objc.Send[float64](l, sel("zPosition")),
 					objc.Send[uint](l.Send(sel("sublayers")), sel("count")), l.Send(sel("mask")) != 0)
+				if c := l.Send(sel("backgroundColor")); c != 0 {
+					line += " on " + text(class("NSColor").Send(sel("colorWithCGColor:"), c).Send(sel("description")))
+				}
+				if objc.Send[bool](v, sel("respondsToSelector:"), sel("backgroundColor")) {
+					if c := v.Send(sel("backgroundColor")); c != 0 {
+						line += " view on " + text(c.Send(sel("description")))
+					}
+				}
+				line += " looks " + text(v.Send(sel("effectiveAppearance")).Send(sel("name")))
 				subs := l.Send(sel("sublayers"))
 				for i := range objc.Send[uint](subs, sel("count")) {
 					sl := subs.Send(sel("objectAtIndex:"), i)
