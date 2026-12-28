@@ -640,6 +640,25 @@ func TestFoldersGoThroughTheMainWhale(t *testing.T) {
 	}
 }
 
+// 从这里加的都给第一头鲸鱼，一个都没有时就说清是给谁加，用它现在的名字。
+func TestAnEmptyFoldersPageSaysWhoseTheyWouldBe(t *testing.T) {
+	const says = "加一个文件夹，%s改里面的文件就不用每次都问你。也可以把文件夹直接拖进来。"
+	d := prefs(t, prefsSetup{still: true, pane: app.PaneFolders})
+	if want := fmt.Sprintf(says, "小鲸"); d.HasText(want) {
+		t.Errorf("已经有了还说「%s」", want)
+	}
+	d.world.Bare()
+	for name, want := range map[string]string{"小鲸": "小鲸", "Momo": "Momo "} {
+		if err := d.world.Services().Whales.Rename(fake.Main, name); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(settle)
+		if want := fmt.Sprintf(says, want); !d.HasText(want) {
+			t.Errorf("没写「%s」：%q", want, d.Texts())
+		}
+	}
+}
+
 // 系统没让弹，那一组最上面说一声，有出口。三类各管各的，拨一个别的不动。
 func TestNoticesSayWhenTheyAreBlocked(t *testing.T) {
 	d := prefs(t, prefsSetup{still: true})

@@ -22,15 +22,23 @@ const most = 8
 func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 	c, over := ui.Current(), ui.NewSignal(false)
 	have := kit.Follow(cab.Watch, cab.Folders)
+	// 从这里加的都给主鲸鱼：它删不掉，文件夹就不会跟着谁收回去。改得了这些文件夹的只有主鲸鱼开出去的任务。
+	first := func() (whales.Whale, bool) {
+		all := pod()
+		if i := slices.IndexFunc(all, func(k whales.Whale) bool { return k.Main }); i >= 0 {
+			return all[i], true
+		}
+		return whales.Whale{}, false // 左栏还没读出来
+	}
 	add := func(paths []string) {
-		// 都经主鲸鱼：它删不掉，文件夹就不会跟着谁收回去。改得了这些文件夹的只有主鲸鱼开出去的任务。
-		all := ui.Untrack(pod)
-		i := slices.IndexFunc(all, func(k whales.Whale) bool { return k.Main })
-		if i < 0 || len(paths) == 0 {
+		var k whales.Whale
+		var ok bool
+		ui.Untrack(func() bool { k, ok = first(); return ok })
+		if !ok {
 			return
 		}
 		for _, p := range paths {
-			kit.Tell(locales.FoldersNotAdded(filepath.Base(p)), cab.Add(all[i].ID, p))
+			kit.Tell(locales.FoldersNotAdded(filepath.Base(p)), cab.Add(k.ID, p))
 		}
 	}
 	choose := func() {
@@ -104,7 +112,10 @@ func Page(cab Cabinet, pod func() []whales.Whale, pick func() []string) {
 			if some() {
 				return locales.FoldersDetail()
 			}
-			return locales.FoldersNoneDetail()
+			if k, ok := first(); ok {
+				return kit.Named(locales.FoldersNoneDetail, k.Name)
+			}
+			return ""
 		})
 		ui.Show(over, func() { kit.DropHint(kit.SymFolder, locales.FoldersDrop, theme.LG) })
 	})

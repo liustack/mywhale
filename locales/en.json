@@ -2972,9 +2972,14 @@
   "@foldersList": {
     "description": "Heading over the folders."
   },
-  "foldersNoneDetail": "For now, whales can only change their own folders. You can also drop a folder here.",
+  "foldersNoneDetail": "Add a folder, and {name} can change files in it without asking each time. You can also drop one here.",
   "@foldersNoneDetail": {
-    "description": "Below that title."
+    "description": "On the settings page about folders, while there are none. name is the first whale, which gets the folders added on that page.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "foldersDrop": "Drop to add it",
   "@foldersDrop": {

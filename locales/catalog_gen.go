@@ -9743,20 +9743,22 @@ func (msgs Messages) FoldersList() string {
 	return Catalog.Format(msgs.locale, "foldersList", nil)
 }
 
-// FoldersNoneDetail says "For now, whales can only change their own folders. You can also drop a folder here."
+// FoldersNoneDetail says "Add a folder, and {name} can change files in it without asking each time. You can also drop one here."
 // in the language the app shows.
 //
-// Below that title.
-func FoldersNoneDetail() string {
-	return Catalog.Say("foldersNoneDetail", nil)
+// On the settings page about folders, while there are none. name is the
+// first whale, which gets the folders added on that page.
+func FoldersNoneDetail(name string) string {
+	return Catalog.Say("foldersNoneDetail", map[string]any{"name": name})
 }
 
-// FoldersNoneDetail says "For now, whales can only change their own folders. You can also drop a folder here."
+// FoldersNoneDetail says "Add a folder, and {name} can change files in it without asking each time. You can also drop one here."
 // in the language of msgs.
 //
-// Below that title.
-func (msgs Messages) FoldersNoneDetail() string {
-	return Catalog.Format(msgs.locale, "foldersNoneDetail", nil)
+// On the settings page about folders, while there are none. name is the
+// first whale, which gets the folders added on that page.
+func (msgs Messages) FoldersNoneDetail(name string) string {
+	return Catalog.Format(msgs.locale, "foldersNoneDetail", map[string]any{"name": name})
 }
 
 // FoldersDrop says "Drop to add it"

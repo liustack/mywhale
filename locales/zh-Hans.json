@@ -592,7 +592,7 @@
   "foldersRemoved": "移除了「{name}」",
   "foldersNotReturned": "没加回来",
   "foldersList": "鲸鱼能改的文件夹",
-  "foldersNoneDetail": "鲸鱼现在只能改自己的文件夹。也可以把文件夹直接拖进来。",
+  "foldersNoneDetail": "加一个文件夹，{name}改里面的文件就不用每次都问你。也可以把文件夹直接拖进来。",
   "foldersDrop": "放开就添加",
   "foldersThroughOne": "是交给{name}时加的，删掉{name}就一起移除",
   "foldersThroughSome": "是交给{names}时加的，这几头都删掉就一起移除",
