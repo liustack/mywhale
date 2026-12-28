@@ -135,10 +135,10 @@ The line between a thread and a new goal is one question: will you come back and
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
 | Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can be woken up later |
-| Pending | Everything any whale needs your decision on: approve a step, answer a question, accept a skill it wrote |
+| Pending | Everything any whale needs your decision on: approve a step, answer a question |
 | Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
-| Memory | What this whale remembers. You can read, change or delete it, and see where each one came from |
+| Memory | What this whale learned from you: facts, agreements, how a job is to be done. You can read, change or delete it, and see where each one came from |
 | About Me | What you've told all whales about yourself |
 | Skill | Something this Mac knows how to do because you installed it. Other agents can use it too. Every whale has it, and opens it only when it fits the job |
 | Connector | An outside tool connected to whales. Every whale has it by default. To leave a whale out, open More in the Connectors window. The browser is on from the start. Computer use, Calendar and Reminders are turned on once, in that window |

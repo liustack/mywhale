@@ -85,6 +85,7 @@ const (
 	KindTask     Kind = "task"     // card: a long task
 	KindRoutine  Kind = "routine"  // card: a run of a routine
 	KindOffer    Kind = "offer"    // card: a routine the whale suggests
+	KindWay      Kind = "way"      // card: how to do a job from now on, which the whale suggests
 	KindTrial    Kind = "trial"    // card: a routine was tried out, see SearchQuery
 	KindHandoff  Kind = "handoff"  // work passed between whales
 	KindFile     Kind = "file"     // files the whale hands over
@@ -116,7 +117,7 @@ func statesOf(k Kind) []State {
 		return []State{StateSending, StateSent, StateFailed}
 	case KindWhale, KindTool:
 		return []State{StateStreaming, StateDone, StateStopped}
-	case KindApproval, KindQuestion, KindTask, KindRoutine, KindOffer, KindTrial, KindHandoff, KindFile, KindSystem:
+	case KindApproval, KindQuestion, KindTask, KindRoutine, KindOffer, KindWay, KindTrial, KindHandoff, KindFile, KindSystem:
 		return []State{StateNone}
 	}
 	return nil

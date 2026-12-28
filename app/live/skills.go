@@ -303,14 +303,13 @@ func (l *Live) readSkillDrafts(int64) ([]skills.Draft, error) {
 	return out, err
 }
 
-func (b library) Ask(whaleID, from, to int64, hint string, improves int64) error {
-	done, err := b.l.work.begin()
-	if err != nil {
-		return err
+// Ask 是没写成的草稿再来一次：现在是让它把那套做法记住。
+func (b library) Ask(whaleID, _, to int64, hint string, _ int64) error {
+	say := locales.WayKeepSay()
+	if hint != "" {
+		say = locales.WayKeepSayOf(hint)
 	}
-	defer done()
-	_, err = b.l.eng.AskForSkill(b.l.ctx, whaleID, engine.SkillAsk{From: from, To: to, Hint: hint, Improves: improves})
-	return plain(err)
+	return book{b.l}.Keep(whaleID, to, say)
 }
 
 func (b library) Drop(draft int64) error {

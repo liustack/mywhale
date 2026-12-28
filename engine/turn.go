@@ -35,7 +35,6 @@ type turn struct {
 	calling  bool  // the model is being asked, and there is no bill for it yet
 	heard    int64 // characters of its answer
 	retry    Retry
-	drafts   []int64         // of skills, which it was asked to write
 	gates    []string        // calls to connectors that were asked about, see closeGates
 	sites    map[string]bool // see agreedTo
 	// forwards got where they were to go in this turn. Their lines come after
@@ -473,9 +472,6 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 	if c.work != nil {
 		c.work.touched = slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.work.touched, touched([]*turn{t})))))
 	}
-	for _, id := range t.drafts {
-		c.e.draftOver(id, DraftNotWritten)
-	}
 	c.turn = nil
 }
 
@@ -868,6 +864,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		return err
 	}
 	if err := e.reconcileStopped(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileWays(ctx); err != nil {
 		return err
 	}
 	if err := e.reconcileOffers(ctx); err != nil {

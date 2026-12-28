@@ -102,7 +102,8 @@ func drafted(t *testing.T, o setup, body string) *desk {
 	t.Helper()
 	d := open(t, o)
 	d.world.Steps(body)
-	d.command(t, "learn")
+	from := d.world.Services().Conversations.Entries(fake.Main, 0, 1)[0].ID
+	d.world.OldDraft(fake.Main, from, from, "", 0)
 	d.step(80)
 	d.Advance(time.Second)
 	return d

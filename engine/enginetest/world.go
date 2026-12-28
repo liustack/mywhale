@@ -50,6 +50,7 @@ type World struct {
 	disk   *Disk
 	config func(*engine.Config)
 	key    int
+	file   string // the database it runs on
 	stop   func()
 	clock  clock
 
@@ -157,6 +158,7 @@ func Run(t *testing.T, f func(w *World), config ...func(*engine.Config)) {
 }
 
 func (w *World) boot(file string) {
+	w.file = file // after a Kill it is another one
 	w.T.Helper()
 	d, err := db.Open(context.Background(), filepath.Join(w.Dir, file), engine.Migrations...)
 	if err != nil {
@@ -222,7 +224,7 @@ func (w *World) quit() {
 func (w *World) Restart() {
 	w.T.Helper()
 	w.quit()
-	w.boot("whales.db")
+	w.boot(w.file)
 }
 
 // Reopen starts again after the test has closed the engine itself.
@@ -232,7 +234,7 @@ func (w *World) Reopen() {
 	if err := w.DB.Close(); err != nil {
 		w.T.Error(err)
 	}
-	w.boot("whales.db")
+	w.boot(w.file)
 }
 
 // Kill is Restart after a power cut: the engine starts from the database as it

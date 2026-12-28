@@ -296,7 +296,7 @@ func TestAllMemories(t *testing.T) {
 	}
 }
 
-// 做成了的支线，点一下就把下次照做的表填好。没做成的，说一句就去做。
+// 做成了的支线，点一下就把下次照做的表填好，或者记住这件活就这么做。没做成的，说一句就去做。
 func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	at := func(d *desk) {
 		t.Helper()
@@ -323,8 +323,8 @@ func TestFinishedWorkFillsTheNextForm(t *testing.T) {
 	}
 	d.press(0, ui.KeyEscape)
 	d.tap(t, "以后都照这样做")
-	if got := d.world.Services().Skills.Drafts()[0].Hint; got != "把 README 译成英文" {
-		t.Errorf("说成是 %q", got)
+	if es := d.world.Services().Conversations.Entries(fake.Main, 0, 1); es[0].Text != "以后「把 README 译成英文」都照这样做。" {
+		t.Errorf("替你说的是 %q", es[0].Text)
 	}
 
 	d = open(t, setup{saved: app.Saved{Whale: fake.Accounts}})

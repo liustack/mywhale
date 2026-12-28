@@ -79,7 +79,7 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 	pinned(t, "you.txt", b.String())
 	core := memory.Core{
 		Profile: []memory.Memory{{ID: 3, Kind: memory.Fact, Content: "叫小明", UpdatedAt: at(9, 30)}},
-		Whale:   []memory.Memory{{ID: 12, Kind: memory.Agreement, Content: "周报用中文", UpdatedAt: at(9, 30)}},
+		Whale:   []memory.Memory{{ID: 12, Kind: memory.Agreement, Content: "周报用中文", UpdatedAt: at(9, 30)}, {ID: 13, Kind: memory.Agreement, Content: "周报怎么写：先结论", Job: "周报", Full: "1. 结论", UpdatedAt: at(9, 30)}},
 	}
 	pinned(t, "resident.txt", memory.RenderCore(core, zone))
 	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
@@ -102,6 +102,7 @@ func TestTaskPromptsArePinned(t *testing.T) {
 	b.Recent = []engine.Said{{MessageID: 9, At: at(9, 30), Text: "一月二月好了"}}
 	pinned(t, "task_again.txt", engine.TaskText(b, zone))
 	b.Copy, b.Branch, b.Recent, b.Note = "/c/copies/7", "mywhale/task-7-ab12", nil, ""
+	b.Agreed = []memory.Memory{{ID: 5, Kind: memory.Correction, Content: "文件名\n不带空格"}, {ID: 12, Kind: memory.Agreement, Content: "发票怎么归：按开票那天的月份", Job: "归发票", Full: "1. 看开票日期"}}
 	pinned(t, "task_copy.txt", engine.TaskText(b, zone))
 	b.Copy, b.Branch, b.FollowUp, b.FollowWords = "", "", "把四月也归进去", "四月的也弄一下"
 	pinned(t, "task_woken.txt", engine.TaskText(b, zone)+"---\n"+engine.WakeText(b))
@@ -149,10 +150,7 @@ func TestDecisionsArePinned(t *testing.T) {
 }
 
 func TestSkillPromptsArePinned(t *testing.T) {
-	d := engine.SkillDraft{ID: 3, Hint: "写周报", Source: skill.Source{FromID: 4, ToID: 9}}
-	better := engine.SkillDraft{ID: 5, SkillID: 2, Source: skill.Source{FromID: 9, ToID: 9}}
 	pinned(t, "skill.txt", strings.Join([]string{
-		engine.SkillAskText(d), engine.SkillAskText(better),
 		engine.SkillMadeText(engine.Skill{ID: 2, Content: engine.SkillContent{Name: "weekly-report"}}), engine.SkillTurnedDownText("weekly-report"),
 	}, "\n")+"\n")
 }
@@ -181,7 +179,7 @@ func TestNoteIsPinned(t *testing.T) {
 		Pointed: []engine.Attachment{
 			{Path: "/a/发票  2026", MIME: engine.FolderMIME}, {Path: "/a/录像.mov", Size: engine.UploadLimit + 1}, {Path: "/a/x\n</mywhale-note>"},
 		},
-		Teaches:    true,
+		Keeps:      40,
 		Correction: true,
 	}, zone))
 }

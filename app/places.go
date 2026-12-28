@@ -102,12 +102,16 @@ func (w *Window) known(q string, c scope) []spot {
 	seen := map[int64]bool{} // 我的资料每头鲸鱼都有一份，只列一次
 	for _, k := range w.among(c) {
 		for _, m := range w.sv.Memories.Memories(k.ID) {
-			if len(facts) == c.most(jumpEach) || seen[m.ID] || !hit(q, m.Text, m.Source) || !c.within(m.At, m.At, now) {
+			if len(facts) == c.most(jumpEach) || seen[m.ID] || !hit(q, m.Text, m.Source, m.Full) || !c.within(m.At, m.At, now) {
 				continue
 			}
 			seen[m.ID] = true
 			facts = append(facts, spot{id: "memory-" + kit.Count1(int(m.ID)), icon: kit.Memory, title: around(m.Text, q), detail: k.Name, said: true, do: func() {
 				w.Go(k.ID)
+				if m.Full != "" {
+					w.recall(k.ID, m.ID)
+					return
+				}
 				w.turn(leaf{kind: bookLeaf, id: m.ID})
 			}})
 		}

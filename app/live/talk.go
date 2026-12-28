@@ -355,6 +355,11 @@ func (t *talk) project() []chat.Entry {
 			t.l.ranBy(&e, *m.Run)
 		case whale.KindOffer:
 			e.Kind, e.Offer = chat.Offer, t.l.offer(*m.Offer)
+		case whale.KindWay:
+			if m.Way.Status == engine.WayDropped {
+				continue // 你自己开口定了，或者换成了更新的一条
+			}
+			e.Kind, e.Way = chat.Way, wayOffer(*m.Way)
 		case whale.KindTrial:
 			e.Kind, e.Text, e.Trial = chat.Trial, triedLine(*m.Trial), &chat.Tried{Routine: m.Trial.RoutineID, Now: m.Trial.Status == routine.StatusRunning}
 		case whale.KindHandoff:

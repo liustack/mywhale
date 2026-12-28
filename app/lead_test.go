@@ -30,9 +30,7 @@ func TestCardLinesUpAtEverySize(t *testing.T) {
 		}
 		same("3 行没变", "删掉 旧版公告.md，改 2 个文件")
 		es := d.world.Services().Conversations.Entries(fake.Release, 0, 1)
-		if err := d.world.Services().Skills.Ask(fake.Release, es[0].ID, es[0].ID, "写周报的办法", 0); err != nil {
-			t.Fatal(err)
-		}
+		d.world.OldDraft(fake.Release, es[0].ID, es[0].ID, "写周报的办法", 0)
 		d.step(80)
 		d.Advance(time.Second)
 		same("1.", "存成技能：写周报的办法")

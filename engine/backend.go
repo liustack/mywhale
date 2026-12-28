@@ -57,9 +57,16 @@ func fit(m search.Match, otherForm, byAlias bool) tools.Fit {
 }
 
 func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
-	ev, err := b.e.evidence(ctx, c, "memory_write")
+	ev, at, err := b.e.remembers(ctx, c, "memory_write")
 	if err != nil {
 		return tools.MemoryResult{}, err
+	}
+	if d.Full != "" && ev.InFront {
+		said, err := b.e.pressed(ctx, ev.MessageID)
+		if err != nil {
+			return tools.MemoryResult{}, err
+		}
+		d.Quote = cmp.Or(said, d.Quote)
 	}
 	owner := c.WhaleID
 	if d.AboutUser {
@@ -71,17 +78,32 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 	if err != nil {
 		b.e.log(fmt.Errorf("engine: whale %d: memories close to a new one: %w", c.WhaleID, err))
 	}
-	res, err := b.store(ev).Write(ctx, memory.Draft{
+	draft := memory.Draft{
 		WhaleID: owner, Kind: memory.Kind(d.Kind), Content: d.Content, Aliases: d.Aliases, Quote: d.Quote,
 		Resident:    d.Resident != nil && *d.Resident,
 		NotResident: d.Resident != nil && !*d.Resident,
-		Importance:  d.Importance, Replaces: d.Replaces,
-	}, ev)
+		Importance:  d.Importance, Replaces: d.Replaces, Job: d.Job, Full: d.Full,
+	}
+	res, err := b.e.memoryStore(ev.Speaker).Write(ctx, draft, ev)
+	if errors.Is(err, memory.ErrNotAgreed) {
+		return b.offerWay(ctx, at, draft, ev, d.NotLike)
+	}
 	if err != nil {
 		return tools.MemoryResult{}, b.refusal(ctx, err, d.Replaces)
 	}
 	if !res.Known {
 		b.e.memoriesChanged(d.AboutUser, c.WhaleID)
+	}
+	if len(res.Dropped) > 0 {
+		main, err := b.e.conversation(c.WhaleID)
+		if err != nil {
+			return tools.MemoryResult{}, err
+		}
+		main.post(func() {
+			for _, id := range res.Dropped {
+				main.wayChanged(id)
+			}
+		})
 	}
 	out := tools.MemoryResult{
 		Memory: toolMemory(res.Memory), NotResident: string(res.Demoted),
@@ -96,11 +118,11 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 }
 
 func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.MemoryChange) (tools.MemoryResult, error) {
-	ev, err := b.e.evidence(ctx, c, "memory_update")
+	ev, _, err := b.e.remembers(ctx, c, "memory_update")
 	if err != nil {
 		return tools.MemoryResult{}, err
 	}
-	s := b.store(ev)
+	s := b.e.memoryStore(ev.Speaker)
 	var demoted memory.Demotion
 	switch u.Action {
 	case "edit":
@@ -108,7 +130,9 @@ func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.Memor
 		res, err = s.Revise(ctx, u.ID, u.Content, ev)
 		demoted = res.Demoted
 	case "delete":
-		err = s.WhaleDelete(ctx, u.ID, ev)
+		if err = b.mayForget(ctx, c.WhaleID, u.ID); err == nil {
+			err = s.WhaleDelete(ctx, u.ID, ev)
+		}
 	case "restore":
 		err = s.WhaleRestore(ctx, u.ID, ev)
 	case "pin", "unpin":
@@ -127,13 +151,19 @@ func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.Memor
 	return tools.MemoryResult{Memory: toolMemory(m), NotResident: string(demoted)}, nil
 }
 
-// store is the batch of a round of tidying up while one is under way. A long
-// task that works meanwhile is no part of it.
-func (b backend) store(ev memory.Evidence) *memory.Store {
-	if ev.Task != 0 {
-		return b.e.memories
+// mayForget keeps a round of tidying up from deleting how a job is done: nobody
+// watches it, and it says nothing of this in the chat.
+func (b backend) mayForget(ctx context.Context, whaleID, id int64) error {
+	if _, tidying := b.e.batches.Load(whaleID); !tidying {
+		return nil
 	}
-	return b.e.memoryStore(ev.Speaker)
+	switch m, err := b.e.memories.Get(ctx, id); {
+	case err != nil:
+		return err
+	case m.Full != "":
+		return notWhileTidying
+	}
+	return nil
 }
 
 // memoryStore is where a whale writes: the batch of a round under way, or else
@@ -148,7 +178,7 @@ func (e *Engine) memoryStore(whaleID int64) *memory.Store {
 func toolMemory(m memory.Memory) tools.Memory {
 	return tools.Memory{
 		ID: m.ID, Kind: string(m.Kind), Content: m.Content, Profile: m.WhaleID == memory.Profile,
-		Origin: string(m.Origin), Resident: m.Resident, Updated: m.UpdatedAt,
+		Origin: string(m.Origin), Resident: m.Resident, Updated: m.UpdatedAt, HasFull: m.Full != "",
 	}
 }
 
@@ -157,6 +187,7 @@ func toolMemory(m memory.Memory) tools.Memory {
 func (b backend) refusal(ctx context.Context, err error, id int64) error {
 	var over *memory.BudgetError
 	var replace *memory.ReplaceError
+	var known *memory.JobError
 	if errors.As(err, &replace) {
 		id = replace.MemoryID
 	}
@@ -190,6 +221,22 @@ func (b backend) refusal(ctx context.Context, err error, id int64) error {
 		return refuse("Memory #%d came from outside content and can never be resident. If the user says it themselves, write a new one with their words in quote.", id)
 	case errors.Is(err, memory.ErrOtherOwner):
 		return refuse("Memory #%d and the new one must both be about the user or both be your own. Set about_user to match, or leave out replaces.", id)
+	case errors.As(err, &known):
+		m, getErr := b.e.memories.Get(ctx, known.MemoryID)
+		if getErr != nil {
+			return getErr
+		}
+		return refuse("There is an agreement about that job already, #%d, %q. Open it with memory_search, and give the whole new text with %d in replaces. Do not make a second one.", m.ID, oneLine(m.Content), m.ID)
+	case errors.Is(err, memory.ErrHasFull):
+		return refuse("Memory #%d has a full text, which this would lose. Open it with memory_search, and call memory_write with the line, the job and the whole new text, and %d in replaces.", id, id)
+	case errors.Is(err, memory.ErrNoFull):
+		return refuse("Memory #%d has no full text. The line is all there is of it.", id)
+	case errors.Is(err, memory.ErrFullTooLong):
+		return refuse("full is too long, the limit is %d bytes. Leave out what does not change how the job is done.", memory.MaxFull)
+	case errors.Is(err, memory.ErrOfferOpen):
+		return refuse("Not saved, and not asked. The user has a suggestion of yours to look at already. Do not make another before they have said something to it.")
+	case errors.Is(err, memory.ErrOfferDeclined):
+		return refuse("Not saved, and not asked. The user turned that down before. Do not suggest it again.")
 	case errors.Is(err, memory.ErrEmptyContent):
 		return refuse("content is empty. Say what to remember.")
 	}

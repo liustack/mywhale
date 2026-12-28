@@ -1168,7 +1168,7 @@ func kitWhale() dsh.Whale {
 	w := plainWhale()
 	w.Kit = &dsh.Kit{
 		ToolServer: dsh.ToolServer{URL: "http://127.0.0.1:1/kit", Token: "kit-token"},
-		Tools:      []string{"mcp__mywhale-kit__routine_create", "mcp__mywhale-kit__skill_draft"},
+		Tools:      []string{"mcp__mywhale-kit__routine_create", "mcp__mywhale-kit__trash_put"},
 	}
 	return w
 }
@@ -1190,7 +1190,7 @@ func TestToolsOfTheKitComeWhenTheyAreLoaded(t *testing.T) {
 	if end, _ := next[dsh.TurnEnded](t, s); end.Outcome != dsh.Completed || c.WhaleErr("xiaolan") != nil {
 		t.Fatalf("end = %+v, %v", end, c.WhaleErr("xiaolan"))
 	}
-	if !slices.Contains(before, load) || slices.Contains(before, create) || !slices.Contains(after, create) || slices.Contains(after, "mcp__mywhale-kit__skill_draft") {
+	if !slices.Contains(before, load) || slices.Contains(before, create) || !slices.Contains(after, create) || slices.Contains(after, "mcp__mywhale-kit__trash_put") {
 		t.Errorf("shown %v, and then %v", before, after)
 	}
 }

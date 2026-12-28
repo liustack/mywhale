@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
@@ -364,6 +365,13 @@ func (c *conversation) brief() (TaskBrief, error) {
 	}
 	if err := c.briefFrom(&b); err != nil {
 		return b, err
+	}
+	if k.folder != "" || k.copy != "" {
+		core, err := c.e.memories.Core(ctx, c.whale)
+		if err != nil {
+			return b, err
+		}
+		b.Agreed = slices.DeleteFunc(slices.Concat(core.Profile, core.Whale), func(m memory.Memory) bool { return m.Kind == memory.Fact })
 	}
 	said, err := c.e.whales.Before(ctx, c.whale, k.card, 0, 200)
 	if err != nil {

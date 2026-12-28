@@ -145,30 +145,45 @@ func settled(m engine.Matter) (out whales.Matter) {
 }
 
 func remembered(m engine.MemoryChange) string {
-	text := oneLine(m.Content)
-	var line string
-	switch m.Op {
-	case "add":
-		if line = locales.RememberAdd(text); m.Origin == memory.External {
-			line = locales.RememberAddOutside(text)
-		}
-	case "edit":
-		line = locales.RememberEdit(text)
-	case "delete":
-		line = locales.RememberDelete(text)
-	case "restore":
-		line = locales.RememberRestore(text)
-	case "pin":
-		line = locales.RememberPin(text)
-	case "unpin":
-		line = locales.RememberUnpin(text)
-	default:
-		line = locales.JoinColon(locales.NoticeUnknown(m.Op), text)
-	}
+	line := noted(m)
 	if m.Undone {
 		return locales.RememberUndone(line)
 	}
 	return line
+}
+
+// noted 是记忆里的一处改动。记的是一件活怎么做的，只说是哪件活。
+func noted(m engine.MemoryChange) string {
+	text := oneLine(m.Content)
+	switch m.Op {
+	case "add", "edit":
+		switch {
+		case m.Job != "" && m.Redone:
+			return locales.WayRedone(m.Job)
+		case m.Job != "":
+			return locales.WayRemembered(m.Job)
+		case m.Op == "edit":
+			return locales.RememberEdit(text)
+		case m.Origin == memory.External:
+			return locales.RememberAddOutside(text)
+		}
+		return locales.RememberAdd(text)
+	case "delete":
+		if m.Job != "" {
+			return locales.WayForgot(m.Job)
+		}
+		return locales.RememberDelete(text)
+	case "restore":
+		if m.Job != "" {
+			return locales.WayBrought(m.Job)
+		}
+		return locales.RememberRestore(text)
+	case "pin":
+		return locales.RememberPin(text)
+	case "unpin":
+		return locales.RememberUnpin(text)
+	}
+	return locales.JoinColon(locales.NoticeUnknown(m.Op), text)
 }
 
 // maxPlaces 是一句话里最多说花在哪几处，再多的并成「别的」。
@@ -300,6 +315,8 @@ func (l *Live) lastLine(m engine.Message) string {
 		return triedLine(*m.Trial)
 	case m.Task != nil:
 		return m.Task.Title
+	case m.Way != nil:
+		return wayOffer(*m.Way).Title()
 	case m.Offer != nil:
 		return locales.OfferLine(m.Offer.Title)
 	case m.Handoff != nil && !m.Handoff.IsAnswer:

@@ -38,7 +38,7 @@ type Message struct {
 	Kind   Kind
 	State  State
 	// Text is what was said. It is empty for what the interface has to put into
-	// words itself: a Notice, an Outcome, a Run, an Offer, a Trial, and a Handoff.
+	// words itself: a Notice, an Outcome, a Run, an Offer, a Way, a Trial, and a Handoff.
 	Text        string
 	Attachments []Attachment
 	Spots       []Spot // what the user pointed at, for whale.KindUser
@@ -51,6 +51,7 @@ type Message struct {
 	Notice  *Notice       // for whale.KindSystem
 	Run     *Run          // for whale.KindRoutine
 	Offer   *RoutineOffer // for whale.KindOffer, as it stands now
+	Way     *WayOffer     // for whale.KindWay, as it stands now
 	Trial   *Trial        // for whale.KindTrial, without Looked and Held
 	Handoff *Handoff      // for whale.KindHandoff
 	Task    *Task         // for whale.KindTask and a Run that has one, as it is now
@@ -189,6 +190,10 @@ type MemoryChange struct {
 	Resident bool          `json:"resident"`
 	Profile  bool          `json:"profile"`
 	Undone   bool          `json:"undone,omitempty"`
+	// Job is what is done like the memory says, for one with a full text. Redone
+	// says that there was another full text for it before.
+	Job    string `json:"job,omitempty"`
+	Redone bool   `json:"redone,omitempty"`
 }
 
 // toolData is how tool activity is stored. What follows Args comes with its
@@ -285,6 +290,12 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		out.Offer = &o
+	case whale.KindWay:
+		o, err := e.memories.GetOffer(ctx, m.Ref)
+		if err != nil {
+			return out, err
+		}
+		out.Way = &o
 	case whale.KindHandoff:
 		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {

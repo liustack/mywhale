@@ -5,9 +5,9 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/routines"
-	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -23,6 +23,7 @@ const (
 	choreLeaf          // 一件例行任务
 	filesLeaf          // 全部产物
 	bookLeaf           // 它记住的
+	wayLeaf            // 它记住的一件活怎么做
 )
 
 // leaf 是推进来的一页是什么。
@@ -30,6 +31,7 @@ type leaf struct {
 	kind leafKind
 	id   int64
 	back bool // 从右栏里点进来的，关掉它是退回去
+	over bool // 从记忆那一页点进来的，退回去是那一页
 }
 
 func (l leaf) is(kind leafKind, id int64) bool { return l.kind == kind && l.id == id }
@@ -48,7 +50,7 @@ func newSheaf() sheaf {
 }
 
 // into 从右栏里推进来一页，它左上角是退回去的箭头。
-func (w *Window) into(kind leafKind, id int64) { w.turn(leaf{kind, id, true}) }
+func (w *Window) into(kind leafKind, id int64) { w.turn(leaf{kind: kind, id: id, back: true}) }
 
 // turn 推进来一页。
 func (w *Window) turn(l leaf) {
@@ -69,6 +71,32 @@ func (w *Window) shut() bool {
 		w.thread().Focus()
 	}
 	return true
+}
+
+// retreat 离开推进来的一页：从记忆那一页点进来的退到那一页，还停在那一条上，别的都关掉。
+func (w *Window) retreat() {
+	if l := w.leaf.want.Peek(); l.over {
+		w.turn(leaf{kind: bookLeaf, id: l.id, back: l.back})
+		return
+	}
+	w.shut()
+}
+
+// unwrite 是正改着一篇怎么做时按 Esc：不改了，返回有没有在改。
+func (w *Window) unwrite() bool {
+	l := w.leaf.want.Peek()
+	return l.kind == wayLeaf && w.ways.Cancel(w.whale.Peek(), l.id)
+}
+
+// recall 打开它记住的一件活怎么做的那一篇。
+func (w *Window) recall(whale, id int64) {
+	m, ok := w.sv.Memories.Find(whale, id)
+	if !ok {
+		w.c.Toast(locales.ErrorMemoryGone())
+		return
+	}
+	w.Go(whale)
+	w.turn(leaf{kind: wayLeaf, id: m.ID})
 }
 
 // within 报告焦点在不在推进来的那一页里。
@@ -128,6 +156,8 @@ func (w *Window) column() {
 				w.filesPage()
 			case bookLeaf:
 				w.bookPage(l.id)
+			case wayLeaf:
+				w.wayPage(l.id)
 			}
 		})
 	})
@@ -138,11 +168,11 @@ func (w *Window) column() {
 // 从右栏里点进来的，左上角一个箭头退回去。从对话里直接打开的，底下没有上一层，同一个地方是个叉。
 func (w *Window) lid(title func() string, shut string, act func()) {
 	kit.Edge(func() float32 { return theme.BarHeight }, false)
-	if w.leaf.drawn.Peek().back {
+	if l := w.leaf.drawn.Peek(); l.back || l.over {
 		shut = ""
 	}
 	// 这一条就在工具栏上，窗口右上角钉着开关右栏的按钮，给它让开。
-	kit.PageHead(kit.PageTop{Name: title, Trail: func() float32 { return w.nook() + theme.XS }, Back: func() { w.shut() }, Shut: shut, Tools: act})
+	kit.PageHead(kit.PageTop{Name: title, Trail: func() float32 { return w.nook() + theme.XS }, Back: w.retreat, Shut: shut, Tools: act})
 }
 
 // chorePage 是一件例行任务的详情。
@@ -178,17 +208,33 @@ func (w *Window) filesPage() {
 	})
 }
 
-// learn 让鲸鱼把到这一条为止的做法写成技能，写好了在对话里等你收下。从哪句算起、写成新的还是改进旧的，
-// 它自己看。name 是做的这件事叫什么，不知道就空着。同一条正写着的，不再写一份。
+// wayPage 是它记住的一件活怎么做。
+func (w *Window) wayPage(id int64) {
+	whale := w.whale.Peek()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative)).Role(ui.RoleGroup).Label(locales.HandPageMemory()).Children(func() {
+		w.ways.Page(whale, id, func() float32 { return theme.BarHeight })
+		w.lid(w.ways.Name(whale, id), locales.LeafCloseWay(), func() { w.ways.Tools(whale, id) })
+	})
+}
+
+// learn 让鲸鱼记住到这一条为止是怎么做的，以后都照着来。这是替你说的一句话，在对话里看得见。
+// 从哪句算起、记成新的还是改已有的，它自己看。name 是做的这件事叫什么，不知道就空着。
 func (w *Window) learn(whale, entry int64, name string) {
-	lib := w.sv.Skills
-	if !slices.ContainsFunc(lib.Drafts(), func(d skills.Draft) bool {
-		return d.Whale == whale && d.To == entry && d.Phase == skills.Writing
-	}) {
-		if err := lib.Ask(whale, entry, entry, name, 0); err != nil {
+	say := locales.WayKeepSay()
+	if name != "" {
+		say = locales.WayKeepSayOf(name)
+	}
+	what := struct{ whale, entry int64 }{whale, entry}
+	last := w.sv.Conversations.Entries(whale, 0, 1)
+	// 手快又按了一下：那句刚说出去，它还没接话，不再说一遍。
+	again := len(last) == 1 && last[0].Kind == chat.User && last[0].Text == say && last[0].Delivery != chat.Unsent &&
+		(w.learnt == what || w.learnt.whale == whale && last[0].ID == entry)
+	if !again {
+		if err := w.sv.Memories.Keep(whale, entry, say); err != nil {
 			kit.Tell(locales.CommonFailed(), err)
 			return
 		}
+		w.learnt = what
 	}
-	w.c.Toast(kit.Named(locales.SkillsAsked, w.Roster.Peek(whale).Name))
+	w.c.Toast(kit.Named(locales.WayNoting, w.Roster.Peek(whale).Name))
 }

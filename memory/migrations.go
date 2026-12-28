@@ -122,4 +122,32 @@ var Migrations = []db.Migration{
 		END`,
 		`INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')`,
 	}},
+	// How a job is done, behind the one line that is in view, and what the job
+	// is called. The index stays with the line: a full text is opened, not found.
+	{ID: "memory/0010-full", Stmts: []string{
+		`ALTER TABLE memories ADD COLUMN job TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE memories ADD COLUMN full_text TEXT NOT NULL DEFAULT ''`,
+	}},
+	// How a job is done, which a whale suggested, see Offer.
+	{ID: "memory/0011-offers", Stmts: []string{
+		`CREATE TABLE memory_offers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			whale_id INTEGER NOT NULL,
+			owner_id INTEGER NOT NULL,
+			job TEXT NOT NULL,
+			content TEXT NOT NULL,
+			full_text TEXT NOT NULL,
+			aliases TEXT NOT NULL,
+			replaces INTEGER NOT NULL,
+			was_content TEXT NOT NULL,
+			was_full TEXT NOT NULL,
+			outside INTEGER NOT NULL,
+			message_id INTEGER NOT NULL,
+			status TEXT NOT NULL,
+			memory_id INTEGER NOT NULL,
+			change_id INTEGER NOT NULL,
+			created_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX memory_offers_whale ON memory_offers (whale_id, status)`,
+	}},
 }

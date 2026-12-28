@@ -158,7 +158,7 @@ func (w *Window) Commands() []Group {
 		{id: menuChat, Title: locales.MenuChat, Commands: []Command{
 			{ID: "stop", Icon: kit.SymStop, Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get().CanStop() }, Do: func() { ui.Untrack(t).Stop() }},
 			{ID: "amend", Icon: kit.SymUndo, Title: locales.MenuEditLast, Ready: func() bool { return w.hasTalk() && !t().Empty() }, Do: func() { w.Pages.Leave(); ui.Untrack(t).Amend() }},
-			{ID: "learn", Icon: kit.Skill, Title: locales.SkillsAlways, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
+			{ID: "learn", Icon: kit.Memory, Title: locales.SkillsAlways, Ready: func() bool { return w.hasTalk() && t().Newest(told) != 0 }, Do: func() {
 				now := ui.Untrack(t)
 				w.learn(now.Whale, ui.Untrack(func() int64 { return now.Newest(told) }), "")
 			}},

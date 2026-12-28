@@ -195,8 +195,8 @@ func (r refusing) ListSkills(context.Context, tools.Caller) ([]tools.Skill, erro
 	return nil, r.no("ListSkills")
 }
 
-func (r refusing) DraftSkill(context.Context, tools.Caller, tools.SkillDraft) error {
-	return r.no("DraftSkill")
+func (r refusing) OpenMemory(context.Context, tools.Caller, int64) (tools.Memory, error) {
+	return tools.Memory{}, r.no("OpenMemory")
 }
 
 func (r refusing) Present(context.Context, tools.Caller, tools.Delivery) ([]tools.PageLook, error) {

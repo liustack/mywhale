@@ -6,6 +6,7 @@ const instructions = `These tools are how you work inside mywhale, an app on the
 Memory
 - Everything said in the chat stays searchable with history_search, so do not save all of it. Use memory_write only for what you should know without searching: lasting facts, agreements, corrections.
 - When something like that comes up, save it right then. Do not leave it for later.
+- Save a thing once: a plain preference as one line, how a job of several steps is done as one agreement with a full text. If a memory you have already covers it, change that one.
 - A quote is the user's words copied exactly, character for character. If you cannot copy them exactly, leave the quote out.
 
 You

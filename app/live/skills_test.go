@@ -147,18 +147,20 @@ func TestASkillThatIsNotThereSaysSo(t *testing.T) {
 	})
 }
 
-func draft(body string) map[string]any {
-	return map[string]any{"title": "周报", "name": "weekly", "description": "写周报时用", "body": body}
+func draft(body string) engine.SkillContent {
+	return engine.SkillContent{Title: "周报", Name: "weekly", Description: "写周报时用", Body: body}
 }
 
-// 草稿摊开全文等你点头，点头以前哪头鲸鱼都没有它。点了头和手写的一样给所有鲸鱼，以后新建的也有。
+// 老版本的鲸鱼写好、还等着你的草稿，升级以后卡片还在：摊开全文等你点头，点头以前哪头鲸鱼都没有它。
+// 点了头和手写的一样给所有鲸鱼，以后新建的也有。
 func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 	run(t, func(r *rig) {
 		id, other := r.NewWhale("小鲸", ""), r.NewWhale("阿白", "")
-		v := r.watch(id, 100)
-		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("skill_draft", draft("先列要点")); t.Say("写好了") })
+		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("写好了") })
 		r.send(id, "存成技能")
-		v.want("你 sent: 存成技能", "做了: 写一份技能 周报", "审批 pending: 存成技能：周报", "它: 写好了")
+		from := r.sv.Conversations.Entries(id, 0, 100)[0].ID
+		r.again(func() { r.OldDraft(id, from, draft("先列要点"), 0); r.Restart() })
+		r.watch(id, 100).want("你 sent: 存成技能", "它: 写好了", "审批 pending: 存成技能：周报")
 		q := r.sv.Pending.Items()[0].Request
 		want := approvals.Change{Path: "SKILL.md", After: "先列要点", New: true}
 		if len(q.Changes) != 1 || q.Changes[0] != want || !strings.Contains(q.Why, "写周报时用") || q.Raw != "" || q.Skill == 0 {
@@ -181,10 +183,8 @@ func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 
 		// 改进的那份，卡片上看得到改了哪里。
 		improve := draft("先问重点")
-		improve["improves"] = all[0].ID
-		improve["files"] = []map[string]any{{"path": "a.md", "text": "例子"}}
-		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("skill_draft", improve) })
-		r.send(id, "改一改")
+		improve.Files = []engine.SkillFile{{Path: "a.md", Content: []byte("例子")}}
+		r.again(func() { r.OldDraft(id, from, improve, all[0].ID); r.Restart() })
 		q = r.sv.Pending.Items()[0].Request
 		if q.Title != "改技能：周报" || len(q.Changes) != 2 || q.Changes[0].Before != "先列要点" || q.Changes[0].New || !q.Changes[1].New {
 			t.Errorf("卡片是 %+v", q)
@@ -196,35 +196,13 @@ func TestADraftIsAgreedToOnItsCard(t *testing.T) {
 	})
 }
 
-// 让它把一段对话写成技能，没写成也说得出来。
-func TestAskingForASkill(t *testing.T) {
-	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
-		r.send(id, "周报先列要点")
-		from := r.sv.Conversations.Entries(id, 0, 100)[0].ID
-		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Minute); t.Say("想不出") })
-		r.must(r.sv.Skills.Ask(id, from, from, "写周报", 0))
-		if ds := r.sv.Skills.Drafts(); len(ds) != 1 || ds[0].Phase != skills.Writing || ds[0].Hint != "写周报" {
-			t.Fatalf("草稿是 %+v", ds)
-		}
-		r.Sleep(2 * time.Minute)
-		ds := r.sv.Skills.Drafts()
-		if ds[0].Phase != skills.Unformed || ds[0].Why != "它没写出来" {
-			t.Fatalf("草稿是 %+v", ds)
-		}
-		r.must(r.sv.Skills.Drop(ds[0].ID))
-		if len(r.sv.Skills.Drafts()) != 0 {
-			t.Error("丢了还在")
-		}
-	})
-}
-
 // 技能记得从哪段对话里来。
 func TestASkillKnowsTheChatItCameFrom(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
-		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("skill_draft", draft("先列要点")); t.Say("写好了") })
 		r.send(id, "存成技能")
+		from := r.sv.Conversations.Entries(id, 0, 100)[0].ID
+		r.again(func() { r.OldDraft(id, from, draft("先列要点"), 0); r.Restart() })
 		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
 		k := r.sv.Skills.Skills()[0]
 		said := r.sv.Conversations.Entries(id, 0, 100)[0]

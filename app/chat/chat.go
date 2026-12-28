@@ -9,6 +9,7 @@ import (
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
 )
@@ -25,6 +26,7 @@ const (
 	Question Kind = "question"
 	Task     Kind = "task"
 	Offer    Kind = "offer" // 鲸鱼建议设成自动化的一件事
+	Way      Kind = "way"   // 鲸鱼问一件活以后是不是都这样做
 	Handoff  Kind = "handoff"
 	File     Kind = "file"
 	Notice   Kind = "notice"
@@ -135,6 +137,7 @@ type Entry struct {
 	Task     int64         // 哪个后台任务。卡片和它收尾的那句提示都有
 	Run      *routines.Run // 是例行任务做的这一次
 	Offer    *routines.Offer
+	Way      *memories.Offer
 	Handover *Handover
 	Trial    *Tried
 	Files    []artifacts.File // 一次交的几个文件，Text 是它顺便说的一句
@@ -142,6 +145,7 @@ type Entry struct {
 	Detail   string         // 提示的补充，停下时列已经做了什么
 	Matter   *whales.Matter // 提示说的是鲸鱼给自己起了名字、写下目标
 	Undo     bool           // 提示说的那件事能撤销
+	Recalls  int64          // 提示说的是记住了怎么做一件活，是哪一条记忆，能打开看
 	Connect  string         // 提示说的是鲸鱼要用这样东西，开关却关着，或者系统没让。浏览器、日历、提醒事项，还是操作电脑
 	Cut      bool           // 上面那段话写到长度上限被截断了，说一声就接着写
 }

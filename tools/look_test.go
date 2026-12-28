@@ -94,7 +94,6 @@ func TestALookIsToldWhatWasNotDone(t *testing.T) {
 		asks   bool
 		answer string
 	}{
-		{tools.Standing, "memory_write", args{"kind": "fact", "content": "x"}, true, false, not},
 		{tools.Standing, "whale_ask", args{"whale_id": 2, "message": "x"}, true, false, not},
 		{tools.OnDemand, "trash_put", args{"paths": []string{"/tmp/a"}}, true, false, not},
 		{tools.Standing, "folder_request", args{"path": "/tmp", "reason": "x"}, true, true, not},
@@ -104,6 +103,8 @@ func TestALookIsToldWhatWasNotDone(t *testing.T) {
 		{tools.Standing, "task_finish", args{"task_id": 1, "summary": "x", "evidence": []any{}}, false, false, "last message"},
 		// What no long task can do is no part of what would have happened.
 		{tools.Standing, "task_start", args{"title": "x", "brief": "x"}, false, false, "long task"},
+		{tools.Standing, "memory_write", args{"kind": "fact", "content": "x"}, false, false, "long task"},
+		{tools.Standing, "memory_update", args{"id": 1, "action": "delete"}, false, false, "long task"},
 		{tools.OnDemand, "routine_create", args{"title": "x", "prompt": "x", "cron": "0 9 * * *"}, false, false, "long task"},
 		{tools.OnDemand, "routine_propose", args{"title": "x", "prompt": "x", "cron": "0 9 * * *"}, false, false, "long task"},
 	} {
@@ -131,7 +132,7 @@ func TestALookIsToldWhatWasNotDone(t *testing.T) {
 	}
 	// Without a note nobody would know of it, so the whale is not told to go on.
 	e.fake.err = errors.New("disk full")
-	if answer, failed := invoke(t, s[tools.Standing], "memory_write", args{"kind": "fact", "content": "x"}); !failed || strings.Contains(answer, not) {
+	if answer, failed := invoke(t, s[tools.Standing], "whale_ask", args{"whale_id": 2, "message": "x"}); !failed || strings.Contains(answer, not) {
 		t.Errorf("a note that was lost: %q", answer)
 	}
 }

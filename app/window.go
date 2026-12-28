@@ -98,6 +98,8 @@ type Window struct {
 	replies  *approvals.Replies
 	inbox    *pending.Page
 	chores   *routines.Desk
+	ways     *memories.Pages
+	learnt   struct{ whale, entry int64 } // 刚让哪头鲸鱼记住哪一条
 	drafts   *drafting.Cards
 	gone     *ui.Signal[map[int64]bool] // 正在删的鲸鱼
 	doubts   *ui.Signal[int]            // 后台任务变过几次，见 doubt
@@ -181,7 +183,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.drafts, w.chores = drafting.New(sv.Skills), routines.NewDesk(sv.Routines, sv.Now)
 	w.replies = approvals.NewReplies(deciding{sv.Desk, w}, func(fn func()) { w.c.Post(fn) })
 	w.chores.Made = func(r routines.Routine) { // 右栏开着就是从那儿建的，看完退回去
-		w.turn(leaf{choreLeaf, r.ID, ui.Untrack(w.sides[1].open.Get)})
+		w.turn(leaf{kind: choreLeaf, id: r.ID, back: ui.Untrack(w.sides[1].open.Get)})
 	}
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
@@ -205,10 +207,19 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.find = newFinder()
 	w.jump = newJump()
 	w.unsaid = ui.NewSignalFunc[[]func()](nil, nil)
+	w.ways = memories.NewPages(sv.Memories, sv.Now)
+	w.ways.Open, w.ways.Show = w.recall, w.show
+	w.ways.Shut = func(whale, id int64) {
+		if w.whale.Peek() == whale && w.leaf.want.Peek().is(wayLeaf, id) {
+			w.retreat()
+		}
+	}
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{sv.Desk, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
-		Look: w.openWork, Learn: func(whale, entry int64) { w.learn(whale, entry, "") }, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Due: w.due, Settle: w.settle,
+		Look: w.openWork, Learn: func(whale, entry int64) { w.learn(whale, entry, "") }, Draft: w.drafts.Card, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Way: func(whale int64, o memories.Offer, fresh bool, still func()) {
+			memories.Card(o, sv.Memories, fresh, func(id int64) { w.recall(whale, id) }, still)
+		}, Recall: w.recall, Due: w.due, Settle: w.settle,
 		CanPoint: func() bool { return true },
 		Connect: func(whale int64, which string) {
 			switch which {
@@ -279,7 +290,7 @@ func (w *Window) openChore(id int64) {
 		w.c.AddToast(ui.Toast{Title: locales.ErrorRoutineGone(), Timeout: 5 * time.Second})
 		return
 	}
-	w.turn(leaf{choreLeaf, id, ui.Untrack(w.sides[1].open.Get)})
+	w.turn(leaf{kind: choreLeaf, id: id, back: ui.Untrack(w.sides[1].open.Get)})
 }
 
 // halted 是一件被停用了的例行任务的卡片。
@@ -349,7 +360,8 @@ func (w *Window) Shut(keys bool) bool {
 
 // Go 切到一头鲸鱼的对话，0 是「待处理」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
-	if was := w.at.Peek(); was != id {
+	was := w.at.Peek()
+	if was != id {
 		w.work.id.Set(0) // 任务那一页是这头鲸鱼的
 		if was > 0 {
 			w.leaf.kept[was] = w.leaf.want.Peek()
@@ -357,9 +369,11 @@ func (w *Window) Go(id int64) {
 		if id == fresh {
 			w.came = was
 		}
-		w.leaf.want.Set(w.leaf.kept[id])
 	}
 	w.at.Set(id)
+	if was != id {
+		w.leaf.want.Set(w.leaf.kept[id]) // 换了鲸鱼再换这一页，它画的才是这头的
+	}
 }
 
 // show 切过去并停在某一条，entry 是 0 就只切过去。
@@ -508,7 +522,7 @@ func (w *Window) View() {
 	right.rehearse(w.whale.Get)
 	left.rehearse(w.whale.Get)
 	ui.Shortcut(0, ui.KeyEscape, func() {
-		if w.Pages.Escape() || w.shutWork() || w.shut() {
+		if w.Pages.Escape() || w.shutWork() || w.unwrite() || w.shut() {
 			return
 		}
 		if w.at.Peek() == fresh {

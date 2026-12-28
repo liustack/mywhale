@@ -40,7 +40,9 @@ var manners = map[string]manner{
 	// There is no page to open, as none was written.
 	"task_progress": ofTask, "task_finish": ofTask, "page_check": ofTask,
 
-	"task_start": chatOnly, "task_continue": chatOnly, "whale_take_on": chatOnly, "skill_draft": chatOnly,
+	// What a task learns it puts in its result, see WriteMemory of the engine.
+	"memory_write": chatOnly, "memory_update": chatOnly,
+	"task_start": chatOnly, "task_continue": chatOnly, "whale_take_on": chatOnly,
 	"routine_create": chatOnly, "routine_propose": chatOnly, "routine_update": chatOnly, "routine_delete": chatOnly, "routine_run_now": chatOnly,
 	"goal_reached": chatOnly, "goal_stuck": chatOnly, "goal_missed": chatOnly,
 }

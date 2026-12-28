@@ -14,7 +14,6 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/tools"
-	"github.com/liustack/mywhale/whale"
 )
 
 type (
@@ -75,22 +74,26 @@ type SkillUse struct {
 	Detail  string
 }
 
-// AskSkill is a drafted skill in Ask.Tool. Ask.Args holds a SkillProposal.
+// AskSkill is a drafted skill in Ask.Tool. Ask.Args holds a SkillProposal. None
+// come any more, and those from before wait for the user as they did.
 const AskSkill = "skill_draft"
 
 // SkillProposal is what the card of a drafted skill is about.
 type SkillProposal struct {
-	DraftID     int64             `json:"draft_id"`
-	Improves    int64             `json:"improves,omitempty"` // the skill it is a new text for
-	Title       string            `json:"title"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Body        string            `json:"body"`
-	Files       []tools.SkillFile `json:"files,omitempty"`
+	DraftID     int64          `json:"draft_id"`
+	Improves    int64          `json:"improves,omitempty"` // the skill it is a new text for
+	Title       string         `json:"title"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Body        string         `json:"body"`
+	Files       []ProposedFile `json:"files,omitempty"`
 }
 
-// maxDrafts is how many drafts can wait for the user at a time.
-const maxDrafts = 3
+// ProposedFile goes with a drafted skill.
+type ProposedFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
 
 // ErrDraftState refuses what the state of a draft does not allow.
 var ErrDraftState = skill.ErrDraftState
@@ -455,89 +458,9 @@ func copied(m map[string]bool) map[string]bool {
 	return out
 }
 
-// SkillAsk is a stretch of a conversation the user wants kept as a skill.
-type SkillAsk struct {
-	// From and To are the first and the last message of it. To can be left 0,
-	// for From alone.
-	From, To int64
-	Hint     string // what the app calls it, may be empty
-	Improves int64  // a skill to be made better by it, 0 for a new one
-}
-
-// AskForSkill has the whale write a skill from a stretch of its chat.
-// The draft comes as a card, and is in effect only once the user agrees. It
-// can be watched in SkillDrafts, also when it comes to nothing.
-func (e *Engine) AskForSkill(ctx context.Context, whaleID int64, a SkillAsk) (SkillDraft, error) {
-	if a.To == 0 {
-		a.To = a.From
-	}
-	first, err := e.whales.Message(ctx, a.From)
-	if err != nil {
-		return SkillDraft{}, err
-	}
-	last, err := e.whales.Message(ctx, a.To)
-	if err != nil {
-		return SkillDraft{}, err
-	}
-	if first.WhaleID != whaleID || last.WhaleID != whaleID || first.CardID != 0 || last.CardID != 0 {
-		return SkillDraft{}, skill.ErrSource
-	}
-	c, err := e.conversation(whaleID)
-	if err != nil {
-		return SkillDraft{}, err
-	}
-	var d SkillDraft
-	err = c.call(ctx, func() error {
-		var err error
-		d, err = e.skills.StartDraft(e.ctx, skill.NewDraft{
-			Source: skill.Source{WhaleID: whaleID, FromID: a.From, ToID: a.To}, Hint: a.Hint, SkillID: a.Improves,
-		})
-		if err != nil {
-			return err
-		}
-		c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("skill-%d", d.ID), text: SkillAskText(d), draft: d.ID})
-		c.post(c.next)
-		return nil
-	})
-	if err == nil {
-		e.events.emit(Event{Kind: SkillsChanged})
-	}
-	return d, err
-}
-
-// TeachSkill says to the main whale what the user wrote in the window of the
-// skills, in their words, to have it kept as a skill. key is as in Outgoing.
-// The whale can ask back, and what it writes takes the user's yes on its card as
-// any draft does.
-func (e *Engine) TeachSkill(ctx context.Context, key, text string) (Message, error) {
-	all, err := e.whales.Whales(ctx, true)
-	if err != nil {
-		return Message{}, err
-	}
-	i := slices.IndexFunc(all, func(w whale.Whale) bool { return w.Primary })
-	if i < 0 {
-		return Message{}, whale.ErrWhaleNotFound
-	}
-	return e.Send(ctx, all[i].ID, Outgoing{Key: key, Text: text, teaches: true})
-}
-
-// draftOver is for a turn that was to write a draft and has ended, or was never
-// begun. One that is still being written comes to nothing.
-func (e *Engine) draftOver(id int64, why string) {
-	d, err := e.skills.Draft(e.ctx, id)
-	if errors.Is(err, skill.ErrNotFound) {
-		return
-	}
-	if err == nil && d.State == skill.DraftWriting {
-		err = e.skills.FailDraft(e.ctx, id, why)
-		e.events.emit(Event{Kind: SkillsChanged})
-	}
-	if err != nil {
-		e.log(fmt.Errorf("engine: draft %d: %w", id, err))
-	}
-}
-
-// Why a draft came to nothing. The interface puts them in the user's words.
+// Why a draft came to nothing. The interface puts them in the user's words. No
+// whale drafts a skill any more: how it does a job for its user is a memory, see
+// WayOffer. The drafts there are stay until the user has taken them or not.
 const (
 	DraftInterrupted = skill.Interrupted
 	DraftNotSent     = "not sent"
@@ -571,6 +494,12 @@ func (e *Engine) DropSkillDraft(ctx context.Context, draftID int64) error {
 		e.events.emit(Event{Kind: SkillsChanged})
 		return err
 	})
+}
+
+func (e *Engine) draftGone(id int64) {
+	if err := e.skills.DropDraft(e.ctx, id); err != nil {
+		e.log(fmt.Errorf("engine: draft %d: %w", id, err))
+	}
 }
 
 // draftCard finds the pending request about a draft.
@@ -672,132 +601,4 @@ func (b backend) ListSkills(ctx context.Context, c tools.Caller) ([]tools.Skill,
 			InForce: state(SkillItem{ID: k.ID, Name: k.Name}).State != SkillFailed}
 	}
 	return out, nil
-}
-
-func (b backend) DraftSkill(ctx context.Context, c tools.Caller, t tools.SkillDraft) error {
-	e := b.e
-	at, err := e.locate(ctx, c, AskSkill)
-	if err != nil {
-		return err
-	}
-	if at.task != 0 {
-		return refuse("This is a long task, which nobody follows. Say in your result that this could be kept as a skill, and let the user ask for it.")
-	}
-	p := SkillProposal{Improves: t.Improves, Title: oneLine(t.Title), Name: t.Name, Description: t.Description, Body: t.Body, Files: t.Files}
-	d, mine, err := e.writeDraft(ctx, at, t, p.content())
-	if err != nil {
-		return err
-	}
-	p.DraftID, p.Improves = d.ID, d.SkillID
-	var replaced []approval.Request
-	err = e.request(ctx, at, AskSkill, p.Description, p, func(pending []approval.Request) error {
-		for _, r := range pending {
-			if had, ok := proposedSkill(r); ok && r.WhaleID == at.whale && had.Name == p.Name {
-				replaced = append(replaced, r)
-			}
-		}
-		if len(pending)-len(replaced) >= maxDrafts {
-			return refuse("The user has %d drafts to look at already. Wait for what they say.", len(pending))
-		}
-		return nil
-	})
-	if err != nil {
-		if mine {
-			e.draftGone(d.ID)
-		} else {
-			e.draftOver(d.ID, DraftNotWritten)
-		}
-		return err
-	}
-	for _, r := range replaced {
-		e.replaceDraft(r)
-	}
-	e.events.emit(Event{Kind: SkillsChanged})
-	return nil
-}
-
-// writeDraft fills the draft the user asked for, or a new one. mine says that
-// it is a new one.
-func (e *Engine) writeDraft(ctx context.Context, at live, t tools.SkillDraft, c SkillContent) (d SkillDraft, mine bool, err error) {
-	if t.DraftID != 0 {
-		d, err = e.skills.Draft(ctx, t.DraftID)
-		if errors.Is(err, skill.ErrNotFound) || err == nil && d.Source.WhaleID != at.whale {
-			return d, false, refuse("Nobody asked you for draft #%d. Leave draft_id out.", t.DraftID)
-		}
-		if err != nil {
-			return d, false, err
-		}
-		if d.State != skill.DraftWriting {
-			return d, false, refuse("Draft #%d is written already. Leave draft_id out to give the user another one.", t.DraftID)
-		}
-	}
-	if t.Improves != 0 {
-		if _, err := e.skills.Skill(ctx, t.Improves); errors.Is(err, skill.ErrNotFound) {
-			return d, false, refuse("There is no skill #%d. Take the number from skill_list.", t.Improves)
-		} else if err != nil {
-			return d, false, err
-		}
-	}
-	if t.DraftID == 0 {
-		from := at.message
-		last, err := e.whales.Before(ctx, at.whale, 0, 0, 1)
-		if err != nil {
-			return d, false, err
-		}
-		if len(last) == 0 {
-			return d, false, refuse("Nothing was said yet that a skill could come from.")
-		}
-		if from == 0 || from > last[0].ID {
-			from = last[0].ID
-		}
-		d, err = e.skills.StartDraft(ctx, skill.NewDraft{
-			Source: skill.Source{WhaleID: at.whale, FromID: from, ToID: last[0].ID}, SkillID: t.Improves,
-		})
-		mine = true
-		if err != nil {
-			return d, false, err
-		}
-	}
-	filled, err := e.skills.FillDraft(ctx, d.ID, c, t.Improves)
-	if err == nil {
-		return filled, mine, nil
-	}
-	if mine {
-		e.draftGone(d.ID)
-	}
-	switch {
-	case errors.Is(err, skill.ErrContent):
-		return d, mine, refuse("This cannot be a skill yet, nothing was shown to the user. Mend all of it and call this again. %s", strings.TrimPrefix(err.Error(), skill.ErrContent.Error()+": "))
-	case errors.Is(err, skill.ErrNameTaken):
-		return d, mine, refuse("There is a skill called %s already, see skill_list. Give its number in improves to change it, or take another name.", c.Name)
-	}
-	return d, mine, err
-}
-
-func (e *Engine) draftGone(id int64) {
-	if err := e.skills.DropDraft(e.ctx, id); err != nil {
-		e.log(fmt.Errorf("engine: draft %d: %w", id, err))
-	}
-}
-
-// replaceDraft takes back a card that a newer draft of the same skill stands in
-// for.
-func (e *Engine) replaceDraft(r approval.Request) {
-	c := e.of(who{whale: r.WhaleID})
-	if c == nil {
-		return
-	}
-	c.post(func() {
-		if _, err := e.approvals.Cancel(e.ctx, r.ID); err != nil {
-			if !errors.Is(err, approval.ErrDecided) {
-				c.check(err)
-			}
-			return
-		}
-		c.closeRequest(r.ID)
-		if p, ok := proposedSkill(r); ok {
-			e.draftGone(p.DraftID)
-		}
-		c.publish()
-	})
 }

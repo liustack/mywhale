@@ -265,16 +265,17 @@ func glow() s.Attr {
 	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true}), s.Focused(s.BorderColor(theme.Halo)))
 }
 
-// inplace 是原地改字的样子：字还在原来的地方，字号、行距、颜色都不动，只在底下多一层浅底，和页上的组一样宽。没有边。
-func inplace() s.Attr {
-	return s.Of(s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(theme.Hover), s.BorderWidth(0), s.PlaceholderColor(theme.Tertiary),
-		s.Padding(theme.XS, theme.MD), s.Margin(-theme.XS, -theme.MD))
+// inplace 是原地改字的样子：字还在原来的地方，字号、行距、颜色都不动，平时和不能改的时候看不出差别。
+// 鼠标移上去露一层淡底，键盘在哪一处，哪一处有一圈和别的输入框一样的细边。上下左右各比字宽出 in 和 MD。
+func inplace(in float32) s.Attr {
+	return s.Of(s.MinHeight(0), s.Radius(theme.RadiusControl), s.Background(s.Transparent), s.BorderWidth(theme.Line), s.BorderColor(s.Transparent), s.PlaceholderColor(theme.Tertiary),
+		s.Padding(in-theme.Line, theme.MD-theme.Line), s.Hover(s.Background(theme.Hover)), glow())
 }
 
 // Title 是一页的标题原地变成能改的字，name 是读屏念的，空着时也写着它。
 func Title(value *ui.Signal[string], name string) *ui.TextInputElement {
 	f := ui.TextInput(value).Placeholder(name)
-	f.Label(name).FocusRing(false).Style(theme.PageTitle, inplace(), s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.MD), s.Margin(0, 0, 0, -theme.MD))
+	f.Label(name).FocusRing(false).Style(theme.PageTitle, inplace(theme.Line), s.Grow(1), s.MinWidth(0), s.Height(theme.Pt(theme.HeightRegular)), s.Margin(0, 0, 0, -theme.MD))
 	return f
 }
 
@@ -285,7 +286,7 @@ func Words(value *ui.Signal[string], name string, face s.Attr, oneline bool) *ui
 	if oneline {
 		a.OnTextKey(func(k ui.TextKey) bool { return k.Key == ui.KeyEnter })
 	}
-	a.Label(name).FocusRing(false).Style(face, inplace(), s.AlignSelf(s.Stretch))
+	a.Label(name).FocusRing(false).Style(face, inplace(theme.XS), s.Margin(-theme.XS, -theme.MD), s.AlignSelf(s.Stretch))
 	return a
 }
 

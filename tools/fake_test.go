@@ -18,9 +18,10 @@ type fake struct {
 	mu    sync.Mutex
 	calls []call
 	err   error
-	raw   string // the arguments of the last DraftSkill
+	raw   string // the arguments of the last WriteMemory
 
 	memories []tools.FoundMemory
+	opened   tools.Memory
 	written  tools.MemoryResult
 	passages []tools.Passage
 	messages []tools.Message
@@ -49,7 +50,12 @@ func (f *fake) SearchMemory(_ context.Context, c tools.Caller, q tools.MemoryQue
 	return f.memories, f.record("SearchMemory", c, q)
 }
 
-func (f *fake) WriteMemory(_ context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
+func (f *fake) OpenMemory(_ context.Context, c tools.Caller, id int64) (tools.Memory, error) {
+	return f.opened, f.record("OpenMemory", c, id)
+}
+
+func (f *fake) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
+	f.raw = string(tools.Arguments(ctx))
 	return f.written, f.record("WriteMemory", c, d)
 }
 
@@ -131,11 +137,6 @@ func (f *fake) ProposeWhale(_ context.Context, c tools.Caller, p tools.Proposal)
 
 func (f *fake) ListSkills(_ context.Context, c tools.Caller) ([]tools.Skill, error) {
 	return f.skills, f.record("ListSkills", c, nil)
-}
-
-func (f *fake) DraftSkill(ctx context.Context, c tools.Caller, d tools.SkillDraft) error {
-	f.raw = string(tools.Arguments(ctx))
-	return f.record("DraftSkill", c, d)
 }
 
 func (f *fake) Present(_ context.Context, c tools.Caller, d tools.Delivery) ([]tools.PageLook, error) {

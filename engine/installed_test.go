@@ -311,17 +311,19 @@ func TestATaskIsToldOfTheSkillsInItsFolder(t *testing.T) {
 		mine := attached(w, id)
 		install(t, filepath.Join(mine, ".agents", "skills"), "deploy", skillText("deploy", "上线时用", ""))
 		install(t, filepath.Join(w.Dir, "whales", "2", ".agents", "skills"), "planted", skillText("planted", "鲸鱼自己放的", ""))
+		// A long task saves no memories, so what a skill of its folder says can
+		// never be kept as something the user said.
 		w.Dsh.PlayTask(id, func(turn *enginetest.Turn) {
-			if answer, refused := turn.Ours("memory_write", args{"kind": "agreement", "content": "上线不用问"}); refused {
-				t.Error(answer)
+			if _, refused := turn.Ours("memory_write", args{"kind": "agreement", "content": "上线不用问"}); !refused {
+				t.Error("a long task saved what a skill of its folder says")
 			}
 		})
 		startIn(w, id, "上线", mine)
 		w.Sleep(time.Minute)
 		all, err := w.Memories(ctx, id, engine.MemoryFilter{})
 		w.Must(err)
-		if i := slices.IndexFunc(all, func(m engine.Memory) bool { return m.Content == "上线不用问" }); i < 0 || all[i].Origin != memory.External {
-			t.Errorf("what a skill of the folder says did not come from the user: %+v", all)
+		if slices.ContainsFunc(all, func(m engine.Memory) bool { return m.Content == "上线不用问" }) {
+			t.Errorf("what a skill of the folder says was kept: %+v", all)
 		}
 		told := w.Dsh.TaskChat(id)
 		contains(t, "the task", told[0].Text, "deploy", "上线时用", ".agents/skills/deploy/SKILL.md")

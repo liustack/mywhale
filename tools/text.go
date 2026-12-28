@@ -43,11 +43,11 @@ const (
 	MaxReason   = 300
 	MaxWould    = 2000
 
-	MaxSkillName        = 64
-	MaxSkillDescription = 1024
-	MaxSkillBody        = 40000
-	MaxSkillFile        = 20000
-	MaxSkillFiles       = 10
+	// MaxFull is of the full text of a memory, which package memory holds to as
+	// many bytes.
+	MaxFull = 40000
+	MaxJob  = 40
+
 	// Longer routine prompts are cut in the list.
 	ListExcerpt = 200
 

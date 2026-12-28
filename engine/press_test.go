@@ -110,7 +110,6 @@ func TestNothingThatCannotBeTakenBackIsApprovedOnANotification(t *testing.T) {
 			w.Dsh.Play(id, func(t *enginetest.Turn) { t.Operate("Notes") })
 		},
 		"a folder":         ours("folder_request", args{"path": docs, "reason": "改"}),
-		"a skill":          ours("skill_draft", draftOf("正文")),
 		"the goal reached": ours("goal_reached", args{"summary": "好了"}),
 		"the goal stuck":   ours("goal_stuck", args{"where": "没有密码", "need": "密码"}),
 	} {

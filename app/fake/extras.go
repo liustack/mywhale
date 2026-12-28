@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/locales"
 )
 
 // extras 是技能、连接器和操作电脑的开关。
@@ -237,9 +238,14 @@ func (w *World) Steps(body string) {
 	w.extras.steps = body
 }
 
-// Ask 写一会儿就写好，对话里多一张卡片。
-func (b library) Ask(whale, from, to int64, hint string, improves int64) error {
-	w := b.w
+// Ask 是没写成的草稿再来一次，和真的一样，记进记忆。
+func (b library) Ask(whale, _, to int64, hint string, _ int64) error {
+	return book(b).Keep(whale, to, locales.WayKeepSayOf(hint))
+}
+
+// OldDraft 演示老版本的鲸鱼写的一份技能草稿：写一会儿就写好，对话里多一张卡片。现在的鲸鱼不写草稿了，
+// 从前写的还等着你收下。
+func (w *World) OldDraft(whale, from, to int64, hint string, improves int64) {
 	w.mu.Lock()
 	d := skills.Draft{ID: w.id(), Whale: whale, From: from, To: to, Hint: hint, Improves: improves, Phase: skills.Writing, At: w.now(), Edited: w.now()}
 	w.extras.drafts = slices.Insert(w.extras.drafts, 0, d)
@@ -271,7 +277,6 @@ func (b library) Ask(whale, from, to int64, hint string, improves int64) error {
 		w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 		w.changed()
 	})
-	return nil
 }
 
 // settle 定下一份草稿的卡片。

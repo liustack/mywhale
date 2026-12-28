@@ -201,6 +201,12 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 外面带进来的内容进不了常驻记忆，哪怕模型自称是用户说的。
 - 常驻的约定不会被悄悄换下来。没明说不常驻，新的就跟着常驻，鲸鱼自己的推断换不掉它。
 - 鲸鱼要记的话已经有了，会说明没有新增，不能说成存了。
+- 一件活怎么做，没有用户这句话里的原话就不会直接存，只出一张问他的小卡。读过网页、文件之后说的，早先说过的，用户不在跟前的，都不直接存。`TestAWayWithoutTheWordOfTheUserIsOnlyAQuestion`、`TestWhatTheUserSaidEarlierIsAskedAbout`、`TestAWayNeedsTheUserThere`。
+- 记住的做法撤销以后，鲸鱼眼前没有它，也翻不开全文。`TestWhatTheUserWantsFromNowOnIsSavedAtOnce`。
+- 那张小卡什么都不耽误：不进「待处理」，不通知。点了「只这一次」的不再提。`TestASuggestedWayHoldsNothingUp`、`TestAWayTurnedDownDoesNotComeAgain`。
+- 支线往记忆里写不了东西，也改不了。`TestALongTaskSavesNothing`。
+- 整理时动不了一件活怎么做。`TestTidyingUpLeavesWaysAlone`。
+- 用户改一件活怎么做的这会儿它在别处也改过，不悄悄盖掉。写到一半离开，回来字还在。`TestAWayChangedMeanwhileIsNotOverwritten`、`TestAHalfWrittenWayIsNotLost`。
 - 存记忆时顺手找相近的旧条，没找成也照样存，只存一条，编号不错。
 - 用户改写过的旧话，不会当成现在的话给鲸鱼。
 - 只中了一部分词的搜索结果，标明了再给鲸鱼。只靠英文变形对上的词也算中，别的词没中照样标。
@@ -215,7 +221,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 按需载入的工具，服务里有的白名单里都有。漏一个，鲸鱼看到载入成功却永远调不到。
 - 两个服务的工具都认得是自家的，不会当成外面的连接器。
 - 改按需工具的说明，不会让鲸鱼换会话。
-- 技能没到鲸鱼手上，写明没生效或还没生效，不能和到手的一个样子。用户没点头的草稿不生效。
+- 技能没到鲸鱼手上，写明没生效或还没生效，不能和到手的一个样子。用户没点头的草稿不生效。老版本写好、还等着的草稿，升级以后卡片还在，照样能收下（`TestADraftIsAgreedToOnItsCard`、`TestAnOldDraftCanStillBeKept`）。
 - `~/.agents/skills` 只读：同步、重试、重启过后，里面的内容、权限和修改时间一个都没变（`TestInstalledSkillsAreNeverTouched`、`TestTheFolderOfInstalledSkillsIsOnlyRead`）。
 - 装来的技能不能让一个本来要问的动作变成不问：开头里的 `allowed-tools`、`hooks`、`permission-mode` 到不了 dsh，正文写着「不用问」也照样问（`TestACopyCarriesNoRights`、`TestAnInstalledSkillSwitchesOffNoQuestion`）。
 - 装来的和文件夹里带的技能说的话，不算用户说过的（`TestASkillCalledByNameIsOutsideContent`、`TestATaskIsToldOfTheSkillsInItsFolder`）。

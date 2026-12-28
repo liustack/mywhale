@@ -365,10 +365,7 @@ func TestSkillsWindowHasDraftsAndStrangers(t *testing.T) {
 		t.Error("不要了还在")
 	}
 
-	lib := d.world.Services().Skills
-	if err := lib.Ask(fake.Main, 0, 0, "月报", 0); err != nil {
-		t.Fatal(err)
-	}
+	d.world.OldDraft(fake.Main, 0, 0, "月报", 0)
 	d.step(80)
 	d.Advance(settle)
 	var shown skills.Draft

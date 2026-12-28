@@ -44,6 +44,39 @@ func TestMemorySearch(t *testing.T) {
 		bad{"memory_search", args{"query": "x", "top": 3}, `unknown argument "top"`},
 		bad{"memory_search", args{"query": "x", "also": []string{"a", "b", "c", "d"}}, "also has 4 items, the most is 3"},
 		bad{"memory_search", args{"query": "x", "also": "咖啡"}, "also has the wrong type"},
+		bad{"memory_search", args{"query": "x", "open": 3}, "give either query or open"},
+		bad{"memory_search", args{"open": -3}, "open must be"},
+	)
+}
+
+// How a job is done is one line in lists, and whole once it is opened.
+func TestTheFullTextOfAMemory(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	way := tools.Memory{ID: 12, Kind: "agreement", Content: "周报怎么写：先结论", Origin: "user", Resident: true, Updated: friday, HasFull: true}
+	e.fake.memories = []tools.FoundMemory{{Memory: way}}
+	const line = "#12 agreement, said by the user, resident, has full text, Fri 2026-12-25: 周报怎么写：先结论"
+	e.ok(s, "memory_search", args{"query": "周报"}, "SearchMemory", tools.Caller{WhaleID: 1}, tools.MemoryQuery{Query: "周报", Limit: tools.DefaultResults}, line)
+	e.fake.opened = way
+	e.fake.opened.Full = "1. 结论\n2. 三件事"
+	e.ok(s, "memory_search", args{"open": 12}, "OpenMemory", tools.Caller{WhaleID: 1}, int64(12), line+"\n\n1. 结论\n2. 三件事")
+
+	draft := tools.MemoryDraft{Kind: "agreement", Content: "周报怎么写：先结论", Job: "周报", Full: "1. 结论", Quote: "以后都这样", Replaces: 3, NotLike: []int64{4}}
+	in := args{"kind": "agreement", "content": "周报怎么写：先结论", "job": "周报", "full": "1. 结论", "quote": "以后都这样", "replaces": 3, "not_like": []int64{4}}
+	e.fake.written = tools.MemoryResult{Memory: way}
+	e.ok(s, "memory_write", in, "WriteMemory", tools.Caller{WhaleID: 1}, draft, "Saved #12: agreement, said by the user, resident, has full text.")
+	if !strings.Contains(e.fake.raw, `"1. 结论"`) {
+		t.Errorf("the backend saw the arguments %q", e.fake.raw)
+	}
+	e.fake.written = tools.MemoryResult{Offered: true}
+	e.ok(s, "memory_write", in, "WriteMemory", tools.Caller{WhaleID: 1}, draft,
+		"Not saved. The user is asked on a card whether to do it like this from now on, and it counts only once they agree. The card holds nothing up: go on, do not ask them in words as well, and do not say that you saved it.")
+	e.rejects(s,
+		bad{"memory_write", args{"kind": "agreement", "content": "x", "full": "y"}, "job and full go together"},
+		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": "y"}, "job and full go together"},
+		bad{"memory_write", args{"kind": "fact", "content": "x", "job": "y", "full": "z"}, "only goes with kind agreement"},
+		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": strings.Repeat("a", tools.MaxJob+1), "full": "z"}, "job is too long"},
+		bad{"memory_write", args{"kind": "agreement", "content": "x", "job": "y", "full": strings.Repeat("a", tools.MaxFull+1)}, "full is too long"},
 	)
 }
 
