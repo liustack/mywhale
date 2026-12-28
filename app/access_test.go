@@ -13,11 +13,11 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// around 是一个控件连它外面那圈焦点环的像素。
-func (d *desk) around(r ui.Rect) []byte {
+// around 是一个控件连它外面那圈焦点环的像素，窗口是 scale 倍的。
+func (d *desk) around(r ui.Rect, scale int) []byte {
 	const ring = 4
 	img := d.Image()
-	at := image.Rect(int(r.X-ring)*2, int(r.Y-ring)*2, int(r.X+r.W+ring)*2, int(r.Y+r.H+ring)*2).Intersect(img.Bounds())
+	at := image.Rect(int(r.X-ring)*scale, int(r.Y-ring)*scale, int(r.X+r.W+ring)*scale, int(r.Y+r.H+ring)*scale).Intersect(img.Bounds())
 	var out []byte
 	for y := at.Min.Y; y < at.Max.Y; y++ {
 		out = append(out, img.Pix[img.PixOffset(at.Min.X, y):img.PixOffset(at.Max.X, y)]...)
@@ -41,6 +41,7 @@ func TestTabWalksTheWindow(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := open(t, setup{history: 20, saved: saved, still: true})
+			d.SetScale(1) // 每按一下都要看整个窗口的图，只看环在不在，一倍的够了
 			d.UseScreenReader()
 			type stop struct {
 				name string
@@ -61,12 +62,12 @@ func TestTabWalksTheWindow(t *testing.T) {
 				}
 				if lit != nil && was.Role != ui.RoleTextField { // 输入框里有光标，不另画环
 					for _, old := range d.AccessAll() {
-						if old.Name == was.Name && old.Bounds == was.Bounds && bytes.Equal(d.around(was.Bounds), lit) {
+						if old.Name == was.Name && old.Bounds == was.Bounds && bytes.Equal(d.around(was.Bounds, 1), lit) {
 							t.Errorf("焦点在「%s」上时看不出来", was.Name)
 						}
 					}
 				}
-				was, lit = a, d.around(a.Bounds)
+				was, lit = a, d.around(a.Bounds, 1)
 				k := stop{a.Name, a.Role}
 				if seen[k]++; seen[k] > 2 {
 					break
@@ -103,7 +104,7 @@ func TestSystemSettingsTakeAtOnce(t *testing.T) {
 	if d.Animating() {
 		t.Error("减弱了动态效果，还有东西在动")
 	}
-	usual := bytes.Clone(d.Image().Pix)
+	usual := d.Image().Pix
 	for name, p := range map[string]ui.Preferences{
 		"contrast": {ReduceMotion: true, HighContrast: true}, "opaque": {ReduceMotion: true, ReduceTransparency: true},
 	} {

@@ -343,19 +343,19 @@ func TestInboxRingIsForTheKeyboard(t *testing.T) {
 		return ui.AccessInfo{}
 	}
 	first := now().Bounds
-	plain := d.around(first)
+	plain := d.around(first, 2)
 	d.press(0, ui.KeyDown)
 	d.press(0, ui.KeyUp)
 	d.Advance(settle)
 	if now().Bounds != first {
 		t.Fatalf("下去又上来，当前那张在 %v，原来在 %v", now().Bounds, first)
 	}
-	if bytes.Equal(d.around(first), plain) {
+	if bytes.Equal(d.around(first, 2), plain) {
 		t.Error("鼠标来的时候就画着一圈，或者键盘走到了也没画")
 	}
 	d.ClickAt(ui.Point{X: first.X + first.W/2, Y: first.Y + 8})
 	d.Advance(settle)
-	if !bytes.Equal(d.around(first), plain) {
+	if !bytes.Equal(d.around(first, 2), plain) {
 		t.Error("鼠标点过以后那一圈还在")
 	}
 }
@@ -575,7 +575,7 @@ func TestADroppedFolderHangsOnThisGoalOnly(t *testing.T) {
 func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试", health.NoKit: "再试",
-		health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
+		health.NotFound: "再试", health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
 		health.Uploaded: "重开", health.NoSearch: "知道了", health.NoNotices: "打开系统设置…",
 	} {
 		at := fake.Main

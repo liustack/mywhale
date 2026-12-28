@@ -30,7 +30,7 @@ func (d *desk) seen(t *testing.T, name string) ui.Rect {
 func TestButtonsInOneRowAreOneSize(t *testing.T) {
 	talk := func(whale int64, do func(t *testing.T, d *desk)) func(t *testing.T) *desk {
 		return func(t *testing.T) *desk {
-			d := open(t, setup{w: theme.WindowWidth, h: high, still: true, saved: app.Saved{Whale: whale}})
+			d := open(t, setup{w: theme.WindowWidth, h: 1000, still: true, saved: app.Saved{Whale: whale}})
 			if do != nil {
 				do(t, d)
 			}
@@ -98,16 +98,20 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			d := c.show(t)
 			d.Advance(time.Second)
+			var row []ui.Rect
 			for _, b := range c.row {
 				at := d.seen(t, b)
 				if abs(at.H-c.height) > 0.01 {
 					t.Errorf("「%s」高 %v，应当是 %v", b, at.H, c.height)
 				}
-				if c.corner == 0 {
-					continue
-				}
-				if got := kittest.Corner(d.Tester, at); abs(got-c.corner) > 0.6 {
-					t.Errorf("「%s」的圆角是 %.1f，应当是 %v", b, got, c.corner)
+				row = append(row, at)
+			}
+			if c.corner == 0 {
+				return
+			}
+			for i, got := range kittest.Corners(d.Tester, row...) {
+				if abs(got-c.corner) > 0.6 {
+					t.Errorf("「%s」的圆角是 %.1f，应当是 %v", c.row[i], got, c.corner)
 				}
 			}
 		})
@@ -138,7 +142,7 @@ func (d *desk) sizedAt(t *testing.T, body float32) {
 			if at, in := b.UnclippedBounds, box.UnclippedBounds; at.X < in.X+theme.LG-0.5 || at.X+at.W > in.X+in.W-theme.LG+0.5 {
 				t.Errorf("小窗口「%s」从 %v 到 %v，底下的「%s」却从 %v 到 %v", box.Name, in.X, in.X+in.W, b.Name, at.X, at.X+at.W)
 			}
-			if in, high := box.UnclippedBounds, float32(d.Image().Bounds().Dy())/2; in.Y < theme.XL-0.5 || in.Y+in.H > high-theme.XL+0.5 {
+			if in, high := box.UnclippedBounds, d.tall(); in.Y < theme.XL-0.5 || in.Y+in.H > high-theme.XL+0.5 {
 				t.Errorf("小窗口「%s」从 %v 到 %v，窗口才 %v 高", box.Name, in.Y, in.Y+in.H, high)
 			}
 		}

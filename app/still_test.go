@@ -49,29 +49,32 @@ func TestPressingNeverMovesWhatYouPressed(t *testing.T) {
 		for i, a := range list(start()) {
 			d := start()
 			at := center(a.Bounds)
-			count := func(d *desk) (n int) {
+			name := bare.Replace(a.Name)
+			// same 是和它同名的有几个，离它原来的地方最近的是哪个。
+			same := func() (n int, it *ui.AccessInfo) {
 				for _, b := range d.AccessAll() {
-					if b.Role == a.Role && bare.Replace(b.Name) == bare.Replace(a.Name) {
-						n++
-					}
-				}
-				return n
-			}
-			all := count(d)
-			d.PressButton(at, 0, 1)
-			d.ReleaseButton(at, 0)
-			for range 60 {
-				d.Frame()
-				var it *ui.AccessInfo
-				for _, b := range d.AccessAll() {
-					if b.Role != a.Role || bare.Replace(b.Name) != bare.Replace(a.Name) {
+					if b.Role != a.Role || bare.Replace(b.Name) != name {
 						continue
 					}
+					n++
 					if it == nil || abs(b.UnclippedBounds.Y-a.Bounds.Y)+abs(b.UnclippedBounds.X-a.Bounds.X) < abs(it.UnclippedBounds.Y-a.Bounds.Y)+abs(it.UnclippedBounds.X-a.Bounds.X) {
 						it = &b
 					}
 				}
-				if it == nil || count(d) < all {
+				return n, it
+			}
+			all, _ := same()
+			d.PressButton(at, 0, 1)
+			d.ReleaseButton(at, 0)
+			seen := -1
+			for range 60 {
+				d.Frame()
+				if d.Stats().Frames == seen { // 没有东西要画，和上一帧一样
+					continue
+				}
+				seen = d.Stats().Frames
+				n, it := same()
+				if it == nil || n < all {
 					break // 按完就没了，比如批准以后那张卡片收成一行
 				}
 				// 按下时自己会缩一点，中点不动。往下展开的，左上角不动。

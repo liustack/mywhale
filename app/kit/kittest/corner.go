@@ -1,19 +1,30 @@
 package kittest
 
 import (
+	"image"
 	"image/color"
 	"math"
 
 	"github.com/egoist/mygo/ui"
 )
 
-// Corner 量画出来的一颗按钮左上角有多圆：按那一角缺了多少面积算。r 是按钮在哪，底要是一整块纯色。
-func Corner(tt *ui.Tester, r ui.Rect) float32 {
-	const k = 4
-	tt.SetScale(k)
-	tt.Frame()
+// Corners 量画出来的几颗按钮左上角各有多圆：按那一角缺了多少面积算。rs 是按钮在哪，底要是一整块纯色。
+// 整个窗口放大画一遍很慢，几颗一起量，只画一遍。
+func Corners(tt *ui.Tester, rs ...ui.Rect) []float32 {
+	tt.SetScale(zoom)
 	im := tt.Image()
 	tt.SetScale(2)
+	var out []float32
+	for _, r := range rs {
+		out = append(out, corner(im, r))
+	}
+	return out
+}
+
+const zoom = 4
+
+func corner(im *image.RGBA, r ui.Rect) float32 {
+	const k = zoom
 	at := func(x, y float32) color.RGBA { return im.RGBAAt(int(x*k), int(y*k)) }
 	ground, face := at(r.X-1, r.Y-1), at(r.X+r.H/2, r.Y+2)
 	far := func(a, b color.RGBA) float64 {

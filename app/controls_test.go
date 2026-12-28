@@ -15,6 +15,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/golden"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/theme"
 )
@@ -275,7 +276,7 @@ func TestLookOfControls(t *testing.T) {
 			defer tt.Close()
 			tt.SetScale(2)
 			tt.Advance(time.Second)
-			golden.Match(t, tt, "testdata/controls-"+tag+".png", golden.Tolerance{Channel: 6})
+			apptest.Match(t, tt, "testdata/controls-"+tag+".png", golden.Tolerance{Channel: 6})
 		})
 	}
 }

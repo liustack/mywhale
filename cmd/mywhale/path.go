@@ -9,33 +9,96 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
 
-// loginWait 是问登录 shell 最多等多久。
-const loginWait = 5 * time.Second
+// 问一次登录 shell，平常不到一秒。机器很忙时见过 5 秒还没答的。
+const (
+	loginWait  = 5 * time.Second // 起 dsh 之前最多等这么久，还没问完就先照知道的找
+	loginLimit = time.Minute     // 这么久还没答，就当它卡住了
+)
 
-// widenPath 定下这次用的 PATH。从访达打开的应用只有系统自带的那几个文件夹，找不到 dsh
-// 和它要的 node，鲸鱼也用不了用户装的命令。马上能补的先补上，登录 shell 的在一边问，
-// 问到了再合进去。窗口不用等它，起 dsh 之前要叫一下返回的函数，等它问完。
-func widenPath(kit, shell string, wait time.Duration) (func(), error) {
-	own := os.Getenv("PATH")
-	if err := os.Setenv("PATH", first(kit, widerPath(own, ""))); err != nil {
+// userPath 是用户在终端里的那个 PATH。从访达打开的应用只有系统自带的那几个文件夹，找不到 dsh
+// 和它要的 node，鲸鱼也用不了用户装的命令。马上能补的先补上，登录 shell 的在一边问，问到了再合进去。
+type userPath struct {
+	kit, own, shell string
+	patience, limit time.Duration
+	// late 收到一样东西，就是有人没等到、拿着不全的 PATH 去起了 dsh，现在问到了。
+	late chan struct{}
+
+	mu      sync.Mutex
+	asked   chan struct{} // 这一次问完了就关上，问没问到都关
+	known   bool
+	without bool // 有人没等到
+}
+
+// widenPath 补上马上能补的，开始问登录 shell。窗口不用等它，起 dsh 之前要 wait。
+func widenPath(kit, shell string, patience, limit time.Duration) (*userPath, error) {
+	u := &userPath{kit: kit, own: os.Getenv("PATH"), shell: shell, patience: patience, limit: limit, late: make(chan struct{}, 1)}
+	if err := u.set(""); err != nil {
 		return nil, err
 	}
-	done := make(chan struct{})
+	u.ask()
+	return u, nil
+}
+
+func (u *userPath) set(login string) error {
+	return os.Setenv("PATH", first(u.kit, widerPath(u.own, login)))
+}
+
+// ask 开始问一次。
+func (u *userPath) ask() {
+	asked := make(chan struct{})
+	u.asked = asked
 	go func() {
-		defer close(done)
-		login, err := loginPath(shell, wait)
+		login, err := loginPath(u.shell, u.limit)
 		if err == nil {
-			err = os.Setenv("PATH", first(kit, widerPath(own, login)))
+			err = u.set(login)
 		}
 		if err != nil {
 			log.Println("going on without the PATH of the login shell:", err)
 		}
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		close(asked)
+		if u.known = err == nil; u.known && u.without {
+			u.without = false
+			u.late <- struct{}{} // 问到了就不再问，所以只会有这一次
+		}
 	}()
-	return func() { <-done }, nil
+}
+
+// wait 等登录 shell 答完，但不会一直等。返回 PATH 是不是已经齐了。上一次没问到的，再问一次。
+func (u *userPath) wait(ctx context.Context) bool {
+	u.mu.Lock()
+	if !u.known && over(u.asked) {
+		u.ask()
+	}
+	asked := u.asked
+	u.without = false // 之前没等到的那次不算了，dsh 正要重新起
+	u.mu.Unlock()
+	enough := time.NewTimer(u.patience)
+	defer enough.Stop()
+	select {
+	case <-asked:
+	case <-enough.C:
+	case <-ctx.Done():
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.without = !u.known
+	return u.known
+}
+
+func over(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
+	}
 }
 
 // loginPath 问用户的登录 shell 它的 PATH 是什么，只要这一样。

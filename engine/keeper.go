@@ -420,7 +420,7 @@ func (k *keeper) start() {
 	cancel()
 	k.mu.Lock()
 	k.busy = false
-	shuttingNow := k.shutting
+	shuttingNow, asked := k.shutting, k.force
 	if err == nil {
 		// It may have come up and ended before Start was back.
 		err = k.fell
@@ -442,6 +442,13 @@ func (k *keeper) start() {
 	if err != nil && shuttingNow {
 		return
 	}
+	if err != nil && asked {
+		// Somebody asked for another try during this one. What came of it may be
+		// about how things were before that.
+		k.e.log(fmt.Errorf("engine: start dsh: %w", err))
+		k.post(k.start)
+		return
+	}
 	if errors.Is(err, ErrOtherOperator) {
 		k.e.leaveOperator(err)
 		k.post(k.start)
@@ -456,7 +463,7 @@ func (k *keeper) start() {
 		}
 		return
 	}
-	k.e.health.clear(0, NotInstalled, UnknownVersion, Broken, SignedOut)
+	k.e.health.clear(0, NotInstalled, NotFound, UnknownVersion, Broken, SignedOut)
 	for _, p := range setup.Presets {
 		k.e.health.clear(p.whale, WhaleBroken)
 	}

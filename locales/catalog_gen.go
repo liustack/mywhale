@@ -23499,6 +23499,40 @@ func (msgs Messages) HealthDownload() string {
 	return Catalog.Format(msgs.locale, "healthDownload", nil)
 }
 
+// HealthNotFoundShort says "DeepSeek Harness not found"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthNotFoundShort() string {
+	return Catalog.Say("healthNotFoundShort", nil)
+}
+
+// HealthNotFoundShort says "DeepSeek Harness not found"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthNotFoundShort() string {
+	return Catalog.Format(msgs.locale, "healthNotFoundShort", nil)
+}
+
+// HealthNotFound says "Couldn’t find out where DeepSeek Harness is. It may be installed all the same."
+// in the language the app shows.
+//
+// Line over the message field. The app asks the user’s login shell for
+// the PATH and got no answer in time.
+func HealthNotFound() string {
+	return Catalog.Say("healthNotFound", nil)
+}
+
+// HealthNotFound says "Couldn’t find out where DeepSeek Harness is. It may be installed all the same."
+// in the language of msgs.
+//
+// Line over the message field. The app asks the user’s login shell for
+// the PATH and got no answer in time.
+func (msgs Messages) HealthNotFound() string {
+	return Catalog.Format(msgs.locale, "healthNotFound", nil)
+}
+
 // HealthUnfamiliarShort says "Unknown version"
 // in the language the app shows.
 //
@@ -24785,6 +24819,22 @@ func ProblemNotInstalled() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemNotInstalled() string {
 	return Catalog.Format(msgs.locale, "problemNotInstalled", nil)
+}
+
+// ProblemNotFound says "DeepSeek Harness wasn’t found, though it may be installed"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemNotFound() string {
+	return Catalog.Say("problemNotFound", nil)
+}
+
+// ProblemNotFound says "DeepSeek Harness wasn’t found, though it may be installed"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemNotFound() string {
+	return Catalog.Format(msgs.locale, "problemNotFound", nil)
 }
 
 // ProblemUnknownVersion says "this version of DeepSeek Harness isn’t known yet"

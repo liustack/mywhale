@@ -155,7 +155,7 @@ func TestLookOfFiles(t *testing.T) {
 			} {
 				t.Run(scene, func(t *testing.T) {
 					k := looksAt(t, world, entries, ui.TesterOptions{Dark: dark, ReduceMotion: true}, 720, high[scene], apptest.Draw)
-					golden.Match(t, k.Tester, "testdata/"+scene+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+					apptest.Match(t, k.Tester, "testdata/"+scene+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 				})
 			}
 		})

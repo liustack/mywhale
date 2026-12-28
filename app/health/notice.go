@@ -11,6 +11,7 @@ import (
 // words 是每种问题的说法：一句话说清出了什么事、现在怎么样，再给下一步。
 // 会自己好的不给按钮。存的是函数，显示的时候才取，换了语言跟着换。
 var words = map[Problem]struct{ short, line, next func() string }{
+	NotFound:    {locales.HealthNotFoundShort, locales.HealthNotFound, locales.CommonTryAgain},
 	Unfamiliar:  {locales.HealthUnfamiliarShort, locales.HealthUnfamiliar, locales.CommonTryAgain},
 	Broken:      {locales.HealthBrokenShort, locales.HealthBroken, locales.CommonTryAgain},
 	SignedOut:   {locales.HealthSignedOutShort, locales.HealthSignedOut, locales.HealthSignIn},
@@ -40,7 +41,7 @@ func Short(p Problem) string {
 // Stops 报告这个问题是不是要你先动手，不然话交过去也不会有人做。断了网会自己好，话先存着。
 func Stops(p Problem) bool {
 	switch p {
-	case Missing, Unfamiliar, Broken, SignedOut, OutOfCredit, Uploaded:
+	case Missing, NotFound, Unfamiliar, Broken, SignedOut, OutOfCredit, Uploaded:
 		return true
 	}
 	return false

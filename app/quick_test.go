@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/golden"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
@@ -284,6 +285,48 @@ func TestItCarriesWhatYouHaveAtHand(t *testing.T) {
 	}
 }
 
+// 图标宽窄不一，同一个图标换一版系统也会宽窄不一。它占的格子是定好的，名字从哪起不跟着变。
+func TestTheNameOfAFileStartsAtOnePlace(t *testing.T) {
+	dir := t.TempDir()
+	var first float32
+	for _, name := range []string{"报价.xlsx", "便条.txt", "周报.pdf", "三月发票"} {
+		path := filepath.Join(dir, name)
+		var err error
+		if filepath.Ext(name) == "" {
+			err = os.Mkdir(path, 0o700)
+		} else {
+			err = os.WriteFile(path, []byte("x"), 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := openSmall(t, setup{saved: app.Saved{Talked: fake.Tokyo}})
+		v.DropFiles(ui.Point{X: 300, Y: 20}, path)
+		v.Advance(settle)
+		at, ok := v.Find(name)
+		if first == 0 {
+			first = at.X
+		}
+		if !ok || abs(at.X-first) > 0.01 {
+			t.Errorf("小面板里「%s」从 %v 起，头一个从 %v 起", name, at.X, first)
+		}
+		if name == "三月发票" { // 单拖一个文件夹进主窗口，是挂到那头鲸鱼上，不进输入区
+			continue
+		}
+		d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}})
+		d.DropFiles(ui.Point{X: 620, Y: 400}, path)
+		d.Advance(settle)
+		all := d.AccessAll()
+		i := slices.IndexFunc(all, func(a ui.AccessInfo) bool { return a.Role == ui.RoleButton && strings.Contains(a.Name, name) })
+		if i < 0 {
+			t.Fatalf("输入框上面没有「%s」：%q", name, d.Texts())
+		}
+		if at, _ := d.Find(name); abs(at.X-all[i].Bounds.X-theme.Lead) > 0.01 {
+			t.Errorf("输入框上面「%s」从 %v 起，那一块从 %v 起，应当隔 %v", name, at.X, all[i].Bounds.X, theme.Lead)
+		}
+	}
+}
+
 // 没字可删了，再按退格去掉最后放进来的那一样。
 func TestBackspaceTakesBackTheLastFile(t *testing.T) {
 	v := openSmall(t, setup{})
@@ -303,7 +346,7 @@ func TestBackspaceTakesBackTheLastFile(t *testing.T) {
 // 要你先动手才发得出去的，就地说一句，给一颗打开主窗口的按钮。话不发，也不丢。
 func TestWhatStopsItIsSaidInPlace(t *testing.T) {
 	for p, says := range map[health.Problem]string{
-		health.Missing: "先装 DeepSeek Harness", health.Broken: "DeepSeek Harness 起不来", health.SignedOut: "在 DeepSeek Harness 里登录",
+		health.Missing: "先装 DeepSeek Harness", health.NotFound: "没问到 DeepSeek Harness 装在哪", health.Broken: "DeepSeek Harness 起不来", health.SignedOut: "在 DeepSeek Harness 里登录",
 		health.OutOfCredit: "额度用完了", health.Unfamiliar: "还不认识", health.Uploaded: "已经停用",
 	} {
 		t.Run(string(p), func(t *testing.T) {
@@ -446,7 +489,7 @@ func TestQuickPanelLooks(t *testing.T) {
 					v.Advance(settle)
 					v.shoot(t, "quick-"+name+"-"+lang+"-"+tag)
 					if lang == "zh-Hans" {
-						golden.Match(t, v.Tester, "testdata/quick-"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
+						apptest.Match(t, v.Tester, "testdata/quick-"+name+"-"+tag+".png", golden.Tolerance{Channel: 6, PerMille: 2})
 					}
 				})
 			}

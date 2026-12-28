@@ -75,7 +75,7 @@ func (q *Quick) bag() {
 			}
 			ui.Box().Group().Style(s.Position(s.Relative), kit.Arrive).Children(func() {
 				ui.Row().Style(chipped()).Children(func() {
-					kit.Icon(icon, theme.IconRow, theme.Secondary)
+					badge(func() { kit.Icon(icon, theme.IconRow, theme.Secondary) })
 					kit.Two(func() { ui.Text(a.Name).Style(theme.Body, theme.OneLine).TruncateMiddle() }, func() {
 						if !a.Folder {
 							ui.Text(kit.Bytes(a.Size)).Style(theme.Note, theme.Figures, theme.OneLine)

@@ -105,9 +105,7 @@ func updatingIn(t *testing.T, lang string, u *updater, news updates.News) *desk 
 	sv := world.Services()
 	sv.Updates, sv.News = u, news
 	d := &desk{world: world, win: app.NewWindow(sv, app.Saved{})}
-	d.Tester = ui.NewTesterWith(d.win.View, theme.WindowWidth, theme.WindowHeight, ui.TesterOptions{Now: noon})
-	d.SetLocale(lang)
-	d.SetScale(2)
+	d.Tester = enter(d.win.View, theme.WindowWidth, theme.WindowHeight, lang, ui.TesterOptions{Now: noon})
 	d.Advance(time.Second)
 	t.Cleanup(d.Close)
 	return d

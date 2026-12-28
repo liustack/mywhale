@@ -181,7 +181,7 @@ func (v *Stage) pointed(t *Thread, all []kit.Pointed) {
 			b.Style(s.Radius(theme.RadiusCard)).Children(func() {
 				ui.Show(f.Shows, func() { f.Paint(s.Radius(theme.RadiusCard)) }, func() {
 					ui.Row().Style(chipped()).Children(func() {
-						kit.Icon(kit.SymRegion, theme.IconRow, theme.Secondary)
+						badge(func() { kit.Icon(kit.SymRegion, theme.IconRow, theme.Secondary) })
 						ui.Text(locales.PointRegion()).Style(theme.Body, theme.OneLine)
 					})
 				})

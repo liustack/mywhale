@@ -8318,6 +8318,14 @@
   "@healthDownload": {
     "description": "Button."
   },
+  "healthNotFoundShort": "DeepSeek Harness not found",
+  "@healthNotFoundShort": {
+    "description": "Under a whale."
+  },
+  "healthNotFound": "Couldn’t find out where DeepSeek Harness is. It may be installed all the same.",
+  "@healthNotFound": {
+    "description": "Line over the message field. The app asks the user’s login shell for the PATH and got no answer in time."
+  },
   "healthUnfamiliarShort": "Unknown version",
   "@healthUnfamiliarShort": {
     "description": "Under a whale."
@@ -8815,6 +8823,10 @@
   },
   "problemNotInstalled": "DeepSeek Harness isn’t there",
   "@problemNotInstalled": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemNotFound": "DeepSeek Harness wasn’t found, though it may be installed",
+  "@problemNotFound": {
     "description": "Goes into noticeFailed."
   },
   "problemUnknownVersion": "this version of DeepSeek Harness isn’t known yet",
