@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/theme"
 )
 
 const downloads = "收拾下载文件夹"
@@ -47,6 +48,25 @@ func TestTryingFromTheForm(t *testing.T) {
 	d.tap(t, "先试一次，什么都不改")
 	if !d.HasText("正在试，什么都不会改") || !d.HasText("已停用") {
 		t.Errorf("没去看它那一页：%q", d.Texts())
+	}
+}
+
+// 正在试的那一行前面转着圈，字和别的有图标的行一样从 Lead 起。
+func TestTheTryingRowKeepsToTheLane(t *testing.T) {
+	d := open(t, setup{still: true, h: 1200, saved: app.Saved{Whale: fake.Main}})
+	d.tap(t, downloads)
+	d.tap(t, "再试一次")
+	seen, img := 0, d.Image()
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleStatus && a.Bounds.W == theme.InspectorWidth-2*theme.PanelInset {
+			seen++
+			if lane := laneOf(img, a.Bounds); lane != "Lead" {
+				t.Errorf("字落在「%s」线上", lane)
+			}
+		}
+	}
+	if seen != 1 {
+		t.Errorf("找到 %d 行正在试的", seen)
 	}
 }
 
