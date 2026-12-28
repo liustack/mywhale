@@ -362,6 +362,20 @@ func TestPlacesWithoutUpdates(t *testing.T) {
 	}
 }
 
+// 原因再长，摊开以后也在小窗口里滚，「知道了」一直按得到。
+func TestALongReasonLeavesTheButtonInReach(t *testing.T) {
+	d := updating(t, &updater{}, updates.News{Problem: strings.Repeat("rename MyWhale.app: operation not permitted\n", 90), Backups: "/data/backups"})
+	d.click(t, "详情")
+	box, _ := d.AccessByRole(ui.RoleAlertDialog, "更新出了问题")
+	if at := d.seen(t, "知道了"); at.Y+at.H > box.Bounds.Y+box.Bounds.H || box.Bounds.Y+box.Bounds.H > theme.WindowHeight {
+		t.Errorf("窗口 %v 高，小窗口在 %v，「知道了」在 %v", theme.WindowHeight, box.Bounds, at)
+	}
+	d.click(t, "知道了")
+	if d.HasText("更新出了问题") {
+		t.Error("知道了还不收起来")
+	}
+}
+
 // 刚更新完、退回去了、退也退不回，打开时各说一次。
 func TestLaunchNews(t *testing.T) {
 	d := updating(t, &updater{}, updates.News{Updated: "1.1.0"})
@@ -372,10 +386,27 @@ func TestLaunchNews(t *testing.T) {
 		t.Fatalf("应当说换回来了，英文的原因先收着：%q", d.Texts())
 	}
 	d.shoot(t, "update-undone")
+	// 「详情」是和别处一样就地摊开的一段：在那句话底下，读屏听得到收着还是开着，底下的按钮往下让。
+	more := func() ui.AccessInfo {
+		a, ok := d.AccessByRole(ui.RoleButton, "详情")
+		all := d.Texts()
+		if i := slices.Index(all, "详情"); !ok || i < 1 || all[i-1] != "chevron.right" {
+			t.Fatalf("没有带箭头的「详情」：%q", all)
+		}
+		return a
+	}
+	shut, got := more(), d.seen(t, "知道了")
+	if shut.Expanded || shut.Bounds.Y+shut.Bounds.H > got.Y {
+		t.Errorf("收着的「详情」念成 %v，在 %v，按钮在 %v", shut.Expanded, shut.Bounds, got)
+	}
 	d.click(t, "详情")
 	if !d.HasText("migration 12") {
 		t.Error("点开详情看不到原因")
 	}
+	if now := more(); !now.Expanded || d.seen(t, "知道了").Y <= got.Y {
+		t.Errorf("摊开的「详情」念成 %v，按钮从 %v 到了 %v", now.Expanded, got, d.seen(t, "知道了"))
+	}
+	d.shoot(t, "update-undone-open")
 	d.click(t, "知道了")
 	if d.HasText("换回来") {
 		t.Error("知道了还不收起来")

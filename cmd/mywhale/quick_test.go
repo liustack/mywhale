@@ -36,8 +36,9 @@ func onQuick(d *desk) {
 	down := false
 	d.panels.pressed = func() bool { return down }
 	look := func(name string) {
-		approve := mygo.App.Menu().ItemByID("approve").Accelerator
-		fmt.Printf("%s: panel %v, main %v, approve %q\n", name, d.quick.win.IsVisible(), d.win.IsVisible(), approve)
+		// 「新的目标」什么时候都做得了，它的键只会因为小面板让开。「批准」没事可批时本来就不占键。
+		key := mygo.App.Menu().ItemByID("new").Accelerator
+		fmt.Printf("%s: panel %v, main %v, new %q\n", name, d.quick.win.IsVisible(), d.win.IsVisible(), key)
 	}
 	on := func(do func()) { // 在主线程上做，等它带出来的都做完
 		for _, fn := range []func(){do, func() {}, func() {}} {
@@ -88,15 +89,15 @@ func TestTheShortcutBringsUpThePanelAlone(t *testing.T) {
 	app.Env = append(os.Environ(), stages+"=quick", "MYWHALE_TEST_DATA="+t.TempDir())
 	raw, err := app.CombinedOutput()
 	out := string(raw)
-	const key = `"Super+Enter"`
+	const key = `"Super+N"`
 	want := strings.Join([]string{
-		`pressed: panel true, main false, approve ""`,
-		`again: panel false, main false, approve ` + key,
-		`dragging: panel true, main false, approve ` + key,
-		`dropped: panel true, main false, approve ""`,
-		`elsewhere: panel false, main false, approve ` + key,
-		`closed: panel false, main false, approve ` + key,
-		`opened: panel false, main true, approve ` + key,
+		`pressed: panel true, main false, new ""`,
+		`again: panel false, main false, new ` + key,
+		`dragging: panel true, main false, new ` + key,
+		`dropped: panel true, main false, new ""`,
+		`elsewhere: panel false, main false, new ` + key,
+		`closed: panel false, main false, new ` + key,
+		`opened: panel false, main true, new ` + key,
 	}, "\n")
 	if err != nil || !strings.Contains(out, want) {
 		t.Errorf("%v，看到的是：\n%s\n应当是：\n%s", err, out, want)

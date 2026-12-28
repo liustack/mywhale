@@ -56,6 +56,21 @@ func (r *Replies) draft(id int64) *draft {
 	return d
 }
 
+// Keep 把别处写了、没交出去的一句放进这个问题自己写的那一格，等你看过再交。格里已经写了的不动，接在后面。
+// 刚在卡片上答过、还能反悔的不收，返回 false。
+func (r *Replies) Keep(id int64, text string) bool {
+	text = strings.Join(strings.Fields(text), " ") // 那一格只有一行
+	if text == "" || ui.Untrack(func() bool { return r.Held(id) }) {
+		return false
+	}
+	own := r.draft(id).own
+	if was := strings.TrimSpace(own.Peek()); was != "" && was != text {
+		text = was + " " + text
+	}
+	own.Set(text)
+	return true
+}
+
 // mark 勾上或去掉第 i 个。
 func (d *draft) mark(i int, on bool) {
 	now := slices.DeleteFunc(slices.Clone(d.marks.Peek()), func(j int) bool { return j == i })

@@ -150,7 +150,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 审批从不收通知上写的字（`TestApprovalsTakeNoWordsFromANotification`、`TestOnlyAnswersComeWithWords`）。只有提问有输入框。能在通知上批准的、命令、能不能操作一个应用，写什么都不算定了。
 - 停用的自动化不能在通知上打开（`TestARoutineIsNotTurnedOnOnItsNotification`）。
 - 发通知以后那个位置有了文件，按「批准」不会盖掉它（`TestAPressDoesNotOverwriteWhatCameMeanwhile`）。
-- 作废的、定过的、号被别的事重用了的，按通知上的旧按钮什么都不做，也不会变成「再批准」（`TestAPressForWhatIsOverDoesNothing`）。写了一句回答的也一样（`TestWordsForAQuestionThatIsOverDoNothing`）。
+- 作废的、定过的、号被别的事重用了的，按通知上的旧按钮什么都不做，也不会变成「再批准」（`TestAPressForWhatIsOverDoesNothing`）。写了一句回答的也一样（`TestWordsForAQuestionThatIsOverDoNothing`）。没算数的那句只在提问还等着时留在卡片里，从不自己交出去（`TestWordsThatDidNotCountWaitOnTheCard`、`TestAQuestionWaitsForWordsUntilItIsOver`）。
 - 按停止之后没有新的工具调用，正在跑的命令已退出。
 - 定成先问的外部工具，没问、没等到回答、被拒绝、被叫停的，都没有调出去。
 - 小面板有键盘时，主窗口的菜单一个快捷键都不占，在那里按 Cmd+Return、Cmd+Delete 定不了主窗口里的事。收起来以后一样不少地回来。
@@ -423,7 +423,7 @@ DeepSeek Harness 自己的数据目录不被我们改动。现在只有真 dsh �
 8. 弹出第 6 步那样的通知先不按，在窗口里拒绝它，再到通知中心按旧通知上的「批准」。什么都没写。回到窗口，看到「通知上点的没算数」和「去看看」。
 9. 提问的通知还在时退出应用，按上面的选项。应用起来，说没算数，它已经不等了。再来一次，这回写一句发出去，也说没算数。换成提议新鲸鱼的再来一次，这次照办。
 10. 提问的通知先不动，在卡片上答掉，再到通知中心的旧通知上写一句。卡片上还是原来的回答，窗口说没算数。
-11. 弹出能批准的通知以后锁屏，在锁屏上按「批准」。要么系统先叫你解锁，要么按了不算。没解锁就办成了是错的，不能发。提问的通知上写一句，也一样。
+11. 弹出能批准的通知以后锁屏，在锁屏上按「批准」。要么系统先叫你解锁，要么按了不算。没解锁就办成了是错的，不能发。提问的通知上写一句，也一样。没算数的话，解锁回到窗口，提示条说那句话放在卡片里了，卡片上那一格里就是它，按「回答」才交出去。
 12. 英文界面再看一遍第 1 到 6 步，按钮上的字没被截掉。
 
 ### 浏览器

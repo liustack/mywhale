@@ -377,9 +377,9 @@ func Lead(icon, title, ready string, lack func() Lack, open func()) {
 	})
 }
 
-// Foot 是卡片的按钮行，靠右，离右边和底边都是 MD，角上看着才匀。
+// Foot 是卡片的按钮行，靠右，离右边和底边都是 MD，角上看着才匀。栏窄字大放不下时换到下一行。
 func Foot(fn func()) {
-	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD, theme.MD, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End)).Children(fn)
+	ui.Row().Style(s.Width(s.Fill), s.Padding(theme.SM, theme.MD, theme.MD, theme.MD), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.End), s.Wrap(true)).Children(fn)
 }
 
 // Meter 是一条细进度，满了也还是这个颜色，超没超由旁边的字说。

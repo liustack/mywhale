@@ -124,14 +124,16 @@ func SwitchRow(title, under string, get func() bool, set func(on bool) error) {
 }
 
 // Pair 是一项只读的名字和值：名字在左，灰的，wide 宽，值从同一条线起，跟在后面。look 是字号，跟着所在的地方。
-// 能改的用 Setting，填表的用 Slot。more 是值后面再跟的一点，没有就是 nil。
+// 能改的用 Setting，填表的用 Slot。more 是值后面再跟的一点，一行放不下就换到值底下，没有就是 nil。
 func Pair(name, value func() string, look s.Attr, wide float32, more func()) ui.Element {
 	return ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Baseline)).Children(func() {
 		ui.Text(name).Style(look, theme.OneLine, s.Width(theme.Pt(wide)), s.Shrink(0), s.TextColor(theme.Secondary))
-		ui.Text(value).Style(look, theme.Figures, s.MaxLines(2), s.MinWidth(0), s.TextColor(theme.Label))
-		if more != nil {
-			more()
-		}
+		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Wrap(true), s.GapX(theme.SM), s.Align(s.Baseline)).Children(func() {
+			ui.Text(value).Style(look, theme.Figures, s.MaxLines(2), s.MinWidth(0), s.TextColor(theme.Label))
+			if more != nil {
+				more()
+			}
+		})
 	})
 }
 

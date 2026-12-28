@@ -234,3 +234,35 @@ func TestTheMenuGivesUpItsKeysToTheQuickPanel(t *testing.T) {
 		t.Errorf("收回来以后是 %v，原来是 %v", after, before)
 	}
 }
+
+// 批准、拒绝这会儿做不了，菜单就不占着它们的键：系统的菜单比窗口先拿到按键，置灰也一样。
+// 占着的话，在表单里按 Cmd+Return 存不了，在别的窗口里写字按 Cmd+Delete 会拒绝主窗口里那件事。
+func TestTheMenuKeepsTheDecidingKeysOnlyWhileTheyDecide(t *testing.T) {
+	none := func(*testing.T, *desk) {}
+	for name, c := range map[string]struct {
+		whale     int64
+		do        func(t *testing.T, d *desk)
+		yes, deny bool // 「批准」「拒绝」该不该占着键
+	}{
+		"眼前有一件":    {fake.Release, none, true, true},
+		"眼前那件收不回来": {fake.Builds, none, false, true},
+		"没有要定的":    {fake.Newborn, none, false, false},
+		"开着表单":     {fake.Release, func(t *testing.T, d *desk) { d.command(t, "rename") }, false, false},
+		"表单开过又关上":  {fake.Release, func(t *testing.T, d *desk) { d.command(t, "rename"); d.press(0, ui.KeyEscape) }, true, true},
+		"输入框里有字":   {fake.Release, func(_ *testing.T, d *desk) { d.Type("等等") }, false, false},
+		"键盘在别的窗口":  {fake.Release, func(_ *testing.T, d *desk) { d.SetWindowActive(false) }, false, false},
+		"小面板来过又走了": {fake.Release, func(_ *testing.T, d *desk) { d.win.Hush(true); d.Type("等等"); d.win.Hush(false) }, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var menu *mygo.Menu
+			d := openWith(t, setup{saved: app.Saved{Whale: c.whale}}, func(w *app.Window) { menu = w.Menu(func(do func()) { do() }) })
+			c.do(t, d)
+			d.Advance(time.Second)
+			for id, keeps := range map[string]bool{"approve": c.yes, "deny": c.deny} {
+				if it := menu.ItemByID(id); (it.Accelerator != "") != keeps || it.Disabled == keeps {
+					t.Errorf("%s 的键是 %q，置灰 %v，应当做得了是 %v", id, it.Accelerator, it.Disabled, keeps)
+				}
+			}
+		})
+	}
+}

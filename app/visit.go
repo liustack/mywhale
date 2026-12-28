@@ -43,9 +43,25 @@ func (w *Window) Hushed(k notices.Kind, err error) {
 }
 
 // NotTaken 是在系统通知上点了一颗按钮，没算数，why 是为什么。look 去看那件事。话等窗口到了最前面再说。
-func (w *Window) NotTaken(why error, look func()) {
+func (w *Window) NotTaken(why error, look func()) { w.NotSent(why, Unsent{}, look) }
+
+// Unsent 是在系统通知上写了、没交出去的一句回答，Ask 是哪个提问。
+type Unsent struct {
+	Ask  int64
+	Text string
+	// Waits 报告那个提问是不是还等着。说的时候才问：等窗口到前面这一会儿，它可能已经答过了。
+	Waits func() bool
+}
+
+// NotSent 是在系统通知上写了一句回答，没算数。提问还等着，那句话就放进它卡片上自己写的那一格，
+// 你看过再交。不等了的不放。
+func (w *Window) NotSent(why error, said Unsent, look func()) {
 	w.later(func() {
-		w.c.AddToast(ui.Toast{Title: locales.NoticesNotTaken(), Description: why.Error(), Action: locales.NoticesLook(), OnAction: look, Timeout: notTaken})
+		title := locales.NoticesNotTaken()
+		if said.Text != "" && said.Waits() && w.replies.Keep(said.Ask, said.Text) {
+			title = locales.NoticesNotSent()
+		}
+		w.c.AddToast(ui.Toast{Title: title, Description: why.Error(), Action: locales.NoticesLook(), OnAction: look, Timeout: notTaken})
 	})
 }
 

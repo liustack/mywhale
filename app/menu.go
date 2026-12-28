@@ -91,7 +91,18 @@ func (w *Window) Hush(on bool) {
 	walk(w.top.Items())
 }
 
+// lend 让菜单里的一项占着 key，空的是让出来。小面板有键盘时先记着，收回来的时候再换。
+func (w *Window) lend(it *mygo.MenuItem, key string) {
+	if w.quiet != nil {
+		w.quiet[it] = key
+		return
+	}
+	it.SetAccelerator(key)
+}
+
 // keepMenu 让菜单跟着界面走：做不了的置灰，开着的打勾，名字跟着语言和鲸鱼变。
+// 批准、拒绝做不了的时候连键也让出来。置灰的菜单照样拿走按键，不让的话，表单里的 Cmd+Return、
+// 输入框里的 Cmd+Delete 都到不了它们那里。
 func (w *Window) keepMenu() {
 	for _, l := range w.menu {
 		ui.Effect(func() { l.item.SetLabel(l.cmd.Title()) })
@@ -102,6 +113,15 @@ func (w *Window) keepMenu() {
 		}
 		if l.cmd.Ready != nil {
 			ui.Effect(func() { l.item.SetEnabled(l.cmd.Ready()) })
+		}
+		if l.cmd.ID == "approve" || l.cmd.ID == "deny" {
+			ui.Effect(func() {
+				key := ""
+				if l.cmd.Ready() {
+					key = l.cmd.Key.Accelerator()
+				}
+				w.lend(l.item, key)
+			})
 		}
 		if l.cmd.Shown != nil {
 			ui.Effect(func() { l.item.SetVisible(l.cmd.Shown()) })

@@ -51,6 +51,11 @@ func Unfold(open *ui.Signal[bool], title string, fn func()) {
 	fold(open, title, func() float32 { return theme.MD }, theme.LG, fn)
 }
 
+// Details 是小窗口里一句话底下收着的一段，多半是原因的原文。箭头和那句话的左边对齐，和 Unfold 同一个样子。
+func Details(open *ui.Signal[bool], title string, fn func()) {
+	fold(open, title, func() float32 { return 0 }, theme.XS, fn)
+}
+
 // Tuck 是一组底板里收着的几行字，点开才有。标题和组里的行一样高，字和标题的字对齐。
 func Tuck(open *ui.Signal[bool], title string, fn func()) {
 	Opener(title, open.Get, func() { open.Set(!open.Peek()) }, func() {
@@ -58,6 +63,45 @@ func Tuck(open *ui.Signal[bool], title string, fn func()) {
 	})
 	Reveal(open.Get, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(Start(theme.Lead))).Children(fn)
+	})
+}
+
+// Excerpt 是一块底（Inset）里先露头几行的一段长话，title 是它的头，点了整段放开，再点收回去。和 Opener 同一个样子。
+// 收着时露 least 那么高，下边淡出去。整段本来就放得下的，没有头，只有那段话。long 是还没量出来时先猜它放不下。
+// still 在变高变矮之前叫。
+func Excerpt(open *ui.Signal[bool], title string, long bool, least float32, still, fn func()) {
+	high := ui.NewSignal[float32](0)
+	tall := ui.NewMemo(func() bool {
+		if h := high.Get(); h > 0 {
+			return h > least*theme.Ratio()
+		}
+		return long
+	})
+	shut := func() bool { return tall.Get() && !open.Get() }
+	Inset(func() {
+		ui.Show(tall.Get, func() {
+			Opener(title, open.Get, func() { still(); open.Set(!open.Peek()) }, func() {
+				ui.Text(title).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+			}).Style(Inside)
+		})
+		lead := Start(theme.Lead) // 在 Inset 里，块自己已经让出 MD
+		ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD, theme.MD, theme.MD, 0), s.PaddingLeft(func() float32 { return lead() - theme.MD }), s.Dynamic(func() s.Attr {
+			if tall.Get() { // 上面有头，它自己留了空
+				return s.PaddingTop(0)
+			}
+			return s.PaddingTop(theme.MD)
+		})).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.Overflow(s.Clip), ui.Animate(&ui.Transition{Animation: theme.Quick, Height: true}), s.Dynamic(func() s.Attr {
+				if shut() {
+					return s.MaxHeight(theme.Pt(least))
+				}
+				return s.Of()
+			})).Children(func() {
+				all := ui.Column().Style(s.Width(s.Fill), s.Shrink(0)).Children(fn)
+				ui.Watch(all.Size().Get, func(z, _ ui.Size) { high.Set(z.Height) })
+				ui.Show(shut, func() { EdgeOn(func() float32 { return 0 }, true, func() s.Color { return theme.Inset }, 0) })
+			})
+		})
 	})
 }
 

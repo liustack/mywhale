@@ -100,3 +100,26 @@ func TestRowsAreTheSameHeightWhateverTheyHold(t *testing.T) {
 		}
 	}
 }
+
+// 只读的名字配值，后面那一点放不下就换到下一行，不把值挤没。
+func TestAPairKeepsItsValueWhole(t *testing.T) {
+	for _, wide := range []float32{400, 160} {
+		tt := ui.NewTester(func() {
+			theme.Apply(ui.Current())
+			ui.Column().Style(s.Width(wide)).Children(func() {
+				kit.Pair(func() string { return "Limit" }, func() string { return "2M tokens" }, theme.Body, theme.FormLabel, func() {
+					ui.Text("Usual limit").Style(theme.Note, theme.OneLine, s.Shrink(0))
+				})
+			})
+		}, 400, 200)
+		value, _ := tt.Find("2M tokens")
+		more, _ := tt.Find("Usual limit")
+		if value.H > theme.SizeBody*1.5 || value.W < 50 {
+			t.Errorf("%v 宽的一栏里，值被挤成 %v", wide, value)
+		}
+		if beside := more.X > value.X+value.W; beside != (wide == 400) || !beside && (more.X != value.X || more.Y < value.Y+value.H) {
+			t.Errorf("%v 宽的一栏里，值在 %v，后面那一点在 %v", wide, value, more)
+		}
+		tt.Close()
+	}
+}

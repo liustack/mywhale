@@ -4905,6 +4905,28 @@ func (msgs Messages) NoticesNotTaken() string {
 	return Catalog.Format(msgs.locale, "noticesNotTaken", nil)
 }
 
+// NoticesNotSent says "Your answer didn’t count. It’s on the card now."
+// in the language the app shows.
+//
+// Message in the window after an answer typed on a system notification was
+// not taken while the question still waits: the words are now in the text
+// field on its card, to send from there. The reason follows, and a button
+// that shows the card.
+func NoticesNotSent() string {
+	return Catalog.Say("noticesNotSent", nil)
+}
+
+// NoticesNotSent says "Your answer didn’t count. It’s on the card now."
+// in the language of msgs.
+//
+// Message in the window after an answer typed on a system notification was
+// not taken while the question still waits: the words are now in the text
+// field on its card, to send from there. The reason follows, and a button
+// that shows the card.
+func (msgs Messages) NoticesNotSent() string {
+	return Catalog.Format(msgs.locale, "noticesNotSent", nil)
+}
+
 // NoticesLook says "Take a Look"
 // in the language the app shows.
 //
@@ -15923,22 +15945,6 @@ func (msgs Messages) DraftLabel(name string) string {
 	return Catalog.Format(msgs.locale, "draftLabel", map[string]any{"name": name})
 }
 
-// DraftShowAll says "Show All"
-// in the language the app shows.
-//
-// Button under a long text.
-func DraftShowAll() string {
-	return Catalog.Say("draftShowAll", nil)
-}
-
-// DraftShowAll says "Show All"
-// in the language of msgs.
-//
-// Button under a long text.
-func (msgs Messages) DraftShowAll() string {
-	return Catalog.Format(msgs.locale, "draftShowAll", nil)
-}
-
 // DraftNameHint says "The name you’ll see"
 // in the language the app shows.
 //
@@ -15958,7 +15964,8 @@ func (msgs Messages) DraftNameHint() string {
 // DraftHow says "Steps"
 // in the language the app shows.
 //
-// Label of a field, at most about ten letters wide.
+// Label of a field, at most about ten letters wide. Also the heading above
+// the steps on the card, which opens them all.
 func DraftHow() string {
 	return Catalog.Say("draftHow", nil)
 }
@@ -15966,7 +15973,8 @@ func DraftHow() string {
 // DraftHow says "Steps"
 // in the language of msgs.
 //
-// Label of a field, at most about ten letters wide.
+// Label of a field, at most about ten letters wide. Also the heading above
+// the steps on the card, which opens them all.
 func (msgs Messages) DraftHow() string {
 	return Catalog.Format(msgs.locale, "draftHow", nil)
 }
@@ -23350,7 +23358,7 @@ func (msgs Messages) UpdateUndoneDetail(version string) string {
 // UpdateDetails says "Details"
 // in the language the app shows.
 //
-// Button that shows the exact error.
+// Name of a part of a dialog that opens in place and shows the exact error.
 func UpdateDetails() string {
 	return Catalog.Say("updateDetails", nil)
 }
@@ -23358,7 +23366,7 @@ func UpdateDetails() string {
 // UpdateDetails says "Details"
 // in the language of msgs.
 //
-// Button that shows the exact error.
+// Name of a part of a dialog that opens in place and shows the exact error.
 func (msgs Messages) UpdateDetails() string {
 	return Catalog.Format(msgs.locale, "updateDetails", nil)
 }

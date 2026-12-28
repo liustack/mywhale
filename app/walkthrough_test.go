@@ -6,11 +6,14 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/updates"
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 	"github.com/liustack/mywhale/update"
 )
@@ -278,11 +281,27 @@ func TestFormLabelsFitInEveryLanguage(t *testing.T) {
 	}
 }
 
+// 画廊的简介左边那一列名字每种语言都放得下，不截断。自动化的一页同样的一列在 routines 里量。
+func TestInfoNamesFitInEveryLanguage(t *testing.T) {
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		ui.NewTester(func() {}, 1, 1).Close() // 上一个画面定过的语言还记着，清掉
+		for _, say := range []func() string{locales.GalleryName, locales.GalleryInfoKind, locales.GallerySize, locales.GalleryInfoPages, locales.GalleryInfoPixels, locales.GalleryInfoLength, locales.GalleryModified} {
+			if w := widthOf(say(), theme.Note); w == 0 || w > theme.InfoLabel {
+				t.Errorf("%s：「%s」要 %v 宽，那一列只有 %v", tag, say(), w, theme.InfoLabel)
+			}
+		}
+	}
+}
+
 // bodyWidth 是一句正文不截断要多宽。
-func bodyWidth(text string) float32 {
+func bodyWidth(text string) float32 { return widthOf(text, theme.Body) }
+
+// widthOf 是一句话用 look 写，不截断要多宽。
+func widthOf(text string, look s.Attr) float32 {
 	tt := ui.NewTester(func() {
 		theme.Apply(ui.Current())
-		ui.Row().Children(func() { ui.Text(text).Style(theme.Body, theme.OneLine) })
+		ui.Row().Children(func() { ui.Text(text).Style(look, theme.OneLine) })
 	}, 900, 60)
 	defer tt.Close()
 	r, _ := tt.Find(text)
