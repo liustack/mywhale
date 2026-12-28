@@ -10,7 +10,7 @@ read_when:
 
 # 规划
 
-MyWhale 发到了 0.1.1。这里写还要做什么，做过的看 git log，已定的事见 [decisions.md](decisions.md)。每一期做完都要能从头到尾用起来，不留「以后再打磨」。
+MyWhale 发到了 0.1.2。这里写还要做什么，做过的看 git log，已定的事见 [decisions.md](decisions.md)。每一期做完都要能从头到尾用起来，不留「以后再打磨」。
 
 ## 分期
 

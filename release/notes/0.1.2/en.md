@@ -1,0 +1,1 @@
+- The icon is no longer shrunk onto a grey plate in the Dock on macOS 26 and later.
