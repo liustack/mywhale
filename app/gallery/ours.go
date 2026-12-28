@@ -676,7 +676,7 @@ func (u *unknownPage) View(h Here) {
 			if u.icon != nil {
 				ui.Image(ui.NewBitmap(u.icon)).Fit(ui.Contain).AccessHidden(true).Style(s.Width(theme.FileIcon), s.Height(theme.FileIcon))
 			}
-			ui.Text(u.name).Style(theme.Body, s.FontWeight(s.Semibold), s.MaxLines(2), s.TextAlign(s.Center))
+			ui.Text(u.name).Style(theme.Headline, s.MaxLines(2), s.TextAlign(s.Center))
 			about := u.kind
 			if !u.folder {
 				about = locales.GalleryAbout(kit.Bytes(u.size), kit.DayTime(u.at, ui.Current().Now()))

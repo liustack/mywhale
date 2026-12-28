@@ -194,7 +194,7 @@ func (p *soundPage) View(h Here) {
 		kit.Raise(ui.Column(), theme.Float).Style(s.Width(s.Fill), s.MaxWidth(theme.SoundCard), s.Gap(theme.SM), s.Padding(theme.SheetPad)).Children(func() {
 			ui.Row().Style(s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
 				kit.Icon(kit.SymWave, theme.IconHead, theme.Secondary)
-				ui.Text(filepath.Base(p.path)).Style(theme.Body, s.FontWeight(s.Semibold), s.SingleLine(true)).TruncateMiddle()
+				ui.Text(filepath.Base(p.path)).Style(theme.Headline, theme.OneLine).TruncateMiddle()
 			})
 			ui.Text(locales.GallerySoundAbout(kit.Clip(p.length), ext)).Style(theme.Note, s.TextColor(theme.Secondary))
 			playbar(p, h, ui.NewSignal(false), theme.Label, theme.Secondary)
