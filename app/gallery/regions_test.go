@@ -6,7 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 	"time"
 
@@ -193,7 +193,7 @@ func TestMarkingAPartOfAPicture(t *testing.T) {
 	if a := all.Peek()[2].Patch; a.X != 200 || a.Y != 100 || a.W != 50 || a.H != 25 {
 		t.Errorf("zoomed in it is %+v", a)
 	}
-	if strings.Count(strings.Join(r.Texts(), " "), "3") != 1 {
+	if !slices.Contains(r.Texts(), "3") {
 		t.Errorf("the third has no number, there are %q", r.Texts())
 	}
 	r.Key(0, ui.KeyEscape)
