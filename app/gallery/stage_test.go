@@ -726,11 +726,12 @@ func TestTheTrials(t *testing.T) {
 }
 
 // Every square of the strip shows something of its file: a picture of it
-// where there is one, and the system's icon of it where there is none, as
-// for Markdown, or where none could be made.
+// where there is one, as for what is written in Markdown, a table or text,
+// and the system's icon of it where there is none, as for an archive, or
+// where none could be made.
 func TestTheStripShowsEveryFile(t *testing.T) {
 	r := enter(t, Trial{})
-	paths := written(t, "甲.png", "笔记.md", "坏.bad")
+	paths := written(t, "甲.png", "笔记.md", "表.csv", "怎么装.txt", "包.zip", "坏.bad")
 	sit := r.show(paths, 0, nil)
 	r.until("a square for each", func() bool {
 		for i := range paths {
@@ -740,7 +741,7 @@ func TestTheStripShowsEveryFile(t *testing.T) {
 		}
 		return true
 	})
-	for i, want := range []bool{false, true, true} {
+	for i, want := range []bool{false, false, false, false, true, true} {
 		if got := sit.thumbOf(i).Peek().icon; got != want {
 			t.Errorf("%s: the square shows an icon %v, want %v", filepath.Base(paths[i]), got, want)
 		}

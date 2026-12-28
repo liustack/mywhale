@@ -52,9 +52,9 @@ var (
 	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true, Icon: iconOf}
 	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm, Icon: iconOf}
 	sounds    = Kind{Name: "sound", Read: readSound, Icon: iconOf}
-	markdowns = Kind{Name: "markdown", Read: readMarkdown, Sheet: true, Icon: iconOf}
-	texts     = Kind{Name: "text", Read: ReadText, Sheet: true, Icon: iconOf}
-	tables    = Kind{Name: "table", Read: readTable, Sheet: true, Icon: iconOf}
+	markdowns = Kind{Name: "markdown", Read: readMarkdown, Still: thumbnail, Sheet: true, Icon: iconOf}
+	texts     = Kind{Name: "text", Read: ReadText, Still: thumbnail, Sheet: true, Icon: iconOf}
+	tables    = Kind{Name: "table", Read: readTable, Still: thumbnail, Sheet: true, Icon: iconOf}
 	archives  = Kind{Name: "archive", Read: readArchive, Sheet: true, Icon: iconOf}
 	unknown   = Kind{Name: "unknown", Read: readUnknown, Icon: iconOf}
 )

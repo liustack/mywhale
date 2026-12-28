@@ -348,13 +348,15 @@ type sitting struct {
 	pages map[int]*leaf
 	later []*leaf // what waits to wake (soon)
 	thumb map[int]*ui.Signal[squared]
-	pools map[string]*views
-	dark  *ui.Signal[bool]    // the squares under a picture are dark
-	tiles map[bool]*ui.Bitmap // a tile of them, light and dark
-	stop  func()              // takes the event monitor off
-	root  ui.Element          // the page, which has the keyboard
-	floor ui.Element          // the stage in it, right of the column
-	gone  bool
+	// thumbed is how each file was on the disk as its thumbnail was made.
+	thumbed map[int]stamp
+	pools   map[string]*views
+	dark    *ui.Signal[bool]    // the squares under a picture are dark
+	tiles   map[bool]*ui.Bitmap // a tile of them, light and dark
+	stop    func()              // takes the event monitor off
+	root    ui.Element          // the page, which has the keyboard
+	floor   ui.Element          // the stage in it, right of the column
+	gone    bool
 }
 
 // leaf is a file near the one that shows: how large it is, its still, its
@@ -414,7 +416,7 @@ func (sit *sitting) begin() {
 	sit.pageAt = ui.NewSignal([2]int{})
 	sit.grid, sit.info, sit.names = ui.NewSignal(false), ui.NewSignal(false), map[int]*ui.Signal[string]{}
 	sit.way = 1
-	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[string]*views{}
+	sit.pages, sit.thumb, sit.thumbed, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[int]stamp{}, map[string]*views{}
 	sit.dark, sit.tiles = sit.v.dark, map[bool]*ui.Bitmap{}
 	sit.kinds = make([]Kind, len(sit.paths))
 	for i, p := range sit.paths {

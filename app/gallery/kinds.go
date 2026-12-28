@@ -32,7 +32,8 @@ type Kind struct {
 	// view that paints its own around the file. It runs on the main thread.
 	Live func(ground s.Color) Live
 	// Read reads a file of a kind of ours, which draws itself (Page), away
-	// from the UI thread: such a kind has no still and no Live.
+	// from the UI thread: such a kind has no Live, and its still, if any, is
+	// the strip's alone.
 	Read func(path string) (Page, error)
 	// Place is where a measured file lies in the stage's frame f. Nil for
 	// one that fits whole: a picture no larger than its own size, what

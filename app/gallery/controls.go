@@ -1,6 +1,7 @@
 package gallery
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 
@@ -208,41 +209,55 @@ func (sit *sitting) thumbOf(i int) *ui.Signal[squared] {
 	}
 	t := ui.NewSignal(squared{})
 	sit.thumb[i] = t
-	k := sit.kinds[i]
+	sit.makeThumb(i)
+	return t
+}
+
+// makeThumb makes the thumbnail of the file i, or makes it again as the file
+// changed (watchDisk): what showed of it stays until the new one comes.
+func (sit *sitting) makeThumb(i int) {
+	t, k := sit.thumb[i], sit.kinds[i]
 	if k.Still == nil && k.Icon == nil {
-		return t
+		return
 	}
 	path, px, c := sit.paths[i], int(theme.GridCell*sit.c.Scale().Peek()), sit.c
+	delete(sit.thumbed, i) // it is being made: no other is asked for until then
 	go func() {
 		thumbs <- struct{}{}
 		defer func() { <-thumbs }()
+		// How the file is before it is read: should it change meanwhile,
+		// the next look finds another.
+		was, _ := stamped(path)
+		show := func(img image.Image, icon bool) {
+			c.Post(func() {
+				if sit.gone {
+					return
+				}
+				sit.thumbed[i] = was
+				if img != nil {
+					t.Set(squared{pic: ui.NewBitmap(img), icon: icon})
+				}
+			})
+		}
 		if k.Still != nil {
 			img, err := k.Still(path, px)
 			if err == nil && img != nil {
-				c.Post(func() {
-					if !sit.gone {
-						t.Set(squared{pic: ui.NewBitmap(img)})
-					}
-				})
+				show(img, false)
 				return
 			}
 			c.Post(func() { sit.trace("no still for the strip of %d: %v", i, err) })
 		}
 		if k.Icon == nil {
+			show(nil, true)
 			return
 		}
 		img, err := k.Icon(path, px)
-		c.Post(func() {
-			if err != nil {
-				sit.trace("no icon for the strip of %d: %v", i, err)
-				return
-			}
-			if !sit.gone {
-				t.Set(squared{pic: ui.NewBitmap(img), icon: true})
-			}
-		})
+		if err != nil {
+			c.Post(func() { sit.trace("no icon for the strip of %d: %v", i, err) })
+			img = nil
+		}
+		show(img, true)
 	}()
-	return t
 }
 
 // thumbs are the thumbnails made at once, at most: the overview asks for all.

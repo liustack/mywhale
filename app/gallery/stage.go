@@ -516,24 +516,33 @@ func (sit *sitting) reveal(i int) {
 // lookEvery is how often the file that shows is looked for on the disk.
 const lookEvery = time.Second
 
+// stamp is how a file is on the disk: another one tells it changed.
+type stamp struct {
+	size int64
+	when time.Time
+}
+
+func stamped(path string) (stamp, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return stamp{}, err
+	}
+	return stamp{info.Size(), info.ModTime()}, nil
+}
+
 // watchDisk looks for the file that shows as it turns up, and every so often
 // after, away from the UI thread: a disk may keep it waiting.
 func (sit *sitting) watchDisk() {
 	c, over := sit.c, false
 	again := func() {}
-	type seen struct {
-		at   int
-		size int64
-		when time.Time
-	}
-	was := seen{at: -1} // no file seen yet: the first look reads nothing again
+	was, wasAt := stamp{}, -1 // no file seen yet: the first look reads nothing again
 	var look func()
 	look = func() {
 		again()
 		at := sit.at.Peek()
 		path := sit.paths[at]
 		go func() {
-			info, err := os.Stat(path)
+			now, err := stamped(path)
 			c.Post(func() {
 				if over || at != sit.at.Peek() {
 					return
@@ -542,12 +551,14 @@ func (sit *sitting) watchDisk() {
 				if err == nil {
 					// The file that shows changed: it shows again, what
 					// showed of it staying until the new one is whole.
-					now := seen{at, info.Size(), info.ModTime()}
-					if l := sit.pages[at]; was.at == at && now != was && l != nil && !l.writing.Peek() {
+					if l := sit.pages[at]; wasAt == at && now != was && l != nil && !l.writing.Peek() {
 						sit.trace("changed %d", at)
 						sit.again(l)
 					}
-					was = now
+					was, wasAt = now, at
+					if old, ok := sit.thumbed[at]; ok && now != old {
+						sit.makeThumb(at)
+					}
 				}
 				again()
 				again = c.After(lookEvery, look)
