@@ -1335,5 +1335,5 @@ func (c *conversation) pickUp(p Problem) {
 		return
 	}
 	c.cutShort = false
-	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("continue-%d", c.e.now().UnixNano()), text: ContinueText})
+	c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("%s%d", continuePrefix, c.e.now().UnixNano()), text: ContinueText})
 }

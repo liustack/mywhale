@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -476,6 +478,17 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 }
 
 func (c *conversation) turnEnded(t *turn, w TurnEnded) {
+	again := false
+	if w.End == EndCompleted && c.stopping == nil && c.unanswered(t) {
+		switch {
+		case len(c.outbox) > 0 || slices.ContainsFunc(c.unread, func(u *unread) bool { return !u.adrift }):
+			// What the user said next is answered along with it.
+		case t.cause.handoff == 0 && !askedAgain(t.request):
+			again = true
+		default:
+			w = TurnEnded{End: EndFailed, Failure: &Failure{Problem: ModelError, Detail: "the model ended the turn without a word"}}
+		}
+	}
 	switch w.End {
 	case EndStopped:
 		c.cutOff(t, "")
@@ -495,7 +508,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		if !c.looks() {
 			c.e.health.clear(c.whale, ModelError, ModelGone, WhaleBroken, Broken)
 		}
-		if !t.hidden {
+		if !t.hidden && !again {
 			c.unseen = true
 		}
 	}
@@ -549,7 +562,34 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	if t.hidden {
 		c.endRound(w.End == EndCompleted)
 	}
+	if again {
+		c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("%s%d", silentPrefix, c.e.now().UnixNano()), text: SilentText})
+	}
 	c.next()
+}
+
+// unanswered says that a turn of the chat the user waits for ended with nothing
+// to show for it: no words, no line of a tool, card or forward, and no command
+// left running. What the model thinks is not kept, and loading tools has no
+// line.
+func (c *conversation) unanswered(t *turn) bool {
+	if c.work != nil || t.hidden || !t.attended || t.said != "" || t.reply != nil && t.reply.text != "" || len(t.forwards) > 0 || len(c.jobs) > 0 {
+		return false
+	}
+	return !slices.ContainsFunc(t.order, func(k *call) bool { return !toolname.Loads(k.tool) })
+}
+
+// Requests that ask the whale to go on: after a turn without a word, and when
+// the user tries again after a failure, see pickUp.
+const (
+	silentPrefix   = "silent-"
+	continuePrefix = "continue-"
+)
+
+// askedAgain says whether a request already asks the model once more. A turn
+// without a word after it is a failure, which is not asked about again.
+func askedAgain(request string) bool {
+	return strings.HasPrefix(request, silentPrefix) || strings.HasPrefix(request, continuePrefix)
 }
 
 func (c *conversation) report(f Failure) {

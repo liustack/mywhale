@@ -954,6 +954,12 @@ const ContinueText = noteOpen + `
 Your last turn was cut off by an error on the way to the model. The user asked the app to try again. Go on with what they last asked for. Check what was already done before you do it a second time.
 ` + noteClose
 
+// SilentText asks the whale once more for an answer, when it ended a turn the
+// user waits for without a word.
+const SilentText = noteOpen + `
+Your last turn ended without a word to the user, and they are still waiting. Answer what they last said.
+` + noteClose
+
 // ApprovedLateText tells the whale that a request that had lapsed is approved.
 func ApprovedLateText(tool, args string) string {
 	return noteOpen + "\nYou asked the user for approval, and the app was cut off before they answered. They have now approved it. Make the very same call again, with exactly these arguments, and it will go through without asking. Anything different is asked about again.\nTool: " +

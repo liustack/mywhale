@@ -194,6 +194,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 ### 支线、自动化、提醒、花费
 
 - 没有证据的支线不显示成做完。空文件、内容和后缀对不上的文件不算证据，也不收成产物。
+- 一个字都没说过就停下的支线，不显示成做完，也不显示成它说做完了，是中断，能接着做。`TestATaskThatNeverSaysAWordIsNotClaimedDone`。
 - 应用自己找到的测试、提交、PR 不能让支线变成做完了。最后一次测试没过，就不显示成做完。
 - 只在鲸鱼嘴里有的测试、提交、PR 不出现在证据里，支线干活时用户自己的提交也不算它的。
 - PR 写的是支线最后一次看到的样子，不说成现在的。让它合并了、没再看过的，不写「已合并」。
@@ -233,6 +234,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 用第一句话建鲸鱼，不会说建成了却没有鲸鱼，也不会有鲸鱼却没有这句话。
 - 鲸鱼的名字没改成，它会被告知没改，不能嘴上答应。
 - 归档了的鲸鱼不会在看不见的地方干活。手上还有事的归档不了。
+- 用户在等的一回合，模型一个字没说、对话里什么都没留，不记成答完：自动再问一次，还是空的就写「没做完」，给「再试一次」，不再自己问下去。留了一行工具、记忆，或者用户不在等的回合，不算这种。`TestAWhaleThatSaysNothingIsAskedAgain`、`TestAWhaleThatSaysNothingTwiceIsToldOf`、`TestWhatIsNotSilent`、`TestASilentTurnNobodyWaitsForIsLeftAlone`。
 
 ### 工具、技能、连接器
 
