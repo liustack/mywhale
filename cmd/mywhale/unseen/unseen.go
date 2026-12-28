@@ -1074,16 +1074,36 @@ func (ck *check) deep() {
 				}
 			}
 			ck.say("%s", line)
-			if depth > 7 {
+			if depth > 20 {
 				return
 			}
 			subs := v.Send(sel("subviews"))
+			if objc.Send[uint](subs, sel("count")) == 0 {
+				ck.layers(v.Send(sel("layer")), depth+1)
+			}
 			for i := range objc.Send[uint](subs, sel("count")) {
 				walk(subs.Send(sel("objectAtIndex:"), i), depth+1)
 			}
 		}
 		walk(win.Send(sel("contentView")).Send(sel("superview")), 0)
 	})
+}
+
+// layers says the layers inside one, what a view that has no views of its own
+// draws in.
+func (ck *check) layers(l id, depth int) {
+	if l == 0 || depth > 20 {
+		return
+	}
+	subs := l.Send(sel("sublayers"))
+	for i := range objc.Send[uint](subs, sel("count")) {
+		sl := subs.Send(sel("objectAtIndex:"), i)
+		f := objc.Send[rect](sl, sel("frame"))
+		ck.say("%slayer %s %q %.1f,%.1f %.1fx%.1f opacity %.2f hidden %v border %.1f back %v contents %v delegate %s", strings.Repeat(". ", depth), text(sl.Send(sel("className"))), text(sl.Send(sel("name"))),
+			f.X, f.Y, f.W, f.H, objc.Send[float32](sl, sel("opacity")), objc.Send[bool](sl, sel("isHidden")), objc.Send[float64](sl, sel("borderWidth")), sl.Send(sel("backgroundColor")) != 0, sl.Send(sel("contents")) != 0,
+			text(sl.Send(sel("delegate")).Send(sel("className"))))
+		ck.layers(sl, depth+1)
+	}
 }
 
 // watch says, for a while, how the system's views show as it changes: how
