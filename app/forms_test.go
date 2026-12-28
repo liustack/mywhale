@@ -305,7 +305,7 @@ func TestSheetsStayInTheSmallestWindow(t *testing.T) {
 			u := &updater{}
 			u.set(func(s *update.Status) {
 				s.Phase, s.Version = update.Ready, "1.1.0"
-				s.Notes = strings.Repeat("- Whales remember better\n", 30)
+				s.Notes = map[string]string{"en": strings.Repeat("- Whales remember better\n", 30)}
 			})
 			d := updatingIn(t, lang, u, updates.News{})
 			d.click(t, locales.UpdateRestart())
