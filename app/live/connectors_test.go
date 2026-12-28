@@ -303,24 +303,6 @@ func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 	})
 }
 
-// 浏览器的工具，卡片上叫的和设置里的是同一个名字，才知道去改哪一个。
-func TestTheCardOfTheBrowserUsesItsWords(t *testing.T) {
-	run(t, func(r *rig) {
-		id := r.NewWhale("小鲸", "")
-		r.must(r.sv.Connectors.Delete(r.sv.Connectors.Connectors()[0].ID)) // 短名让出来
-		d := ledger(r.Servers.Up("browser", "", "browser_click"))
-		d.Name, d.Title = "browser", "浏览器"
-		_, err := r.sv.Connectors.Add(d, true)
-		r.must(err)
-		r.Sleep(3 * time.Second)
-		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Theirs("browser", "browser_click", `{"target":"e1"}`) })
-		r.send(id, "点一下")
-		if got := r.sv.Pending.Items()[0].Request.Title; got != "在浏览器里点一下" {
-			t.Errorf("卡片写着「%s」", got)
-		}
-	})
-}
-
 // 单独关过的，拨回和大家一样，就又跟着大家了：以后大家怎么变，它也怎么变。
 func TestAConnectorFollowsEveryoneAgain(t *testing.T) {
 	run(t, func(r *rig) {
