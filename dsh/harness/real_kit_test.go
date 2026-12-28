@@ -225,7 +225,7 @@ func TestRealKitWords(t *testing.T) {
 		made := madeOf(rs)
 		// A time to wait until that nobody asked for is no mistake.
 		ok = ok && (c.makes == "" || made == c.makes || strings.HasPrefix(made, c.makes+", until "))
-		ok = ok && (c.tool != "routine_propose" || made == "") // a suggestion sets up nothing
+		ok = ok && (c.tool != "routine_propose" || made == "-") // a suggestion sets up nothing
 		for _, f := range c.files {
 			f = strings.TrimSuffix(f, "/")
 			if isThere(filepath.Join(dirs[i], f)) == slices.Contains(c.gone, f) {
