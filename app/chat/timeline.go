@@ -398,7 +398,7 @@ func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 		icon = kit.SymFolder
 	}
 	return p.Handle(ui.ButtonBase(), all).Style(s.Pressed(s.Background(theme.Held)), chipped()).Children(func() {
-		p.Icon(icon)
+		badge(func() { p.Icon(icon) })
 		kit.Two(func() { p.Title() }, func() {
 			ui.Show(func() bool { return !a.Folder || p.Missing() }, func() {
 				ui.Text(func() string {
@@ -415,6 +415,12 @@ func fileChip(p *files.Spot, a Attachment, all func() []files.File) ui.Element {
 // chipped 是随话带的一个文件那块底，小面板里的也是。
 func chipped() s.Attr {
 	return s.Of(s.Justify(s.Start), s.Gap(theme.SM), s.Align(s.Center), s.Height(theme.Pt(theme.TrayThumb)), s.Padding(0, theme.MD), s.Radius(theme.RadiusRow), s.Background(theme.Group), s.MaxWidth(theme.ChipWidth))
+}
+
+// badge 是那一块最前面的图标，在一格里居中，字从哪起都一样，和卡片里的行一个规矩。
+// 图标宽窄不一，换一版系统同一个图标也会宽一点窄一点，不占定好的一格，后面的都跟着挪。
+func badge(icon func()) {
+	ui.Box().Style(s.Width(theme.Pt(theme.LeadBox)), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(icon)
 }
 
 // theirs 是鲸鱼的话。不装框，直接写在底上，读着像文章。还没写出字时是「在想」。
