@@ -18,16 +18,21 @@ var Weekly = memories.Memory{
 	Full: "1. 开头一句话说这周最要紧的结论。\n2. 每一点配一个数字，数字都来自原始资料，找不到就写还不知道。\n3. 分成「做完了」「在做」「要你定」三段，每段不超过三条。\n\n写完念一遍，念不顺的改短。发之前核对：\n\n- 日期是这周的\n- 链接都打得开",
 }
 
-// Learn 演示一头鲸鱼记住了一件活怎么做，对话里多一行，给出是哪一条记忆。
+// Learn 演示一头鲸鱼记住了一件事，对话里多一行，给出是哪一条记忆。m.Job 有名字的是一件活怎么做，
+// 那一行能打开那一篇。
 func (w *World) Learn(whale int64, m memories.Memory) int64 {
 	w.mu.Lock()
 	m.ID, m.At, m.Resident, m.Origin = w.id(), w.now(), true, cmp.Or(m.Origin, memories.Said)
 	w.memories[whale] = slices.Insert(slices.Clone(w.memories[whale]), 0, m)
-	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Text: locales.WayRemembered(m.Job), Undo: true, Recalls: m.ID}
+	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeMemory, Text: locales.RememberAdd(m.Text), Undo: true}
+	if m.Job != "" {
+		e.Text, e.Recalls = locales.WayRemembered(m.Job), m.ID
+	}
 	if m.Source != "" {
 		e.Detail = locales.Quoted(m.Source)
 	}
 	e = w.add(whale, e)
+	w.learned[e.ID] = m.ID
 	w.last(whale, e.Text)
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})

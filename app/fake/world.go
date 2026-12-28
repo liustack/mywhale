@@ -55,6 +55,7 @@ type World struct {
 	versions map[int64][]memories.Version // 改过的记忆先后的样子，按记忆
 	forgot   map[int64]forgotten
 	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
+	learned  map[int64]int64  // 对话里「记住了」那一行记下的是哪一条记忆，按那一行的号
 	// proposals 是小鲸提议新开的，按卡片的号。
 	proposals map[int64]*proposal
 	missed    map[int64]whales.Missed // 你不在时出了什么，下次去看就给你
@@ -125,7 +126,7 @@ func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
-		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, proposals: map[int64]*proposal{},
+		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
 			connectors.Calendar: {Usable: true, Leave: connectors.LeaveUnasked}, connectors.Reminders: {Usable: true, Leave: connectors.LeaveUnasked}}},
@@ -665,7 +666,23 @@ func (t talks) Retry(whale, entry int64) error {
 	return nil
 }
 
-func (t talks) Undo(int64, int64) error { return errNotFound }
+// Undo 撤销「记住了」那一行：那条记忆没了，那一行说已撤销，不能再点。
+func (t talks) Undo(whale, entry int64) error {
+	w := t.w
+	w.mu.Lock()
+	e, id := w.entry(whale, entry), w.learned[entry]
+	if e == nil || id == 0 || !e.Undo {
+		w.mu.Unlock()
+		return errNotFound
+	}
+	w.memories[whale] = slices.DeleteFunc(slices.Clone(w.memories[whale]), func(m memories.Memory) bool { return m.ID == id })
+	e.Undo, e.Recalls, e.Text = false, 0, locales.RememberUndone(e.Text)
+	ch := *e
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
+	w.changed()
+	return nil
+}
 
 func (t talks) Amend(whale, entry int64, d chat.Draft) error {
 	points, err := sent(d.Points)

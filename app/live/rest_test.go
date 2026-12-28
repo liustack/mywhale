@@ -718,7 +718,7 @@ func TestUndoAMemoryFromTheTalk(t *testing.T) {
 		r.send(id, "记住")
 		last := v.all()[len(v.all())-1]
 		r.must(r.sv.Conversations.Undo(id, last.ID))
-		if got := v.lines()[len(v.all())-1]; got != "提示 info: 已撤销，记住了：周五发版" {
+		if got := v.lines()[len(v.all())-1]; got != "提示 memory: 已撤销，记住了：周五发版" {
 			t.Errorf("撤销以后那一行是 %q", got)
 		}
 		if got := r.sv.Memories.Memories(id); len(got) != 0 {

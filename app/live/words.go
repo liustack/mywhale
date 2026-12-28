@@ -287,6 +287,7 @@ func notice(e *chat.Entry, n engine.Notice) {
 		if n.Memory == nil {
 			break
 		}
+		e.Notice = chat.NoticeMemory
 		if n.Memory.Quote != "" {
 			e.Detail = locales.Quoted(n.Memory.Quote)
 		}

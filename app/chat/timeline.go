@@ -320,8 +320,12 @@ func (v *Stage) entry(t *Thread, l *line) {
 						v.Connect(t.Whale, e.Connect)
 						return
 					}
-					if e.Notice == NoticeReminder {
-						reminded(e)
+					switch e.Notice {
+					case NoticeReminder:
+						kit.Event{Icon: kit.Reminder, Top: e.Text, Under: e.Detail}.Line()
+						return
+					case NoticeMemory:
+						v.kept(t, e)
 						return
 					}
 					v.notice(t, e)
@@ -653,9 +657,6 @@ func (v *Stage) notice(t *Thread, e Entry) {
 				}
 				kit.Plainly(e.Text)
 			})
-			if e.Recalls != 0 && v.Recall != nil {
-				kit.Button(locales.WaySee(), kit.Quiet, func() { v.Recall(t.Whale, e.Recalls) })
-			}
 			if e.Undo {
 				kit.Button(locales.CommonUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), t.src.Undo(t.Whale, e.ID)) })
 			}
@@ -671,12 +672,17 @@ func (v *Stage) notice(t *Thread, e Entry) {
 	})
 }
 
-// reminded 是到点的一条提醒，和转交一样靠左不装框，前面一个图标：一句话，底下一排小字写它是提醒、是几点的。
-func reminded(e Entry) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Role(ui.RoleStatus).Children(func() {
-		kit.Icon(kit.Reminder, theme.IconRow, theme.Secondary)
-		kit.Two(func() { ui.Text(e.Text).Style(theme.Body, theme.Passage).Selectable() }, func() { kit.Plainly(e.Detail) })
-	})
+// kept 是记忆里的一处改动，和提醒是同一种行：记住了什么，底下是引的原话。一件活怎么做的整行能点，
+// 推进来那一篇。还能撤销的行尾一颗小按钮，撤销过的只剩灰字。
+func (v *Stage) kept(t *Thread, e Entry) {
+	ev := kit.Event{Icon: kit.Memory, Top: e.Text, Under: e.Detail, Faded: !e.Undo}
+	if e.Recalls != 0 && v.Recall != nil {
+		ev.Open = func() { v.Recall(t.Whale, e.Recalls) }
+	}
+	if e.Undo {
+		ev.Act, ev.Do = locales.CommonUndo(), func() { kit.Tell(locales.ChatNotUndone(), t.src.Undo(t.Whale, e.ID)) }
+	}
+	ev.Line()
 }
 
 // alarming 报告一条警报是不是还没人理：它是最后一条，后面你也还没说过话。

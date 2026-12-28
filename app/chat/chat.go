@@ -116,6 +116,9 @@ const (
 	// NoticeReminder 是到点跟你说的一句：你要的提醒，或者等的文件到最晚时间也没来。
 	// Text 是那句话，Detail 写它是提醒、本来是几点的。
 	NoticeReminder NoticeKind = "reminder"
+	// NoticeMemory 是记忆里的一处改动：记住了、改了、忘掉了、找回了。Text 是那句话，Detail 是引的原话。
+	// Undo 是还能撤销，撤销过的 Undo 是假的。Recalls 是一件活怎么做的那一篇，能打开看。
+	NoticeMemory NoticeKind = "memory"
 )
 
 // Entry 是对话里的一条。按 Kind 只用其中一部分字段。

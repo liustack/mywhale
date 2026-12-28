@@ -211,6 +211,10 @@ const (
 	CheckCorner float32 = 5  // 勾选框的角
 	RadioDot    float32 = 5  // 单选圆点里头那一点
 	Lead        float32 = MD + LeadBox + SM
+	// 对话里不装框、说发生了一件事的一行（提醒、记住了）：图标占 EventGlyph 居中，离字 SM，
+	// 几种图标宽窄不一，字还是从同一条线起。照铃铛和勾那么宽，字和收成一行的卡片差不多从一处起，
+	// 宽一点的（记忆那颗）两边匀着出去一点。
+	EventGlyph float32 = 15
 
 	// 控件的三档，照系统的 large、regular、small 量的。圆角各是 RadiusRound、RadiusControl、RadiusSmall，
 	// 小号的字是 Note，另外两档是 Body。

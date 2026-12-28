@@ -25041,8 +25041,8 @@ func (msgs Messages) WayNoting(name string) string {
 // in the language the app shows.
 //
 // Line in the chat: the whale keeps how the user wants a job done, from now
-// on. Next to it are waySee and commonUndo. job is a few words, “Weekly
-// report”.
+// on. The whole line opens the page with how it is done, and commonUndo
+// comes after it. job is a few words, “Weekly report”.
 func WayRemembered(job string) string {
 	return Catalog.Say("wayRemembered", map[string]any{"job": job})
 }
@@ -25051,8 +25051,8 @@ func WayRemembered(job string) string {
 // in the language of msgs.
 //
 // Line in the chat: the whale keeps how the user wants a job done, from now
-// on. Next to it are waySee and commonUndo. job is a few words, “Weekly
-// report”.
+// on. The whole line opens the page with how it is done, and commonUndo
+// comes after it. job is a few words, “Weekly report”.
 func (msgs Messages) WayRemembered(job string) string {
 	return Catalog.Format(msgs.locale, "wayRemembered", map[string]any{"job": job})
 }
@@ -25103,22 +25103,6 @@ func WayBrought(job string) string {
 // The same, after a forgotten one was brought back.
 func (msgs Messages) WayBrought(job string) string {
 	return Catalog.Format(msgs.locale, "wayBrought", map[string]any{"job": job})
-}
-
-// WaySee says "Show"
-// in the language the app shows.
-//
-// Button next to wayRemembered: opens the page with how it is done.
-func WaySee() string {
-	return Catalog.Say("waySee", nil)
-}
-
-// WaySee says "Show"
-// in the language of msgs.
-//
-// Button next to wayRemembered: opens the page with how it is done.
-func (msgs Messages) WaySee() string {
-	return Catalog.Format(msgs.locale, "waySee", nil)
 }
 
 // WayTitle says "Always do “{job}” like this?"
@@ -25225,22 +25209,6 @@ func WayOnceDone() string {
 // The card after wayOnce. The job comes after it.
 func (msgs Messages) WayOnceDone() string {
 	return Catalog.Format(msgs.locale, "wayOnceDone", nil)
-}
-
-// WayUndone says "Undone"
-// in the language the app shows.
-//
-// The card after the user undid wayAlways. The job comes after it.
-func WayUndone() string {
-	return Catalog.Say("wayUndone", nil)
-}
-
-// WayUndone says "Undone"
-// in the language of msgs.
-//
-// The card after the user undid wayAlways. The job comes after it.
-func (msgs Messages) WayUndone() string {
-	return Catalog.Format(msgs.locale, "wayUndone", nil)
 }
 
 // WayFromSaid says "You said so and it wrote this down · {day}"
