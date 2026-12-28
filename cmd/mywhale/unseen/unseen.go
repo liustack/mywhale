@@ -29,12 +29,14 @@
 //	wheel:<x>,<y>,<dy>  a notch of a mouse's wheel, up for a positive dy
 //	pinch:<x>,<y>,<by>  two fingers pinching over a point, growing it by times by
 //	rawswipe:…, rawpinch:…   the same, handed to the window past the app's monitors
+//	rawdrag:…           a drag handed to the view under where it begins, past the window too
 //	hold:<x>,<y>,<dx>,<dy>   two fingers going dx, dy over a point, and staying down
 //	lift:<x>,<y>        the fingers held down leaving the touchpad there, with no throw
 //	dblat:<x>,<y>       a double click at a point
 //	move:<x>,<y>        the pointer moving to a point
 //	drag:<x>,<y>,<dx>,<dy>   the mouse's button held from a point and let go dx, dy from it
-//	pdf                 how far the PDF that shows is scrolled and zoomed, into the results
+//	pdf                 how far the PDF that shows is scrolled and zoomed, and the text
+//	                    chosen in it, into the results
 //	wait:<seconds>      a while
 //	shot:<name>         a picture of the window alone, <name>.png
 //	reel:<name>,<by>    turns the gallery by files, with pictures of it on its way
@@ -171,7 +173,8 @@ const Name = "MyWhale Unseen Check"
 
 // Tour asks the pretended dsh for a file of every kind, opens one from the chat
 // and looks at each, in the light and the dark appearance, and at one kind of
-// each of the system's views halfway to the next file.
+// each of the system's views halfway to the next file. Last it marks parts of a PDF
+// and of a picture.
 func Tour() []string {
 	steps := strings.Fields("wait:1 say:给我看看文件 files:14 wait:8 shot:chat open:行程说明.docx wait:3 shot:opened")
 	for _, look := range []string{"light", "dark"} {
@@ -194,7 +197,20 @@ func Tour() []string {
 		steps = append(steps, "goto:photo.heic", "wait:1", by[0], "wait:1", "look:heic-"+by[1], "goto:runs.pdf", "wait:1")
 	}
 	steps = append(steps, "rawpinch:620,380,1.6", "wait:1", "pdf", "look:pdf-pinch")
-	return steps
+	return append(steps, marking()...)
+}
+
+// marking marks parts of a PDF: a rectangle, a point, a rectangle on a page two
+// fingers scrolled to, and one zoomed in. Then, out of the mode, a drag chooses the
+// PDF's text again, and a picture has a part marked. In each picture the frame is
+// around what was dragged over, and the small one above the field shows the same.
+func marking() []string {
+	return strings.Fields("goto:runs.pdf wait:1 do:standard wait:1 do:gallery-mark wait:1 " +
+		"drag:320,220,200,60 wait:2 look:pdf-mark clickat:420,400 wait:2 look:pdf-mark-point " +
+		"swipe:460,300,0,-900 wait:1 pdf drag:320,220,200,60 wait:2 look:pdf-mark-page " +
+		"do:bigger do:bigger wait:1 drag:420,250,200,100 wait:2 look:pdf-mark-zoomed do:standard " +
+		"do:gallery-mark wait:1 drag:340,300,200,60 pdf look:pdf-chosen " +
+		"goto:photo.heic wait:2 do:gallery-mark wait:1 drag:560,300,120,90 wait:2 look:heic-mark")
 }
 
 // Run works the window by steps, writes results.json and the pictures to out,
@@ -301,7 +317,12 @@ func (ck *check) run(steps []string) {
 			ck.move(n[0], n[1])
 		case "drag":
 			n := nums()
-			ck.drag(n[0], n[1], n[2], n[3])
+			ck.say("drag %.0f,%.0f by %.0f,%.0f over %s", n[0], n[1], n[2], n[3], ck.drag(n[0], n[1], n[2], n[3]))
+		case "rawdrag":
+			n := nums()
+			ck.raw = true
+			ck.say("drag past the monitors %.0f,%.0f by %.0f,%.0f over %s", n[0], n[1], n[2], n[3], ck.drag(n[0], n[1], n[2], n[3]))
+			ck.raw = false
 		case "key":
 			n := nums()
 			ck.press(uint16(n[0]))
@@ -626,33 +647,42 @@ func (ck *check) click(x, y float64, clicks int) {
 }
 
 // drag is the mouse's button going down at a point of the window, the pointer
-// going dx, dy with it held, and the button coming up, handed to the view under
-// where it went down as click hands a click.
-func (ck *check) drag(x, y, dx, dy float64) {
-	onMain(func() {
-		win := ck.nswin()
-		content := objc.Send[rect](win.Send(sel("contentView")), sel("frame"))
-		n := objc.Send[int](win, sel("windowNumber"))
-		hit := win.Send(sel("contentView")).Send(sel("hitTest:"), point{x, content.H - y})
-		if hit == 0 {
-			ck.say("nothing under %.0f,%.0f", x, y)
-			return
+// going dx, dy with it held, and the button coming up. The app's monitors see
+// it and the window hands it on, as it does a user's, to the view under where
+// it went down: the window cannot become key, so a press leaves it where it is.
+// It says what view that is. Raw, that view gets it as click hands a click.
+func (ck *check) drag(x, y, dx, dy float64) string {
+	const steps = 6
+	var over string
+	var view id
+	for i := range steps + 2 {
+		kind, do, f := uint(6), "mouseDragged:", float64(i)/steps
+		switch i {
+		case 0:
+			kind, do = 1, "mouseDown:"
+		case steps + 1:
+			kind, do, f = 2, "mouseUp:", 1
 		}
-		ck.say("drag %.0f,%.0f by %.0f,%.0f over %s", x, y, dx, dy, text(hit.Send(sel("className"))))
-		const steps = 6
-		for i := 0; i <= steps+1; i++ {
-			kind, do, f := uint(6), "mouseDragged:", float64(i)/steps
-			switch i {
-			case 0:
-				kind, do = 1, "mouseDown:"
-			case steps + 1:
-				kind, do, f = 2, "mouseUp:", 1
-			}
+		to := point{x + dx*f, y + dy*f}
+		onMain(func() {
+			win := ck.nswin()
+			content := win.Send(sel("contentView"))
+			at := point{to.X, objc.Send[rect](content, sel("frame")).H - to.Y}
 			ev := mouseEvent(class("NSEvent"), sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
-				kind, point{x + dx*f, content.H - (y + dy*f)}, 0, uptime(), n, 0, 0, 1, 1)
-			hit.Send(sel(do), ev)
-		}
-	})
+				kind, at, 0, uptime(), objc.Send[int](win, sel("windowNumber")), 0, 0, 1, 1)
+			if i == 0 {
+				view = content.Send(sel("hitTest:"), at)
+				over = text(view.Send(sel("className")))
+			}
+			if ck.raw {
+				view.Send(sel(do), ev)
+				return
+			}
+			ck.send(ev, to.X, to.Y)
+		})
+		time.Sleep(8 * time.Millisecond)
+	}
+	return over
 }
 
 // move is the pointer moving to a point of the window, as the window hands
@@ -747,7 +777,8 @@ func (ck *check) send(ev id, x, y float64) string {
 	return over
 }
 
-// pdfAt says how far the PDF that shows is scrolled, and how far it zooms.
+// pdfAt says how far the PDF that shows is scrolled, how far it zooms, and what
+// is chosen in it.
 func (ck *check) pdfAt() {
 	onMain(func() {
 		var walk func(v id)
@@ -755,7 +786,8 @@ func (ck *check) pdfAt() {
 			if text(v.Send(sel("className"))) == "PDFView" {
 				clip := v.Send(sel("documentView")).Send(sel("enclosingScrollView")).Send(sel("contentView"))
 				b := objc.Send[rect](clip, sel("bounds"))
-				ck.say("PDF scrolled to %.0f,%.0f, scale %.3f", b.X, b.Y, objc.Send[float64](v, sel("scaleFactor")))
+				chosen := text(v.Send(sel("currentSelection")).Send(sel("string")))
+				ck.say("PDF scrolled to %.0f,%.0f, scale %.3f, chosen %q", b.X, b.Y, objc.Send[float64](v, sel("scaleFactor")), chosen)
 				return
 			}
 			subs := v.Send(sel("subviews"))
