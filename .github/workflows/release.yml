@@ -1,0 +1,79 @@
+# Builds, signs, notarizes and uploads a release when a v* tag is pushed
+# (docs/internals/release.md). The same release/release.sh a Mac of ours runs:
+# release/ci-keychain.sh first puts what it signs with into a keychain of this
+# run, from six secrets of the repository:
+#   MAC_CERT_P12, MAC_CERT_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,
+#   APPLE_TEAM_ID, UPDATE_KEY
+#
+# The release is left a draft, which no installed app sees. Download the DMG
+# from it, go through the list in docs/internals/testing.md, then publish it:
+#   gh release edit v<version> --draft=false --latest
+#
+# Started by hand it is a trial: it builds the app with a signature for that
+# machine alone, to see that everything builds there. It needs no secret and
+# uploads nothing.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    # The program that controls the computer needs the SDK of macOS 27.3.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The helper that controls the computer is built from the source this
+      # version of DeepSeek Harness brings along (cmd/computer/build.sh).
+      - name: DeepSeek Harness, the version the helper is built from
+        run: |
+          npm install --global --prefix "$RUNNER_TEMP/dsh" "@deepseek-ai/dsh@$(tr -d '[:space:]' <cmd/computer/harness-version)"
+          echo "DSH_PACKAGE=$RUNNER_TEMP/dsh/lib/node_modules/@deepseek-ai/dsh" >>"$GITHUB_ENV"
+
+      - name: Trial, a build for this machine alone
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          make app
+          codesign --verify --deep --strict "dist/$(tr -d '[:space:]' <release/version)/MyWhale.app"
+
+      - name: The tag is the version
+        if: github.event_name == 'push'
+        run: |
+          [ "$GITHUB_REF_NAME" = "v$(tr -d '[:space:]' <release/version)" ] || {
+            echo "The tag is $GITHUB_REF_NAME, release/version says $(cat release/version)." >&2
+            exit 1
+          }
+
+      - name: Keychain of this run
+        if: github.event_name == 'push'
+        run: release/ci-keychain.sh
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          NOTARY_PROFILE: mywhale-notary
+
+      - name: Release, left a draft
+        if: github.event_name == 'push'
+        run: make release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTARY_PROFILE: mywhale-notary
+          DRAFT_ONLY: 1

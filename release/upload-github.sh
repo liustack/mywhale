@@ -36,5 +36,10 @@ files=("$dir"/mywhale-"$version"-*.zip "$dir"/mywhale-"$version"-*.dmg "$dir"/up
 [ ${#files[@]} -ge 3 ] || fail "upload: the files of $version are not all in $dir."
 gh release create "$tag" --repo "$repo" --draft --title "mywhale $version" --notes-file "$dir/notes.md" \
 	--target "$(cat "$dir/commit.txt")" "${files[@]}"
+# DRAFT_ONLY=1 stops here, for a person to try the download first.
+if [ "${DRAFT_ONLY:-}" = 1 ]; then
+	echo "mywhale $version is a draft on GitHub. After trying it: gh release edit $tag --repo $repo --draft=false --latest"
+	exit 0
+fi
 gh release edit "$tag" --repo "$repo" --draft=false --latest
 echo "Released mywhale $version."
