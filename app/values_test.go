@@ -206,3 +206,24 @@ func TestStrayValuesAreCaught(t *testing.T) {
 		}
 	}
 }
+
+// 转圈全应用一种，是 kit.Busy。mygo 自带的那种深浅和大小都不一样，页面里不用。
+func TestOneSpinnerEverywhere(t *testing.T) {
+	seen := 0
+	err := filepath.WalkDir(".", func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if strings.Contains(string(src), "kit.Busy(") {
+			seen++
+		}
+		if strings.Contains(string(src), "ui.Spinner(") {
+			t.Errorf("%s 用了 ui.Spinner，换成 kit.Busy", path)
+		}
+		return err
+	})
+	if err != nil || seen == 0 {
+		t.Fatalf("看到 %d 个转圈的文件：%v", seen, err)
+	}
+}

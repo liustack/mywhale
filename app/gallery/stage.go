@@ -358,7 +358,7 @@ func (sit *sitting) shows(l *leaf, late *ui.Signal[bool]) {
 		case w.late:
 			sit.sheet(l, func() {
 				ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Spinner().Label(locales.GalleryLoading()).Style(s.TextColor(sit.looks().soft))
+					ui.Box().Role(ui.RoleStatus).Label(locales.GalleryLoading()).Children(func() { kit.Busy(theme.Spinner) })
 				})
 			})
 		case l.kind.Paper || l.kind.Sheet:
