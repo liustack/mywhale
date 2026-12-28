@@ -64,6 +64,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | 测试 | 看什么 |
 | --- | --- |
 | `TestRealFirstWords`、`TestRealMainWhaleHandsOver`、`TestRealMainWhaleProposes` | 新鲸鱼听到第一句话是直接干还是只问一个问题，名字起得对不对。主鲸鱼分不分得清支线和新鲸鱼 |
+| `TestRealModelIsTheOneChosen` | 聊到一半换个模型、把推理关掉，同一段对话接得上，花费记在对的模型头上。约花三万多 token |
 | `TestRealKitWords` | 十四句话。删文件、定时、盯文件夹的八句，至少七句自己载入工具并用上，该是提醒的建成提醒，该只等一次的只等一次。闲聊、读文件、搜旧话的六句一次都不载入。从不用 `rm` 删 |
 | `TestRealKitIsLoadedAgain` | 支线里，和重启后的对话里，会自己再载入工具 |
 | `TestRealKitKnowsWhatItRemindedOf` | 提醒响过后说「再过一小时提醒我一次」，它知道说的是哪件事、现在几点 |
@@ -74,6 +75,8 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWhaleChangesWhatIsPointedAt` | 指着小文档里三个一样的数中的一个说「这个数不对，应该是 42」，只改了指着的那一个，别的一个字没动 |
 
 改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑最后两条。
+
+鲸鱼说得好不好随模型变。默认模型换了，或者 DeepSeek 把同名的模型换了新的，先重跑第一行的三条、`TestRealKitWords`、`TestRealTrialIsUnderstood`、`TestRealWhaleChangesWhatIsPointedAt` 和记忆题库。
 
 ### 记忆题库（`make test-memory`）
 
@@ -269,6 +272,12 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 说进了废纸篓，就真的在里面，原来在哪也记下了。
 - 超过上限的文件没有读进内存上传，话里写着它在哪。
 - 应用自己的数据当不了附件。
+
+### 模型
+
+- 选的模型没了或账号用不了，那头鲸鱼停下并说清，不换别的悄悄做。`TestAModelThatIsGone`。
+- 界面上写的是哪个模型、哪一档，发出去的就真的是哪个。换到一半的活照旧的做完，重启以后还是选的那个。
+- 每一笔花费记着是哪个模型的。`TestTheBooksNameTheModel`，真的 dsh 上是 `TestRealModelIsTheOneChosen`。
 
 ### 放回原样
 

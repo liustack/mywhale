@@ -14,6 +14,7 @@
 package enginetest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,6 +50,8 @@ type Disk struct {
 	last     int
 	logs     map[string][]string        // what a session has in its context
 	apps     map[string]map[string]bool // that a session was let into
+	models   map[string]engine.ModelChoice
+	offer    engine.ModelList // what the account may use, which outlives a dsh
 }
 
 // writeLag is how long dsh may keep what it has taken in memory only. A message
@@ -71,7 +74,7 @@ type place struct{ preset, dir string }
 func (d *Disk) aside(session string) bool { return d.tasks[session] != 0 }
 
 func NewDisk() *Disk {
-	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]string{}, apps: map[string]map[string]bool{}}
+	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]string{}, apps: map[string]map[string]bool{}, models: map[string]engine.ModelChoice{}, offer: models()}
 }
 
 // Forget loses a session, so that it cannot be resumed.
@@ -134,6 +137,7 @@ type Faults struct {
 	SendLost    []error       // for the next messages, after they are taken
 	NewSession  []error       // for the next new sessions
 	SetResident []error       // for the next times that what is resident changes
+	SetModel    []error       // for the next times that a session is given another model
 	SetLevel    []error       // for the next times that a session is given another permission
 	Resume      []error       // for the next sessions resumed
 	Decide      error         // for every decision
@@ -768,6 +772,9 @@ func (h *Harness) take(p engine.Prompt) (lost, err error) {
 	if err := pop(&h.Faults.Send); err != nil {
 		return nil, err
 	}
+	if h.modelOf(p.Session).ID == OtherModel && slices.ContainsFunc(p.Attachments, func(a engine.Attachment) bool { return strings.HasPrefix(a.MIME, "image/") }) {
+		return nil, engine.ErrNoPictures
+	}
 	lost = pop(&h.Faults.SendLost)
 	h.disk.mu.Lock()
 	key := p.Session + " " + p.RequestID
@@ -1068,6 +1075,83 @@ func (h *Harness) SetPermission(_ context.Context, id string, p engine.Permissio
 	s.level = p
 	return nil
 }
+
+// DefaultModel is what a whale has when nobody chose, OtherModel the other one
+// there is, which takes no pictures.
+const (
+	DefaultModel = "deepseek-flash"
+	OtherModel   = "deepseek-v4-pro"
+)
+
+func models() engine.ModelList {
+	efforts := []engine.Effort{{ID: "off", Name: "Off"}, {ID: "low", Name: "Low"}, {ID: "high", Name: "High"}, {ID: "max", Name: "Max"}}
+	return engine.ModelList{Default: DefaultModel, Models: []engine.Model{
+		{ID: DefaultModel, Name: "DeepSeek-V4.1-Flash", Efforts: efforts, DefaultEffort: "high"},
+		{ID: OtherModel, Name: "DeepSeek-V4-Pro", Efforts: efforts, DefaultEffort: "high"},
+	}}
+}
+
+// Offer changes what the account may use.
+func (h *Harness) Offer(l engine.ModelList) {
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	h.disk.offer = l
+}
+
+func (h *Harness) Models(context.Context) (engine.ModelList, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return engine.ModelList{}, engine.ErrGone
+	}
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	return h.disk.offer, nil
+}
+
+func (h *Harness) SetModel(_ context.Context, id string, m engine.ModelChoice) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.up {
+		return engine.ErrGone
+	}
+	s := h.open[id]
+	if s == nil {
+		h.t.Errorf("dsh: a model for %s, which is not open", id)
+		return engine.ErrNoSession
+	}
+	if err := h.ill(s.preset); err != nil {
+		return err
+	}
+	if err := pop(&h.Faults.SetModel); err != nil {
+		return err
+	}
+	if s.turn != nil {
+		h.t.Errorf("dsh: the model of %s was changed in the middle of a turn", id)
+	}
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	m.ID = cmp.Or(m.ID, DefaultModel)
+	i := slices.IndexFunc(h.disk.offer.Models, func(x engine.Model) bool { return x.ID == m.ID })
+	if i < 0 || m.Effort != "" && !slices.ContainsFunc(h.disk.offer.Models[i].Efforts, func(e engine.Effort) bool { return e.ID == m.Effort }) {
+		return engine.ErrNoModel
+	}
+	h.disk.models[id] = m
+	return nil
+}
+
+// modelOf is what a session works with.
+func (h *Harness) modelOf(id string) engine.ModelChoice {
+	h.disk.mu.Lock()
+	defer h.disk.mu.Unlock()
+	if m, ok := h.disk.models[id]; ok {
+		return m
+	}
+	return engine.ModelChoice{ID: DefaultModel}
+}
+
+// Model gives what the turn is done with.
+func (t *Turn) Model() engine.ModelChoice { return t.h.modelOf(t.s.id) }
 
 // Permissions gives what the open sessions of a whale may do now, by session.
 func (h *Harness) Permissions(whaleID int64) map[string]engine.Permission {
@@ -1635,9 +1719,10 @@ func (t *Turn) Spend(input, output, context, window int64) {
 	t.Bill(engine.Used{Input: input, Output: output, Context: context, Window: window})
 }
 
-// Bill reports a step.
+// Bill reports a step, by default one of the model the session has.
 func (t *Turn) Bill(u engine.Used) {
 	t.settle()
+	u.Model = cmp.Or(u.Model, t.Model().ID)
 	t.signal(u)
 }
 

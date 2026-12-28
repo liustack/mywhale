@@ -310,7 +310,7 @@ func (c *conversation) refuses() noAnswer {
 	if c.quiet {
 		return noAnswer{HandoffTurnedAway, ""}
 	}
-	for _, p := range []Problem{WhaleBroken, NoMemory, NoKit} {
+	for _, p := range []Problem{WhaleBroken, ModelGone, NoMemory, NoKit} {
 		if c.e.health.has(p, c.whale) {
 			return noAnswer{HandoffProblem, p}
 		}

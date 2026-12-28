@@ -201,6 +201,7 @@ type Whale struct {
 	Hidden     bool // wrapped up, see Engine.WrapUp
 	Notify     bool
 	Permission Permission
+	Model      ModelChoice // of its own, zero for the one of Models
 	// Folders are those the user added for it. Its long tasks may change them
 	// without asking, see Engine.Folders.
 	Folders  []string
@@ -281,7 +282,7 @@ func (e *Engine) viewWhale(w whale.Whale) Whale {
 		ID: w.ID, Name: w.Name, Duty: w.Duty, NameByUser: w.NameByUser, DutyByUser: w.DutyByUser,
 		DutyKind: w.DutyKind, DoneWhen: w.DoneWhen, CountsByUser: w.CountsByUser, ReachedAt: w.ReachedAt,
 		Look: w.Look, Primary: w.Primary, Pinned: w.Pinned, Hidden: w.Hidden,
-		Notify: w.Notify, Permission: w.Permission, Folders: w.Folders, Dir: e.whaleDir(w.ID), Status: Status{State: Idle},
+		Notify: w.Notify, Permission: w.Permission, Model: w.Model, Folders: w.Folders, Dir: e.whaleDir(w.ID), Status: Status{State: Idle},
 	}
 	if s, ok := e.statuses.Load(w.ID); ok {
 		out.Status = s.(Status)
@@ -429,7 +430,7 @@ func (e *Engine) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 // UpdateWhale changes a whale for the user. It hears of a new name or duty with
 // the next message, in the session it has. A new permission is in force at once
 // for a whale at rest, and otherwise when its turn is over. What it has asked the
-// user before then stays with them.
+// user before then stays with them. A new model is in force in the same way.
 func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error {
 	if u.Folders != nil {
 		if err := e.checkFolders(*u.Folders); err != nil {
@@ -446,6 +447,9 @@ func (e *Engine) UpdateWhale(ctx context.Context, id int64, u WhaleUpdate) error
 				c.post(c.next)
 			}
 		}
+	}
+	if u.Model != nil {
+		e.modelChanged(id)
 	}
 	return err
 }

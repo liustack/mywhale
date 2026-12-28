@@ -163,6 +163,15 @@ func TestUpdateWhaleChangesOnlyWhatIsGiven(t *testing.T) {
 	if len(got.Folders) != 0 || got.Look.Sea != "clay" || !got.Pinned {
 		t.Fatalf("got %+v", got)
 	}
+	if got.Model != (whale.Model{}) {
+		t.Errorf("nobody chose a model and it has %+v", got.Model)
+	}
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Model: &whale.Model{ID: "m", Effort: "max"}}))
+	must(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Pinned: ptr(false)}))
+	if got, err = s.Whale(ctx, w.ID); err != nil || got.Model != (whale.Model{ID: "m", Effort: "max"}) {
+		t.Errorf("the model is %+v, %v", got.Model, err)
+	}
+	wantErr(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Model: &whale.Model{Effort: "max"}}), whale.ErrBadModel)
 	wantErr(t, s.UpdateWhale(ctx, w.ID, whale.WhaleUpdate{Permission: ptr(whale.Permission("root"))}), whale.ErrBadPermission)
 	wantErr(t, s.UpdateWhale(ctx, 999, whale.WhaleUpdate{}), whale.ErrWhaleNotFound)
 }

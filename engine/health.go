@@ -34,6 +34,10 @@ const (
 	// WhaleBroken is for one whale that dsh does not run, mostly over its
 	// tools, while the others go on. TryAgain starts dsh again.
 	WhaleBroken Problem = "whale_broken"
+	// ModelGone is for one whale: the model it is set to is not there any more,
+	// or not for this account. It stops instead of taking another one. The user
+	// has to choose.
+	ModelGone Problem = "model_gone"
 	// NoWebSearch says that the account has no web search. Whales work all the
 	// same.
 	NoWebSearch Problem = "no_web_search"
@@ -45,11 +49,14 @@ const (
 	// TooLong is an answer cut off at the length limit. It is told in the
 	// conversation and is no matter of Health.
 	TooLong Problem = "too_long"
+	// NoPictures is a message that did not go out because the model of the whale
+	// takes no pictures. Like TooLong it is told in the conversation.
+	NoPictures Problem = "no_pictures"
 )
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, NotFound, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, NoMemory, NoKit, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
+	NotInstalled, NotFound, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, ModelGone, NoMemory, NoKit, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
 }
 
 // without is the problem of a whale that a set of our tools is not connected for.
@@ -141,6 +148,8 @@ func (e *Engine) TryAgain(_ context.Context, p Problem) error {
 		e.skillsChanged()
 	case ConnectorMissing:
 		e.spawn(e.tryMissing)
+	case ModelGone:
+		e.RefreshModels()
 	case Offline, OutOfCredit, ModelError, RateLimited, ServerError, NoWebSearch:
 	default:
 		e.keeper.retry()

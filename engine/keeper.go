@@ -438,6 +438,7 @@ func (k *keeper) start() {
 	if err == nil {
 		k.e.connectorsForgotten()
 		k.e.sweepFolders(setup)
+		k.e.RefreshModels()
 	}
 	if err != nil && shuttingNow {
 		return
