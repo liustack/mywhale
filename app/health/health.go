@@ -26,12 +26,13 @@ const (
 	NoSearch    Problem = "no_search"     // 账号没有联网搜索，鲸鱼照样干活
 	NoSkill     Problem = "no_skill"      // 一头鲸鱼有开着的技能没拿到，别的照常
 	NoConnector Problem = "no_connector"  // 一头鲸鱼有开着的连接器没连上，别的照常
+	ModelGone   Problem = "model_gone"    // 一头鲸鱼选的模型账号用不了，换一个才接着做
 	NoNotices   Problem = "no_notices"    // 系统不让弹通知
 )
 
 // Alone 报告这个问题是不是只关一头鲸鱼的事，别的鲸鱼那里不用说。
 func (p Problem) Alone() bool {
-	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoKit || p == NoSkill || p == NoConnector
+	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoKit || p == NoSkill || p == NoConnector || p == ModelGone
 }
 
 // Item 是这会儿的一个问题。

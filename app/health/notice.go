@@ -27,6 +27,7 @@ var words = map[Problem]struct{ short, line, next func() string }{
 	NoSearch:    {nil, locales.HealthNoSearch, locales.HealthGotIt},
 	NoSkill:     {locales.HealthNoSkillShort, locales.HealthNoSkill, locales.CommonTryAgain},
 	NoConnector: {locales.HealthNoConnectorShort, locales.HealthNoConnector, locales.CommonTryAgain},
+	ModelGone:   {locales.HealthModelGoneShort, locales.HealthModelGone, locales.HealthChooseModel},
 	NoNotices:   {nil, locales.HealthNoNotices, locales.CommonOpenSettings},
 }
 

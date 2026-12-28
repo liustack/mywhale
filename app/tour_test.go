@@ -55,7 +55,7 @@ func TestTour(t *testing.T) {
 		d.Advance(time.Second)
 		d.shoot(t, "find"+tag)
 		for _, p := range []health.Problem{health.Missing, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory, health.NoKit,
-			health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoNotices} {
+			health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.ModelGone, health.NoSearch, health.NoNotices} {
 			d = at(fake.Practice)
 			if p.Alone() {
 				d = at(fake.Accounts)

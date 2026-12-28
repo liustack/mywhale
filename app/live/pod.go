@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/avatar"
 	"github.com/liustack/mywhale/engine"
@@ -42,7 +43,7 @@ func (l *Live) readPod() error {
 			Kind: whales.Kind(w.DutyKind), DoneWhen: w.DoneWhen, Reached: w.ReachedAt,
 			State: standing(w), PutOff: w.PutOff, Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
-			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission],
+			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission], Model: models.Choice{Model: w.Model.ID, Effort: w.Model.Effort},
 		})
 		out[len(out)-1].Hands = browsers{l}.Of(w.ID).Line()
 		if at.Whale == w.ID {
@@ -167,6 +168,10 @@ func (p pod) SetPermission(id int64, to whales.Permission) error {
 		}
 	}
 	return plain(whale.ErrBadPermission)
+}
+
+func (p pod) SetModel(id int64, c models.Choice) error {
+	return p.update(id, engine.WhaleUpdate{Model: &engine.ModelChoice{ID: c.Model, Effort: c.Effort}})
 }
 
 // Reorder 照 ids 排。引擎要全部鲸鱼，界面没列出来的藏着的那些排在最后，次序不动。

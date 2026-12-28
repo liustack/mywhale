@@ -21,6 +21,7 @@ import (
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
@@ -65,6 +66,7 @@ type World struct {
 	folders     []folders.Folder
 	limits      spending.Limits
 	muted       map[notices.Kind]bool
+	models      models.List
 	problem     health.Problem
 	step        int
 	later       []timer
@@ -135,7 +137,7 @@ func (w *World) Services() app.Services {
 	return app.Services{
 		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
-		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
+		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Models: choice{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
 		Skills: library{w}, Connectors: rack{w}, Computer: control{w}, Diaries: diaries{w}, Browsers: browsers{w}, Pages: looks{w}, Screen: screen{w},
 	}
@@ -462,6 +464,10 @@ func (p pod) SetPinned(id int64, on bool) error {
 
 func (p pod) SetPermission(id int64, to whales.Permission) error {
 	return p.edit(id, func(k *whales.Whale) { k.Permission = to })
+}
+
+func (p pod) SetModel(id int64, c models.Choice) error {
+	return p.edit(id, func(k *whales.Whale) { k.Model = c })
 }
 
 func (p pod) Reorder(ids []int64) error {

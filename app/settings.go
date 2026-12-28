@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
@@ -176,6 +177,7 @@ func (v *Settings) general() {
 		}
 	})
 	notices.Group(v.sv.Notices)
+	models.Group(v.sv.Models)
 }
 
 // finder 是访达右键菜单那一行。系统没让拨的时候不放开关，写现在是什么样，给一颗去系统设置的按钮。

@@ -4,6 +4,8 @@ package whales
 import (
 	"slices"
 	"time"
+
+	"github.com/liustack/mywhale/app/models"
 )
 
 // State 是一头鲸鱼此刻的样子，头像照着它画。取值和 avatar 包一致。
@@ -47,7 +49,8 @@ type Whale struct {
 	Stopped  int
 	// Dir 是它的文件夹，话里相对的路径从那里算起。
 	Dir        string
-	Permission Permission // 能改哪里的文件
+	Permission Permission    // 能改哪里的文件
+	Model      models.Choice // 它另用的模型，零值是跟着设置
 }
 
 // Missed 是你不在一头鲸鱼的对话里时出了哪些事，应用自己数的。After 是你离开时的最后一条，那些都在它底下。
@@ -86,6 +89,8 @@ type Pod interface {
 	SetPinned(id int64, on bool) error
 	// SetPermission 换它能改哪里的文件。手上那一轮照旧的做完，已经在等你的卡片还等你定。
 	SetPermission(id int64, p Permission) error
+	// SetModel 给它另选一个模型，零值是跟回设置里的。手上那一轮照旧的做完。
+	SetModel(id int64, c models.Choice) error
 	// Reorder 换列表里的顺序，ids 是列表里全部的鲸鱼。
 	Reorder(ids []int64) error
 	// Seen 说用户在这头鲸鱼的对话里，或者刚刚还在，到这一刻为止的都看过了：未读清零，做完了的不再打勾。

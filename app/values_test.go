@@ -148,7 +148,7 @@ func TestViewsTakeTheirValuesFromTheTheme(t *testing.T) {
 }
 
 // lined 是能在行和行之间画线的地方：设置窗口的三页，和系统设置一样。别处靠行高和留白分开。
-var lined = []string{"settings.go", "notices/", "folders/", "spending/"}
+var lined = []string{"settings.go", "notices/", "folders/", "spending/", "models/settings.go"}
 
 func TestOnlySettingsDrawLinesBetweenRows(t *testing.T) {
 	rule := regexp.MustCompile(`\bkit\.(Rule|Rows)\(`)

@@ -8,6 +8,7 @@ import (
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -65,7 +66,42 @@ func (w *Window) knows(id int64, ms func() []memories.Memory, able, tools func()
 			}).Style(kit.TallWhen(func() bool { return said() != "" }))
 		}
 		w.Roster.PermissionRow(id)
+		w.special(id)
 	})
+}
+
+// special 是收着的「高级」，多半用不着：这头鲸鱼另用哪个模型。改过的一打开就摊着。
+func (w *Window) special(id int64) {
+	now := func() models.Choice { return w.Roster.Find(id).Model }
+	w.advanced = ui.NewSignal(ui.Untrack(now) != models.Choice{})
+	list := kit.Follow(w.sv.Models.Watch, w.sv.Models.List)
+	open := w.advanced
+	ui.Show(func() bool { return list.Get().Some() }, func() {
+		title := locales.HandAdvanced()
+		kit.Opener(title, open.Get, func() { open.Set(!open.Peek()) }, func() {
+			ui.Text(title).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+		})
+		kit.Reveal(open.Get, func() {
+			models.Rows(w.sv.Models, now, func(c models.Choice) error { return w.Roster.Pod.SetModel(id, c) })
+		})
+	})
+}
+
+// chooseModel 带你去换这头鲸鱼的模型：它自己选过的在右栏的「高级」里，没选过的在设置里。
+func (w *Window) chooseModel(id int64) {
+	if w.Roster.Peek(id).Model == (models.Choice{}) {
+		if w.Settings != nil {
+			w.Settings(PaneGeneral)
+		}
+		return
+	}
+	w.shut()
+	if !ui.Untrack(w.sides[1].open.Get) {
+		w.reveal(1)
+	}
+	w.right.Set(true)
+	w.advanced.Set(true)
+	w.c.After(theme.Slide.Spring.Duration, func() { w.about.ScrollTo(0, ui.Untrack(w.about.MaxY), theme.Quick) })
 }
 
 // loudest 是最该先说的那一样：等你的，没成的，正在弄的。都好好的就是零值。

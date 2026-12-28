@@ -347,7 +347,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 		})
 	}
 	for _, p := range []health.Problem{health.Missing, health.NotFound, health.Unfamiliar, health.Broken, health.SignedOut, health.Offline, health.OutOfCredit, health.ModelError, health.NoMemory, health.NoKit,
-		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.NoNotices} {
+		health.RateLimited, health.ServerError, health.Uploaded, health.WhaleBroken, health.NoSearch, health.NoSkill, health.NoConnector, health.ModelGone, health.NoNotices} {
 		screens["health-"+string(p)] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
 			who := fake.Practice
 			if p.Alone() {

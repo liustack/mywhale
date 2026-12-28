@@ -87,6 +87,7 @@ type Live struct {
 
 	podW, trayW, healthW, memoryW, boardW signal
 	folderW, purseW, bellW, browserW      signal
+	modelW                                signal
 	screenW                               signal
 	faults                                faults
 	drafts                                drafts
@@ -166,7 +167,7 @@ func (l *Live) Close() {
 func (l *Live) Services() app.Services {
 	return app.Services{
 		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
-		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l},
+		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l}, Models: choice{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
 		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Diaries: diaries{l}, Browsers: browsers{l}, Pages: looks{l}, Screen: screen{l},
 	}
@@ -264,6 +265,8 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		}
 	case engine.MemoriesChanged:
 		d.memories[ev.WhaleID] = true
+	case engine.ModelsChanged:
+		l.modelW.tell()
 	case engine.HealthChanged:
 		d.health = true
 	case engine.Lost:

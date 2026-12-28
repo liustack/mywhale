@@ -14,6 +14,7 @@ import (
 	"github.com/liustack/mywhale/app/folders"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/pending"
@@ -38,6 +39,7 @@ type Services struct {
 	Folders       folders.Cabinet
 	Spending      spending.Purse
 	Notices       notices.Bell
+	Models        models.Range
 	Health        health.Monitor
 	Updates       updates.Updater
 	News          updates.News // 更新的结果，这次打开时说一次
