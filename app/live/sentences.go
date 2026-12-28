@@ -403,6 +403,9 @@ func (l *Live) asking(a engine.Ask) string {
 	if !a.Loss.None() && a.Text != "" {
 		return locales.JoinColon(l.lay(a, false).Title, a.Text)
 	}
+	if a.Pointer {
+		return pointerAsk(a.App)
+	}
 	if a.App != "" {
 		return locales.ComputerAsk(a.App)
 	}

@@ -121,6 +121,7 @@ type Question struct {
 	ID      int64
 	Whale   int64
 	Ask     string
+	Notes   []string // 选之前该知道的，一条一行，在选项上面
 	Options []Option
 	Multi   bool // 能选好几个
 	Closed  bool // 只能从这几个里选，不能自己写

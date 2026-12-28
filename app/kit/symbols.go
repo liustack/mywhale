@@ -75,6 +75,7 @@ const (
 	SymMore     = "ellipsis"                                // 收起来的几行
 	SymBrowser  = "globe"                                   // 鲸鱼的浏览器，网页
 	SymComputer = "cursorarrow.click"                       // 操作电脑
+	SymPointer  = "computermouse"                           // 你自己的鼠标和键盘
 	SymScreen   = "display"                                 // 屏幕上的东西
 	SymTests    = "checkmark.rectangle.stack"               // 一次测试
 	SymCommits  = "arrow.triangle.branch"                   // 几个提交

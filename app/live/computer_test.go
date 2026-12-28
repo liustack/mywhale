@@ -205,6 +205,58 @@ func TestAskingAboutAnApp(t *testing.T) {
 	}, on("27.3"))
 }
 
+// 后台做不了，它要用你的鼠标和键盘：问话写清在哪个应用、它自己怎么说、会怎么样，只有行和不行。
+// 点了行才动，动的时候每一处都说用的是你的鼠标。点了不行，什么都没动。
+func TestAskingForTheUsersMouseAndKeyboard(t *testing.T) {
+	for _, yes := range []bool{true, false} {
+		run(t, func(r *rig) {
+			id := r.NewWhale("小鲸", "")
+			r.must(r.sv.Computer.Set(true))
+			r.Sleep(3 * time.Second)
+			r.Operator.Install("备忘录", "com.apple.Notes")
+			used := false
+			r.Dsh.Play(id, func(t *enginetest.Turn) {
+				call := t.Call("cua_run_code", `{"code":"…","description":"后台点不到「共享」"}`)
+				t.Enter(call, "备忘录", "com.apple.Notes")
+				used = t.Reach(call, "备忘录", "com.apple.Notes", engine.DeedClick)
+				t.Hang()
+			})
+			r.must(r.sv.Conversations.Send(id, chat.Draft{Text: "共享这条备忘录"}))
+			r.Settle()
+			r.must(r.sv.Desk.Answer(r.sv.Pending.Items()[0].Question.ID, []int{0}, ""))
+			r.Settle()
+			all := r.sv.Pending.Items()
+			if len(all) != 1 || all[0].Question == nil {
+				t.Fatalf("等着的是 %+v", all)
+			}
+			q := all[0].Question
+			const title = "让它在「备忘录」里用你的鼠标和键盘吗？"
+			if q.Ask != title || !q.Closed || len(q.Options) != 2 || q.Options[0].Title != "可以" || q.Options[1].Title != "不行" {
+				t.Errorf("问的是 %+v", q)
+			}
+			if !slices.Equal(q.Notes, []string{"它说：后台点不到「共享」", "它用的时候，鼠标会自己动，字也会自己打出来。你一动鼠标或按键，它做完手上这一下就等你停手。"}) {
+				t.Errorf("底下写着 %q", q.Notes)
+			}
+			carded := false
+			for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
+				carded = carded || e.Question != nil && e.Question.Ask == title
+			}
+			if at := r.sv.Screen.At(); !carded || at.Pointer || used {
+				t.Errorf("还没答：对话里有卡片 %v，在用的是 %+v，动了 %v", carded, at, used)
+			}
+			pick, line := 1, "正在操作「备忘录」"
+			if yes {
+				pick, line = 0, "正用你的鼠标操作「备忘录」"
+			}
+			r.must(r.sv.Desk.Answer(q.ID, []int{pick}, ""))
+			r.Settle()
+			if at := r.sv.Screen.At(); used != yes || at.Pointer != yes || at.Line() != line {
+				t.Errorf("答应了 %v：动了 %v，写着「%s」", yes, used, at.Line())
+			}
+		}, on("27.3"))
+	}
+}
+
 // 说了「以后不问」，那个应用就到了操作电脑那一页上。在那里拿掉，下一次又来问。
 func TestAnAppTakenBackOnThePageIsAskedAboutAgain(t *testing.T) {
 	run(t, func(r *rig) {

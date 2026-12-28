@@ -383,7 +383,7 @@ func (s *Server) Launch(_ context.Context, _ dsh.Config, patchFile string) (dsh.
 	s.proc = p
 	s.starts++
 	for _, sess := range s.sessions {
-		sess.live, sess.header, sess.loaded = false, nil, nil
+		sess.live, sess.header, sess.loaded, sess.lent = false, nil, nil, nil
 	}
 	var out, errOut bytes.Buffer
 	for _, line := range s.stderr {

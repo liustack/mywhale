@@ -375,11 +375,11 @@ func (s *session) handle(e dsh.Event) {
 		s.r.mu.Lock()
 		s.r.computer[e.ID] = true
 		s.r.mu.Unlock()
-		if e.App == "" {
+		if e.App == "" && !e.Pointer {
 			s.tell(engine.ComputerAsked{AskID: e.ID, CallID: e.CallID})
 			return
 		}
-		s.tell(engine.QuestionAsked{AskID: e.ID, CallID: e.CallID, Questions: []engine.Question{{ID: "app", App: e.App, AppID: e.Bundle}}})
+		s.tell(engine.QuestionAsked{AskID: e.ID, CallID: e.CallID, Questions: []engine.Question{{ID: "app", App: e.App, AppID: e.Bundle, Pointer: e.Pointer}}})
 		return
 	case dsh.PromptTaken:
 		s.hasRead(e.RequestID)
@@ -457,8 +457,8 @@ func (s *session) handle(e dsh.Event) {
 		s.called(e.CallID, e.Name, e.Arguments)
 		s.catchUp()
 	case dsh.ComputerStepped:
-		if e.App != "" {
-			s.tell(engine.ComputerStepped{CallID: e.CallID, App: e.App, Doing: deeds[e.Method], Picture: e.Picture})
+		if e.App != "" || e.Pointer {
+			s.tell(engine.ComputerStepped{CallID: e.CallID, App: e.App, Doing: deeds[e.Method], Pointer: e.Pointer, Done: e.Done, Picture: e.Picture})
 		}
 	case dsh.ToolFinished:
 		s.tell(engine.ToolEnded{CallID: e.CallID, Output: e.Text, Failed: e.Failed, Succeeded: e.Succeeded})

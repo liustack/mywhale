@@ -112,6 +112,29 @@ func TestLapsedQuestionTakesNoAnswer(t *testing.T) {
 	}
 }
 
+// 问题底下要你先知道的几句，在选项上面，顺序不变。答了就跟着收走。
+func TestAQuestionSaysWhatToKnowFirst(t *testing.T) {
+	q := ask()
+	q.Notes = []string{"它说：后台点不到", "你一动它就停"}
+	rs := approvals.NewReplies(&answers{}, func(fn func()) { fn() })
+	tt := show(t, func() { approvals.QuestionCard(q, rs, false) })
+	var got []string
+	for _, s := range tt.Texts() {
+		if slices.Contains(q.Notes, s) || s == q.Ask || s == "甲" {
+			got = append(got, s)
+		}
+	}
+	if got = slices.Compact(got); !slices.Equal(got, []string{q.Ask, q.Notes[0], q.Notes[1], "甲"}) {
+		t.Errorf("从上到下是 %q", got)
+	}
+	rs.Pick(q, 1)
+	tt.Advance(time.Second)
+	if tt.HasText(q.Notes[0]) {
+		t.Error("答过了还写着")
+	}
+	rs.Flush() // 不留着计时，它到点时别的测试正在画
+}
+
 // answers 记下交出去的回答。
 type answers struct {
 	approvals.Desk

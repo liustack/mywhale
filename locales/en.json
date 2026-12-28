@@ -2588,6 +2588,61 @@
   "@computerRights": {
     "description": "Heading."
   },
+  "computerMouseAsk": "Let it use your mouse and keyboard in {app}?",
+  "@computerMouseAsk": {
+    "description": "Question in the chat, before a whale takes the real pointer and keyboard. It works in the background otherwise.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerMouseAskAny": "Let it use your mouse and keyboard?",
+  "@computerMouseAskAny": {
+    "description": "The same, when the app is not known."
+  },
+  "computerMouseSays": "It says: {words}",
+  "@computerMouseSays": {
+    "description": "Below that question, with what the whale wrote about why.",
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "computerMouseWarn": "While it does, the pointer moves and text appears by itself. Touch the mouse or a key, and it finishes the one move it’s making, then waits for you to stop.",
+  "@computerMouseWarn": {
+    "description": "Below that question."
+  },
+  "computerMouseYes": "Yes",
+  "@computerMouseYes": {
+    "description": "Answer to that question."
+  },
+  "computerMouseYesMore": "In any app you’ve allowed, until you quit MyWhale at the latest.",
+  "@computerMouseYesMore": {
+    "description": "Below that answer."
+  },
+  "computerMouseUsing": "Using your mouse in {app}",
+  "@computerMouseUsing": {
+    "description": "In place of “Using {app}”, while it uses the real pointer and keyboard. Short: it sits in the toolbar.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "computerMouseNow": "With your mouse and keyboard",
+  "@computerMouseNow": {
+    "description": "In the panel on the right, below the name of the app."
+  },
+  "computerMouse": "It works in the background, not with your mouse and keyboard",
+  "@computerMouse": {
+    "description": "Something to know."
+  },
+  "computerMouseMore": "If that doesn’t work somewhere, it asks you first. Touch either while it has them, and it waits for you to stop.",
+  "@computerMouseMore": {
+    "description": "Below that line."
+  },
   "computerUsing": "Using this Mac",
   "@computerUsing": {
     "description": "Beside the name of a whale while it controls the computer, before it has opened an app."

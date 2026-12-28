@@ -21,7 +21,7 @@ func (s screen) At() computer.At {
 	if !ok {
 		return computer.At{}
 	}
-	return computer.At{Whale: at.WhaleID, App: at.App, Doing: computer.Deed(at.Doing), Picture: at.Picture}
+	return computer.At{Whale: at.WhaleID, App: at.App, Doing: computer.Deed(at.Doing), Pointer: at.Pointer, Picture: at.Picture}
 }
 
 func (s screen) Picture(n int64) (image.Image, error) {

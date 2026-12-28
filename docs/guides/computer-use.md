@@ -67,6 +67,15 @@ Only one whale uses the Mac at a time. A second one waits, and its chat says who
 
 To stop it, click the stop button in the chat. What it has already clicked can't be taken back, and the chat says which apps it was in.
 
+## When it wants your mouse and keyboard {#your-mouse-and-keyboard}
+
+A whale works in the background, so your pointer stays yours. Some things don't work that way. Then it asks, with the app and its reason on the question:
+
+- **Yes** lets it use your mouse and keyboard in any app you've allowed, until you quit MyWhale at the latest.
+- **No**, or no answer, and your mouse and keyboard are not touched.
+
+While it uses them, the top of the window says "Using your mouse in Notes". Move the mouse or press a key, and it finishes the one move it is making, then waits. It goes on once you have been still for about two seconds. If you keep going, it leaves that step for now.
+
 ## Be asked about an app again {#be-asked-again}
 
 Apps you said "Yes, and don't ask again" to are listed under Computer Use in Connectors. Click the minus button next to one to remove it. The next time a whale wants that app, you are asked again, even in a chat that is already using it.

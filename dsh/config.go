@@ -204,6 +204,15 @@ var computerPart []byte
 
 const computerPartID = "mywhale-computer"
 
+// Before each step with the user's own mouse and keyboard, the helper waits until
+// they have left both alone for handsOff. After handsWait it gives the step up and
+// tells the whale. By itself it takes half a second for enough, which is less than
+// anybody stops to think while they write.
+const (
+	handsOff  = 2 * time.Second
+	handsWait = 10 * time.Second
+)
+
 const (
 	computerTool = "cua_run_code"
 	computerStep = "cua" // what a call of computerTool calls for each thing it does
@@ -284,10 +293,15 @@ func (c Config) Patch() ([]byte, error) {
 	} else {
 		// dsh asks for each application. Half a minute without an answer is a
 		// no to it unless it is told to wait. Without helperPath it takes its own
-		// helper. The user's own pointer and keyboard are never taken, whatever
-		// the dsh of the day does by itself: they are at the computer too.
+		// helper. The user's own mouse and keyboard are for a whale to ask for, and
+		// dsh asks too. What it does by itself changes with its versions, so each of
+		// these is spelled out.
 		rows = append(rows, patchRow{ID: "cua-macos", Config: obj{
-			"agentPreset": "ptc", "approvalTimeoutMs": false, "helperPath": c.Helper.Path, "blockSystemInput": true,
+			"agentPreset": "ptc", "approvalTimeoutMs": false, "helperPath": c.Helper.Path,
+			"blockSystemInput": false, "requireSystemInputApproval": true,
+			"inputGap": obj{"useSystemInput": obj{
+				"quietForMs": handsOff.Milliseconds(), "maxWaitMs": handsWait.Milliseconds(), "events": "all",
+			}},
 		}}, patchRow{Insert: []patchRow{{ID: computerPartID, Name: c.computerFile()}}})
 		disabled = slices.Concat(disabled, previewRows)
 	}

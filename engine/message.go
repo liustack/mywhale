@@ -106,7 +106,12 @@ type Ask struct {
 	Change *CalendarChange
 	// App is the application a question is about, when dsh asks whether the whale
 	// may operate it. It has no Text then, and its Choices are AppOnce and so on.
+	//
+	// With Pointer it is about the user's own mouse and keyboard, which the whale
+	// wants to use in App, empty when that is not known. Then Text is what the whale
+	// wrote about what it is doing, if anything.
 	App     string
+	Pointer bool
 	Choices []Choice
 	Multi   bool     // takes several answers
 	Answers []string // choices, and what the user wrote instead or as well
@@ -313,6 +318,8 @@ type askDetail struct {
 	Choices []Choice `json:"choices,omitempty"`
 	Multi   bool     `json:"multi,omitempty"`
 	App     string   `json:"app,omitempty"`
+	Pointer bool     `json:"pointer,omitempty"`
+	Why     string   `json:"why,omitempty"` // with Pointer
 }
 
 func viewAsk(r approval.Request) (Ask, error) {
@@ -354,9 +361,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 	if err := json.Unmarshal(r.Detail, &d); err != nil {
 		return a, err
 	}
-	a.Choices, a.Multi, a.App = d.Choices, d.Multi, d.App
-	if a.App != "" {
-		a.Text = ""
+	a.Choices, a.Multi, a.App, a.Pointer = d.Choices, d.Multi, d.App, d.Pointer
+	if a.App != "" || a.Pointer {
+		a.Text = d.Why
 	}
 	shown, picks := shownLabels(r.Choices)
 	for i := range a.Choices {

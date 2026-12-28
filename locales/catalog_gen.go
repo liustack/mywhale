@@ -8419,6 +8419,170 @@ func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
 }
 
+// ComputerMouseAsk says "Let it use your mouse and keyboard in {app}?"
+// in the language the app shows.
+//
+// Question in the chat, before a whale takes the real pointer and keyboard.
+// It works in the background otherwise.
+func ComputerMouseAsk(app string) string {
+	return Catalog.Say("computerMouseAsk", map[string]any{"app": app})
+}
+
+// ComputerMouseAsk says "Let it use your mouse and keyboard in {app}?"
+// in the language of msgs.
+//
+// Question in the chat, before a whale takes the real pointer and keyboard.
+// It works in the background otherwise.
+func (msgs Messages) ComputerMouseAsk(app string) string {
+	return Catalog.Format(msgs.locale, "computerMouseAsk", map[string]any{"app": app})
+}
+
+// ComputerMouseAskAny says "Let it use your mouse and keyboard?"
+// in the language the app shows.
+//
+// The same, when the app is not known.
+func ComputerMouseAskAny() string {
+	return Catalog.Say("computerMouseAskAny", nil)
+}
+
+// ComputerMouseAskAny says "Let it use your mouse and keyboard?"
+// in the language of msgs.
+//
+// The same, when the app is not known.
+func (msgs Messages) ComputerMouseAskAny() string {
+	return Catalog.Format(msgs.locale, "computerMouseAskAny", nil)
+}
+
+// ComputerMouseSays says "It says: {words}"
+// in the language the app shows.
+//
+// Below that question, with what the whale wrote about why.
+func ComputerMouseSays(words string) string {
+	return Catalog.Say("computerMouseSays", map[string]any{"words": words})
+}
+
+// ComputerMouseSays says "It says: {words}"
+// in the language of msgs.
+//
+// Below that question, with what the whale wrote about why.
+func (msgs Messages) ComputerMouseSays(words string) string {
+	return Catalog.Format(msgs.locale, "computerMouseSays", map[string]any{"words": words})
+}
+
+// ComputerMouseWarn says "While it does, the pointer moves and text appears by itself. Touch the mouse or a key, and it finishes the one move i…"
+// in the language the app shows.
+//
+// Below that question.
+func ComputerMouseWarn() string {
+	return Catalog.Say("computerMouseWarn", nil)
+}
+
+// ComputerMouseWarn says "While it does, the pointer moves and text appears by itself. Touch the mouse or a key, and it finishes the one move i…"
+// in the language of msgs.
+//
+// Below that question.
+func (msgs Messages) ComputerMouseWarn() string {
+	return Catalog.Format(msgs.locale, "computerMouseWarn", nil)
+}
+
+// ComputerMouseYes says "Yes"
+// in the language the app shows.
+//
+// Answer to that question.
+func ComputerMouseYes() string {
+	return Catalog.Say("computerMouseYes", nil)
+}
+
+// ComputerMouseYes says "Yes"
+// in the language of msgs.
+//
+// Answer to that question.
+func (msgs Messages) ComputerMouseYes() string {
+	return Catalog.Format(msgs.locale, "computerMouseYes", nil)
+}
+
+// ComputerMouseYesMore says "In any app you’ve allowed, until you quit MyWhale at the latest."
+// in the language the app shows.
+//
+// Below that answer.
+func ComputerMouseYesMore() string {
+	return Catalog.Say("computerMouseYesMore", nil)
+}
+
+// ComputerMouseYesMore says "In any app you’ve allowed, until you quit MyWhale at the latest."
+// in the language of msgs.
+//
+// Below that answer.
+func (msgs Messages) ComputerMouseYesMore() string {
+	return Catalog.Format(msgs.locale, "computerMouseYesMore", nil)
+}
+
+// ComputerMouseUsing says "Using your mouse in {app}"
+// in the language the app shows.
+//
+// In place of “Using {app}”, while it uses the real pointer and
+// keyboard. Short: it sits in the toolbar.
+func ComputerMouseUsing(app string) string {
+	return Catalog.Say("computerMouseUsing", map[string]any{"app": app})
+}
+
+// ComputerMouseUsing says "Using your mouse in {app}"
+// in the language of msgs.
+//
+// In place of “Using {app}”, while it uses the real pointer and
+// keyboard. Short: it sits in the toolbar.
+func (msgs Messages) ComputerMouseUsing(app string) string {
+	return Catalog.Format(msgs.locale, "computerMouseUsing", map[string]any{"app": app})
+}
+
+// ComputerMouseNow says "With your mouse and keyboard"
+// in the language the app shows.
+//
+// In the panel on the right, below the name of the app.
+func ComputerMouseNow() string {
+	return Catalog.Say("computerMouseNow", nil)
+}
+
+// ComputerMouseNow says "With your mouse and keyboard"
+// in the language of msgs.
+//
+// In the panel on the right, below the name of the app.
+func (msgs Messages) ComputerMouseNow() string {
+	return Catalog.Format(msgs.locale, "computerMouseNow", nil)
+}
+
+// ComputerMouse says "It works in the background, not with your mouse and keyboard"
+// in the language the app shows.
+//
+// Something to know.
+func ComputerMouse() string {
+	return Catalog.Say("computerMouse", nil)
+}
+
+// ComputerMouse says "It works in the background, not with your mouse and keyboard"
+// in the language of msgs.
+//
+// Something to know.
+func (msgs Messages) ComputerMouse() string {
+	return Catalog.Format(msgs.locale, "computerMouse", nil)
+}
+
+// ComputerMouseMore says "If that doesn’t work somewhere, it asks you first. Touch either while it has them, and it waits for you to stop."
+// in the language the app shows.
+//
+// Below that line.
+func ComputerMouseMore() string {
+	return Catalog.Say("computerMouseMore", nil)
+}
+
+// ComputerMouseMore says "If that doesn’t work somewhere, it asks you first. Touch either while it has them, and it waits for you to stop."
+// in the language of msgs.
+//
+// Below that line.
+func (msgs Messages) ComputerMouseMore() string {
+	return Catalog.Format(msgs.locale, "computerMouseMore", nil)
+}
+
 // ComputerUsing says "Using this Mac"
 // in the language the app shows.
 //

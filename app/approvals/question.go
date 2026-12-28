@@ -239,6 +239,9 @@ func asking(q Question, rs *Replies) {
 	if s := q.suggested(); s != "" {
 		suggests(locales.QuestionSuggests(s))
 	}
+	for _, n := range q.Notes {
+		note(n)
+	}
 	// 选项之间不画线，靠行高和一点空分开，和系统的单选组一样。
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.XS)).Children(func() {
 		for i, o := range q.Options {

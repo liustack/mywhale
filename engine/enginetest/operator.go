@@ -153,6 +153,38 @@ func (t *Turn) Enter(call, app, id string) bool {
 	return t.askApp(engine.Question{ID: "computer", App: app, AppID: id}, call)
 }
 
+// Reach does something with the user's own mouse and keyboard in an application the
+// call was let into. Our own part of dsh asks about it, and then dsh does, once for as
+// long as it has the session. It says whether it was done.
+func (t *Turn) Reach(call, app, id string, deed engine.Deed) bool {
+	t.signal(engine.ComputerStepped{CallID: call, App: app, Doing: deed, Pointer: true}) // told before it is asked
+	if !t.askApp(engine.Question{ID: "computer", App: app, AppID: id, Pointer: true}, call) || !t.AskPointer(call) {
+		return false
+	}
+	t.Reached(call, app, deed)
+	return true
+}
+
+// AskPointer is dsh itself asking about the user's mouse and keyboard. It does not say
+// where they are to be used.
+func (t *Turn) AskPointer(call string) bool {
+	t.h.mu.Lock()
+	lent := t.s.lent
+	t.h.mu.Unlock()
+	if !lent {
+		lent = t.askApp(engine.Question{ID: "pointer", Pointer: true}, call)
+		t.h.mu.Lock()
+		t.s.lent = lent
+		t.h.mu.Unlock()
+	}
+	return lent
+}
+
+// Reached is something done with the user's own mouse and keyboard, asked or not.
+func (t *Turn) Reached(call, app string, deed engine.Deed) {
+	t.signal(engine.ComputerStepped{CallID: call, App: app, Doing: deed, Pointer: true, Done: true})
+}
+
 func (t *Turn) askApp(q engine.Question, call string) bool {
 	q.Choices = []engine.Choice{{Label: engine.AppOnce}, {Label: engine.AppDeny}}
 	a := &asked{call: call, answer: make(chan []engine.Answer, 1), questions: []engine.Question{q}}

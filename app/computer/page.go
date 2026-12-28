@@ -156,6 +156,7 @@ func trusted(sw Switch, use func() Use) {
 func facts() {
 	kit.Fact(kit.SymUnasked, locales.ComputerAnything(), locales.ComputerAnythingMore(), nil)
 	kit.Fact(kit.SymQuestion, locales.ComputerAsks(), locales.ComputerAsksMore(), nil)
+	kit.Fact(kit.SymPointer, locales.ComputerMouse(), locales.ComputerMouseMore(), nil)
 	kit.Fact(kit.SymComputer, locales.ComputerSees(), locales.ComputerSeesMore(), nil)
 	kit.Fact(kit.SymNever, locales.ComputerNever(), locales.ComputerNeverMore(), nil)
 }

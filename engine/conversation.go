@@ -47,6 +47,7 @@ type conversation struct {
 	permission Permission   // what the open session may do, see givePermission
 	model      *ModelChoice // what it works with, nil when that is not known, see giveModel
 	billed     string       // the model of its last bill
+	lent       lease        // of the user's own mouse and keyboard, see mayPoint
 
 	outbox   []outgoing
 	calling  func()    // cancels the call under way, nil for none

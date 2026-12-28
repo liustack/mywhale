@@ -518,7 +518,20 @@ func question(a engine.Ask) *approvals.Question {
 	for _, c := range a.Choices {
 		q.Options = append(q.Options, approvals.Option{Title: c.Label, Detail: c.Detail, Suggested: c.Suggested})
 	}
-	if a.App != "" { // 选项是代号，也只能从里面选
+	switch { // 这两样的选项是代号，也只能从里面选
+	case a.Pointer:
+		q.Ask, q.Closed = pointerAsk(a.App), true
+		if a.Text != "" {
+			q.Notes = append(q.Notes, locales.ComputerMouseSays(a.Text))
+		}
+		q.Notes = append(q.Notes, locales.ComputerMouseWarn())
+		for i, c := range a.Choices {
+			q.Options[i] = appChoice(c.Label)
+			if c.Label == engine.AppOnce {
+				q.Options[i] = approvals.Option{Title: locales.ComputerMouseYes(), Detail: locales.ComputerMouseYesMore()}
+			}
+		}
+	case a.App != "":
 		q.Ask, q.Closed = locales.ComputerAsk(a.App), true
 		for i, c := range a.Choices {
 			q.Options[i] = appChoice(c.Label)
@@ -532,6 +545,14 @@ func question(a engine.Ask) *approvals.Question {
 		q.Lapsed = true
 	}
 	return q
+}
+
+// pointerAsk 是它要用你的鼠标和键盘。说不上在哪个应用里，app 就是空的。
+func pointerAsk(app string) string {
+	if app == "" {
+		return locales.ComputerMouseAskAny()
+	}
+	return locales.ComputerMouseAsk(app)
 }
 
 // appChoice 是能不能操作一个应用的一种回答。
