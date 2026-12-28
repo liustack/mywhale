@@ -92,7 +92,7 @@ gh secret list
 
 试出毛病就删掉草稿和标签（`gh release delete v<版本> --cleanup-tag`），改好了从第 5 步再来，版本号不用变。
 
-在自己的 Mac 上发：第 6 步换成 `make release NO_UPLOAD=1`（打包、签名、公证，不上传），第 7 步看 `dist/<版本>/` 里的 DMG，第 8 步换成 `make release UPLOAD_ONLY=1`（把第 6 步的东西重新查一遍再上传，要求还停在同一个提交上）。
+在自己的 Mac 上发：第 6 步换成 `make release NO_UPLOAD=1`（打包、签名、公证，不上传），第 7 步看 `dist/<版本>/` 里的 DMG，第 8 步换成 `make release UPLOAD_ONLY=1`（把第 6 步的东西重新查一遍再上传，要求还停在同一个提交上）。公开时 GitHub 会建出标签，推标签的那条流程跟着起来，用 `gh run cancel <编号>` 取消它。不取消它也只会停在「这个版本已经在 GitHub 上」，不会再传一份。
 
 发完之后，打开一个装着上一版的应用，点「检查更新」，确认更新成功、鲸鱼和对话都在。
 

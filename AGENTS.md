@@ -6,7 +6,7 @@ mywhale 是装在自己电脑上的 Mac 应用，给已经拿 AI 干正事的人
 
 它不是聊天框的壳，没有「新建对话」。鲸鱼不是职能角色，没有写手、译员，也不拿一群鲸鱼模拟公司。产品怎么想的见 [docs/start/philosophy.zh-CN.md](docs/start/philosophy.zh-CN.md)。
 
-实验项目，MIT 开源，发了 0.1.0。
+实验项目，MIT 开源，发到了 0.1.1。
 
 ## 优先级
 
