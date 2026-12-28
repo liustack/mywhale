@@ -47,8 +47,8 @@ func System(path string) Kind {
 }
 
 var (
-	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1, Icon: iconOf}
-	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true, Icon: iconOf}
+	pictures  = Kind{Name: "picture", Measure: measured, Still: decoded1, Crop: cropPicture, Icon: iconOf}
+	pdfs      = Kind{Name: "pdf", Measure: measurePDF, Place: column, Still: firstPage, Live: newPDF, Paper: true, Crop: cropPage, Icon: iconOf}
 	documents = Kind{Name: "document", Still: thumbnail, Live: quickLook(true), Paper: true, Plain: true, Icon: iconOf}
 	films     = Kind{Name: "film", Measure: measureFilm, Still: thumbnail, Live: newFilm, Icon: iconOf}
 	sounds    = Kind{Name: "sound", Read: readSound, Icon: iconOf}
@@ -110,7 +110,7 @@ func measured(path string) (m Measure, err error) {
 		if of("Orientation") >= 5 { // EXIF's 5 to 8 turn it a quarter
 			w, h, across, down = h, w, down, across
 		}
-		m = Measure{W: float32(w * 72 / across), H: float32(h * 72 / down), Pixels: int(max(w, h)), Clear: of("HasAlpha") != 0}
+		m = Measure{W: float32(w * 72 / across), H: float32(h * 72 / down), Pixels: int(max(w, h)), Dots: image.Pt(int(w), int(h)), Clear: of("HasAlpha") != 0}
 	})
 	return m, err
 }

@@ -7709,6 +7709,14 @@
   "@pointHere": {
     "description": "Button beside what the user selected in a file, or in something a whale said. It puts that passage above the message field."
   },
+  "pointMark": "Mark a Spot",
+  "@pointMark": {
+    "description": "Button in the head of the file viewer, for pictures and PDFs, and menu item: the next drag or click marks a part of what shows."
+  },
+  "pointMarkOff": "Stop Marking",
+  "@pointMarkOff": {
+    "description": "The same button while it is on."
+  },
   "pointRegion": "Marked spot",
   "@pointRegion": {
     "description": "Above the message field and in the chat: a part of a picture or of a page that the user marked. Its picture is beside it."
@@ -7764,6 +7772,15 @@
         "type": "int"
       },
       "to": {
+        "type": "int"
+      }
+    }
+  },
+  "pointPage": "Page {n}",
+  "@pointPage": {
+    "description": "Under a marked spot of a PDF above the message field.",
+    "placeholders": {
+      "n": {
         "type": "int"
       }
     }

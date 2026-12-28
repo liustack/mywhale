@@ -41,7 +41,16 @@ func (sit *sitting) arrive() {
 		return
 	}
 	l := sit.pages[sit.at.Peek()]
-	if l == nil || l.drawn.Peek() == nil {
+	if l == nil {
+		return
+	}
+	if p.Patch != nil {
+		if ui.Untrack(func() bool { return sit.rests(l.i) }) && sit.reachMark(l, p) {
+			delete(sit.v.goals, path)
+		}
+		return
+	}
+	if l.drawn.Peek() == nil {
 		return
 	}
 	delete(sit.v.goals, path)

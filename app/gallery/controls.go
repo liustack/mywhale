@@ -107,6 +107,9 @@ func (sit *sitting) headed() Headed {
 
 func (sit *sitting) tools() {
 	at := func() int { return sit.at.Peek() }
+	ui.Show(sit.v.CanMark, func() {
+		kit.FlipTool(sit.v.Marking, kit.Face{Symbol: kit.SymRegion, Label: locales.PointMark}, kit.Face{Symbol: kit.SymMarking, Label: locales.PointMarkOff}, sit.v.ToggleMarking)
+	})
 	kit.ToolButton(kit.SymOpen, locales.FilesOpen(), func() { sit.open(at()) })
 	kit.ToolButton(kit.SymFolder, locales.FilesReveal(), func() { sit.reveal(at()) })
 	kit.ToolButton(kit.SymCopyPath, locales.FilesCopyPath(), func() { sit.c.WriteClipboard(sit.paths[at()]) })

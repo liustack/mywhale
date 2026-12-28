@@ -21705,6 +21705,40 @@ func (msgs Messages) PointHere() string {
 	return Catalog.Format(msgs.locale, "pointHere", nil)
 }
 
+// PointMark says "Mark a Spot"
+// in the language the app shows.
+//
+// Button in the head of the file viewer, for pictures and PDFs, and menu
+// item: the next drag or click marks a part of what shows.
+func PointMark() string {
+	return Catalog.Say("pointMark", nil)
+}
+
+// PointMark says "Mark a Spot"
+// in the language of msgs.
+//
+// Button in the head of the file viewer, for pictures and PDFs, and menu
+// item: the next drag or click marks a part of what shows.
+func (msgs Messages) PointMark() string {
+	return Catalog.Format(msgs.locale, "pointMark", nil)
+}
+
+// PointMarkOff says "Stop Marking"
+// in the language the app shows.
+//
+// The same button while it is on.
+func PointMarkOff() string {
+	return Catalog.Say("pointMarkOff", nil)
+}
+
+// PointMarkOff says "Stop Marking"
+// in the language of msgs.
+//
+// The same button while it is on.
+func (msgs Messages) PointMarkOff() string {
+	return Catalog.Format(msgs.locale, "pointMarkOff", nil)
+}
+
 // PointRegion says "Marked spot"
 // in the language the app shows.
 //
@@ -21821,6 +21855,22 @@ func PointRows(from int, to int) string {
 // Same, for several rows.
 func (msgs Messages) PointRows(from int, to int) string {
 	return Catalog.Format(msgs.locale, "pointRows", map[string]any{"from": from, "to": to})
+}
+
+// PointPage says "Page {n}"
+// in the language the app shows.
+//
+// Under a marked spot of a PDF above the message field.
+func PointPage(n int) string {
+	return Catalog.Say("pointPage", map[string]any{"n": n})
+}
+
+// PointPage says "Page {n}"
+// in the language of msgs.
+//
+// Under a marked spot of a PDF above the message field.
+func (msgs Messages) PointPage(n int) string {
+	return Catalog.Format(msgs.locale, "pointPage", map[string]any{"n": n})
 }
 
 // PointGone says "Not sent. This text is no longer in the file"

@@ -48,15 +48,21 @@ func (l *looking) put(t *testing.T, text string) {
 
 func (l *looking) shows(t *testing.T) {
 	t.Helper()
+	l.opens(t)
+	l.waitFor(t, "文件画出来", func() bool {
+		l.Advance(settle)
+		return ui.Untrack(l.win.Gallery.Path) == l.path && l.HasText("图书角三月小结")
+	})
+}
+
+// opens 把文件拖进对话，点一下看它。
+func (l *looking) opens(t *testing.T) {
+	t.Helper()
 	l.DropFiles(ui.Point{X: 620, Y: 400}, l.path)
 	l.Advance(settle)
 	if err := l.Click("快速查看 " + filepath.Base(l.path)); err != nil {
 		t.Fatal(err)
 	}
-	l.waitFor(t, "文件画出来", func() bool {
-		l.Advance(settle)
-		return ui.Untrack(l.win.Gallery.Path) == l.path && l.HasText("图书角三月小结")
-	})
 }
 
 // choose 三击选中第一处写着 text 的一段。
@@ -219,4 +225,75 @@ func TestPointingInTheSourceOfAPage(t *testing.T) {
 			v.tidy(t)
 		})
 	}
+}
+
+// 图片上按「圈一处」再拖出一块，画面上留一圈，写着号码，和输入框上面那一块同一个号。发出去以后对话里是裁下来的那一块，
+// 点它回到图上，那一块还圈着。
+func TestPointingAtAPartOfAPicture(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		world, _ := owned(t)
+		l := &looking{viewing: &viewing{desk: open(t, setup{dark: dark, world: world, gallery: true, kinds: gallery.System, saved: app.Saved{Whale: fake.Tokyo}})}, path: filepath.Join(t.TempDir(), "封面.jpg")}
+		data, err := os.ReadFile("fake/testdata/lantern.jpg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.put(t, string(data))
+		l.opens(t)
+		l.waitFor(t, "图片量好", func() bool { return ui.Untrack(l.win.Gallery.CanMark) })
+		if !l.command(t, "gallery-mark") {
+			t.Fatal("菜单里的「圈一处」是灰的")
+		}
+		l.Advance(settle)
+		marked := func(n int) func() bool {
+			return func() bool { _, ok := l.starts("第 " + string(rune('0'+n)) + " 处"); return ok }
+		}
+		l.Drag(ui.Point{X: 700, Y: 200}, ui.Point{X: 860, Y: 320})
+		l.waitFor(t, "圈好", marked(1))
+		l.ClickAt(ui.Point{X: 640, Y: 420})
+		l.waitFor(t, "点好", marked(2))
+		l.Advance(settle)
+		name := map[bool]string{false: "light", true: "dark"}[dark]
+		l.shoot(t, "picture-marked-"+name)
+		l.press(0, ui.KeyEscape)
+		l.write(t, askAbout, "这里再亮一点，那里不要字")
+		l.press(0, ui.KeyEnter)
+		said := l.sent(t)
+		if len(said.Points) != 2 || said.Points[0].Patch == nil || said.Points[0].Patch.W == 0 || said.Points[1].Patch == nil || said.Points[1].Patch.W != 0 {
+			t.Fatalf("进了对话的是 %+v", said)
+		}
+		l.tidy(t)
+		l.press(0, ui.KeyEscape)
+		for l.inGallery() {
+			l.press(0, ui.KeyEscape)
+		}
+		l.Advance(settle)
+		l.shoot(t, "picture-said-"+name)
+		a, ok := l.starts("第 1 处")
+		if !ok {
+			t.Fatalf("对话里没有圈的那一块，写着的是 %q", l.Texts())
+		}
+		l.ClickAt(center(a.Bounds))
+		l.waitFor(t, "回到图上", func() bool { return l.inGallery() && ui.Untrack(l.win.Gallery.CanMark) })
+		l.Advance(settle)
+		l.shoot(t, "picture-back-"+name)
+		if l.blue() == 0 {
+			t.Error("回到图上，那一块没有圈着")
+		}
+		for _, p := range said.Points {
+			os.RemoveAll(filepath.Dir(p.Patch.Crop))
+		}
+	}
+}
+
+// blue 数画面里大图那一块有多少强调色的点。
+func (l *looking) blue() (n int) {
+	im := l.Image()
+	for y := 120; y < 1400; y++ {
+		for x := 640; x < im.Rect.Max.X; x++ {
+			if c := im.RGBAAt(x, y); c.B > 200 && c.R < 90 && c.G > 80 && c.G < 150 {
+				n++
+			}
+		}
+	}
+	return n
 }

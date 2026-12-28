@@ -15,11 +15,15 @@ func (l *Live) spots(whaleID int64, all []kit.Pointed) ([]engine.Spot, error) {
 		switch {
 		case p.Patch != nil:
 			r := *p.Patch
-			crop, err := l.keep(whaleID, []chat.Attachment{{Name: filepath.Base(r.Crop), Path: r.Crop}})
-			if err != nil {
-				return nil, err
+			to := &engine.Region{X: r.X, Y: r.Y, W: r.W, H: r.H, Width: r.Width, Height: r.Height, Page: r.Page, Size: r.Size, Changed: r.Changed}
+			if r.Crop != "" { // 裁图没写成也照发，范围还在
+				crop, err := l.keep(whaleID, []chat.Attachment{{Name: filepath.Base(r.Crop), Path: r.Crop}})
+				if err != nil {
+					return nil, err
+				}
+				to.Crop = crop[0]
 			}
-			out = append(out, engine.Spot{Path: p.Path, Region: &engine.Region{X: r.X, Y: r.Y, W: r.W, H: r.H, Width: r.Width, Height: r.Height, Page: r.Page, Crop: crop[0], Size: r.Size, Changed: r.Changed}})
+			out = append(out, engine.Spot{Path: p.Path, Region: to})
 		case p.Path == "":
 			out = append(out, engine.Spot{Message: p.Message, Quote: p.Raw})
 		default:

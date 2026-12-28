@@ -338,6 +338,14 @@ type sitting struct {
 	shown *ui.Animated
 	strip *ui.Signal[bool]
 	rest  func() // stops the wait before the controls go
+	// marking tells a drag marks a part of the file that shows, drawn is what
+	// it drew so far, hand that the button is down, and seen a part somebody
+	// came back to see. last is how the file was as it was last looked for.
+	marking *ui.Signal[bool]
+	drawn   *ui.Signal[rubber]
+	hand    bool
+	seen    *ui.Signal[visited]
+	last    looked
 	// pageAt is which page of how many shows, of a file of pages, and
 	// pageShown how far the note of it shows; pageRest stops its wait.
 	pageAt    *ui.Signal[[2]int]
@@ -419,6 +427,7 @@ func (sit *sitting) begin() {
 	sit.over = ui.NewSignal(0)
 	sit.rest, sit.pageRest = func() {}, func() {}
 	sit.pageAt = ui.NewSignal([2]int{})
+	sit.marking, sit.drawn, sit.seen, sit.last = ui.NewSignal(false), ui.NewSignal(rubber{}), ui.NewSignal(visited{}), looked{at: -1}
 	sit.grid, sit.info, sit.names = ui.NewSignal(false), ui.NewSignal(false), map[int]*ui.Signal[string]{}
 	sit.way = 1
 	sit.pages, sit.thumb, sit.pools = map[int]*leaf{}, map[int]*ui.Signal[squared]{}, map[string]*views{}
@@ -478,6 +487,8 @@ func (sit *sitting) go_(to int) {
 			sit.way = -1
 		}
 		sit.at.Set(to)
+		sit.marking.Set(false)
+		sit.seen.Set(visited{})
 		if !sit.kinds[to].Whole {
 			sit.fill.Set(false)
 		}
@@ -854,6 +865,8 @@ func (sit *sitting) key(k ui.KeyEvent) bool {
 		switch {
 		case sit.grid.Peek(): // the overview goes first, back to the file that shows
 			sit.grid.Set(false)
+		case k.Key == ui.KeyEscape && sit.marking.Peek():
+			sit.marking.Set(false)
 		case k.Key == ui.KeyEscape && sit.fill.Peek():
 			sit.fill.Set(false)
 		case k.Key == ui.KeyEnter:

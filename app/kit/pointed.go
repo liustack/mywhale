@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"image"
 	"slices"
 	"time"
 
@@ -45,6 +46,22 @@ type Patch struct {
 	// Size 和 Changed 是圈的时候文件的样子，变过就不能照着发了。
 	Size    int64
 	Changed time.Time
+}
+
+// 点了一个点，裁的是它四周的一方：整张长边的几分之一，至少有这么多。
+const (
+	pointShare = 5
+	pointLeast = 120
+)
+
+// Cut 是裁下来的那一块：圈的那一块自己，或者那个点的四周，不出整张的边。
+func (p Patch) Cut() image.Rectangle {
+	r := image.Rect(p.X, p.Y, p.X+p.W, p.Y+p.H)
+	if p.W == 0 && p.H == 0 {
+		half := max(max(p.Width, p.Height)/pointShare, pointLeast) / 2
+		r = image.Rect(p.X-half, p.Y-half, p.X+half, p.Y+half)
+	}
+	return r.Intersect(image.Rect(0, 0, p.Width, p.Height))
 }
 
 // Unpointed 是一处没发出去的缘故。

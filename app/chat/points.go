@@ -88,7 +88,7 @@ func (t *Thread) pointChip(peek *files.Peek, p kit.Pointed, n int) {
 	b.Children(func() {
 		kit.PointNumber(func() string { return strconv.Itoa(n) })
 		if p.Patch != nil && p.Patch.Crop != "" {
-			f := peek.Spot(files.At(p.Patch.Crop)).Frame(theme.PointThumb*theme.LookWide, theme.PointThumb)
+			f := peek.Spot(cropOf(p.Patch)).Frame(theme.PointThumb*theme.LookWide, theme.PointThumb)
 			ui.Show(f.Shows, func() { f.Paint(s.Radius(theme.RadiusSmall)) }, func() {})
 		}
 		under := p.Where
@@ -116,6 +116,14 @@ func (t *Thread) pointChip(peek *files.Peek, p kit.Pointed, n int) {
 	}
 }
 
+// cropOf 是裁下来的那一块，形状已经知道，画之前就照它留地方。
+func cropOf(p *kit.Patch) files.File {
+	f := files.At(p.Crop)
+	size := p.Cut().Size()
+	f.Shape = files.Shape{W: float32(size.X), H: float32(size.Y)}
+	return f
+}
+
 // visit 去看指着的那一处：文件就翻到那里，话就滚到那一条。
 func (t *Thread) visit(peek *files.Peek, p kit.Pointed) {
 	if p.Path == "" {
@@ -139,7 +147,7 @@ func (v *Stage) pointed(t *Thread, all []kit.Pointed) {
 				})
 				continue
 			}
-			f := v.Peek.Spot(files.At(p.Patch.Crop)).Frame(theme.LookRow*theme.LookWide, theme.LookRow)
+			f := v.Peek.Spot(cropOf(p.Patch)).Frame(theme.PointLook*2, theme.PointLook)
 			b.Style(s.Radius(theme.RadiusCard)).Children(func() {
 				ui.Show(f.Shows, func() { f.Paint(s.Radius(theme.RadiusCard)) }, func() {
 					ui.Row().Style(chipped()).Children(func() {

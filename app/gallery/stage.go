@@ -278,6 +278,7 @@ func (sit *sitting) page(i int) {
 			sit.double(i)
 		}).OnClick(func() {}) // a click on the file is not one beside it
 		content.Children(func() { sit.shows(l, late) })
+		sit.overlay(l)
 	})
 }
 
@@ -509,17 +510,19 @@ func (sit *sitting) reveal(i int) {
 // lookEvery is how often the file that shows is looked for on the disk.
 const lookEvery = time.Second
 
+// looked is how the file that shows was as it was last looked for.
+type looked struct {
+	at   int
+	size int64
+	when time.Time
+}
+
 // watchDisk looks for the file that shows as it turns up, and every so often
 // after, away from the UI thread: a disk may keep it waiting.
 func (sit *sitting) watchDisk() {
 	c, over := sit.c, false
 	again := func() {}
-	type seen struct {
-		at   int
-		size int64
-		when time.Time
-	}
-	was := seen{at: -1} // no file seen yet: the first look reads nothing again
+	was := looked{at: -1} // no file seen yet: the first look reads nothing again
 	var look func()
 	look = func() {
 		again()
@@ -535,12 +538,12 @@ func (sit *sitting) watchDisk() {
 				if err == nil {
 					// The file that shows changed: it shows again, what
 					// showed of it staying until the new one is whole.
-					now := seen{at, info.Size(), info.ModTime()}
+					now := looked{at, info.Size(), info.ModTime()}
 					if l := sit.pages[at]; was.at == at && now != was && l != nil && !l.writing.Peek() {
 						sit.trace("changed %d", at)
 						sit.again(l)
 					}
-					was = now
+					was, sit.last = now, now
 				}
 				again()
 				again = c.After(lookEvery, look)

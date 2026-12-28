@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/native"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/kit"
 )
 
 // Kind is how the files of one sort show on the stage. The stage gives every
@@ -48,6 +49,9 @@ type Kind struct {
 	// Plain has the view come in over its bare paper: what it draws there
 	// is not where its still is. The still is the strip's alone.
 	Plain bool
+	// Crop is a picture of a marked part of the file, away from the UI thread,
+	// to go along to a whale. Nil for a kind one cannot mark parts of.
+	Crop func(path string, p kit.Patch) (image.Image, error)
 	// Icon is the system's icon of the file, px pixels on a side, away
 	// from the UI thread: the strip and the overview show it for a file
 	// with no still, or whose still could not be made. Nil for none.
@@ -81,6 +85,8 @@ type Measure struct {
 	W, H float32
 	// Pixels is how many pixels its longer side has.
 	Pixels int
+	// Dots are a picture's pixels, upright.
+	Dots image.Point
 	// Clear tells it has pixels one sees through, which lie on squares.
 	Clear bool
 	// Pages are a document's, and Tall how tall they are one under

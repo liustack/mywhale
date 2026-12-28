@@ -42,7 +42,7 @@ func TestMeasuringAPicture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (Measure{W: 300, H: 200, Pixels: 300, Clear: c.clear}); m != want {
+		if want := (Measure{W: 300, H: 200, Pixels: 300, Dots: image.Pt(300, 200), Clear: c.clear}); m != want {
 			t.Errorf("%s measured %+v, want %+v", c.name, m, want)
 		}
 		img, err := decoded1(p, 150)

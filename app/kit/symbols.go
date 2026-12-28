@@ -134,6 +134,7 @@ const (
 	SymPoint     = "quote.bubble"                       // 指着一处说
 	SymQuote     = "text.quote"                         // 指着的一段
 	SymRegion    = "rectangle.dashed"                   // 圈一处，圈过的一块
+	SymMarking   = "rectangle.inset.filled"             // 正在圈
 )
 
 // FileIcon 是一个文件的图标，按扩展名。画文件的地方都用它，同一个文件到哪都是同一个图标。
