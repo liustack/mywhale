@@ -65,8 +65,8 @@ func (w *Window) Commands() []Group {
 	t := w.talking
 	waiting := func() bool { return w.at.Get() == inbox && !w.sick.Get().Blocking() }
 	undecided := func() bool {
-		// 键盘在别的窗口，这两个键归那里。
-		if !w.c.WindowActive().Get() {
+		// 键盘在别的窗口，或者在就地改名字的那张卡片里，这两个键归那里。
+		if !w.c.WindowActive().Get() || w.Roster.Amending.Get() {
 			return false
 		}
 		if w.pushed() || w.jump.open.Get() || w.editing.Open.Get() || w.asking.Get() || w.tidied.Get() || w.chores.Asking() || w.drafts.Asking() {

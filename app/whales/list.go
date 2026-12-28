@@ -29,12 +29,14 @@ type Roster struct {
 	Doubt func(Whale) string
 	// Leaving 是正在删的那几头，删完才从列表里走。
 	Leaving *ui.Signal[map[int64]bool]
+	// Amending 报告键盘是不是在对话里就地改名字和目标的那张卡片里。
+	Amending *ui.Signal[bool]
 }
 
 // NewRoster 读一遍 pod。别的那几个函数由窗口填。
 func NewRoster(p Pod, now func() time.Time) *Roster {
 	all := p.Whales()
-	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false)}
+	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false), Amending: ui.NewSignal(false)}
 }
 
 // Refresh 重读一遍，自己刚改了什么时用。别处变的 Watch 会说。

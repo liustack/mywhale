@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/approvals"
@@ -103,6 +104,51 @@ func TestTheFormOpensInSight(t *testing.T) {
 		if down, ok := d.starts("回到最新"); ok && size == 0 {
 			t.Errorf("字号 %v，「回到最新」压在卡片上：%v", size, down.Bounds)
 		}
+	}
+}
+
+// 键盘在就地改的那张卡片里，⌘Return 是存，停在哪一格、哪颗按钮上都一样，旁边等着批准的那件不动。
+// 键盘回到输入框，⌘Return 照旧是批准，卡片还开着。两样不会一起发生。
+func TestCommandReturnGoesWhereTheKeyboardIs(t *testing.T) {
+	start := func() (d *desk, menu *mygo.Menu) {
+		world := fake.Empty(func() time.Time { return noon })
+		world.TakeOn(fake.Main, "阿鲸", "日常的事不漏")
+		d = openWith(t, setup{world: world}, func(w *app.Window) { menu = w.Menu(func(do func()) { do() }) })
+		world.Propose() // 批准了就多一头鲸鱼
+		d.Advance(time.Second)
+		if menu.ItemByID("approve").Accelerator == "" {
+			t.Fatal("等着批准一件事，菜单里的「批准」却没有键")
+		}
+		d.tap(t, "已改名为「阿鲸」")
+		d.press(ui.Cmd, ui.KeyA)
+		d.Type("小蓝")
+		return d, menu
+	}
+	for tabs, at := range []string{"名字", "目标", "取消", "存储"} {
+		d, menu := start()
+		for range tabs {
+			d.press(0, ui.KeyTab)
+		}
+		if d.holds() != at {
+			t.Fatalf("应当停在「%s」上，在 %q", at, d.holds())
+		}
+		if got := menu.ItemByID("approve").Accelerator; got != "" || d.command(t, "approve") {
+			t.Errorf("停在「%s」上，菜单里的「批准」还占着 %q", at, got)
+		}
+		d.press(ui.Cmd, ui.KeyEnter)
+		if name := d.whale(fake.Main).Name; name != "小蓝" || len(d.pod()) != 1 {
+			t.Errorf("停在「%s」上按 ⌘Return，名字是 %q，有 %d 头鲸鱼", at, name, len(d.pod()))
+		}
+		if d.holds() != "跟小蓝说" || menu.ItemByID("approve").Accelerator == "" {
+			t.Errorf("存完以后焦点在 %q，「批准」的键是 %q", d.holds(), menu.ItemByID("approve").Accelerator)
+		}
+	}
+	d, _ := start()
+	foot, _ := d.starts("跟阿鲸说")
+	d.ClickAt(ui.Point{X: foot.Bounds.X + 5, Y: foot.Bounds.Y + foot.Bounds.H/2})
+	d.press(ui.Cmd, ui.KeyEnter)
+	if name := d.whale(fake.Main).Name; name != "阿鲸" || len(d.pod()) != 2 {
+		t.Errorf("键盘在输入框里按 ⌘Return，名字是 %q，有 %d 头鲸鱼，应当只批准", name, len(d.pod()))
 	}
 }
 

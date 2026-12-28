@@ -145,9 +145,10 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 	})
 }
 
-// card 是就地改的那张小卡片。
+// card 是就地改的那张小卡片。键盘在里面时，⌘Return 在哪一格、哪颗按钮上都是存，和填表的小窗口一样。
+// 不在里面时归主窗口，是批准眼前那件。
 func (f *form) card() {
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), kit.Arrive).Role(ui.RoleGroup).Label(locales.CommonEditTitle(f.was.Name)).Children(func() {
+	el := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.SheetWidth)), kit.Arrive).Role(ui.RoleGroup).Label(locales.CommonEditTitle(f.was.Name)).Children(func() {
 		kit.Card(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(theme.MD, theme.MD, 0, theme.MD), s.Gap(theme.MD)).Children(func() {
 				f.fields(above, false)
@@ -155,6 +156,8 @@ func (f *form) card() {
 			})
 			kit.Foot(func() { f.choices(kit.Button) })
 		})
-	})
+	}).OnShortcut(ui.Cmd, ui.KeyEnter, f.save)
+	ui.Watch(el.FocusWithin, func(in, _ bool) { f.r.Amending.Set(in) })
+	ui.OnCleanup(func() { f.r.Amending.Set(false) })
 	ui.Shortcut(0, ui.KeyEscape, f.cancel)
 }
