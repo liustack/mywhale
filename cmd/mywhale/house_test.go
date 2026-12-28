@@ -147,7 +147,7 @@ func TestDemoHandsOverEveryKindOfFile(t *testing.T) {
 	}
 	until(t, "后台任务做完", func() bool {
 		all := sv.Tasks.Tasks(k.ID)
-		return len(all) == 1 && len(all[0].Files()) == 2
+		return len(all) == 1 && len(all[0].Files()) == 2 && all[0].Evidence[0].Verified
 	})
 }
 

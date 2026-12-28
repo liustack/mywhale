@@ -140,7 +140,11 @@ func (d *Harness) files(id int64, t *enginetest.Turn) {
 		t.Use("read", fmt.Sprintf(`{"file_path":%q}`, name), "")
 	}
 	d.PlayTask(id, func(t *enginetest.Turn) {
-		t.Done("行程排好了", map[string]any{"kind": "file", "path": filepath.Join(t.Dir(), of(".pptx"))}, map[string]any{"kind": "file", "path": filepath.Join(t.Dir(), of(".html"))})
+		made := filepath.Join(t.Dir(), "行程") // 拿来作证的要是它自己这会儿做出来的
+		if _, err := fake.Exhibits(made); err != nil {
+			log.Panicln(err)
+		}
+		t.Done("行程排好了", map[string]any{"kind": "file", "path": filepath.Join(made, of(".pptx"))}, map[string]any{"kind": "file", "path": filepath.Join(made, of(".html"))})
 	})
 	ours := func(tool string, args map[string]any) {
 		if answer, refused := t.Ours(tool, args); refused {
