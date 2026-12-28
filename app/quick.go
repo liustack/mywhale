@@ -304,7 +304,7 @@ func (q *Quick) under() {
 			}
 			if l.stops {
 				ui.Box().Style(s.Grow(1))
-				kit.Button(locales.QuickOpen(), kit.Plain, func() { q.Open(q.to.Peek()) }).Style(s.Shrink(0))
+				kit.Button(locales.QuickOpen(), kit.Quiet, func() { q.Open(q.to.Peek()) }).Style(s.Shrink(0))
 			}
 		})
 	})
