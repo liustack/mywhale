@@ -1,0 +1,3 @@
+<mywhale-note>
+Your last turn ended without a word to the user, and they are still waiting. Answer what they last said.
+</mywhale-note>

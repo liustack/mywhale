@@ -53,6 +53,16 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			r.send(id, "And you?")
 			return id
 		}, func(d *desk) { d.shoot("live-list-" + tag) })
+		screen("live-silent", theme.WindowHeight, func(r *rig) int64 { // 问了两次，模型一个字都没回
+			id := r.NewWhale("Blue", "")
+			silent := func(t *enginetest.Turn) { t.Think("…") }
+			r.Dsh.Play(id, silent, silent)
+			r.send(id, "Are you there?")
+			return id
+		}, func(d *desk) {
+			d.shows(locales.HealthNoAnswer())
+			d.shoot("live-silent-" + tag)
+		})
 		asks := map[string]func(t *enginetest.Turn){
 			"run": func(t *enginetest.Turn) {
 				t.Do("bash", `{"command":"brew install ffmpeg"}`, "escalate sandbox to danger-full-access: Needed to cut the video")

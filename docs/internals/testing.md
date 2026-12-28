@@ -233,6 +233,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 用第一句话建鲸鱼，不会说建成了却没有鲸鱼，也不会有鲸鱼却没有这句话。
 - 鲸鱼的名字没改成，它会被告知没改，不能嘴上答应。
 - 归档了的鲸鱼不会在看不见的地方干活。手上还有事的归档不了。
+- 用户在等的一回合，模型一个字没说、对话里什么都没留，不记成答完：自动再问一次，还是空的就写「没做完」，给「再试一次」，不再自己问下去。留了一行工具、记忆，或者用户不在等的回合，不算这种。`TestAWhaleThatSaysNothingIsAskedAgain`、`TestAWhaleThatSaysNothingTwiceIsToldOf`、`TestWhatIsNotSilent`、`TestASilentTurnNobodyWaitsForIsLeftAlone`。
 
 ### 工具、技能、连接器
 
