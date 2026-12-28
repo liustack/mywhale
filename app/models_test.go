@@ -155,7 +155,7 @@ func TestTheWayToAnotherModel(t *testing.T) {
 	d := openWith(t, setup{saved: app.Saved{Whale: fake.Accounts}, still: true}, func(w *app.Window) { w.Settings = func(p app.Pane) { to = append(to, p) } })
 	d.world.SetProblem(health.ModelGone)
 	d.Advance(settle)
-	d.tap(t, "选模型")
+	d.tap(t, "选模型…")
 	if !slices.Equal(to, []app.Pane{app.PaneGeneral}) {
 		t.Errorf("去了 %q", to)
 	}
@@ -165,7 +165,7 @@ func TestTheWayToAnotherModel(t *testing.T) {
 	d.press(ui.Cmd|ui.Alt, ui.KeyI)
 	d.Advance(settle)
 	d.shows(t, "高级", false)
-	d.tap(t, "选模型")
+	d.tap(t, "选模型…")
 	d.shows(t, "模型，deepseek-v3", true)
 	if len(to) != 1 {
 		t.Errorf("又去了设置：%q", to)

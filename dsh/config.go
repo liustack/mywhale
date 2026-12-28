@@ -427,6 +427,8 @@ func (w Whale) preset(order int) patchRow {
 	if w.Kit != nil {
 		r := w.Kit.row("mywhale-kit", toolname.Kit)
 		r.Config.(obj)["toolLoading"] = "on-demand"
+		// One of them may wait for the user. dsh would give it a minute.
+		r.Config.(obj)["toolCallTimeoutMs"] = noLimit
 		parts = append(parts, r)
 	}
 	if len(w.SkillDirs) > 0 {
@@ -446,6 +448,9 @@ func (w Whale) preset(order int) patchRow {
 	}
 	return patchRow{ID: "preset-" + w.ID, Name: "@deepseek-ai/dsh-agent-preset", Config: config}
 }
+
+// noLimit is about the longest dsh can wait for a call, 24 days.
+const noLimit = 2_147_000_000
 
 func (s ToolServer) row(id, name string) patchRow {
 	return patchRow{

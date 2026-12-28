@@ -17,6 +17,7 @@ import (
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
@@ -301,7 +302,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 			t.Fatalf("待处理的有 %d 件", len(items))
 		}
 		folder, whale := items[0].Request, items[1].Request
-		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "同意以后，所有鲸鱼都能改这个文件夹里的东西" || folder.Raw != "" {
+		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "批准以后，这头鲸鱼就能改里面的东西，不再逐个问你。" || folder.Raw != "" {
 			t.Errorf("要文件夹的卡片是 %+v", folder)
 		}
 		if whale.Title != "把这件事交给一头新鲸鱼：发票" || whale.Why != "管发票" || whale.Raw != "" {
@@ -313,6 +314,42 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.must(r.sv.Desk.Approve(whale.ID))
 		if made := r.sv.Desk.Proposed(whale.ID); made == 0 || r.sv.Conversations.Draft(made) != "管发票" {
 			t.Errorf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made))
+		}
+	})
+}
+
+// 改什么都先问的鲸鱼要把东西移到废纸篓，卡片上一样一行，写全是哪一个。没批准之前都在原处。
+func TestTheCardAboutTheTrashNamesEveryThing(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.must(r.sv.Whales.SetPermission(id, whales.ReadOnly))
+		dir, err := filepath.EvalSymlinks(t.TempDir())
+		r.must(err)
+		old, pic := filepath.Join(dir, "旧的"), filepath.Join(dir, "旧.png")
+		r.must(os.Mkdir(old, 0o755))
+		r.must(os.WriteFile(pic, []byte("x"), 0o644))
+		r.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Ours("trash_put", map[string]any{"paths": []string{old, pic}})
+			t.Say("移走了")
+		})
+		r.send(id, "这两样不要了")
+		items := r.sv.Pending.Items()
+		if len(items) != 1 {
+			t.Fatalf("待处理的有 %d 件", len(items))
+		}
+		q := items[0].Request
+		if q.Title != "把 旧的、旧.png 移到废纸篓" || q.Why != "" || q.Raw != "" || q.Opaque || q.Loses || q.Icon != kit.SymDelete {
+			t.Errorf("卡片是 %+v", q)
+		}
+		if want := []approvals.Fact{{Icon: kit.SymFolder, Now: old}, {Icon: kit.SymFile, Now: pic}}; !slices.Equal(q.Facts, want) {
+			t.Errorf("卡片上列着 %+v，应当是 %+v", q.Facts, want)
+		}
+		if _, err := os.Stat(pic); err != nil {
+			t.Errorf("还没批准就没了：%v", err)
+		}
+		r.must(r.sv.Desk.Approve(q.ID))
+		if _, err := os.Stat(pic); err == nil {
+			t.Error("批准以后还在")
 		}
 	})
 }

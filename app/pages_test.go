@@ -381,7 +381,7 @@ func TestPageWithASound(t *testing.T) {
 	if len(v.ran) != 2 || !v.last().muted {
 		t.Errorf("of %d pages, the last, read anew, is muted: %v", len(v.ran), v.last().muted)
 	}
-	if err := v.Click("打开声音"); err != nil || v.last().muted {
+	if err := v.Click("取消静音"); err != nil || v.last().muted {
 		t.Errorf("it is muted: %v, %v", v.last().muted, err)
 	}
 	v.Frame()

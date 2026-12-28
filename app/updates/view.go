@@ -475,7 +475,7 @@ func (d *Desk) progress(at func() scene, kind func() what) {
 					return line(now.what, now.at)
 				}
 				if now.wrong.err != nil {
-					return locales.UpdateNotYet(now.wrong.title, plain(now.wrong.err).Error())
+					return locales.JoinColon(now.wrong.title, plain(now.wrong.err).Error())
 				}
 				return locales.UpdateReadyNow()
 			}).Style(theme.Body, theme.Figures, s.TextColor(theme.Secondary), s.MinWidth(0), s.Shrink(1))

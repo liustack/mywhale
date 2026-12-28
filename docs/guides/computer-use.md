@@ -69,12 +69,12 @@ To stop it, click the stop button in the chat. What it has already clicked can't
 
 ## When it wants your mouse and keyboard {#your-mouse-and-keyboard}
 
-A whale works in the background, so your pointer stays yours. Some things don't work that way. Then it asks, with the app and its reason on the question:
+A whale usually works in the background, so your mouse and keyboard stay yours. When something doesn't work that way, it asks you first and says which app and why:
 
-- **Yes** lets it use your mouse and keyboard in any app you've allowed, until you quit MyWhale at the latest.
-- **No**, or no answer, and your mouse and keyboard are not touched.
+- **Yes** lets it use your mouse and keyboard in every app you've allowed. That ends when you quit MyWhale, or sooner.
+- **No**, or no answer, and it doesn't touch them.
 
-While it uses them, the top of the window says "Using your mouse in Notes". Move the mouse or press a key, and it finishes the one move it is making, then waits. It goes on once you have been still for about two seconds. If you keep going, it leaves that step for now.
+While it's using them, the top of the window says "Using your mouse in Notes". If you move the mouse or press a key, it finishes its current click or keystroke, then waits. It resumes about two seconds after you stop. If you keep going, it leaves that step for now.
 
 ## Be asked about an app again {#be-asked-again}
 

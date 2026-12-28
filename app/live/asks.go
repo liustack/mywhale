@@ -271,6 +271,19 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 				}
 			}
 		}
+	case engine.AskTrash:
+		var paths []string
+		take("paths", &paths)
+		r.Title, r.Icon = locales.ApprovalTrash(several(paths, filepath.Base)), kit.SymDelete
+		if whole {
+			for _, p := range paths {
+				icon := kit.SymFile
+				if info, err := os.Lstat(p); err == nil && info.IsDir() {
+					icon = kit.SymFolder
+				}
+				r.Facts = append(r.Facts, approvals.Fact{Icon: icon, Now: l.short(p)})
+			}
+		}
 	case engine.AskFolder:
 		r.Title = locales.ApprovalFolder()
 		r.Suggests, r.Why = oneLine(a.Text), locales.ApprovalFolderNote()

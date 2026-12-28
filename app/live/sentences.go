@@ -331,8 +331,20 @@ func (l *Live) lastLine(m engine.Message) string {
 	return locales.NoticeUnknown(string(m.Kind))
 }
 
-// maxLost 是一句话里最多说几个会没掉的名字，全的在卡片上的命令里。
+// maxLost 是一句话里最多说几个名字，全的在卡片上。
 const maxLost = 3
+
+// several 把几个路径写进一句话，多了只说前几个和另外还有几个。name 是一个路径写成什么样。
+func several(paths []string, name func(string) string) string {
+	var names []string
+	for i, x := range paths {
+		if i == maxLost {
+			return locales.ApprovalLostSome(kit.Count1(len(paths)-maxLost), kit.List(names...))
+		}
+		names = append(names, name(x))
+	}
+	return kit.List(names...)
+}
 
 // losing 说批准以后什么会收不回来。name 是一个路径在这句话里写成什么样。
 func losing(loss engine.Loss, name func(string) string) string {
@@ -340,15 +352,7 @@ func losing(loss engine.Loss, name func(string) string) string {
 	for _, t := range loss.Things {
 		unseen = unseen || t.Unseen
 		here := len(t.Targets) == 1 && filepath.Clean(t.Targets[0]) == "."
-		var names []string
-		for i, x := range t.Targets {
-			if i == maxLost {
-				names = []string{locales.ApprovalLostSome(kit.Count1(len(t.Targets)-maxLost), kit.List(names...))}
-				break
-			}
-			names = append(names, name(x))
-		}
-		what := kit.List(names...)
+		what := several(t.Targets, name)
 		// 目标写在命令里就写名字，是前一步找出来的就这么说，都不是就只说会没掉这一类东西。
 		pick := func(named func(string) string, piped, some func() string) string {
 			switch {

@@ -14,7 +14,7 @@ const (
 	SymRemove      = "minus.circle"           // 从列表里拿走
 	SymClose       = "xmark"                  // 关掉，不要
 	SymEdit        = "pencil"                 // 编辑
-	SymDelete      = "trash"                  // 删掉
+	SymDelete      = "trash"                  // 删掉，移到废纸篓
 	SymCompose     = "square.and.pencil"      // 新目标
 	SymAttach      = "paperclip"              // 加文件
 	SymSearch      = "magnifyingglass"        // 搜索，查找

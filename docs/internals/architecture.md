@@ -599,7 +599,7 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 
 鲸鱼的会话一直开在它自己的文件夹里，用户的文件夹都读得到，写只写它自己的。往用户的文件夹里写交给开在那里的支线，见「支线」。
 
-- 用户给一头鲸鱼加的文件夹（`Whale.Folders`，一头鲸鱼一份：设置、右栏「高级」和输入区里加的，或批准了它的 `folder_request`），它的支线在里面开就不再另外问。别的鲸鱼的支线开不进去。「全部」档哪里都能开。「都不能改」档在加给它的文件夹里也能开，它的支线改什么都先问：档位管它开出去的支线。
+- 用户给一头鲸鱼加的文件夹（`Whale.Folders`，一头鲸鱼一份：设置、右栏「高级」和输入区里加的，或批准了它的 `folder_request`），它的支线在里面开就不再另外问。别的鲸鱼的支线开不进去。「全部」档哪里都能开。「都先问」档在加给它的文件夹里也能开，它的支线改什么都先问：档位管它开出去的支线。
 - 支线里批准的 `folder_request` 也是加给鲸鱼的，那条支线照旧只改自己开在的文件夹，它被告知在结果里说清要另开一条。
 - 加、收回文件夹不碰 dsh，不重启。
 - 放着应用数据的文件夹和它的上级（比如整个家目录）不给。
@@ -658,6 +658,7 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 
 - **卡片出在哪**（`engine/gate.go`）。`Relay` 只知道是哪头鲸鱼，引擎拿工具名和参数对 dsh 刚报的工具调用，对上才知道是主对话还是哪条支线。对不上或分不清就退回不调，让鲸鱼重试。
 - **没答就不做。** 拒绝、叫停、回合结束、dsh 没了、应用退出都不发出。批准后再查一遍档位。没人看着时卡片在「待处理」一直等。整理回合里要问的一律退回。
+- **移到废纸篓也走这道门。** 选了「都先问」的鲸鱼调 `trash_put` 时，引擎拿同一套办法出卡片、等回答（`engine/trash.go` 的 `askForTrash`）。用户可能过很久才答，所以按需载入的那个工具服务用流回话，dsh 那边等多久也写进了配置，默认只等一分钟。
 - 外部工具的返回算外面来的内容。
 
 **浏览器**是内置连接器，跑在 `connector/chrome` 上。Playwright 的两个包嵌在程序里，版本固定，头一次用到时解到 `connectors/browser/playwright/`，每次开应用重解一遍，不联网。跑它的 Node.js 要 20 以上，先在 PATH 里找，再用 DeepSeek Harness 桌面版自带的。浏览器先找 Google Chrome，没有就用 Microsoft Edge。这几个程序只拿到 `HOME`、`PATH` 这几样环境变量。四个工具默认关：运行任意代码、在页面里执行脚本、传文件、把文件拖进网页。
@@ -889,7 +890,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 
 - 所有命令。`Loss` 是空的只说明没认出来，不说明没事（见「什么算收不回来」），`ls` 也一样。
 - 连接器的调用。只读是对方自己说的，核对不了。浏览器也算：页面上的按钮可能是下单，图只在卡片上。日历和提醒事项也算：共享的日历一加，别人就看见了。
-- 改、盖、删已有的文件，要跑起来的文件，隐藏文件夹和 `Library` 里的（程序的设置在那里），顺着链接过去的也算。
+- 改、盖、删已有的文件，移到废纸篓，要跑起来的文件，隐藏文件夹和 `Library` 里的（程序的设置在那里），顺着链接过去的也算。
 - 能不能操作一个应用。答应以后里面的单步不再问。
 - 加文件夹、收技能、再打开停用的自动化、说做成了：批了马上有后果，或者要先读全文。
 
@@ -948,7 +949,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，谁在用和答应过的应用在 `engine/operating.go`，先问我们的插件 `dsh/computer.mjs`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
 | 日历和提醒事项 | `cmd/calendar`（小程序），`calendar`（工具和要改什么），`engine/calendar.go`，画面 `app/connectors/diary.go`，卡片怎么写在 `app/live/diary.go`，假日历 `calendar/calendartest` |
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
-| 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
+| 移到废纸篓 | `engine/trash.go` 查权限、先问、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
 | 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
 | 对话里「你不在时」那一行 | `engine/away.go`，`whale` 的 `Unseen`，画面 `app/chat/away.go`，什么时候算来了、走了在 `app/window.go` 的 `arrive` `depart` |

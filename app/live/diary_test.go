@@ -196,7 +196,7 @@ func TestAskingForTheCalendarShowsTheWay(t *testing.T) {
 		for _, e := range r.sv.Conversations.Entries(id, 0, 100) {
 			if e.Connect != "" {
 				cards = append(cards, e.Connect)
-				if e.Text != "要用你的日历，得你在连接器里打开。" {
+				if e.Text != "用不了你的日历，去连接器里看看。" {
 					t.Errorf("写着「%s」", e.Text)
 				}
 			}

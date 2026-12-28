@@ -22,7 +22,7 @@ import (
 func signs(t *testing.T) (groups []string, names map[string][]string) {
 	t.Helper()
 	groups, names = []string{"标记"}, map[string][]string{"标记": {"exclamationmark.circle.fill", "checkmark.seal.fill", "hourglass", "hourglass.circle.fill", "questionmark.bubble.fill", "pencil.circle.fill",
-		"apple.terminal.circle.fill", "eye.slash.circle.fill", "square.and.pencil.circle.fill", "link.circle.fill", "hand.raised.circle.fill", "book.closed.circle.fill"}}
+		"apple.terminal.circle.fill", "eye.slash.circle.fill", "square.and.pencil.circle.fill", "link.circle.fill", "hand.raised.circle.fill", "book.closed.circle.fill", "trash.circle.fill"}}
 	for _, file := range []string{"icon.go", "symbols.go"} {
 		f, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ParseComments)
 		if err != nil {

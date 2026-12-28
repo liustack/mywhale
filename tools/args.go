@@ -82,6 +82,8 @@ func serve[A any](s *Server, set Set, def *mcp.Tool, run func(context.Context, C
 			}()
 			var refusal Refusal
 			switch {
+			case ctx.Err() != nil && errors.Is(err, ctx.Err()):
+				return nil, err // given up by whoever called, who hears nothing more
 			case err == nil:
 				answer := reply(text, false)
 				if len(picture) > 0 {

@@ -12,16 +12,17 @@ import (
 	"github.com/liustack/mywhale/tools/toolname"
 )
 
-// gates are the calls to connectors that wait for the user. dsh does not ask
-// about those, see connector.Relay, so the application does: the call stands
-// still while a card like any other is in the conversation it comes from.
+// gates are the calls that wait for the user and that dsh does not ask about,
+// so the application does: those to connectors, see connector.Relay, and what is
+// to go to the Trash, see mayTrash. The call stands still while a card like any
+// other is in the conversation it comes from.
 type gates struct {
 	mu   sync.Mutex
 	last int
 	open map[string]chan bool // by the AskID of the card
 }
 
-const gatePrefix = "connector-"
+const gatePrefix = "gate-"
 
 func (g *gates) add() (askID string, answer <-chan bool) {
 	g.mu.Lock()
@@ -76,29 +77,36 @@ func (e *Engine) askFirst(ctx context.Context, k connector.Call) error {
 	if err != nil {
 		return err
 	}
-	return e.gate(ctx, asked{k, what}, false)
+	return e.gate(ctx, toConnector(k, what), false)
 }
 
 // agreedTo says whether the user has let the whale do things on the site already,
 // see conversation.agreedTo.
 func (e *Engine) agreedTo(ctx context.Context, k connector.Call) bool {
-	return e.gate(ctx, asked{Call: k}, true) == nil
+	return e.gate(ctx, toConnector(k, nil), true) == nil
 }
 
-// asked is a call with what it does to the calendar, nil for any other.
+// asked is a call the user is asked about. Of one that is not to a connector
+// only the WhaleID and the Args of Call are set.
 type asked struct {
 	connector.Call
-	change *CalendarChange
+	tool   string          // its name in dsh
+	reason string          // see Ask.Text
+	change *CalendarChange // what it does to the calendar, nil for any other
+	// shows is what the card shows and what a late yes is for, nil when that is
+	// what Args say.
+	shows json.RawMessage
+}
+
+func toConnector(k connector.Call, what *CalendarChange) asked {
+	return asked{Call: k, tool: connector.ToolName(k.Connector.Name, k.Tool), reason: k.Connector.Title, change: what} // see Ask.Connector
 }
 
 // gate is askFirst. Quietly, it only goes by what the user has said before.
 func (e *Engine) gate(ctx context.Context, k asked, quietly bool) error {
 	askID, answer := e.gates.add()
 	defer e.gates.answer(askID, false)
-	w := ApprovalAsked{
-		AskID: askID, Tool: connector.ToolName(k.Connector.Name, k.Tool),
-		Reason: k.Connector.Title, // see Ask.Connector
-	}
+	w := ApprovalAsked{AskID: askID, Tool: k.tool, Reason: k.reason}
 	c, err := e.toGate(ctx, k, w, quietly)
 	if err != nil {
 		return err
@@ -165,7 +173,7 @@ func (e *Engine) knock(k asked, w ApprovalAsked, loose, quietly bool) (c *conver
 	return c, nil
 }
 
-// gateAsked opens the card for a call to a connector, unless quietly.
+// gateAsked opens the card for a call that waits at a gate, unless quietly.
 func (c *conversation) gateAsked(session string, w ApprovalAsked, k asked, quietly bool) {
 	defer c.publish()
 	t := c.turn
@@ -181,7 +189,11 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k asked, quiet
 		c.decide(w.AskID, k.Page != nil && k.Page.Act == ActSite && c.agreedTo(k.Page.Site))
 		return
 	}
-	args, detail := k.Args, k.Args
+	args := k.Args
+	if k.shows != nil {
+		args = k.shows
+	}
+	detail := args
 	if p := k.Page; p != nil {
 		d := browserDetail{Browser: &BrowserAsk{Site: p.Site, Step: p.Step, What: p.What, Act: p.Act, Words: p.Words}, Args: args}
 		if p.Step != "" {

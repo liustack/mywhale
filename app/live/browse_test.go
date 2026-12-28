@@ -177,7 +177,7 @@ func TestAskingForTheBrowserShowsTheWay(t *testing.T) {
 				cards = append(cards, e.Connect+"："+e.Text)
 			}
 		}
-		if !slices.Equal(cards, []string{connectors.BrowserName + "：要用浏览器，得你在连接器里打开。"}) || r.sv.Connectors.Browser(id).On {
+		if !slices.Equal(cards, []string{connectors.BrowserName + "：用不了浏览器，去连接器里看看。"}) || r.sv.Connectors.Browser(id).On {
 			t.Errorf("卡片是 %q，开着 %v", cards, r.sv.Connectors.Browser(id).On)
 		}
 	})

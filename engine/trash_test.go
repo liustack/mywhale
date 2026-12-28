@@ -1,13 +1,16 @@
 package engine_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/whale"
@@ -157,18 +160,245 @@ func TestWhatMayNotGoToTheTrash(t *testing.T) {
 	})
 }
 
-func TestAWhaleThatOnlyReadsPutsNothingInTheTrash(t *testing.T) {
+// asking gives a whale that asks before every change, and a folder it was let into.
+func asking(w *enginetest.World) (id int64, dir string) {
+	w.T.Helper()
+	dir = real(w.T)
+	id = opened(w, dir)
+	permit(w, id, whale.PermissionReadOnly)
+	return id, dir
+}
+
+// binned plays a whale that puts things in the Trash, and keeps what it is told.
+func binned(answers *[]string, paths ...string) enginetest.Scene {
+	return func(turn *enginetest.Turn) {
+		answer, _ := turn.Ours("trash_put", args{"paths": paths})
+		*answers = append(*answers, answer)
+	}
+}
+
+// Nothing of a whale that is to ask before every change goes before the user has
+// said yes, and one yes is for one call.
+func TestAWhaleThatAlwaysAsksPutsNothingInTheTrashUnasked(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
-		dir := real(t)
-		id := opened(w, dir)
-		p := engine.Permission(whale.PermissionReadOnly)
-		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Permission: &p}))
-		w.Sleep(5 * time.Second)
-		for _, path := range []string{fileAt(t, dir, "旧.png"), fileAt(t, w.Dir, "whales", "1", "draft.md")} {
-			answer, refused := trash(w, id, path)
-			if !refused || !there(path) || len(places(w)) > 0 || !strings.Contains(answer, "only read") || !strings.Contains(answer, "Do not use rm") {
-				t.Errorf("%s there %v, refused %v: %s", path, there(path), refused, answer)
+		id, dir := asking(w)
+		own, err := filepath.EvalSymlinks(fileAt(t, w.Dir, "whales", "1", "draft.md"))
+		w.Must(err)
+		for _, path := range []string{fileAt(t, dir, "旧.png"), own, fileAt(t, real(t), "合同.pdf")} { // let into, its own, and neither
+			untouched := func(when string) {
+				t.Helper()
+				if !there(path) || places(w)[path] != "" {
+					t.Fatalf("%s: %s there %v, recorded %v", when, path, there(path), places(w))
+				}
 			}
+			var got []string
+			w.Dsh.Play(id, binned(&got, path))
+			w.Say(id, "这个不要了")
+			w.Sleep(72 * time.Hour)
+			untouched("before any answer")
+			a := w.Waits()
+			var shown struct{ Paths []string }
+			w.Must(json.Unmarshal(a.Args, &shown))
+			if a.Tool != engine.AskTrash || !slices.Equal(shown.Paths, []string{path}) || a.Unseen || !a.Loss.None() {
+				t.Errorf("the card shows %+v", a)
+			}
+			state(t, w, id, engine.Waiting)
+			if err := w.Press(ctx, engine.Press{Do: engine.PressApprove, Ask: a.ID, At: a.At}); !errors.Is(err, engine.ErrLookFirst) {
+				t.Errorf("approved on a notification: %v", err)
+			}
+			untouched("after a press on a notification")
+			w.Must(w.Deny(ctx, a.ID))
+			untouched("after the no")
+			if len(got) != 1 || !strings.Contains(got[0], "not allowed") || !strings.Contains(got[0], "Do not use rm") {
+				t.Errorf("after the no the whale reads %q", got)
+			}
+
+			w.Dsh.Play(id, binned(&got, path))
+			w.Say(id, "还是不要了")
+			untouched("asked again, before any answer")
+			w.Must(w.Approve(ctx, w.Waits().ID))
+			if there(path) || !there(places(w)[path]) || len(got) != 2 || !strings.Contains(got[1], "In the Trash now, 1 of 1") {
+				t.Errorf("after the yes: %s there %v, recorded %v, the whale reads %q", path, there(path), places(w), got)
+			}
+		}
+	})
+}
+
+// What cannot go at all is not asked about, and the card names the thing itself,
+// not a link that leads to it.
+func TestTheUserIsAskedOnlyAboutWhatCanGoToTheTrash(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		away := real(t)
+		contract, link := fileAt(t, away, "合同.pdf"), filepath.Join(dir, "外面")
+		w.Must(os.Symlink(away, link))
+		data := fileAt(t, w.Dir, "mywhale.db")
+		var got []string
+		w.Dsh.Play(id, binned(&got, data, dir, filepath.Join(dir, "没有")))
+		w.Say(id, "清一清")
+		if all, err := w.Waiting(ctx); err != nil || len(all) != 0 {
+			t.Fatalf("it asks %+v, %v", all, err)
+		}
+		if len(got) != 1 || !there(data) || !there(dir) {
+			t.Fatalf("the whale reads %q", got)
+		}
+		contains(t, "what the whale reads", got[0], "NOT moved, 3 of 3", "belongs to this app", "let into", "nothing at this path")
+
+		w.Dsh.Play(id, binned(&got, data, filepath.Join(link, "合同.pdf")))
+		w.Say(id, "再清一清")
+		a := w.Waits()
+		if s := string(a.Args); !strings.Contains(s, contract) || strings.Contains(s, "mywhale.db") || strings.Contains(s, link) {
+			t.Errorf("the card shows %s", s)
+		}
+		w.Must(w.Approve(ctx, a.ID))
+		if there(contract) || !there(data) || len(got) != 2 || !strings.Contains(got[1], "In the Trash now, 1 of 2") {
+			t.Errorf("after the yes the whale reads %q", got)
+		}
+	})
+}
+
+// A yes is for the thing on the card. While it waits the path may come to lead
+// elsewhere.
+func TestAYesIsForWhatTheCardNamed(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		one, two := real(t), real(t)
+		first, second, link := fileAt(t, one, "a.txt"), fileAt(t, two, "a.txt"), filepath.Join(dir, "这里")
+		w.Must(os.Symlink(one, link))
+		var got []string
+		w.Dsh.Play(id, binned(&got, filepath.Join(link, "a.txt")))
+		w.Say(id, "不要了")
+		a := w.Waits()
+		w.Must(os.Remove(link))
+		w.Must(os.Symlink(two, link))
+		w.Must(w.Approve(ctx, a.ID))
+		if !there(first) || !there(second) || len(got) != 1 || !strings.Contains(got[0], "NOT moved") {
+			t.Errorf("there %v and %v, the whale reads %q", there(first), there(second), got)
+		}
+	})
+}
+
+func TestAStopLeavesWhatWasToGoToTheTrash(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		path := fileAt(t, dir, "旧.png")
+		var got []string
+		w.Dsh.Play(id, binned(&got, path))
+		w.Say(id, "不要了")
+		a := w.Waits()
+		w.Must(w.Stop(ctx, id))
+		if err := w.Approve(ctx, a.ID); !errors.Is(err, approval.ErrDecided) {
+			t.Errorf("approving after the stop: %v", err)
+		}
+		w.Sleep(time.Minute)
+		if !there(path) || len(places(w)) > 0 {
+			t.Errorf("%s there %v, recorded %v", path, there(path), places(w))
+		}
+		state(t, w, id, engine.Idle)
+	})
+}
+
+// The yes that comes after dsh went away lets the same thing pass once, and
+// nothing goes before the whale asks for it again.
+func TestALateYesToTheTrash(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		path, other := fileAt(t, dir, "旧.png"), fileAt(t, dir, "新.png")
+		var got []string
+		w.Dsh.Play(id, binned(&got, path))
+		w.Say(id, "不要了")
+		a := w.Waits()
+		w.Dsh.Crash()
+		w.Sleep(time.Minute)
+		if !there(path) {
+			t.Fatal("it went with dsh gone")
+		}
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			binned(&got, path)(turn)
+			binned(&got, other)(turn)
+		})
+		w.Must(w.Approve(ctx, a.ID))
+		w.Sleep(time.Minute)
+		if there(path) || !there(other) {
+			t.Errorf("the one that was approved there %v, another there %v: %q", there(path), there(other), got)
+		}
+		var shown struct{ Paths []string }
+		w.Must(json.Unmarshal(w.Waits().Args, &shown))
+		if !slices.Equal(shown.Paths, []string{other}) {
+			t.Errorf("it asks about %q", shown.Paths)
+		}
+	})
+}
+
+func TestALongTaskAsksForTheTrashItself(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		path := fileAt(t, dir, "旧.png")
+		var got []string
+		k := w.StartTask(id, "清理", binned(&got, path))
+		a := w.Waits()
+		if a.TaskID != k.ID || !there(path) {
+			t.Errorf("task %d asks, there %v", a.TaskID, there(path))
+		}
+		w.Must(w.Approve(ctx, a.ID))
+		if there(path) || len(got) != 1 || !strings.Contains(got[0], "In the Trash now") {
+			t.Errorf("there %v, it reads %q", there(path), got)
+		}
+	})
+}
+
+// Two calls that are the same are two calls, each with a card of its own.
+func TestTheSameThingToTheTrashTwiceAtOnce(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		path := fileAt(t, dir, "旧.png")
+		a := args{"paths": []string{path}}
+		raw, err := json.Marshal(a)
+		w.Must(err)
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			one, two := turn.Call(engine.AskTrash, string(raw)), turn.Call(engine.AskTrash, string(raw))
+			answers := make(chan string, 2)
+			for range 2 {
+				go func() {
+					answer, _ := w.Dsh.CallTool("whale-1", "trash_put", a)
+					answers <- answer
+				}()
+			}
+			turn.Return(one, <-answers)
+			turn.Return(two, <-answers)
+		})
+		w.Say(id, "不要了")
+		all, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(all) != 2 || !there(path) {
+			t.Fatalf("%d cards, there %v", len(all), there(path))
+		}
+		w.Must(w.Deny(ctx, all[0].ID))
+		if !there(path) {
+			t.Error("gone after one no")
+		}
+		w.Must(w.Approve(ctx, all[1].ID))
+		if there(path) {
+			t.Error("still there after the yes")
+		}
+	})
+}
+
+// A round of tidying up has nobody to ask.
+func TestTidyingUpDoesNotAskForTheTrash(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id, dir := asking(w)
+		path := fileAt(t, dir, "旧.png")
+		var got []string
+		w.Dsh.PlayTidy(binned(&got, path))
+		w.Dsh.Play(id, fill(200_000))
+		w.Say(id, "写周报")
+		w.Sleep(time.Minute)
+		if len(got) != 1 {
+			t.Fatalf("the round did not get to it: %q", got)
+		}
+		if all, err := w.Waiting(ctx); err != nil || len(all) != 0 || !there(path) {
+			t.Errorf("it asks %+v, %v, there %v", all, err, there(path))
 		}
 	})
 }

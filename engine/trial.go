@@ -327,11 +327,18 @@ func (e *Engine) lookedIn(k task.Task, held []routine.Step) ([]TrialStep, error)
 // Hold notes what a whale would have done with a tool of ours.
 func (b backend) Hold(ctx context.Context, c tools.Caller, h tools.Held) error {
 	asks := h.Asks
-	if h.Tool == tools.WouldDo {
+	switch h.Tool {
+	case tools.WouldDo:
 		var err error
 		if asks, err = b.e.wouldAsk(ctx, c.WhaleID, h.Args); err != nil {
 			return b.e.trialBroken(c.WhaleID, err)
 		}
+	case trashTool:
+		w, err := b.e.whales.Whale(ctx, c.WhaleID)
+		if err != nil {
+			return b.e.trialBroken(c.WhaleID, err)
+		}
+		asks = asksFirst(w)
 	}
 	return b.e.held(c.WhaleID, routine.Step{Tool: toolname.In(toolname.Standing, h.Tool), Args: string(h.Args), Asks: asks})
 }

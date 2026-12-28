@@ -455,6 +455,7 @@
         },
         "serverName": "mywhale-kit",
         "startupTimeoutMs": 10000,
+        "toolCallTimeoutMs": 2147000000,
         "toolLoading": "on-demand",
         "transport": "streamable-http",
         "url": "http://127.0.0.1:7000/kit"

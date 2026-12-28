@@ -32,30 +32,26 @@ type live struct {
 	running bool
 	byUser  bool // the user set the turn off, or has spoken in it
 	outside bool
-	message int64                   // of the chat, that it is answering
-	heard   []int64                 // messages of the user it has read in this turn
-	handoff int64                   // the request of another whale it is answering, 0 for none
-	root    int64                   // see handoffRow
-	foreign map[string]*foreignCall // calls to other tools that are not over
-	own     map[string]ownCall      // calls to ours
-	coming  map[string]coming       // messages not read yet, by request
+	message int64                // of the chat, that it is answering
+	heard   []int64              // messages of the user it has read in this turn
+	handoff int64                // the request of another whale it is answering, 0 for none
+	root    int64                // see handoffRow
+	foreign map[string]*openCall // calls to other tools that are not over
+	own     map[string]*openCall // calls to ours
+	coming  map[string]coming    // messages not read yet, by request
 }
 
-// ownCall is a call to a tool, by default one of ours.
-type ownCall struct {
-	tool string
-	args string // as plain gives them
-}
-
-// foreignCall is a call to a tool that is not ours.
-type foreignCall struct {
-	ownCall
-	taken bool // see take
+// openCall is a call to a tool. One of ours goes by the name we have for it, any
+// other by the one it has in dsh.
+type openCall struct {
+	tool  string
+	args  string // as plain gives them
+	taken bool   // see take
 }
 
 // open registers a session.
 func (s *sessions) open(id string, l live) {
-	l.foreign, l.own, l.coming = map[string]*foreignCall{}, map[string]ownCall{}, map[string]coming{}
+	l.foreign, l.own, l.coming = map[string]*openCall{}, map[string]*openCall{}, map[string]coming{}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.byID[id] = &l
@@ -161,9 +157,9 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 		delete(l.coming, w.RequestID)
 	case ToolStarted:
 		if name, ours := toolname.Ours(w.Tool); ours {
-			l.own[w.CallID] = ownCall{name, plain(w.Args)}
+			l.own[w.CallID] = &openCall{tool: name, args: plain(w.Args)}
 		} else {
-			l.outside, l.foreign[w.CallID] = true, &foreignCall{ownCall: ownCall{w.Tool, plain(w.Args)}}
+			l.outside, l.foreign[w.CallID] = true, &openCall{tool: w.Tool, args: plain(w.Args)}
 		}
 		close(s.called)
 		s.called = make(chan struct{})
@@ -228,18 +224,28 @@ type placed struct {
 	session, call string
 }
 
-// take finds the call of a whale to a connector that has come in, for the user
-// to be asked about it. Nobody else is given the same one. It has to be a call
+// take finds the call of a whale that has come in, for the user to be asked about
+// it. tool is its name in dsh, of a connector or of ours. Nobody else is given the same one. It has to be a call
 // with these arguments, or with loose the only one to the tool: dsh may write
 // them in its own way. A call that could be from two sessions is from none.
 func (s *sessions) take(whaleID int64, tool, args string, loose bool) (at placed, ok bool, again <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	name, ours := toolname.Ours(tool)
+	if !ours {
+		name = tool
+	}
+	calls := func(l *live) map[string]*openCall {
+		if ours {
+			return l.own
+		}
+		return l.foreign
+	}
 	var all, alike []placed
 	for id, l := range s.byID {
-		for call, k := range l.foreign {
+		for call, k := range calls(l) {
 			// Nobody is asked about what one that only looks would do.
-			if l.whale != whaleID || l.look || k.tool != tool || k.taken {
+			if l.whale != whaleID || l.look || k.tool != name || k.taken {
 				continue
 			}
 			p := placed{l.who, id, call}
@@ -256,7 +262,7 @@ func (s *sessions) take(whaleID int64, tool, args string, loose bool) (at placed
 		return placed{}, false, s.called
 	}
 	at = slices.MinFunc(alike, func(a, b placed) int { return cmp.Compare(a.call, b.call) })
-	s.byID[at.session].foreign[at.call].taken = true
+	calls(s.byID[at.session])[at.call].taken = true
 	return at, true, nil
 }
 

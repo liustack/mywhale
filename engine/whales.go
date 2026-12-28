@@ -325,8 +325,8 @@ type Folder struct {
 }
 
 // Folders lists the folders added for whales, by path. A whale does not write
-// to one itself: it starts a long task there. A whale that may only read does
-// not change anything there without asking either.
+// to one itself: it starts a long task there. A whale that asks before every
+// change asks there too.
 func (e *Engine) Folders(ctx context.Context) ([]Folder, error) {
 	all, err := e.whales.Whales(ctx, true)
 	if err != nil {

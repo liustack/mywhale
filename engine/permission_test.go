@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -229,24 +231,61 @@ func TestNothingGoesOutWithAnOldPermission(t *testing.T) {
 	})
 }
 
-// folder_request turns such a whale away, so it must not be sent there.
-func TestAWhaleThatOnlyReadsIsNotSentToAskForAFolder(t *testing.T) {
+// The whale's own folder is free to change with the two wider permissions only. One
+// that asks before every change asks there too, in the chat and in long tasks: see
+// also TestAWhaleThatAlwaysAsksPutsNothingInTheTrashUnasked.
+func TestAWhaleThatAlwaysAsksAsksInItsOwnFolderToo(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		r := makeRoutine(w, id, daily("早报"))
+		for p, asks := range map[engine.Permission]bool{whale.PermissionFull: false, whale.PermissionWorkspaceWrite: false, whale.PermissionReadOnly: true} {
+			permit(w, id, p)
+			w.Dsh.PlayLook(id, func(t *enginetest.Turn) {
+				t.Ours("would_do", args{"kind": tools.WouldWrite, "what": filepath.Join(w.Dir, "whales", "1", "draft.md")})
+				t.Say("好")
+			})
+			try(w, r.ID)
+			if held := tried(w, r.ID).Held; len(held) != 1 || held[0].Asks != asks {
+				t.Errorf("%s: a trial that writes there holds %+v, want one that asks: %v", p, held, asks)
+			}
+		}
+		permit(w, id, whale.PermissionReadOnly)
+		var had engine.Permission
+		w.StartTask(id, "写草稿", func(t *enginetest.Turn) { had = t.Permission(); t.Hang() }) // in a folder of its own
+		if had != whale.PermissionReadOnly {
+			t.Errorf("its task works with %s", had)
+		}
+		inForce(t, w, id, whale.PermissionReadOnly)
+	})
+}
+
+// One that asks before every change needs no folder. It is told to go ahead with
+// the change itself, which the user then sees, and not that it may only read.
+func TestAWhaleThatAlwaysAsksIsToldToMakeTheChange(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		folder := real(t)
-		start := func() (answer string, refused bool) {
-			w.Dsh.Play(id, func(t *enginetest.Turn) {
-				answer, refused = t.Ours("task_start", args{"title": "整理", "brief": "整理好", "folder": folder})
-			})
+		use := func(tool string, a args) (answer string, refused bool) {
+			w.Dsh.Play(id, func(t *enginetest.Turn) { answer, refused = t.Ours(tool, a) })
 			w.Say(id, "整理一下")
 			return answer, refused
 		}
-		if answer, refused := start(); !refused || !strings.Contains(answer, "folder_request") {
+		start := args{"title": "整理", "brief": "整理好", "folder": folder}
+		if answer, refused := use("task_start", start); !refused || !strings.Contains(answer, "folder_request") {
 			t.Errorf("one that may ask: refused %v: %s", refused, answer)
 		}
 		permit(w, id, whale.PermissionReadOnly)
-		if answer, refused := start(); !refused || strings.Contains(answer, "folder_request") || !strings.Contains(answer, "read only") {
-			t.Errorf("one that only reads: refused %v: %s", refused, answer)
+		for tool, a := range map[string]args{"task_start": start, "folder_request": {"path": folder, "reason": "要整理"}} {
+			answer, refused := use(tool, a)
+			if !refused || strings.Contains(answer, "folder_request") || strings.Contains(answer, "read only") ||
+				!strings.Contains(answer, "asked before every change") || !strings.Contains(answer, "Make the change") {
+				t.Errorf("%s: refused %v: %s", tool, refused, answer)
+			}
+		}
+		waiting, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(waiting) != 0 {
+			t.Errorf("%d cards wait", len(waiting))
 		}
 	})
 }

@@ -8,11 +8,12 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// Permission 是它的支线能改你的哪些文件夹，什么时候先问你。它自己的那个文件夹总能改，不在这里说。
+// Permission 是它的支线能改你的哪些文件夹，什么时候先问你。它自己的那个文件夹不在这里说：
+// 后两档不用问就能改，「都先问」的改那里也先问。
 type Permission string
 
 const (
-	ReadOnly   Permission = "read-only" // 都不能改，要改什么先问
+	ReadOnly   Permission = "read-only" // 都先问，改什么都问一遍
 	OwnFolders Permission = "own"       // 加给它的那几个随便改，别处先问，新来的都是它
 	Anywhere   Permission = "anywhere"  // 哪里都能改，不问
 )
