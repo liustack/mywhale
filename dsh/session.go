@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -75,6 +76,48 @@ type draft struct {
 	id         string
 	turn, step int
 	sent       map[int]int // bytes handed out per block
+	calls      map[int]*draftedCall
+}
+
+func newDraft(id string, turn, step int) *draft {
+	return &draft{id: id, turn: turn, step: step, sent: map[int]int{}, calls: map[int]*draftedCall{}}
+}
+
+// draftedCall is a tool call being written, by its block.
+type draftedCall struct {
+	id, name string
+	args     []byte
+	depth    int  // of brackets, behind the last byte of args
+	quoted   bool // in a string there
+	escaped  bool // behind a backslash in one
+}
+
+// write takes more of the arguments. It returns the complete ones as a JSON object
+// when there are more of them now. The last one never counts: that it is over
+// shows only at the end of the call.
+func (c *draftedCall) write(text string) string {
+	whole := 0
+	for i, b := range []byte(text) {
+		switch {
+		case c.escaped:
+			c.escaped = false
+		case c.quoted:
+			c.escaped, c.quoted = b == '\\', b != '"'
+		case b == '"':
+			c.quoted = true
+		case b == '{', b == '[':
+			c.depth++
+		case b == '}', b == ']':
+			c.depth--
+		case b == ',' && c.depth == 1:
+			whole = len(c.args) + i
+		}
+	}
+	c.args = append(c.args, text...)
+	if whole == 0 {
+		return ""
+	}
+	return string(c.args[:whole]) + "}"
 }
 
 // SessionOptions describe a new session.
@@ -419,6 +462,10 @@ type chunk struct {
 	Type  string `json:"type"`
 	Index int    `json:"index"`
 	Text  string `json:"text"`
+	// of a tool call, the name with the first one only
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Args string `json:"argumentsDelta"`
 }
 
 // attempt is the answer being written as a snapshot tells it. Runs of deltas
@@ -431,6 +478,9 @@ type attempt struct {
 		Type  string   `json:"type"`
 		Index int      `json:"index"`
 		Texts []string `json:"texts"`
+		ID    string   `json:"id"`
+		Name  string   `json:"name"`
+		Args  []string `json:"args"`
 		Chunk chunk    `json:"chunk"`
 	} `json:"stream"`
 }
@@ -767,11 +817,29 @@ func (s *Session) write(m followed) {
 	f := m.Frame
 	switch f.Type {
 	case "start":
-		s.draft = &draft{id: f.AttemptID, turn: f.Turn, step: f.Step, sent: map[int]int{}}
+		s.draft = newDraft(f.AttemptID, f.Turn, f.Step)
 	case "chunk":
-		if s.draft != nil && s.draft.id == f.AttemptID {
-			s.pushDelta(f.Chunk.Type, f.Chunk.Index, f.Chunk.Text)
+		if s.draft == nil || s.draft.id != f.AttemptID {
+			return
 		}
+		if c := f.Chunk; c.Type == "tool-call-delta" {
+			s.pushCall(c.Index, c.ID, c.Name, c.Args)
+			return
+		}
+		s.pushDelta(f.Chunk.Type, f.Chunk.Index, f.Chunk.Text)
+	}
+}
+
+// pushCall takes a piece of a tool call.
+func (s *Session) pushCall(block int, id, name, args string) {
+	d := s.draft
+	c := d.calls[block]
+	if c == nil {
+		c = &draftedCall{id: id, name: name}
+		d.calls[block] = c
+	}
+	if whole := c.write(args); whole != "" {
+		s.push(ToolDrafted{Attempt: d.id, Turn: d.turn, Step: d.step, CallID: c.id, Name: c.name, Arguments: whole})
 	}
 }
 
@@ -800,11 +868,12 @@ func (s *Session) resumeDraft(a *attempt) {
 		return
 	}
 	if s.draft == nil {
-		s.draft = &draft{id: a.AttemptID, turn: a.Turn, step: a.Step, sent: map[int]int{}}
+		s.draft = newDraft(a.AttemptID, a.Turn, a.Step)
 	}
 	type block struct{ kind, text string }
 	blocks := map[int]*block{}
 	var order []int
+	calls, written := map[int]*draftedCall{}, map[int]string{}
 	add := func(kind string, index int, text string) {
 		if blocks[index] == nil {
 			blocks[index] = &block{kind: kind}
@@ -823,10 +892,22 @@ func (s *Session) resumeDraft(a *attempt) {
 			if r.Chunk.Type == "text-delta" || r.Chunk.Type == "reasoning-delta" {
 				add(r.Chunk.Type, r.Chunk.Index, r.Chunk.Text)
 			}
+		case "tool-call-chunks":
+			if calls[r.Index] == nil { // the name is on the first run only
+				calls[r.Index] = &draftedCall{id: r.ID, name: r.Name}
+			}
+			written[r.Index] += strings.Join(r.Args, "")
 		}
 	}
 	for _, i := range order {
 		s.pushDelta(blocks[i].kind, i, blocks[i].text[s.draft.sent[i]:])
+	}
+	for _, i := range slices.Sorted(maps.Keys(calls)) {
+		have := 0
+		if c := s.draft.calls[i]; c != nil {
+			have = len(c.args)
+		}
+		s.pushCall(i, calls[i].id, calls[i].name, written[i][have:])
 	}
 }
 

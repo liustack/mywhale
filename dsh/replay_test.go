@@ -1,6 +1,7 @@
 package dsh_test
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -50,6 +51,31 @@ func TestRecordedTurn(t *testing.T) {
 	}
 	if u := only[dsh.UsageReported](events); len(u) != len(messages) || u[0].Total == 0 || u[0].Window != 1048576 {
 		t.Errorf("usage = %+v", u)
+	}
+}
+
+// What a call is about shows while the model still writes the rest of it.
+func TestRecordedCallsShowBeforeTheyAreWhole(t *testing.T) {
+	s := replay(t, "turn")
+	send(t, s, "介绍灯塔")
+	call, events := next[dsh.ToolStarted](t, s)
+	drafts := only[dsh.ToolDrafted](events)
+	if len(drafts) != 1 || drafts[0].Name != "bash" || drafts[0].CallID != call.CallID || drafts[0].Attempt == "" {
+		t.Fatalf("drafts = %+v, want one of the call %s", drafts, call.CallID)
+	}
+	if got := drafts[0].Arguments; got != `{"description": "Echo hi and list nonexistent dir"}` {
+		t.Errorf("arguments written by then = %s", got)
+	}
+
+	s = replay(t, "approval")
+	send(t, s, "写")
+	ask, events := next[dsh.ApprovalRequested](t, s)
+	var file struct {
+		Path string `json:"file_path"`
+	}
+	drafts = only[dsh.ToolDrafted](events)
+	if len(drafts) == 0 || json.Unmarshal([]byte(drafts[0].Arguments), &file) != nil || !strings.HasSuffix(file.Path, "/out.txt") || strings.Contains(drafts[0].Arguments, "content") {
+		t.Errorf("drafts = %+v of %s, want the path alone at first", drafts, ask.Arguments)
 	}
 }
 
