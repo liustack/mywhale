@@ -1,14 +1,10 @@
 package routine_test
 
 import (
-	"context"
 	"errors"
-	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
-	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/routine"
 )
 
@@ -189,63 +185,5 @@ func TestNothingCameIsRecordedOnce(t *testing.T) {
 	wantTime(t, waits(), time.Time{})
 	if _, ok, err := e.s.NothingCame(e.ctx, r.ID, inbox, at(1, 15, 0)); ok || err != nil {
 		t.Fatalf("turned on again: %v, %v", ok, err)
-	}
-}
-
-// What there was before is work, goes by its folder without an end, and a time
-// of one that has passed does not pause it.
-func TestRoutinesFromBeforeRemindersStayAsTheyWere(t *testing.T) {
-	ctx := context.Background()
-	file := filepath.Join(t.TempDir(), "r.db")
-	n := slices.IndexFunc(routine.Migrations, func(m db.Migration) bool { return m.ID == "routine/0005-reminders" })
-	if n < 0 {
-		t.Fatal("the migration is gone")
-	}
-	d, err := db.Open(ctx, file, routine.Migrations[:n]...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	add := func(cron string, atMS int64, folder string, paused int) {
-		t.Helper()
-		if _, err := d.Exec(`INSERT INTO routines (whale_id, message_id, title, prompt, timezone, cron, at_ms, watch_path, watch_pattern,
-			token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen)
-			VALUES (1, 7, 't', 'p', 'UTC', ?, ?, ?, '', 5, 0, ?, ?, 0, 0, '')`, cron, atMS, folder, paused, start.UnixMilli()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	add("0 9 * * *", 0, "", 0)
-	add("", at(1, 9, 0).UnixMilli(), "", 0)
-	add("", 0, "/inbox", 0)
-	add("0 9 * * *", 0, "", 1)
-	if err := d.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if d, err = db.Open(ctx, file, routine.Migrations...); err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	e := &env{t: t, ctx: ctx, db: d, now: at(1, 9, 0)}
-	e.s = routine.NewStore(d, func() time.Time { return e.now })
-	due := e.due(e.now)
-	if len(due) != 2 || due[0].RoutineID != 1 || due[1].RoutineID != 2 {
-		t.Fatalf("due %+v", due)
-	}
-	for id, paused := range map[int64]bool{1: false, 2: false, 3: false, 4: true} {
-		r := e.get(id)
-		if r.Prompt != "p" || r.Remind != "" || r.Trigger.Once || !r.Trigger.Until.IsZero() || r.TokenCap != 5 || r.Paused != paused || r.Finished {
-			t.Errorf("%d: %+v", id, r)
-		}
-		for _, run := range due {
-			if r.Tells(run) {
-				t.Errorf("%d is only told", id)
-			}
-		}
-	}
-	for i := range 2 {
-		run, err := e.s.RecordEvent(ctx, 3, inbox, routine.Files{}, at(1, 10+i, 0))
-		if err != nil || run.Status != routine.StatusWaiting {
-			t.Fatalf("folder, time %d: %+v, %v", i, run, err)
-		}
-		e.finish(run.ID)
 	}
 }

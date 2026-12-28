@@ -38,8 +38,7 @@ type File struct {
 	Type   string `json:"type"` // MIME
 	Size   int64  `json:"size"`
 	TaskID int64  `json:"task_id,omitempty"` // the long task it is from
-	// Modified is when it was last changed before it was handed over, zero on
-	// the cards of before this was kept.
+	// Modified is when it was last changed before it was handed over.
 	Modified time.Time `json:"modified,omitzero"`
 	// Width and Height are the size of what is in it as it was handed over, so
 	// that the card keeps room for its picture. 0 is not known. Plain says that

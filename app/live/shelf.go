@@ -82,7 +82,7 @@ func (l *Live) delivered(m engine.Message) []artifacts.File {
 			plain = l.page(m.WhaleID, f.Path).Picture == nil // it is looked at again and again
 		}
 		shape := files.Shape{W: float32(f.Width), H: float32(f.Height)}
-		if shape == (files.Shape{}) && !f.Plain { // a card of before this was kept
+		if shape == (files.Shape{}) && !f.Plain { // not measured when it was handed over
 			shape = files.Measure(f.Path)
 		}
 		out[i] = artifacts.File{ID: ids[f.Path], Name: f.Name, Path: f.Path, Size: f.Size, At: m.At, Entry: m.ID, Task: f.TaskID, Gone: f.File == engine.FileMissing, Modified: f.Modified, Shape: shape, Plain: plain, Whale: m.WhaleID}

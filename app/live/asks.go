@@ -18,7 +18,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/liustack/mywhale/app/approvals"
-	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/approval"
@@ -327,8 +326,6 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 			switch {
 			case a.Browser != nil:
 				l.layBrowser(&r, a.Browser, name, take, whole)
-			case server == "browser": // 从前的，那时没记是哪个网站
-				r.Title = locales.ApprovalBrowser(connectors.BrowserTool(name))
 			case a.Change != nil:
 				l.layDiary(&r, a.Change, whole)
 				if r.Loses {

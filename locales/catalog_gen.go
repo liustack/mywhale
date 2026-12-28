@@ -1007,38 +1007,6 @@ func (msgs Messages) StartBadPackage() string {
 	return Catalog.Format(msgs.locale, "startBadPackage", nil)
 }
 
-// StartMoveFolders says "Your whales’ folders need to move first"
-// in the language the app shows.
-//
-// Title of the dialog shown when files of an old version are in the way.
-func StartMoveFolders() string {
-	return Catalog.Say("startMoveFolders", nil)
-}
-
-// StartMoveFolders says "Your whales’ folders need to move first"
-// in the language of msgs.
-//
-// Title of the dialog shown when files of an old version are in the way.
-func (msgs Messages) StartMoveFolders() string {
-	return Catalog.Format(msgs.locale, "startMoveFolders", nil)
-}
-
-// StartMoveFoldersDetail says "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where t…"
-// in the language the app shows.
-//
-// place is a path, folders the paths of the old folders, one to a line.
-func StartMoveFoldersDetail(place string, folders string) string {
-	return Catalog.Say("startMoveFoldersDetail", map[string]any{"place": place, "folders": folders})
-}
-
-// StartMoveFoldersDetail says "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where t…"
-// in the language of msgs.
-//
-// place is a path, folders the paths of the old folders, one to a line.
-func (msgs Messages) StartMoveFoldersDetail(place string, folders string) string {
-	return Catalog.Format(msgs.locale, "startMoveFoldersDetail", map[string]any{"place": place, "folders": folders})
-}
-
 // StartStrangeFolder says "{path} doesn’t belong to MyWhale, so it won’t be used. Move it away, then open MyWhale again."
 // in the language the app shows.
 //
@@ -6901,58 +6869,6 @@ func BrowserOwn() string {
 // Something to know.
 func (msgs Messages) BrowserOwn() string {
 	return Catalog.Format(msgs.locale, "browserOwn", nil)
-}
-
-// BrowserOld says "You’ll need to sign in to websites once more"
-// in the language the app shows.
-//
-// Shown once whales share one browser, while the sign-ins each had before
-// are still on the disk.
-func BrowserOld() string {
-	return Catalog.Say("browserOld", nil)
-}
-
-// BrowserOld says "You’ll need to sign in to websites once more"
-// in the language of msgs.
-//
-// Shown once whales share one browser, while the sign-ins each had before
-// are still on the disk.
-func (msgs Messages) BrowserOld() string {
-	return Catalog.Format(msgs.locale, "browserOld", nil)
-}
-
-// BrowserOldMore says "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. The…"
-// in the language the app shows.
-//
-// Below “You’ll need to sign in to websites once more”. A button
-// beside it moves the old sign-ins to the Trash.
-func BrowserOldMore() string {
-	return Catalog.Say("browserOldMore", nil)
-}
-
-// BrowserOldMore says "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. The…"
-// in the language of msgs.
-//
-// Below “You’ll need to sign in to websites once more”. A button
-// beside it moves the old sign-ins to the Trash.
-func (msgs Messages) BrowserOldMore() string {
-	return Catalog.Format(msgs.locale, "browserOldMore", nil)
-}
-
-// BrowserOldTrash says "Move to Trash"
-// in the language the app shows.
-//
-// Button: moves the old sign-ins of the browser to the Trash.
-func BrowserOldTrash() string {
-	return Catalog.Say("browserOldTrash", nil)
-}
-
-// BrowserOldTrash says "Move to Trash"
-// in the language of msgs.
-//
-// Button: moves the old sign-ins of the browser to the Trash.
-func (msgs Messages) BrowserOldTrash() string {
-	return Catalog.Format(msgs.locale, "browserOldTrash", nil)
 }
 
 // BrowserNoChrome says "Neither Google Chrome nor Microsoft Edge is on this Mac"

@@ -93,22 +93,3 @@ func newLook(ctx context.Context, tx *sql.Tx, name string) (Look, error) {
 	}
 	return NewLook(name, taken)
 }
-
-// giveLooks gives one to every whale that has none.
-func giveLooks(ctx context.Context, tx *sql.Tx) error {
-	bare, err := scanWhales(ctx, tx, `WHERE look_seed = '' ORDER BY id`)
-	if err != nil {
-		return err
-	}
-	for _, w := range bare {
-		l, err := newLook(ctx, tx, w.Name)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE whales SET look_version = ?, look_seed = ?, look_sea = ? WHERE id = ?`,
-			l.Version, l.Seed, l.Sea, w.ID); err != nil {
-			return err
-		}
-	}
-	return nil
-}

@@ -194,27 +194,18 @@ func TestHowItCountsIsTakenBack(t *testing.T) {
 }
 
 // The main whale starts with a goal in the words of the application. Once the
-// user wrote another one or emptied it, that stays.
+// user wrote another one or emptied it, that is theirs.
 func TestTheMainWhaleStartsWithAGoal(t *testing.T) {
 	s, _ := openStore(t)
-	main, other := newWhale(t, s, "小鲸"), newWhale(t, s, "别的")
-	goal := func() whale.Whale {
-		t.Helper()
-		must(t, s.StartPrimaryGoal(ctx, "我日常的事"))
-		w, err := s.Whale(ctx, main.ID)
-		must(t, err)
-		return w
-	}
-	if w := goal(); w.Duty != "我日常的事" || w.DutyByUser || !w.HasGoal() || !w.Kept() {
-		t.Errorf("at the start %+v", w)
-	}
-	if w, _ := s.Whale(ctx, other.ID); w.Duty != "" {
-		t.Errorf("another one has it too: %+v", w)
+	main, err := s.CreateWhale(ctx, whale.NewWhale{Name: "小鲸", Duty: "我日常的事", DutyOfApp: true})
+	must(t, err)
+	if !main.NameByUser || main.Duty != "我日常的事" || main.DutyByUser || !main.HasGoal() || !main.Kept() {
+		t.Errorf("at the start %+v", main)
 	}
 	for _, mine := range []string{"管家里的事", ""} {
 		must(t, s.UpdateWhale(ctx, main.ID, whale.WhaleUpdate{Duty: &mine}))
-		if w := goal(); w.Duty != mine || !w.DutyByUser {
-			t.Errorf("the user made it %q, and it is %+v", mine, w)
+		if w, err := s.Whale(ctx, main.ID); err != nil || w.Duty != mine || !w.DutyByUser {
+			t.Errorf("the user made it %q, and it is %+v, %v", mine, w, err)
 		}
 	}
 }

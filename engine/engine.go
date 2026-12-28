@@ -43,8 +43,8 @@ type Config struct {
 	// FirstWhale is the name of the main whale that is made when there is no
 	// whale at all, in the language of the user. Empty leaves it at none.
 	FirstWhale string
-	// FirstGoal is what the main whale looks after until the user says
-	// otherwise, in their language. Empty for nothing.
+	// FirstGoal is what the main whale is made to look after until the user
+	// says otherwise, in their language. Empty for nothing.
 	FirstGoal string
 	Log       func(error)
 	Clock     Clock

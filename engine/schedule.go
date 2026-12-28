@@ -314,7 +314,7 @@ func (s *schedule) saw(id int64, w *folderWatch, began time.Time, files routine.
 	case err != nil:
 		s.unseen(id, err)
 		return
-	case known == nil: // made before this was kept, or the folder could not be read then
+	case known == nil: // the folder could not be read when the watch was set
 		s.unseen(id, s.e.routines.See(s.e.ctx, id, w.Watch, files))
 		return
 	case w.runs || !settled:

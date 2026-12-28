@@ -56,13 +56,6 @@ func (k *Sockets) browsing() {
 				k.notes(id, true)
 			})
 		})
-		ui.Show(func() bool { k.beat.Heed(); return k.rack.OldLogins() }, func() {
-			kit.Group("", "", func() {
-				kit.Fact(kit.SymSignedIn, locales.BrowserOld(), locales.BrowserOldMore(), func() {
-					kit.Button(locales.BrowserOldTrash(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), k.rack.TrashOldLogins()) })
-				})
-			})
-		})
 		ui.DynamicOn(func() string { return browserTools.quoted(of().Unasked) }, func(string) {
 			b := ui.Untrack(of)
 			kit.Group(locales.OnceOnHeading(), "", func() { facts(b) })

@@ -39,8 +39,7 @@ type New struct {
 	Attended bool // the user was talking to the whale
 	// Estimated marks a step nobody told the bill of.
 	Estimated bool
-	// Model did the step, empty when nobody knows. Entries from before it was
-	// kept have none.
+	// Model did the step, empty when nobody knows.
 	Model string
 }
 

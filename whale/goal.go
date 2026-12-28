@@ -29,7 +29,7 @@ var goalMigration = db.Migration{ID: "whale/0017-goal", Stmts: []string{
 }}
 
 // The main whale has a goal like any other. That it had none was not the
-// user's doing, so StartPrimaryGoal gives it one.
+// user's doing.
 var primaryGoalMigration = db.Migration{ID: "whale/0018-primary-goal", Stmts: []string{
 	`UPDATE whales SET duty_by_user = 0 WHERE is_primary = 1 AND duty = ''`,
 }}
@@ -73,15 +73,6 @@ func (w Whale) HasGoal() bool { return strings.TrimSpace(w.Duty) != "" }
 // Kept says whether the goal has no end. That of the primary whale never has
 // one: it looks after the user.
 func (w Whale) Kept() bool { return w.Primary || w.DutyKind == DutyKeep }
-
-// StartPrimaryGoal gives the primary whale a goal in the words of the
-// application, as long as it has none and the user has not left it empty.
-func (s *Store) StartPrimaryGoal(ctx context.Context, duty string) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE whales SET duty = ? WHERE is_primary = 1 AND duty = '' AND duty_by_user = 0`, duty)
-		return err
-	})
-}
 
 // startsAgain takes away that a goal was reached once it is another goal: its
 // words changed, or it is to be kept from now on.

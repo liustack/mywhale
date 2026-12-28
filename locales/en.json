@@ -349,22 +349,6 @@
   "@startBadPackage": {
     "description": "Reason in the dialog shown when the app cannot start."
   },
-  "startMoveFolders": "Your whales’ folders need to move first",
-  "@startMoveFolders": {
-    "description": "Title of the dialog shown when files of an old version are in the way."
-  },
-  "startMoveFoldersDetail": "This version keeps your whales’ folders in {place}, so your user name isn’t in the path. The old ones are where they were and won’t move by themselves:\n{folders}\nTake out the files you want to keep, move or delete these folders, then open MyWhale again. Your chats and memories are safe.",
-  "@startMoveFoldersDetail": {
-    "description": "place is a path, folders the paths of the old folders, one to a line.",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      },
-      "folders": {
-        "type": "String"
-      }
-    }
-  },
   "startStrangeFolder": "{path} doesn’t belong to MyWhale, so it won’t be used. Move it away, then open MyWhale again.",
   "@startStrangeFolder": {
     "description": "Reason in the dialog shown when the app cannot start.",
@@ -2172,18 +2156,6 @@
   "browserOwn": "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history",
   "@browserOwn": {
     "description": "Something to know."
-  },
-  "browserOld": "You’ll need to sign in to websites once more",
-  "@browserOld": {
-    "description": "Shown once whales share one browser, while the sign-ins each had before are still on the disk."
-  },
-  "browserOldMore": "Each whale used to sign in on its own. Now they share one browser, and the old sign-ins can’t be moved into it. They’re still on this Mac, and nothing uses them.",
-  "@browserOldMore": {
-    "description": "Below “You’ll need to sign in to websites once more”. A button beside it moves the old sign-ins to the Trash."
-  },
-  "browserOldTrash": "Move to Trash",
-  "@browserOldTrash": {
-    "description": "Button: moves the old sign-ins of the browser to the Trash."
   },
   "browserNoChrome": "Neither Google Chrome nor Microsoft Edge is on this Mac",
   "@browserNoChrome": {

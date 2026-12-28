@@ -229,18 +229,6 @@ func (k rack) SetBrowser(on bool) error {
 	})
 }
 
-func (k rack) OldLogins() bool {
-	old, err := k.l.eng.OldLogins(k.l.ctx)
-	if err != nil {
-		k.l.faults.tell(err)
-	}
-	return old
-}
-
-func (k rack) TrashOldLogins() error {
-	return k.change(func() error { return k.l.eng.TrashOldLogins(k.l.ctx) })
-}
-
 func (k rack) Browser(whaleID int64) connectors.Browser {
 	b := connectors.Browser{State: connectors.Off, OwnProfile: true, StaysSigned: true}
 	for _, x := range connector.Builtins() {

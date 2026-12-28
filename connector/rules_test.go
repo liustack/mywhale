@@ -3,16 +3,12 @@ package connector_test
 import (
 	"context"
 	"errors"
-	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/connector/browsertest"
-	"github.com/liustack/mywhale/db"
 )
 
 const till = "https://pay.test/frame"
@@ -231,74 +227,6 @@ func TestOnlyWebPagesAreOpened(t *testing.T) {
 	for _, url := range []string{"https://a.test/x?y=z:1", "http://localhost:3000/", "about:blank", "a.test/x", "localhost:3000", "HTTPS://A.TEST"} {
 		if text, _ := call(t, x.s, "browser_navigate", map[string]any{"url": url}); strings.Contains(text, "Only pages of the web") {
 			t.Errorf("%q is not opened", url)
-		}
-	}
-}
-
-// Whoever had the browser before: opening pages is no longer asked about, all else
-// stays as the user set it, and what hands over files is off.
-func TestTheBrowserFromBeforeTheRules(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "old.db")
-	upTo := slices.IndexFunc(connector.Migrations, func(m db.Migration) bool { return m.ID == "connector/0004-browser" })
-	d, err := db.Open(ctx, path, connector.Migrations[:upTo]...)
-	must(t, err)
-	for _, q := range []string{
-		`INSERT INTO connectors (id, name, title, builtin, transport, command, args, url, everyone, tools, checked_at, created_at, updated_at)
-			VALUES (7, 'browser', 'Browser', 'browser', 'stdio', 'npx', '["-y"]', '', 1, '[{"Name":"browser_navigate","Description":"a","ReadOnly":false},{"Name":"browser_click","Description":"b","ReadOnly":false},{"Name":"browser_type","Description":"c","ReadOnly":false},{"Name":"browser_drop","Description":"d","ReadOnly":false},{"Name":"browser_tabs","Description":"e","ReadOnly":false}]', 5, 1, 1),
-			       (8, 'mine', 'Mine', '', 'http', '', '[]', 'https://a.test', 1, '[{"Name":"browser_navigate","Description":"","ReadOnly":false}]', 5, 1, 1)`,
-		`INSERT INTO connector_tools (connector_id, tool, tier) VALUES (7, 'browser_navigate', 'ask'), (7, 'browser_click', 'ask'), (7, 'browser_type', 'direct'), (7, 'browser_drop', 'direct'), (7, 'browser_tabs', 'off'), (8, 'browser_navigate', 'ask')`,
-	} {
-		_, err = d.Exec(q)
-		must(t, err)
-	}
-	must(t, d.Close())
-	d, err = db.Open(ctx, path, connector.Migrations...)
-	must(t, err)
-	t.Cleanup(func() { d.Close() })
-	s := connector.NewStore(d, connector.Config{Now: time.Now, Secrets: &vault{}})
-	c, err := s.Connector(ctx, 7)
-	must(t, err)
-	want := map[string]connector.Tier{"browser_navigate": connector.Direct, "browser_click": connector.Ask, "browser_type": connector.Direct, "browser_drop": connector.Off, "browser_tabs": connector.Off}
-	if got := tiers(c); !maps.Equal(got, want) || !c.Ready() || c.Command == "npx" || len(c.Args) != 0 {
-		t.Errorf("tiers = %v of %+v", got, c)
-	}
-	for _, tool := range c.Tools {
-		if tool.ReadOnly != slices.Contains([]string{"browser_navigate", "browser_tabs"}, tool.Name) || tool.Description == "" {
-			t.Errorf("%+v", tool)
-		}
-	}
-	if c, err = s.Connector(ctx, 8); err != nil || tiers(c)["browser_navigate"] != connector.Ask {
-		t.Errorf("another connector: %v, %v", tiers(c), err)
-	}
-}
-
-// Before, the browser was off when nobody had it. That is now a switch of its own,
-// and behind it are all whales. Where one had it alone it stays on for that one.
-func TestTheBrowserFromBeforeTheSwitch(t *testing.T) {
-	for _, c := range []struct {
-		name          string
-		has           int // whale 3 has a switch of its own, and which way
-		off, everyone bool
-	}{{"nobody had it", 0, true, true}, {"one had it", 1, false, false}} {
-		path := filepath.Join(t.TempDir(), "old.db")
-		upTo := slices.IndexFunc(connector.Migrations, func(m db.Migration) bool { return m.ID == "connector/0006-off" })
-		d, err := db.Open(ctx, path, connector.Migrations[:upTo]...)
-		must(t, err)
-		_, err = d.Exec(`INSERT INTO connectors (id, name, title, builtin, transport, command, args, url, everyone, created_at, updated_at)
-			VALUES (7, 'browser', 'Browser', 'browser', 'stdio', 'browser', '[]', '', 0, 1, 1), (8, 'mine', 'Mine', '', 'http', '', '[]', 'https://a.test', 0, 1, 1)`)
-		must(t, err)
-		_, err = d.Exec(`INSERT INTO connector_switches (connector_id, whale_id, enabled) VALUES (7, 3, ?)`, c.has)
-		must(t, err)
-		must(t, d.Close())
-		d, err = db.Open(ctx, path, connector.Migrations...)
-		must(t, err)
-		t.Cleanup(func() { d.Close() })
-		s := connector.NewStore(d, connector.Config{Now: time.Now, Secrets: &vault{}})
-		if b, err := s.Connector(ctx, 7); err != nil || b.Off != c.off || b.Everyone != c.everyone {
-			t.Errorf("%s: %+v, %v", c.name, b, err)
-		}
-		if other, err := s.Connector(ctx, 8); err != nil || other.Off || other.Everyone {
-			t.Errorf("%s, another connector: %+v, %v", c.name, other, err)
 		}
 	}
 }

@@ -631,9 +631,8 @@ type Reconciled struct {
 	Failed  []int64 // were sending
 }
 
-// Reconcile ends what was under way when the application last quit, and gives
-// a look to whales of older versions that have none. Call it at start, before
-// anything is sent.
+// Reconcile ends what was under way when the application last quit. Call it at
+// start, before anything is sent.
 func (s *Store) Reconcile(ctx context.Context) (Reconciled, error) {
 	var r Reconciled
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -662,10 +661,8 @@ func (s *Store) Reconcile(ctx context.Context) (Reconciled, error) {
 		if r.Stopped, err = end(StateStreaming, StateStopped); err != nil {
 			return err
 		}
-		if r.Failed, err = end(StateSending, StateFailed); err != nil {
-			return err
-		}
-		return giveLooks(ctx, tx)
+		r.Failed, err = end(StateSending, StateFailed)
+		return err
 	})
 	return r, err
 }

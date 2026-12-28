@@ -112,7 +112,7 @@ func (e *Engine) viewRun(ctx context.Context, def routine.Routine, r routine.Run
 	switch {
 	case r.Note != "":
 		err = json.Unmarshal([]byte(r.Note), &out.Outcome)
-	case r.TaskID != 0: // from before it became a reminder
+	case r.TaskID != 0: // a task is on it, or was before the user made the routine a reminder
 	case r.Trigger == routine.TriggerNothing:
 		out.Folder = def.Trigger.Watch.Path
 	default:
