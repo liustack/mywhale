@@ -1127,7 +1127,8 @@ type Outgoing struct {
 	Attachments []Attachment
 	// Spots are the places the user points at. They are looked up as the
 	// message is sent, and one that is no longer there refuses it with a
-	// SpotsError. Rewrite keeps those of the message it rewrites, as they were.
+	// SpotsError. Rewrite keeps those of the message it rewrites, as they were,
+	// in front of these.
 	Spots []Spot
 }
 
@@ -1165,15 +1166,12 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		return Message{}, err
 	}
 	e := c.e
-	var spots []Spot
-	if amends == 0 {
-		var err error
-		if spots, err = e.spotsNow(c.whale, o.Spots); err != nil {
-			return Message{}, err
-		}
+	spots, err := e.spotsNow(c.whale, o.Spots)
+	if err != nil {
+		return Message{}, err
 	}
 	var out Message
-	err := c.call(ctx, func() error {
+	err = c.call(ctx, func() error {
 		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: spotsData(spots), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
@@ -1183,7 +1181,11 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 			if last.ClientKey != o.Key && last.ID != amends {
 				return ErrNotLast
 			}
-			n.Replaces, n.Data = amends, last.Data
+			old, err := spotsOf(last)
+			if err != nil {
+				return err
+			}
+			n.Replaces, n.Data = amends, spotsData(append(old, spots...))
 			if last.ClientKey != o.Key {
 				c.stop()
 			}

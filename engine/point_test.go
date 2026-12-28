@@ -224,10 +224,10 @@ func TestARewrittenMessagePointsWhereItDid(t *testing.T) {
 		w.Must(err)
 		w.Sleep(time.Minute)
 		rewrite(t, path, strings.ReplaceAll(report, "38", "42"))
-		n, err := w.Rewrite(ctx, m.ID, engine.Outgoing{Key: "b", Text: "应该是 43"})
+		n, err := w.Rewrite(ctx, m.ID, engine.Outgoing{Key: "b", Text: "应该是 43", Spots: []engine.Spot{passage(path, report, "下个月")}})
 		w.Must(err)
-		if !reflect.DeepEqual(n.Spots, m.Spots) {
-			t.Errorf("it points at %+v, want %+v", n.Spots, m.Spots)
+		if len(n.Spots) != 2 || !reflect.DeepEqual(n.Spots[:1], m.Spots) {
+			t.Errorf("it points at %+v, want %+v and one more", n.Spots, m.Spots)
 		}
 		w.Sleep(time.Minute)
 		all := w.Dsh.Chat(id)
