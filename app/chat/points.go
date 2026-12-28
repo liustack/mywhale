@@ -172,7 +172,7 @@ func (v *Stage) pointed(t *Thread, all []kit.Pointed) {
 			b := ui.ButtonBase().Label(told(p, i+1)).OnClick(func() { t.visit(v.Peek, p) }).Style(s.MaxWidth(s.Percent(theme.BubbleShare)), s.Pressed(s.Opacity(theme.Dimmed)))
 			if p.Patch == nil {
 				b.Style(s.Radius(theme.RadiusCard), s.Background(theme.Group), s.Padding(theme.SM, theme.MD), s.Gap(theme.SM), s.Align(s.Start), s.Justify(s.Start)).Children(func() {
-					kit.Icon(kit.SymQuote, theme.IconNote, theme.Secondary)
+					kit.Icon(kit.SymQuote, theme.IconRow, theme.Secondary)
 					ui.Text(p.Reads()).Style(theme.Body, theme.Passage, s.TextColor(theme.Secondary), s.MaxLines(theme.PointLines), s.MinWidth(0))
 				})
 				continue

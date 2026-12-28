@@ -552,7 +552,7 @@ func (v *Stage) handoff(here int64, h Handover) {
 		h.What = strings.TrimSpace(locales.HandoffFailed(h.What, h.Reason))
 	}
 	aside(ui.ButtonBase().Label(label(from.Name, to.Name, h.What)).OnClick(func() { v.Visit(other.ID) })).Children(func() {
-		kit.Icon(icon, theme.IconNote, theme.Secondary)
+		kit.Icon(icon, theme.IconRow, theme.Secondary)
 		if before != "" {
 			ui.Text(before).Style(quiet, s.Shrink(0))
 		}
@@ -574,7 +574,7 @@ func (v *Stage) tried(e Entry) {
 		if e.Trial.Now {
 			kit.Busy(theme.SpinSmall)
 		} else {
-			kit.Icon(kit.Routine, theme.IconNote, theme.Secondary)
+			kit.Icon(kit.Routine, theme.IconRow, theme.Secondary)
 		}
 		ui.Text(e.Text).Style(quiet, theme.OneLine)
 	}
@@ -599,7 +599,7 @@ func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
 	before, after := around(say)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 		aside(ui.ButtonBase().Label(label).OnClick(func() { v.Visit(other.ID) })).Children(func() {
-			kit.Icon(icon, theme.IconNote, theme.Secondary)
+			kit.Icon(icon, theme.IconRow, theme.Secondary)
 			if before != "" {
 				ui.Text(before).Style(quiet, s.Shrink(0))
 			}
