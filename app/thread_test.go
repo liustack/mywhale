@@ -1,14 +1,12 @@
 package app_test
 
 import (
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
-	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -155,37 +153,6 @@ func TestDecidingSendsFocusHome(t *testing.T) {
 		d.tap(t, name)
 		if got := d.holds(); got != "跟 1.4 发版说" {
 			t.Errorf("%s以后焦点在 %q", name, got)
-		}
-	}
-}
-
-// 老版本的鲸鱼写好的技能草稿，升级以后卡片还在，收下还和从前一样，点头以前谁也没有它。
-func TestAnOldDraftCanStillBeKept(t *testing.T) {
-	d := open(t, setup{})
-	lib := d.world.Services().Skills
-	had := len(lib.Skills())
-	from := d.world.Services().Conversations.Entries(fake.Main, 0, 1)[0].ID
-	d.world.OldDraft(fake.Main, from, from, "", 0)
-	d.step(80)
-	d.Advance(time.Second)
-	if _, ok := d.starts("收下"); !ok {
-		t.Fatalf("写好了没有卡片：%q", d.Texts())
-	}
-	if _, ok := d.starts("编辑"); ok {
-		t.Error("卡片上还有编辑")
-	}
-	if n := len(lib.Skills()); n != had {
-		t.Error("还没点头就有了")
-	}
-	d.press(ui.Cmd, ui.KeyEnter)
-	got := lib.Skills()
-	i := slices.IndexFunc(got, func(k skills.Skill) bool { return k.Title == "刚才这套做法" })
-	if i < 0 {
-		t.Fatalf("收下以后是 %+v", got)
-	}
-	for _, u := range lib.Uses(got[i].ID) {
-		if !got[i].Everyone || u.State == skills.Off {
-			t.Errorf("收下的技能应当所有鲸鱼都有，%d 那里是 %+v", u.Whale, u)
 		}
 	}
 }

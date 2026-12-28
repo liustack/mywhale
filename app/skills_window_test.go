@@ -11,7 +11,6 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/skills"
-	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -63,13 +62,11 @@ func (d *drawer) chosen() string {
 	return ""
 }
 
-// 左边先是这台电脑上装着的，再是以前存下的、没写好的草稿和别处来的，各有分组。搜的时候只有搜到的技能。
+// 左边是这台电脑上装着的。搜的时候只有搜到的。
 func TestTheSkillsWindowListsWhatIsInstalled(t *testing.T) {
 	d := skillsIn(t, prefsSetup{still: true, h: 1100})
 	want := []string{
 		"chart-kit，画折线图、柱状图时用，没生效", "meeting-notes，把录音稿或速记整理成会议纪要时用", "old-slides，没生效", "pdf-forms，填 PDF 表单、合并或者拆开 PDF 时用", "review-writing，逐句挑一篇稿子的毛病",
-		"以前在 MyWhale 里存下的", "对账，核对账单和流水时用", "发布前检查，准备发新版本之前用，没生效", "周报，写周报或者汇总一周进展时用",
-		"还没写好的", "写公告的办法，1.4 发版，正在写", "怎么归类错句，练口语，没写成", "别处来的", "old-notes，东京之行",
 	}
 	if got := d.left(); !slices.Equal(got, want) {
 		t.Errorf("左边是 %q", got)
@@ -83,9 +80,9 @@ func TestTheSkillsWindowListsWhatIsInstalled(t *testing.T) {
 		t.Errorf("往下一个，停在 %q：%q", d.chosen(), d.Texts())
 	}
 	d.Key(ui.Cmd, ui.KeyF)
-	d.Type("核") // 装着的那个写在正文里，存下的那个写在什么时候用里
+	d.Type("核") // 写在正文里
 	d.Advance(settle)
-	if got := d.left(); !slices.Equal(got, []string{want[1], want[5], want[6]}) {
+	if got := d.left(); !slices.Equal(got, []string{want[1]}) {
 		t.Errorf("搜「核」，左边是 %q", got)
 	}
 	d.Type("报销")
@@ -99,8 +96,8 @@ func TestTheSkillsWindowListsWhatIsInstalled(t *testing.T) {
 // 技能窗口只看不改：没有加号，没有编辑、存储、删掉，没有谁能用，没有开关。哪一种行都一样。
 func TestTheSkillsWindowOnlyShows(t *testing.T) {
 	d := skillsIn(t, prefsSetup{still: true, h: 1100})
-	may := []string{"在访达中显示", "再试一次", "看原话", "随带的 9 个文件", "从和小鲸的对话里存下", "不写了", "不要了", "再写一次"}
-	for _, name := range []string{"meeting-notes", "pdf-forms", "chart-kit", "old-slides", "review-writing", "周报", "发布前检查", "写公告的办法", "怎么归类错句", "old-notes"} {
+	may := []string{"在访达中显示", "再试一次", "看原话", "随带的 9 个文件"}
+	for _, name := range []string{"meeting-notes", "pdf-forms", "chart-kit", "old-slides", "review-writing"} {
 		d.pick(t, name)
 		for _, a := range d.AccessAll() {
 			switch {
@@ -263,185 +260,23 @@ func TestAnEmptySkillsWindow(t *testing.T) {
 	}
 }
 
-// who 是「谁能用」那一格写着的字。
-func (d *drawer) who(t *testing.T) string {
-	t.Helper()
-	for _, a := range d.AccessAll() {
-		if words, ok := strings.CutPrefix(a.Name, "谁能用，"); ok {
-			return words
-		}
-	}
-	t.Fatalf("没有「谁能用」：%q", d.Texts())
-	return ""
-}
-
-// more 打开「更多」，已经开着就不动。有小窗口开着时是小窗口里的那个，它在最后。
-func (d *drawer) more(t testing.TB) {
-	t.Helper()
-	var a ui.AccessInfo
-	ok := false
-	for _, b := range d.AccessAll() {
-		if b.Role == ui.RoleButton && b.Name == locales.CommonMore() {
-			a, ok = b, true
-		}
-	}
-	if !ok {
-		t.Fatalf("没有「更多」：%q", d.Texts())
-	}
-	if !a.Expanded {
-		d.ClickAt(center(a.Bounds))
-		d.Advance(settle)
-	}
-}
-
-// give 点开「谁能用」，点里面的一项。
-func (d *drawer) give(t *testing.T, item string) {
-	t.Helper()
-	d.do(t, "谁能用，"+d.who(t))
-	if err := d.ChooseMenuItem(item); err != nil {
-		t.Fatalf("%v：%q", err, d.Menu())
-	}
-	d.Advance(settle)
-}
-
 // 从别处点一个技能进来，一次就停在它上面，窗口开没开过都一样，搜着别的也看得见它。
 func TestSkillsWindowOpensAtTheOne(t *testing.T) {
 	d := skillsIn(t, prefsSetup{still: true})
 	d.Key(ui.Cmd, ui.KeyF)
-	d.Type("对账")
-	d.skills.Show(skills.At{ID: 1001})
+	d.Type("纪要")
+	d.skills.Show(skills.At{ID: skills.InstalledID("pdf-forms")})
 	d.Advance(settle)
-	if !d.row(t, "周报").Selected || !d.HasText("写周报或者汇总一周进展时用") {
-		t.Errorf("没停在周报：%q", d.Texts())
+	if !d.row(t, "pdf-forms").Selected || !d.HasText("填 PDF 表单、合并或者拆开 PDF 时用") {
+		t.Errorf("没停在 pdf-forms：%q", d.Texts())
 	}
 	world := fake.New(func() time.Time { return noon }, 0)
 	v := app.NewSkillsWindow(world.Services(), ui.NewSignal[float32](theme.SizeBody))
-	v.Show(skills.At{ID: 1002})
+	v.Show(skills.At{ID: skills.InstalledID("review-writing")})
 	fresh := &drawer{desk: desk{world: world}, skills: v}
 	fresh.mount(t, prefsSetup{}, v.View, theme.LibraryWidth, theme.LibraryHeight)
-	if !fresh.row(t, "发布前检查").Selected {
-		t.Error("没开过的窗口没停在发布前检查")
-	}
-}
-
-// 以前存下的，有鲸鱼没拿到也写得出是哪一头、为什么，能再试。都拿到了就什么都不写。
-func TestASkillSaysWhoMissedIt(t *testing.T) {
-	d := skillsIn(t, prefsSetup{still: true, h: 900})
-	d.pick(t, "发布前检查")
-	for _, want := range []string{"在夜里的构建那里没生效", "没装上"} {
-		if !d.HasText(want) {
-			t.Errorf("没写「%s」：%q", want, d.Texts())
-		}
-	}
-	d.do(t, "看原话")
-	if !d.HasText("文件写好了，DeepSeek Harness 没有把它列出来") {
-		t.Error("点开看不到原话")
-	}
-	d.do(t, "再试一次")
-	d.after()
-	if d.HasText("在夜里的构建那里没生效") || strings.Contains(d.row(t, "发布前检查").Name, "没生效") {
-		t.Errorf("拿到了还写着没生效：%q", d.Texts())
-	}
-	d.pick(t, "周报")
-	if d.HasText("周报那里没生效") || d.HasText("没装上") {
-		t.Error("好好的也写着没生效")
-	}
-}
-
-// 草稿说是谁在写、写到哪了，
-// 没写成的能不要，写好的去对话里那张卡片上收下。搜的时候只搜技能。
-func TestSkillsWindowHasDraftsAndStrangers(t *testing.T) {
-	d := skillsIn(t, prefsSetup{still: true, h: 900})
-	d.pick(t, "old-notes")
-	if !d.HasText("在东京之行的技能文件夹里") {
-		t.Errorf("别处来的没说在哪：%q", d.Texts())
-	}
-	d.pick(t, "怎么归类错句")
-	if !d.HasText("练口语没写成") || !d.HasText("它没写出来") {
-		t.Errorf("没写成的没说为什么：%q", d.Texts())
-	}
-	d.do(t, "不要了")
-	if slices.ContainsFunc(d.world.Services().Skills.Drafts(), func(k skills.Draft) bool { return k.ID == 1052 }) {
-		t.Error("不要了还在")
-	}
-
-	d.world.OldDraft(fake.Main, 0, 0, "月报", 0)
-	d.step(80)
-	d.Advance(settle)
-	var shown skills.Draft
-	d.skills.Card = func(k skills.Draft) { shown = k }
-	d.pick(t, "月报")
-	if !d.HasText("小鲸写好了，等你收下") {
-		t.Errorf("写好的没说：%q", d.Texts())
-	}
-	d.do(t, "去对话里看")
-	if shown.Hint != "月报" {
-		t.Errorf("去看的是 %+v", shown)
-	}
-	d.Key(ui.Cmd, ui.KeyF)
-	d.Type("周报")
-	d.Advance(settle)
-	if _, ok := d.starts("月报"); ok || d.HasText("别处来的") {
-		t.Errorf("搜周报还列着草稿：%q", d.Texts())
-	}
-	d.tidy(t)
-}
-
-// 从右栏点一份草稿过来，停在它上面。
-func TestSkillsWindowOpensAtADraft(t *testing.T) {
-	d := skillsIn(t, prefsSetup{still: true})
-	d.skills.Show(skills.At{Draft: 1051})
-	d.Advance(settle)
-	if !d.row(t, "写公告的办法").Selected || !d.HasText("1.4 发版正在写") {
-		t.Errorf("没停在写公告的办法：%q", d.Texts())
-	}
-}
-
-// 以前存下的也是一篇，不是一张表：没有栏目名，短名哪里都不露。
-func TestASkillReadsAsOnePage(t *testing.T) {
-	d := skillsIn(t, prefsSetup{still: true, h: 1000})
-	d.pick(t, "周报")
-	for _, no := range []string{"名字", "什么时候用", "怎么做", "短名", "weekly-report"} {
-		if d.HasText(no) {
-			t.Errorf("页上写着「%s」：%q", no, d.Texts())
-		}
-	}
-	for _, want := range []string{"写周报或者汇总一周进展时用", "先列三件最要紧的事，每件一句话。", "模板.md"} {
-		if !d.HasText(want) {
-			t.Errorf("页上没有「%s」：%q", want, d.Texts())
-		}
-	}
-}
-
-// 以前存下的说得出是从哪段对话来，点了回到那里。没有来处的不说，那头鲸鱼删了的也不说，归档了的照说。
-func TestASkillSaysWhichChatItIsFrom(t *testing.T) {
-	d := skillsIn(t, prefsSetup{still: true, h: 1000})
-	var at skills.Place
-	d.skills.Talk = func(p skills.Place) { at = p }
-	d.pick(t, "发布前检查")
-	if _, ok := d.starts("从和"); ok {
-		t.Errorf("没有来处的也说了：%q", d.Texts())
-	}
-	d.pick(t, "周报")
-	d.do(t, "从和小鲸的对话里存下")
-	if at.Whale != fake.Main || at.From == 0 {
-		t.Errorf("去的是 %+v", at)
-	}
-	sv := d.world.Services()
-	d.pick(t, "对账")
-	if err := sv.Whales.Archive(fake.Accounts, false); err != nil {
-		t.Fatal(err)
-	}
-	d.after()
-	if !d.HasText("从和每月对账的对话里存下") {
-		t.Errorf("归档了就不说了：%q", d.Texts())
-	}
-	if err := sv.Whales.Delete(fake.Accounts); err != nil {
-		t.Fatal(err)
-	}
-	d.after()
-	if _, ok := d.starts("从和"); ok {
-		t.Errorf("那头鲸鱼不在了还说：%q", d.Texts())
+	if !fresh.row(t, "review-writing").Selected {
+		t.Error("没开过的窗口没停在 review-writing")
 	}
 }
 
@@ -450,14 +285,12 @@ func TestTourSkills(t *testing.T) {
 	if shots() == "" {
 		t.Skip("要看图才跑")
 	}
-	tall := map[string]float32{"怎么归类错句": 1000, "old-notes": 1000} // 平常的高度里看不到这两行
 	for _, dark := range []bool{false, true} {
 		tag := map[bool]string{false: "-light", true: "-dark"}[dark]
 		for name, file := range map[string]string{
 			"meeting-notes": "skill-installed", "pdf-forms": "skill-files", "chart-kit": "skill-missed", "old-slides": "skill-broken", "review-writing": "skill-by-name",
-			"周报": "skill-kept", "发布前检查": "skill-kept-missed", "怎么归类错句": "skill-draft-failed", "old-notes": "skill-foreign",
 		} {
-			d := skillsIn(t, prefsSetup{dark: dark, h: tall[name]})
+			d := skillsIn(t, prefsSetup{dark: dark})
 			d.pick(t, name)
 			if name == "pdf-forms" {
 				d.do(t, "随带的 9 个文件")

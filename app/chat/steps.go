@@ -57,7 +57,6 @@ const (
 	DeedPageBuild     Deed = "page-build" // 把网页和它用到的写进一个文件
 	DeedSkill         Deed = "skill"
 	DeedSkills        Deed = "skills"
-	DeedDraft         Deed = "draft"
 	DeedComputer      Deed = "computer"
 	DeedCheck         Deed = "check"
 	DeedUse           Deed = "use"   // 别的工具，对象里说是哪一个
@@ -126,7 +125,6 @@ var deeds = map[Deed]phrases{
 	DeedPageBuild:     {locales.StepPageBuild, locales.StepPageBuildNow, locales.StepPageBuildDid, locales.StepPageBuildFailed},
 	DeedSkill:         {locales.StepSkill, locales.StepSkillNow, locales.StepSkillDid, nil},
 	DeedSkills:        {locales.StepSkills, locales.StepSkillsNow, locales.StepSkillsDid, nil},
-	DeedDraft:         {locales.StepDraft, locales.StepDraftNow, locales.StepDraftDid, nil},
 	DeedComputer:      {locales.StepComputer, locales.StepComputerNow, locales.StepComputerDid, nil},
 	DeedCheck:         {locales.StepCheck, locales.StepCheckNow, locales.StepCheckDid, nil},
 	DeedUse:           {locales.StepUse, locales.StepUseNow, locales.StepUseDid, locales.StepUseFailed},

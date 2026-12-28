@@ -74,22 +74,12 @@ func (w *Window) known(q string, c scope) []spot {
 	now := w.sv.Now()
 	var out, facts []spot
 	if w.Skills != nil && c.takes(findSkills) {
-		owned := w.owns(c)
-		here, kept := skills.Search(w.sv.Skills, q)
-		for _, k := range here { // 每头鲸鱼都有
+		for _, k := range skills.Search(w.sv.Skills, q) { // 每头鲸鱼都有
 			if len(out) == c.most(jumpEach) {
 				break
 			}
 			if c.within(k.Changed, k.Changed, now) {
 				out = append(out, spot{id: "skill-" + kit.Count1(int(k.ID)), icon: kit.Skill, title: k.Name, detail: k.When, do: func() { w.toSkills(skills.At{ID: k.ID}) }})
-			}
-		}
-		for _, k := range kept {
-			if len(out) == c.most(jumpEach) {
-				break
-			}
-			if owned(k.ID) && c.within(k.Changed, k.Changed, now) {
-				out = append(out, spot{id: "skill-" + kit.Count1(int(k.ID)), icon: kit.Skill, title: k.Title, detail: k.When, do: func() { w.toSkills(skills.At{ID: k.ID}) }})
 			}
 		}
 	}

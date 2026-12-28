@@ -234,29 +234,15 @@ func TestACardLeadsToTheComputerSwitch(t *testing.T) {
 	d.tidy(t)
 }
 
-// 写着的、没写成的草稿，右栏那一行也说，点一下打开技能窗口里的那一份。
-func TestDraftsShowUpWithTheSkills(t *testing.T) {
-	d := open(t, setup{saved: app.Saved{Whale: fake.Practice}, h: 1100, w: theme.WindowWidth, still: true})
-	if !d.HasText("「怎么归类错句」没写成") {
-		t.Errorf("右栏没说草稿没写成：%q", d.Texts())
-	}
-	var at skills.At
-	d.win.Skills = func(to skills.At) { at = to }
-	d.tap(t, "技能")
-	if at != (skills.At{Draft: 1052}) {
-		t.Errorf("打开的是 %+v", at)
-	}
-}
-
-// 右栏数的是装着的加上以前存下、给了它的。别的鲸鱼没拿到的、技能自己写坏了的，不在这头鲸鱼这里说。
+// 右栏数的是装着的。别的鲸鱼没拿到的、技能自己写坏了的，不在这头鲸鱼这里说。
 func TestAHandCountsWhatIsInstalled(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Tokyo}, h: 1100, w: theme.WindowWidth})
-	if _, ok := d.starts("技能"); !ok || !d.HasText("6 个") || d.HasText("「old-slides」没生效") || d.HasText("「chart-kit」没生效") {
+	if _, ok := d.starts("技能"); !ok || !d.HasText("5 个") || d.HasText("「old-slides」没生效") || d.HasText("「chart-kit」没生效") {
 		t.Errorf("右栏是 %q", d.Texts())
 	}
 	d.world.Install(skills.Installed{Name: "budget", When: "排预算时用"})
 	d.Advance(time.Second)
-	if !d.HasText("7 个") {
+	if !d.HasText("6 个") {
 		t.Errorf("装了一个以后，右栏是 %q", d.Texts())
 	}
 }

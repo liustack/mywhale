@@ -10,6 +10,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -153,7 +154,7 @@ func TestASearchIsNarrowedByDate(t *testing.T) {
 	}
 }
 
-// 限了鲸鱼，技能只列它有的。别的几组去处（鲸鱼、命令、连接器）不是找到的东西，一筛就不出来。
+// 限了鲸鱼，装着的技能照样列着，每头鲸鱼都有。别的几组去处（鲸鱼、命令、连接器）不是找到的东西，一筛就不出来。
 func TestNarrowingLeavesOutPlacesToGo(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd, ui.KeyK)
@@ -162,23 +163,18 @@ func TestNarrowingLeavesOutPlacesToGo(t *testing.T) {
 	if rows := d.hits(); !has(rows, "每月对账") {
 		t.Fatalf("没筛的时候没有那头鲸鱼：%q", rows)
 	}
-	on := map[string]bool{}
-	for _, u := range d.world.Services().Skills.OfWhale(fake.Tokyo).Uses {
-		for _, k := range d.world.Services().Skills.Skills() {
-			if k.ID == u.Skill {
-				on[k.Title] = u.State != "off" && u.State != ""
-			}
-		}
-	}
 	d.scoped(t, locales.JumpByWhale(), "东京之行")
-	rows := d.hits()
-	if has(rows, "每月对账") || has(rows, locales.JumpGroupCommands()) {
+	if rows := d.hits(); has(rows, "每月对账") || has(rows, locales.JumpGroupCommands()) {
 		t.Errorf("筛了还列着去处：%q", rows)
 	}
-	for title, ok := range on {
-		if strings.Contains(title, "对账") && has(rows, title) != ok {
-			t.Errorf("东京之行有没有「%s」是 %v，列出来的是 %q", title, ok, rows)
-		}
+	d = open(t, setup{})
+	d.win.Skills = func(skills.At) {}
+	d.press(ui.Cmd, ui.KeyK)
+	d.Type("纪要")
+	d.Advance(time.Second)
+	d.scoped(t, locales.JumpByWhale(), "东京之行")
+	if rows := d.hits(); !has(rows, "meeting-notes") {
+		t.Errorf("限了东京之行，装着的技能不见了：%q", rows)
 	}
 }
 

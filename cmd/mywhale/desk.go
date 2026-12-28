@@ -547,11 +547,6 @@ func (d *desk) openSkills(at skills.At) {
 	if k.in == nil {
 		k.in = app.NewSkillsWindow(d.sv, d.model.Text)
 		k.in.Reveal = mygo.Shell.RevealItem
-		k.in.Talk = func(p skills.Place) { d.visit(spot{whale: p.Whale, message: p.From}) }
-		k.in.Card = func(dr skills.Draft) { // 写好的草稿去主窗口里那张卡片上收下
-			d.summon()
-			d.win.Update(func() { d.model.ShowDraft(dr) })
-		}
 	}
 	k.open("skills", k.in.Library, d.unseen != nil, func() { k.in.Show(at) })
 }

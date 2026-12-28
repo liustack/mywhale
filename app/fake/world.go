@@ -780,27 +780,12 @@ func (d desk) touch(match func(e *chat.Entry) bool, change func(e *chat.Entry)) 
 }
 
 func (d desk) decide(id int64, v approvals.Verdict) error {
-	if draft := d.draftOn(id); draft != 0 {
-		return d.w.decided(draft, v)
-	}
 	d.w.asked(id)
 	return d.touch(func(e *chat.Entry) bool { return e.Request != nil && e.Request.ID == id }, func(e *chat.Entry) {
 		r := *e.Request
 		r.Verdict = v
 		e.Request = &r
 	})
-}
-
-// draftOn 是一张卡片问的哪份技能草稿，不是就是 0。
-func (d desk) draftOn(id int64) (draft int64) {
-	d.w.mu.Lock()
-	defer d.w.mu.Unlock()
-	for _, it := range d.w.undecided() {
-		if it.Request != nil && it.Request.ID == id {
-			draft = it.Request.Skill
-		}
-	}
-	return draft
 }
 
 func (d desk) Approve(id int64) error {

@@ -3,8 +3,6 @@ package skills
 import (
 	"hash/fnv"
 	"slices"
-	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -15,21 +13,13 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// At 是打开技能窗口时停在哪：一个技能，或者一份草稿。都没说就停在上次那个。
-type At struct {
-	ID    int64
-	Draft int64
-}
+// At 是打开技能窗口时停在哪一个。没说就停在上次那个。
+type At struct{ ID int64 }
 
-// 左边那一列里的几种行。装着的从 installedFirst 往上编，以前存下的是库里的号，小的正数。
-// 别的都是负的，有了才出现：几个分组的标题，草稿，别处来的，和文件夹读不出来时的那一行。
+// 左边那一列里的行。装着的从 installedFirst 往上编，文件夹读不出来时的那一行是 unreadRow。
 const (
 	installedFirst int64 = 1 << 62
-	draftsHead     int64 = -1 << 40
-	foreignHead    int64 = draftsHead - 1
-	keptHead       int64 = draftsHead - 2
-	unreadRow      int64 = draftsHead - 3
-	foreignFirst   int64 = -1 << 41 // 别处来的第 i 个是 foreignFirst - i
+	unreadRow      int64 = -1
 )
 
 // InstalledID 是装着的一个技能的号，照它的文件夹名算，应用关了再开还是它。
@@ -39,13 +29,7 @@ func InstalledID(folder string) int64 {
 	return installedFirst + int64(h.Sum64()&(1<<48-1))
 }
 
-func isHead(id int64) bool { return id == draftsHead || id == foreignHead || id == keptHead }
-
-// draftKey 是一份草稿在左边那一列里的编号。
-func draftKey(id int64) int64 { return -id }
-
 // Cupboard 是技能窗口里的东西，只看不改：左边是这台电脑上装着的，右边是选中的那一个。
-// 以前在应用里存下的、还没写好的草稿和别处来的，有了才跟在后面。
 type Cupboard struct {
 	Doors
 	lib   Library
@@ -57,8 +41,6 @@ type Cupboard struct {
 // Doors 是技能窗口要问外面的和能去的地方。
 type Doors struct {
 	Pod    func() []whales.Whale   // 左栏里的那些，归档了的也在
-	Card   func(Draft)             // 去对话里看一份写好的草稿的卡片
-	Talk   func(Place)             // 去对话里的一处
 	Reveal func(path string) error // 在访达里显示
 }
 
@@ -73,77 +55,29 @@ func (b *Cupboard) pod() []whales.Whale { return whales.Here(b.Pod()) }
 // 下面几样同 Library 里的，绑定里读会跟着变。
 func (b *Cupboard) installed() []Installed { b.beat.Heed(); return b.lib.Installed() }
 func (b *Cupboard) root() Root             { b.beat.Heed(); return b.lib.Root() }
-func (b *Cupboard) all() []Skill           { b.beat.Heed(); return b.lib.Skills() }
-func (b *Cupboard) uses(id int64) []Use    { b.beat.Heed(); return b.lib.Uses(id) }
-func (b *Cupboard) drafts() []Draft        { b.beat.Heed(); return b.lib.Drafts() }
 
-// Show 停在一个技能或一份草稿上。正搜着别的就先清掉，左边才看得见它。
+// Show 停在一个技能上。正搜着别的就先清掉，左边才看得见它。
 func (b *Cupboard) Show(at At) {
-	id := at.ID
-	if id == 0 && at.Draft != 0 {
-		id = draftKey(at.Draft)
-	}
-	if id != 0 {
+	if at.ID != 0 {
 		b.query.Set("")
-		b.at.Set(id)
+		b.at.Set(at.ID)
 	}
 }
 
-// stranger 是别人放进鲸鱼技能文件夹里的一个，应用不认识也不动，鲸鱼读得到。
-type stranger struct {
-	name   string
-	whales []string // 在哪几头的文件夹里
-}
-
-// strangers 照名字排，同名的算一个。
-func (b *Cupboard) strangers() []stranger {
-	b.beat.Heed()
-	var out []stranger
-	for _, w := range b.pod() {
-		for _, name := range b.lib.OfWhale(w.ID).Strangers {
-			i := slices.IndexFunc(out, func(x stranger) bool { return x.name == name })
-			if i < 0 {
-				out, i = append(out, stranger{name: name}), len(out)
-			}
-			out[i].whales = append(out[i].whales, w.Name)
-		}
-	}
-	slices.SortFunc(out, func(a, b stranger) int { return strings.Compare(a.name, b.name) })
-	return out
-}
-
-// rows 是左边从上到下：装着的，以前存下的，草稿，别处来的。搜的时候只有搜到的技能。
-func (b *Cupboard) rows(heads bool) []int64 {
-	var out []int64
-	add := func(head int64, ids []int64) {
-		if heads && head != 0 && len(ids) > 0 {
-			out = append(out, head)
-		}
-		out = append(out, ids...)
-	}
-	if query := b.query.Get(); heads && query != "" {
+// rows 是左边从上到下：读不出来的那一行，装着的。搜的时候只有搜到的。
+func (b *Cupboard) rows(search bool) []int64 {
+	if query := b.query.Get(); search && query != "" {
 		b.beat.Heed()
-		here, kept := Search(b.lib, query)
-		add(0, ids(here, installedID))
-		add(keptHead, ids(kept, keptID))
-		return out
+		return ids(Search(b.lib, query), installedID)
 	}
+	var out []int64
 	if b.root().Unread != "" {
-		add(0, []int64{unreadRow})
+		out = append(out, unreadRow)
 	}
-	add(0, ids(b.installed(), installedID))
-	add(keptHead, ids(b.all(), keptID))
-	add(draftsHead, ids(b.drafts(), func(d Draft) int64 { return draftKey(d.ID) }))
-	var foreign []int64
-	for i := range b.strangers() {
-		foreign = append(foreign, foreignFirst-int64(i))
-	}
-	add(foreignHead, foreign)
-	return out
+	return append(out, ids(b.installed(), installedID)...)
 }
 
 func installedID(k Installed) int64 { return k.ID }
-func keptID(k Skill) int64          { return k.ID }
 
 func ids[T any](all []T, id func(T) int64) []int64 {
 	out := make([]int64, len(all))
@@ -160,16 +94,10 @@ func (b *Cupboard) View() {
 		Label: locales.SettingsSkills, At: b.at, High: theme.RowTall,
 		All:  func() []int64 { return b.rows(false) },
 		Rows: func() []int64 { return b.rows(true) },
-		Head: isHead,
 		Look: b.look,
 		Menu: func(id int64, m *ui.Menu) {
 			if path := b.path(id); path != "" {
 				m.Item(locales.FilesReveal()).Icon(kit.MenuIcon(kit.SymFolder)).OnClick(func() { b.reveal(path) })
-			}
-			if d, ok := b.draft(id); ok {
-				for _, a := range b.doings(d) {
-					m.Item(a.label).OnClick(a.do)
-				}
 			}
 		},
 		Query: b.query, Find: locales.SkillsSearch, Lost: func() string { return locales.SkillsSearchNone(kit.Fold(b.query.Get(), 20)) },
@@ -180,18 +108,11 @@ func (b *Cupboard) View() {
 		},
 		Page: func(id int64) {
 			kit.Leaf(ui.NewScrollState(), locales.SettingsSkills(), func() {
-				switch {
-				case id >= installedFirst:
-					b.open(id)
-				case id > 0:
-					b.kept(id)
-				case id == unreadRow:
+				if id == unreadRow {
 					b.unread()
-				case id > foreignFirst:
-					b.drafted(id)
-				default:
-					b.foreign(int(foreignFirst - id))
+					return
 				}
+				b.open(id)
 			})
 		},
 		Blank: func() {
@@ -221,32 +142,11 @@ func (b *Cupboard) look(id int64) kit.ShelfLook {
 		}
 		return l
 	}
-	switch {
-	case id == keptHead:
-		return kit.ShelfLook{Title: locales.SkillsKept()}
-	case id == draftsHead:
-		return kit.ShelfLook{Title: locales.HandDrafts()}
-	case id == foreignHead:
-		return kit.ShelfLook{Title: locales.HandForeign()}
-	case id == unreadRow:
+	if id == unreadRow {
 		return kit.ShelfLook{Title: b.root().Place, Under: locales.SkillsRootUnread()}
-	case id >= installedFirst:
-		k := b.here(id)
-		return bad(kit.ShelfLook{Title: k.Name, Under: k.When}, b.failed(k))
-	case id > 0:
-		k, _ := b.find(id)
-		return bad(kit.ShelfLook{Title: k.Title, Under: k.When}, len(b.missed(id)) > 0)
-	case id > foreignFirst:
-		d, _ := b.draft(id)
-		l := kit.ShelfLook{Title: DraftName(d), Under: whales.Named(d.Whale, b.pod())}
-		l.State, l.Busy = PhaseWord(d.Phase), d.Phase == Writing
-		return l
 	}
-	all := b.strangers()
-	if i := int(foreignFirst - id); i < len(all) {
-		return kit.ShelfLook{Title: all[i].name, Under: kit.List(all[i].whales...)}
-	}
-	return kit.ShelfLook{}
+	k := b.here(id)
+	return bad(kit.ShelfLook{Title: k.Name, Under: k.When}, b.failed(k))
 }
 
 // here 是装着的一个，刚被拿走的就是零值。
@@ -266,44 +166,6 @@ func (b *Cupboard) failed(k Installed) bool {
 // names 是 of 里还在左栏的那几头叫什么。
 func (b *Cupboard) names(of []int64) []string {
 	return whales.Names(b.pod(), func(w int64) bool { return slices.Contains(of, w) })
-}
-
-func (b *Cupboard) find(id int64) (Skill, bool) {
-	all := b.all()
-	if i := slices.IndexFunc(all, func(k Skill) bool { return k.ID == id }); i >= 0 {
-		return all[i], true
-	}
-	return Skill{}, false
-}
-
-func (b *Cupboard) draft(key int64) (Draft, bool) {
-	all := b.drafts()
-	if i := slices.IndexFunc(all, func(d Draft) bool { return draftKey(d.ID) == key }); i >= 0 {
-		return all[i], true
-	}
-	return Draft{}, false
-}
-
-// missed 是开着它却没拿到的那几头。归档了的不算，它们这会儿用不着。
-func (b *Cupboard) missed(id int64) []int64 { return b.in(id, Failed) }
-
-// in 是这会儿在 state 的那几头，归档了的不算。
-func (b *Cupboard) in(id int64, state State) (out []int64) {
-	pod := b.pod()
-	for _, u := range b.uses(id) {
-		if u.State == state && slices.ContainsFunc(pod, func(k whales.Whale) bool { return k.ID == u.Whale }) {
-			out = append(out, u.Whale)
-		}
-	}
-	return out
-}
-
-func (b *Cupboard) use(id, whale int64) Use {
-	all := b.uses(id)
-	if i := slices.IndexFunc(all, func(u Use) bool { return u.Whale == whale }); i >= 0 {
-		return all[i]
-	}
-	return Use{Skill: id, Whale: whale, State: Off}
 }
 
 // open 是装着的一个，一篇从上读到下的东西：标题在工具栏里，底下是它说的什么时候用，再是正文。
@@ -396,33 +258,6 @@ func (b *Cupboard) unread() {
 	})
 }
 
-// kept 是以前在应用里存下的一个，和装着的一样排，另外说得出从哪段对话来。
-func (b *Cupboard) kept(id int64) {
-	k := func() Skill { k, _ := b.find(id); return k }
-	when(func() string { return k().When })
-	b.trouble(id)
-	// 全文另外读，变过了再读一遍。
-	ui.DynamicOn(func() time.Time { return k().Changed }, func(time.Time) {
-		t, err := b.lib.Text(id)
-		if err != nil {
-			kit.Group("", "", func() { kit.Fact(kit.SymTrouble, locales.SkillsUnreadable(), err.Error(), nil) })
-			return
-		}
-		text(t.Body)
-		var all []Carried
-		for _, f := range t.Files {
-			all = append(all, Carried{Path: f.Path, Size: int64(len(f.Content))})
-		}
-		files(all)
-	})
-	from := func() string { return whales.Named(k().From.Whale, b.Pod()) } // 那头不在了就没有名字，也就不说
-	ui.Show(func() bool { return from() != "" }, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, theme.MD)).Children(func() {
-			kit.Trail(func() string { return kit.Named(locales.SkillsFrom, from()) }, func() { b.Talk(ui.Untrack(k).From) })
-		})
-	})
-}
-
 // when 是标题底下那几行灰字，什么时候用它。没有就不占地方。
 func when(words func() string) {
 	ui.Show(func() bool { return words() != "" }, func() {
@@ -462,139 +297,6 @@ var used = s.Of(theme.Body, theme.Passage, s.TextColor(theme.Secondary))
 // passage 是直接写在纸面上的一段，左边和工具栏里的标题对齐。
 func passage(fn func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Padding(0, theme.MD), s.Shrink(0)).Children(fn)
-}
-
-// trouble 是这个技能在哪几头那里没到手，好好的就什么都没有。没拿到的能再试，要等下次说话的照实写。
-func (b *Cupboard) trouble(id int64) {
-	waiting := func() []string {
-		return whales.Names(b.pod(), func(w int64) bool { return slices.Contains(b.in(id, Waiting), w) })
-	}
-	ui.Show(func() bool { return len(b.missed(id))+len(waiting()) > 0 }, func() {
-		kit.Group("", "", func() {
-			ui.For(func() []int64 { return b.missed(id) }, func(whale int64) int64 { return whale }, func(whale int64) {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() {
-					kit.Still(theme.Row, func() {
-						ui.Text(func() string { return kit.Named(locales.SkillsNotFor, whales.Named(whale, b.pod())) }).Style(theme.Body, s.MinWidth(0))
-					})
-					kit.Explained(theme.MD, func() kit.Mark {
-						u := b.use(id, whale)
-						return kit.Mark{Why: u.Why, Raw: u.Detail, Fix: locales.CommonTryAgain(), Do: b.again}
-					})
-				})
-			})
-			ui.Show(func() bool { return len(waiting()) > 0 }, func() {
-				kit.Still(theme.Row, func() {
-					ui.Text(func() string { return kit.Named(locales.AccessNextTalk, kit.List(waiting()...)) }).Style(theme.Body, s.MinWidth(0))
-				})
-			})
-		})
-	})
-}
-
-// doing 是对一份草稿能做的一件事。
-type doing struct {
-	label string
-	do    func()
-	main  bool
-}
-
-// doings 是一份草稿这会儿能做的：写好了去看卡片，正在写的能不写了，没写成的能再写或者不要。
-func (b *Cupboard) doings(d Draft) []doing {
-	drop := func() { kit.Tell(locales.CommonFailed(), b.lib.Drop(d.ID)) }
-	switch d.Phase {
-	case Ready:
-		return []doing{{locales.FilesGoChat(), func() { b.Card(d) }, true}}
-	case Writing:
-		return []doing{{locales.HandDraftStop(), drop, false}}
-	}
-	var out []doing
-	if d.From != 0 {
-		out = append(out, doing{locales.HandDraftRewrite(), func() {
-			err := b.lib.Ask(d.Whale, d.From, d.To, d.Hint, d.Improves)
-			if err == nil {
-				err = b.lib.Drop(d.ID)
-			}
-			kit.Tell(locales.CommonFailed(), err)
-		}, false})
-	}
-	return append(out, doing{locales.HandDraftDrop(), drop, false})
-}
-
-// drafted 是一份还没写好的草稿：谁在写、写到哪了，能做什么。写好的在对话里那张卡片上收下。
-func (b *Cupboard) drafted(key int64) {
-	d := func() Draft { d, _ := b.draft(key); return d }
-	kit.Group("", "", func() {
-		mark := func() kit.Mark {
-			d := d()
-			who := whales.Named(d.Whale, b.pod())
-			switch d.Phase {
-			case Writing:
-				return kit.Mark{Text: kit.Named(locales.SkillsDraftWriting, who), Busy: true}
-			case Ready:
-				return kit.Mark{Text: kit.Named(locales.SkillsDraftReady, who)}
-			}
-			return kit.Mark{Text: kit.Named(locales.SkillsDraftFailed, who), Why: d.Why}
-		}
-		ui.DynamicOn(func() bool { return mark().Busy }, func(busy bool) {
-			words := func() {
-				ui.Text(func() string { return mark().Text }).Style(theme.Body, s.Grow(1), s.MinWidth(0))
-			}
-			if busy {
-				kit.Entry(theme.Row, func() { kit.Busy(theme.SpinSmall) }, words).Role(ui.RoleStatus)
-				return
-			}
-			kit.Still(theme.Row, words)
-		})
-		kit.Explained(theme.MD, mark)
-	})
-	ui.DynamicOn(func() Phase { return d().Phase }, func(Phase) {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Justify(s.End)).Children(func() {
-			for _, a := range b.doings(ui.Untrack(d)) {
-				look := kit.Plain
-				if a.main {
-					look = kit.Prominent
-				}
-				kit.Button(a.label, look, a.do)
-			}
-		})
-	})
-}
-
-// foreign 是别处来的一个：只说它在哪，应用不改也不删。
-func (b *Cupboard) foreign(i int) {
-	x := func() stranger {
-		if all := b.strangers(); i < len(all) {
-			return all[i]
-		}
-		return stranger{}
-	}
-	kit.Group("", "", func() {
-		ui.DynamicOn(func() string { return kit.List(x().whales...) }, func(names string) {
-			kit.Fact(kit.SymFolder, kit.Named(locales.SkillsForeignIn, names), locales.SkillsForeignDetail(), nil)
-		})
-	})
-}
-
-// DraftName 是一份草稿叫什么：写好了有名字，没写好就用你当时说的那句。
-func DraftName(d Draft) string {
-	switch {
-	case d.Text.Title != "":
-		return d.Text.Title
-	case d.Hint != "":
-		return d.Hint
-	}
-	return locales.HandDraftNew()
-}
-
-// PhaseWord 是一份草稿写到哪了，两三个字。
-func PhaseWord(p Phase) string {
-	switch p {
-	case Writing:
-		return locales.HandDraftWriting()
-	case Ready:
-		return locales.HandDraftReady()
-	}
-	return locales.HandDraftFailed()
 }
 
 // attached 是随带的一个文件。

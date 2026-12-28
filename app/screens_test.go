@@ -116,7 +116,7 @@ func screens(tall bool) []screen {
 	page("通用", app.PaneGeneral, false)
 	page("花费", app.PaneSpending, false)
 	library := func(name string, open func(t testing.TB, o prefsSetup) *drawer, own bool, pick string, steps ...string) {
-		out = append(out, screen{name: name, side: theme.LibrarySide, own: own, odd: slices.Contains([]string{"账本", "chart-kit", "周报"}, pick), show: func(t testing.TB, w *fake.World) *ui.Tester {
+		out = append(out, screen{name: name, side: theme.LibrarySide, own: own, odd: slices.Contains([]string{"账本", "chart-kit"}, pick), show: func(t testing.TB, w *fake.World) *ui.Tester {
 			d := open(t, prefsSetup{still: true, world: w, h: high})
 			if pick != "" {
 				d.pick(t, pick)
@@ -137,7 +137,6 @@ func screens(tall bool) []screen {
 	library("技能窗口", skillsIn, false, "")
 	library("技能窗口：没生效的", skillsIn, false, "chart-kit")
 	library("技能窗口：文件多的", skillsIn, false, "pdf-forms", "随带的 9 个文件")
-	library("技能窗口：以前存下的", skillsIn, false, "周报")
 	library("连接器窗口", connectorsIn, false, "")
 	library("连接器窗口：操作电脑", connectorsIn, false, "操作电脑")
 	library("连接器窗口：日历", connectorsIn, false, "日历")

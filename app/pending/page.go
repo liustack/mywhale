@@ -30,8 +30,6 @@ type Page struct {
 	Visit func(whale, entry int64)
 	// Work 推进来一个任务自己的那一页，任务里的事从这里去。nil 就只去对话。
 	Work func(task int64)
-	// Draft 画一份技能草稿，和对话里的是同一张卡片。
-	Draft func(r approvals.Request, desk approvals.Desk, still func())
 	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
 	Stopped func(r approvals.Request, desk approvals.Desk)
 
@@ -240,8 +238,6 @@ func (p *Page) errand(key int64) {
 		card.Children(func() {
 			ui.DynamicOn(it.Get, func(e errand) {
 				switch {
-				case e.Request != nil && e.Request.Skill != 0 && p.Draft != nil:
-					p.Draft(*e.Request, p.Desk, func() {})
 				case e.Request != nil && e.Request.Stopped != nil && p.Stopped != nil:
 					p.Stopped(*e.Request, p.Desk)
 				case e.Request != nil:

@@ -9,22 +9,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
-	"github.com/liustack/mywhale/locales"
 )
 
 // extras 是技能、连接器和操作电脑的开关。
 type extras struct {
 	installed []skills.Installed
 	unread    string // 装技能的文件夹读不出来，这是原话
-	skills    []skill
-	drafts    []skills.Draft
-	steps     string             // 草稿里的做法，空的就是平常那几条
-	foreign   map[int64][]string // 别人放进鲸鱼技能文件夹里的
 	plugs     []connectors.Connector
 	switched  map[[2]int64]bool             // 连接器在哪头鲸鱼那里单独开了关了
 	sockets   map[[2]int64]connectors.State // 开着的在哪头鲸鱼那里还不能用，没有就是能用
@@ -34,25 +28,6 @@ type extras struct {
 	diaries   map[connectors.Diary]connectors.DiaryUse
 	prefs     prefs
 	oldLogins bool
-}
-
-type skill struct {
-	skills.Skill
-	text     skills.Text
-	switched map[int64]bool
-	state    map[int64]skills.Use // 开着的在哪头鲸鱼那里还没拿到，没有就是在用
-}
-
-func (k skill) use(whale int64) skills.Use {
-	on, own := k.switched[whale]
-	switch u, odd := k.state[whale]; {
-	case own && !on || !own && !k.Everyone:
-		return skills.Use{Skill: k.ID, Whale: whale, Own: own, State: skills.Off}
-	case odd:
-		u.Skill, u.Whale, u.Own = k.ID, whale, own
-		return u
-	}
-	return skills.Use{Skill: k.ID, Whale: whale, Own: own, State: skills.InForce}
 }
 
 // 技能。
@@ -83,9 +58,6 @@ func (b library) Again() error {
 			if k := &b.w.extras.installed[i]; k.Fixable {
 				k.Why, k.Detail, k.Fixable, k.Missed = "", "", false, nil
 			}
-		}
-		for _, k := range b.w.extras.skills {
-			clear(k.state)
 		}
 		b.w.extras.unread = ""
 		b.w.mu.Unlock()
@@ -123,215 +95,7 @@ func (w *World) LoseSkills(why string) {
 	w.changed()
 }
 
-func (b library) Skills() []skills.Skill {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	out := []skills.Skill{}
-	for _, k := range b.w.extras.skills {
-		out = append(out, k.Skill)
-	}
-	slices.SortFunc(out, func(a, b skills.Skill) int { return cmp.Compare(a.Name, b.Name) })
-	return out
-}
-
-func (b library) Search(query string) []skills.Skill {
-	return slices.DeleteFunc(b.Skills(), func(k skills.Skill) bool {
-		return !strings.Contains(strings.ToLower(k.Title+k.Name+k.When), strings.ToLower(query))
-	})
-}
-
 func (b library) Watch(fn func()) func() { return b.w.watch(fn) }
-
-// edit 改一个技能，f 拿着锁。
-func (b library) edit(id int64, f func(k *skill)) error {
-	b.w.mu.Lock()
-	i := slices.IndexFunc(b.w.extras.skills, func(k skill) bool { return k.ID == id })
-	if i < 0 {
-		b.w.mu.Unlock()
-		return errNotFound
-	}
-	f(&b.w.extras.skills[i])
-	b.w.mu.Unlock()
-	b.w.changed()
-	return nil
-}
-
-func (b library) Text(id int64) (t skills.Text, err error) {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	for _, k := range b.w.extras.skills {
-		if k.ID == id {
-			return k.text, nil
-		}
-	}
-	return t, errNotFound
-}
-
-// add 存下一个新的。
-func (b library) add(was skills.Skill, t skills.Text) (int64, error) {
-	b.w.mu.Lock()
-	k := skill{Skill: skills.Skill{ID: b.w.id(), Everyone: was.Everyone, From: was.From}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
-	k.fill(t, b.w.now())
-	b.w.extras.skills = append(b.w.extras.skills, k)
-	b.w.mu.Unlock()
-	b.w.changed()
-	return k.ID, nil
-}
-
-func (k *skill) fill(t skills.Text, now time.Time) {
-	t.Name = cmp.Or(t.Name, fmt.Sprintf("skill-%d", k.ID))
-	k.Name, k.Title, k.When, k.Files, k.Changed, k.text = t.Name, t.Title, t.When, len(t.Files), now, t
-}
-
-func (b library) Update(id int64, t skills.Text) error {
-	return b.edit(id, func(k *skill) { k.fill(t, b.w.now()) })
-}
-
-// setForWhale 刚打开时要等一会儿，dsh 说它拿到了才算在用。
-func (b library) setForWhale(id, whale int64, on bool) error {
-	if on {
-		b.w.after(50, func() { b.edit(id, func(k *skill) { delete(k.state, whale) }) })
-	}
-	return b.edit(id, func(k *skill) {
-		if k.switched[whale] = on; k.Everyone == on {
-			delete(k.switched, whale)
-		}
-		k.state[whale] = skills.Use{State: skills.Waiting}
-	})
-}
-
-func (b library) OfWhale(whale int64) skills.Shelf {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	out := skills.Shelf{Dir: fmt.Sprintf("~/Library/Application Support/mywhale/skills/%d", whale)}
-	for _, k := range b.w.extras.skills {
-		out.Uses = append(out.Uses, k.use(whale))
-	}
-	out.Strangers = slices.Clone(b.w.extras.foreign[whale])
-	return out
-}
-
-func (b library) Uses(id int64) []skills.Use {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	var out []skills.Use
-	for _, k := range b.w.extras.skills {
-		for _, w := range b.w.whales {
-			if k.ID == id {
-				out = append(out, k.use(w.ID))
-			}
-		}
-	}
-	return out
-}
-
-func (b library) Drafts() []skills.Draft {
-	b.w.mu.Lock()
-	defer b.w.mu.Unlock()
-	return slices.Clone(b.w.extras.drafts)
-}
-
-// Steps 定下以后写的草稿里做法是什么。
-func (w *World) Steps(body string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.extras.steps = body
-}
-
-// Ask 是没写成的草稿再来一次，和真的一样，记进记忆。
-func (b library) Ask(whale, _, to int64, hint string, _ int64) error {
-	return book(b).Keep(whale, to, locales.WayKeepSayOf(hint))
-}
-
-// OldDraft 演示老版本的鲸鱼写的一份技能草稿：写一会儿就写好，对话里多一张卡片。现在的鲸鱼不写草稿了，
-// 从前写的还等着你收下。
-func (w *World) OldDraft(whale, from, to int64, hint string, improves int64) {
-	w.mu.Lock()
-	d := skills.Draft{ID: w.id(), Whale: whale, From: from, To: to, Hint: hint, Improves: improves, Phase: skills.Writing, At: w.now(), Edited: w.now()}
-	w.extras.drafts = slices.Insert(w.extras.drafts, 0, d)
-	w.mu.Unlock()
-	w.changed()
-	w.after(60, func() {
-		text := skills.Text{Name: "from-chat", Title: cmp.Or(hint, "刚才这套做法"), When: "再碰到同样的事时用", Body: "1. 先列要点。\n2. 每一点配一个数字，数字都来自原始资料。\n3. 写完念一遍，念不顺的改短。"}
-		w.mu.Lock()
-		text.Body = cmp.Or(w.extras.steps, text.Body)
-		i := slices.IndexFunc(w.extras.drafts, func(x skills.Draft) bool { return x.ID == d.ID })
-		if i < 0 {
-			w.mu.Unlock()
-			return
-		}
-		title, change := "存成技能：", approvals.Change{Path: "SKILL.md", New: true}
-		if j := slices.IndexFunc(w.extras.skills, func(k skill) bool { return k.ID == improves }); j >= 0 { // 照原来的改
-			was := w.extras.skills[j].text
-			text.Name, text.Title, text.When, text.Files = was.Name, was.Title, was.When, was.Files
-			text.Body = was.Body + "\n4. 写完念一遍，念不顺的改短。"
-			title, change.New, change.Before = "改技能：", false, was.Body
-		}
-		change.After = text.Body
-		w.extras.drafts[i].Phase, w.extras.drafts[i].Text = skills.Ready, text
-		e := w.add(whale, chat.Entry{Kind: chat.Approval, Request: &approvals.Request{
-			ID: w.id(), Whale: whale, Skill: d.ID, Title: title + text.Title, Why: "什么时候用：" + text.When, Verdict: approvals.Pending, At: w.now(),
-			Changes: []approvals.Change{change},
-		}})
-		w.mu.Unlock()
-		w.emit(whale, chat.Event{What: chat.Added, Entry: e})
-		w.changed()
-	})
-}
-
-// settle 定下一份草稿的卡片。
-func (b library) settle(draft int64, v approvals.Verdict) {
-	b.w.mu.Lock()
-	b.w.extras.drafts = slices.DeleteFunc(b.w.extras.drafts, func(d skills.Draft) bool { return d.ID == draft })
-	b.w.mu.Unlock()
-	b.w.changed()
-	desk(b).touch(func(e *chat.Entry) bool {
-		return e.Request != nil && e.Request.Skill == draft && e.Request.Verdict == approvals.Pending
-	}, func(e *chat.Entry) {
-		r := *e.Request
-		r.Verdict = v
-		e.Request = &r
-	})
-}
-
-// accept 收下一份草稿，照卡片上的样子。
-func (b library) accept(draft int64) error {
-	b.w.mu.Lock()
-	i := slices.IndexFunc(b.w.extras.drafts, func(d skills.Draft) bool { return d.ID == draft && d.Phase == skills.Ready })
-	var d skills.Draft
-	if i >= 0 {
-		d = b.w.extras.drafts[i]
-	}
-	b.w.mu.Unlock()
-	if i < 0 {
-		return errNotFound
-	}
-	id, err := d.Improves, error(nil)
-	if id != 0 {
-		err = b.Update(id, d.Text)
-	} else {
-		id, err = b.add(skills.Skill{Everyone: true, From: skills.Place{Whale: d.Whale, From: d.From, To: d.To}}, d.Text)
-	}
-	if err != nil {
-		return err
-	}
-	b.settle(draft, approvals.Approved)
-	return b.setForWhale(id, d.Whale, true)
-}
-
-func (b library) Drop(draft int64) error {
-	b.settle(draft, approvals.Denied)
-	return nil
-}
-
-// decided 是在卡片上点了头或者没点头。
-func (w *World) decided(draft int64, v approvals.Verdict) error {
-	b := library{w}
-	if v != approvals.Approved {
-		return b.Drop(draft)
-	}
-	return b.accept(draft)
-}
 
 // 连接器。
 
@@ -792,28 +556,9 @@ func browserPlug() connectors.Connector {
 			alone("browser_evaluate", "Evaluate JavaScript expression on page or element"), alone("browser_file_upload", "Upload one or multiple files")}}
 }
 
-// seedExtras 把每种状态都摆一个：在用、在等、没拿到，连得上、正在试、连不上、掉了线。
+// seedExtras 把每种状态都摆一个：好好的、没拿到、写坏了、点名才用，连得上、正在试、连不上、掉了线。
 func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	day := 24 * time.Hour
-	add := func(id int64, everyone bool, at time.Duration, t skills.Text, whales ...int64) *skill {
-		k := skill{Skill: skills.Skill{ID: id, Everyone: everyone}, switched: map[int64]bool{}, state: map[int64]skills.Use{}}
-		k.fill(t, ago(at))
-		for _, id := range whales {
-			k.switched[id] = true
-		}
-		w.extras.skills = append(w.extras.skills, k)
-		return &w.extras.skills[len(w.extras.skills)-1]
-	}
-	add(1001, true, 9*day, skills.Text{Name: "weekly-report", Title: "周报", When: "写周报或者汇总一周进展时用",
-		Body: "1. 先列三件最要紧的事，每件一句话。\n2. 数字都从待办清单里来，不估。\n3. 全文不超过一屏。", Files: []skills.File{{Path: "模板.md", Content: []byte("# 本周\n\n## 做完的\n\n## 卡住的\n")}}}).
-		From = skills.Place{Whale: Main, From: w.talks[Main][0].ID, To: w.talks[Main][0].ID}
-	release := add(1002, false, 2*day, skills.Text{Name: "release-check", Title: "发布前检查", When: "准备发新版本之前用",
-		Body: "1. 跑一遍 `make check`。\n2. 发布说明里的每个数字都对着测试报告核一次。\n3. 列出会丢数据的修复，放在最前面。"}, Main, Release, Builds)
-	release.state[Builds] = skills.Use{State: skills.Failed, Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来"}
-	bills := add(1003, false, 5*time.Hour, skills.Text{Name: "bill-check", Title: "对账", When: "核对账单和流水时用", Body: "1. 按日期排好两边。\n2. 金额对不上的逐笔列出来，不自己猜原因。"}, Accounts)
-	bills.state[Accounts] = skills.Use{State: skills.Waiting}
-	bills.From = skills.Place{Whale: Accounts, From: w.talks[Accounts][0].ID, To: w.talks[Accounts][0].ID}
-	w.extras.foreign = map[int64][]string{Tokyo: {"old-notes"}}
 	for _, k := range []skills.Installed{
 		{Name: "meeting-notes", When: "把录音稿或速记整理成会议纪要时用", Changed: ago(6 * day),
 			Body:  "先跑 `scripts/clean.py`，去掉语气词和重复的话，再照下面的顺序写。\n\n## 写什么\n\n1. 定下来的事，每件一行，写清谁做、哪天前。\n2. 还没定的，写清卡在哪。\n3. 有人反对的，记下理由。\n\n## 注意\n\n- 人名照原稿，不猜。\n- 数字对着录音再核一遍。\n\n格式见 `模板.md`。\n",
@@ -828,11 +573,6 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 	} {
 		w.Install(k)
 	}
-	w.extras.drafts = []skills.Draft{
-		{ID: 1051, Whale: Release, Hint: "写公告的办法", Phase: skills.Writing, At: ago(time.Minute), Edited: ago(time.Minute)},
-		{ID: 1052, Whale: Practice, Hint: "怎么归类错句", Phase: skills.Unformed, Why: "它没写出来", At: ago(3 * day), Edited: ago(3 * day)},
-	}
-
 	used := browserPlug()
 	used.Everyone, used.Trial, used.Tried = true, connectors.Works, ago(day)
 	w.extras.plugs = []connectors.Connector{

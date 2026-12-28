@@ -1126,42 +1126,6 @@
   "@handConnected": {
     "description": "Heading over the connectors you added yourself."
   },
-  "handDrafts": "Not Finished",
-  "@handDrafts": {
-    "description": "Heading over skills that are still being written."
-  },
-  "handForeign": "From Elsewhere",
-  "@handForeign": {
-    "description": "Heading over skills found in the whale’s folder that the app did not put there."
-  },
-  "handDraftRewrite": "Write It Again",
-  "@handDraftRewrite": {
-    "description": "Menu item for a skill that could not be written."
-  },
-  "handDraftWriting": "Writing",
-  "@handDraftWriting": {
-    "description": "State of a skill the whale is writing."
-  },
-  "handDraftStop": "Stop Writing",
-  "@handDraftStop": {
-    "description": "Menu item."
-  },
-  "handDraftFailed": "Couldn’t write it",
-  "@handDraftFailed": {
-    "description": "State of a skill the whale failed to write."
-  },
-  "handDraftDrop": "Discard",
-  "@handDraftDrop": {
-    "description": "Menu item that throws a draft away."
-  },
-  "handDraftReady": "Ready to review",
-  "@handDraftReady": {
-    "description": "State of a skill that is written and waits for the user to keep it."
-  },
-  "handDraftNew": "New skill",
-  "@handDraftNew": {
-    "description": "Name of a draft that has none yet."
-  },
   "handTrying": "Testing",
   "@handTrying": {
     "description": "State of a connector that is being tested."
@@ -1704,10 +1668,6 @@
       }
     }
   },
-  "skillsKept": "Saved Earlier in MyWhale",
-  "@skillsKept": {
-    "description": "Heading in the skills window over those saved in the app before, below those installed on this computer."
-  },
   "skillsByName": "Used only when you type /{name}",
   "@skillsByName": {
     "description": "On the page of a skill that a whale never picks up by itself. name is its name, as in /review.",
@@ -1733,15 +1693,6 @@
   "skillsRootKept": "Whales keep the skills they had.",
   "@skillsRootKept": {
     "description": "Below skillsRootUnread on its page."
-  },
-  "skillsFrom": "Saved from your chat with {name}",
-  "@skillsFrom": {
-    "description": "Gray line on the page of a skill. Takes you to that chat.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "skillsAlways": "Always Do It This Way",
   "@skillsAlways": {
@@ -1788,50 +1739,6 @@
         "type": "String"
       }
     }
-  },
-  "skillsDraftWriting": "{name} is writing it",
-  "@skillsDraftWriting": {
-    "description": "A skill draft in the skills window that a whale is still writing.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "skillsDraftReady": "{name} wrote it. It’s ready for you to review",
-  "@skillsDraftReady": {
-    "description": "A skill draft in the skills window that is written and waits on its card in the chat.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "skillsDraftFailed": "{name} couldn’t write it",
-  "@skillsDraftFailed": {
-    "description": "A skill draft in the skills window that came to nothing. The reason follows below it.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "skillsForeignIn": "In the skills folder of {name}",
-  "@skillsForeignIn": {
-    "description": "A skill the app didn’t add, found in the skills folder of one or more whales. name is one name or a list.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "skillsForeignDetail": "It wasn’t added here. Whales can read it, and the app leaves it alone.",
-  "@skillsForeignDetail": {
-    "description": "Under skillsForeignIn."
-  },
-  "skillsUnreadable": "The text can’t be read",
-  "@skillsUnreadable": {
-    "description": "In place of the text. The reason follows below."
   },
   "skillsFiles": "Included Files",
   "@skillsFiles": {
@@ -4073,28 +3980,6 @@
       }
     }
   },
-  "stepDraft": "Write a skill",
-  "@stepDraft": {
-    "description": "A draft of a skill."
-  },
-  "stepDraftNow": "Writing a skill {what}",
-  "@stepDraftNow": {
-    "description": "what is its name.",
-    "placeholders": {
-      "what": {
-        "type": "String"
-      }
-    }
-  },
-  "stepDraftDid": "{count, plural, one {Wrote # skill} other {Wrote # skills}}",
-  "@stepDraftDid": {
-    "description": "Sums up.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "stepComputer": "Use the computer",
   "@stepComputer": {
     "description": "The apps on this Mac."
@@ -5562,83 +5447,6 @@
   "questionFailed": "Couldn’t send your answer",
   "@questionFailed": {
     "description": "Title of the message shown when answering failed."
-  },
-  "draftTitleNew": "New skill: {name}",
-  "@draftTitleNew": {
-    "description": "Title of a card with a finished draft.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "draftTitleOld": "Changed skill: {name}",
-  "@draftTitleOld": {
-    "description": "Title of a card with a finished draft.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "draftTitlePlain": "New skill",
-  "@draftTitlePlain": {
-    "description": "Title of such a card when the name can’t be read."
-  },
-  "draftWhen": "When to use it",
-  "@draftWhen": {
-    "description": "Label on the card."
-  },
-  "draftWhenIs": "When to use it: {when}",
-  "@draftWhenIs": {
-    "description": "A line on the card.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "draftDiscard": "Discard",
-  "@draftDiscard": {
-    "description": "Button on the card."
-  },
-  "draftKeep": "Keep Skill",
-  "@draftKeep": {
-    "description": "Button on the card."
-  },
-  "draftLabel": "Ready to review: {name}",
-  "@draftLabel": {
-    "description": "VoiceOver name of the card.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "draftHow": "Steps",
-  "@draftHow": {
-    "description": "Label of a field, at most about ten letters wide. Also the heading above the steps on the card, which opens them all."
-  },
-  "draftOldUnreadable": "The skill as it is now can’t be read. Below is only the new one: {reason}",
-  "@draftOldUnreadable": {
-    "description": "On the card. reason is an error in English.",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "draftWhyQuit": "MyWhale was closed halfway",
-  "@draftWhyQuit": {
-    "description": "Why a draft was not written."
-  },
-  "draftWhyNotSent": "the whale couldn’t be reached",
-  "@draftWhyNotSent": {
-    "description": "Why a draft was not written."
-  },
-  "draftWhyNothing": "it didn’t write anything",
-  "@draftWhyNothing": {
-    "description": "Why a draft was not written."
   },
   "taskHeading": "Threads",
   "@taskHeading": {
@@ -9407,30 +9215,6 @@
   "@errorNoCalendar": {
     "description": "The program that reads them is not there."
   },
-  "errorSkillContent": "Something in the skill isn’t right, or it’s too long.",
-  "@errorSkillContent": {
-    "description": "Saving a skill."
-  },
-  "errorSkillName": "There’s already a skill much like this one.",
-  "@errorSkillName": {
-    "description": "Saving a skill."
-  },
-  "errorSkillSource": "Choose messages from one chat only.",
-  "@errorSkillSource": {
-    "description": "Having a skill written."
-  },
-  "errorDraftState": "This draft was already decided on, or isn’t finished yet.",
-  "@errorDraftState": {
-    "description": "Keeping a skill."
-  },
-  "errorSkillChanged": "The skill has changed since, so this draft no longer fits.",
-  "@errorSkillChanged": {
-    "description": "Keeping a skill."
-  },
-  "errorSkillGone": "This skill is gone.",
-  "@errorSkillGone": {
-    "description": "Any action on a skill."
-  },
   "errorSecretLeft": "That worked, but the old key couldn’t be deleted from your keychain.",
   "@errorSecretLeft": {
     "description": "Changing a connector."
@@ -9653,18 +9437,6 @@
   "@errorShortName": {
     "description": "Saving a skill or a connector."
   },
-  "errorSkillWhen": "Say when to use it.",
-  "@errorSkillWhen": {
-    "description": "Saving a skill."
-  },
-  "errorSkillHow": "Write down the steps.",
-  "@errorSkillHow": {
-    "description": "Saving a skill."
-  },
-  "errorSkillLong": "This is too long. Keep the steps that matter.",
-  "@errorSkillLong": {
-    "description": "Saving a skill."
-  },
   "errorProgram": "Enter the command to run.",
   "@errorProgram": {
     "description": "Saving a connector."
@@ -9693,14 +9465,6 @@
         "type": "String"
       }
     }
-  },
-  "missedNotWritten": "Its skills folder can’t be written to",
-  "@missedNotWritten": {
-    "description": "A skill that did not reach a whale."
-  },
-  "missedTampered": "Something else changed its file. Try again to put it right.",
-  "@missedTampered": {
-    "description": "A skill that did not reach a whale."
   },
   "missedNotTaken": "It wasn’t picked up",
   "@missedNotTaken": {
@@ -9840,18 +9604,6 @@
   },
   "readSkills": "the skills",
   "@readSkills": {
-    "description": "Goes into readFailed."
-  },
-  "readSkillDrafts": "the skill drafts",
-  "@readSkillDrafts": {
-    "description": "Goes into readFailed."
-  },
-  "readItsSkills": "its skills",
-  "@readItsSkills": {
-    "description": "Goes into readFailed."
-  },
-  "readSkillUsers": "which whales have this skill",
-  "@readSkillUsers": {
     "description": "Goes into readFailed."
   },
   "readConnectors": "the connectors",

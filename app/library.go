@@ -56,9 +56,7 @@ func (v *Library) View() {
 type SkillsWindow struct {
 	*Library
 	cupboard *skills.Cupboard
-	// Card 去主窗口里一份写好的草稿的卡片，Talk 去主窗口的对话里的一处，Reveal 在访达里显示。真窗口里才接上。
-	Card   func(skills.Draft)
-	Talk   func(skills.Place)
+	// Reveal 在访达里显示。真窗口里才接上。
 	Reveal func(path string) error
 }
 
@@ -66,12 +64,12 @@ type SkillsWindow struct {
 func NewSkillsWindow(sv Services, text *ui.Signal[float32]) *SkillsWindow {
 	v := newLibrary(sv, text, locales.SettingsSkills)
 	k := &SkillsWindow{Library: v}
-	k.cupboard = skills.NewCupboard(sv.Skills, skills.Doors{Pod: v.pod.Get, Card: func(d skills.Draft) { k.Card(d) }, Talk: func(p skills.Place) { k.Talk(p) }, Reveal: func(path string) error { return k.Reveal(path) }})
+	k.cupboard = skills.NewCupboard(sv.Skills, skills.Doors{Pod: v.pod.Get, Reveal: func(path string) error { return k.Reveal(path) }})
 	v.body = k.cupboard.View
 	return k
 }
 
-// Show 停在一个技能或一份草稿上，窗口开没开都能叫。
+// Show 停在一个技能上，窗口开没开都能叫。
 func (v *SkillsWindow) Show(at skills.At) { v.cupboard.Show(at) }
 
 // ConnectorsWindow 是连接器窗口，自带的也在里面。
