@@ -51,6 +51,18 @@ func Markdown() *markdown.Theme {
 	return t
 }
 
+// Steps 是一套做法的排法，和原文一行对一行：空一行就是一行那么高，几步之间不另外加空，也不缩得比原文多。
+// 就地改的时候换成原文，字才还在原来的地方。
+func Steps() *markdown.Theme {
+	t := Markdown()
+	t.Muted = Label
+	t.BlockSpacing, t.ItemSpacing, t.ListIndent = LeadPassage, 0.001, 1 // 几步之间写 0 算没写，会用回默认的
+	for i := range t.Headings {
+		t.Headings[i].Top, t.Headings[i].Bottom = LeadPassage, 0
+	}
+	return t
+}
+
 // Document 是画廊里一篇 Markdown 的排法：和鲸鱼的话一套颜色，标题比正文大，分出层次。
 func Document() *markdown.Theme {
 	t := Markdown()
