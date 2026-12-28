@@ -24,16 +24,34 @@ flowchart LR
 
 ## 第一次之前
 
-GitHub 上发版要在仓库的 Secrets 里放六样（Settings → Secrets and variables → Actions，或者 `gh secret set <名字>`）。名字和隔壁 summono 的一样，多一个 `UPDATE_KEY`。
+GitHub 上发版要在仓库的 Secrets 里放六样，名字和隔壁 summono 的一样，多一个 `UPDATE_KEY`。只做一次，照着跑：
 
-| 名字 | 是什么 | 怎么来 |
-| --- | --- | --- |
-| `MAC_CERT_P12` | Developer ID Application 证书连私钥 | 在「钥匙串访问」里导出成 .p12，`base64 -i 证书.p12 \| gh secret set MAC_CERT_P12` |
-| `MAC_CERT_PASSWORD` | 导出时设的密码 | |
-| `APPLE_ID` | 公证用的 Apple ID | |
-| `APPLE_APP_SPECIFIC_PASSWORD` | 它的 App 专用密码 | 在 account.apple.com 的「登录与安全」里生成 |
-| `APPLE_TEAM_ID` | 证书所属的团队 | |
-| `UPDATE_KEY` | 签更新信息的私钥 | 先 `make update-key`，再 `security find-generic-password -s mywhale-update-key -w \| gh secret set UPDATE_KEY` |
+```bash
+cd ~/projects/mywhale
+
+# 1. 证书。先在「钥匙串访问」→「我的证书」里右键 Developer ID Application，
+#    导出成 ~/Desktop/devid.p12，设一个密码。
+base64 -i ~/Desktop/devid.p12 | gh secret set MAC_CERT_P12
+gh secret set MAC_CERT_PASSWORD            # 粘贴刚设的密码
+rm ~/Desktop/devid.p12
+
+# 2. 公证。
+gh secret set APPLE_ID                     # 公证用的 Apple ID
+gh secret set APPLE_APP_SPECIFIC_PASSWORD  # account.apple.com →「登录与安全」→ App 专用密码
+gh secret set APPLE_TEAM_ID                # 证书名字括号里那 10 位
+
+# 3. 更新密钥。一辈子只做一次。
+make update-key
+security find-generic-password -s mywhale-update-key -w | gh secret set UPDATE_KEY
+git add release/update-keys.pub
+git commit -m "build(release): add the public update key"
+git push
+
+# 4. 看六个都在。
+gh secret list
+```
+
+不带值的 `gh secret set` 会问你要，输入不显示，也不进命令历史。
 
 `release/ci-keychain.sh` 在那台机器上建一个只活这一次的钥匙串，把这六样放进去，后面的脚本和在自己的 Mac 上一样找。那台机器用 `xcode-27`，因为操作电脑的小程序要 macOS 27.3 的 SDK。对应版本的 DeepSeek Harness 由流程自己装。
 

@@ -21,6 +21,8 @@ for name in MAC_CERT_P12 MAC_CERT_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD 
 	}
 done
 
+# A secret pasted or piped in may end in a newline.
+UPDATE_KEY=$(tr -d '[:space:]' <<<"$UPDATE_KEY")
 keychain=$RUNNER_TEMP/release.keychain-db
 password=$(openssl rand -hex 24)
 security create-keychain -p "$password" "$keychain"
