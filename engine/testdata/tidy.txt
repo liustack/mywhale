@@ -7,6 +7,7 @@ First, save what is not saved yet and will matter later: lasting facts, agreemen
 - What the user said counts for more than what you noticed.
 - Quote the user only character for character. Leave the quote out if you cannot.
 - If a memory has turned out wrong or old, change it with memory_update, or give its number in replaces.
+- Leave the memories marked has full text alone. How a job is done changes only in the chat.
 - Do not save progress, guesses, passwords or keys. Often there is nothing to save, and that is fine.
 
 Then reply with a note to yourself and nothing else, in the user's language. Use these headings and leave out the ones with nothing under them:

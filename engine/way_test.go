@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
@@ -402,6 +403,29 @@ func TestALongTaskIsToldWhatWasAgreed(t *testing.T) {
 		contains(t, "the wake", again, "#1 (has full text) "+wayLine)
 		if len(all) < 2 || strings.Contains(again, "空格") {
 			t.Errorf("the wake: %s", again)
+		}
+	})
+}
+
+// While tidying up nobody watches, so how a job is done stays as it is.
+func TestTidyingUpLeavesWaysAlone(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		learns(w, id, fromNow, way(fromNow, nil))
+		var gone, more heard
+		w.Dsh.PlayTidy(func(t *enginetest.Turn) {
+			gone.text, gone.refused = t.Ours("memory_update", args{"id": 1, "action": "delete"})
+			more.text, more.refused = t.Ours("memory_write", way(fromNow, args{"job": "月报", "content": "月报先写结论"}))
+			t.Say("x")
+		})
+		w.Dsh.Play(id, fill(300_000))
+		w.Say(id, "一")
+		w.Sleep(time.Minute)
+		if !gone.refused || !strings.Contains(gone.text, "in the chat") || !more.refused {
+			t.Errorf("deleted: %+v, written: %+v", gone, more)
+		}
+		if ms := memories(t, w, id); len(ms) != 1 || ms[0].Full != waySteps {
+			t.Errorf("remembers %+v", ms)
 		}
 	})
 }

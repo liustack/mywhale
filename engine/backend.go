@@ -130,7 +130,9 @@ func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.Memor
 		res, err = s.Revise(ctx, u.ID, u.Content, ev)
 		demoted = res.Demoted
 	case "delete":
-		err = s.WhaleDelete(ctx, u.ID, ev)
+		if err = b.mayForget(ctx, c.WhaleID, u.ID); err == nil {
+			err = s.WhaleDelete(ctx, u.ID, ev)
+		}
 	case "restore":
 		err = s.WhaleRestore(ctx, u.ID, ev)
 	case "pin", "unpin":
@@ -147,6 +149,21 @@ func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.Memor
 	}
 	b.e.memoriesChanged(m.WhaleID == memory.Profile, c.WhaleID)
 	return tools.MemoryResult{Memory: toolMemory(m), NotResident: string(demoted)}, nil
+}
+
+// mayForget keeps a round of tidying up from deleting how a job is done: nobody
+// watches it, and it says nothing of this in the chat.
+func (b backend) mayForget(ctx context.Context, whaleID, id int64) error {
+	if _, tidying := b.e.batches.Load(whaleID); !tidying {
+		return nil
+	}
+	switch m, err := b.e.memories.Get(ctx, id); {
+	case err != nil:
+		return err
+	case m.Full != "":
+		return notWhileTidying
+	}
+	return nil
 }
 
 // memoryStore is where a whale writes: the batch of a round under way, or else

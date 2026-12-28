@@ -146,8 +146,9 @@ func (e *Engine) pressed(ctx context.Context, messageID int64) (string, error) {
 }
 
 const (
-	notInTask = tools.Refusal("A long task saves no memories, and neither does it change any. Say in its result what is worth keeping, and what the user said about it word for word. You see to it in the chat.")
-	noWayHere = tools.Refusal("How a job is done is kept only in the chat with the user, while they are there. Nothing was saved. Bring it up when you talk to them the next time.")
+	notInTask       = tools.Refusal("A long task saves no memories, and neither does it change any. Say in its result what is worth keeping, and what the user said about it word for word. You see to it in the chat.")
+	notWhileTidying = tools.Refusal("How a job is done is changed only in the chat with the user. Leave it as it is.")
+	noWayHere       = tools.Refusal("How a job is done is kept only in the chat with the user, while they are there. Nothing was saved. Bring it up when you talk to them the next time.")
 )
 
 // offerWay asks the user on a card. at is the turn, which may have to say what
