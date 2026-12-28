@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/skills"
 	"github.com/liustack/mywhale/engine"
@@ -146,6 +147,44 @@ func TestAFolderOfSkillsThatIsNotThereIsSaid(t *testing.T) {
 		r.Sleep(time.Minute)
 		if at := r.sv.Skills.Root(); at.Absent || len(r.sv.Skills.Installed()) != 1 {
 			t.Errorf("建了以后是 %+v", at)
+		}
+	}, func(c *engine.Config) { c.Skills = dir })
+}
+
+// 没生效的原因换了语言也跟着换，原话不动。开窗口之前就换好的，和开着窗口换的，一样。
+func TestWhyASkillIsNotInForceFollowsTheLanguage(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".agents", "skills")
+	good := "---\nname: one\ndescription: x\n---\nx\n"
+	installAt(t, dir, "a-one", good)
+	installAt(t, dir, "b-same", good)
+	installAt(t, dir, "broken", "没有开头")
+	installAt(t, dir, "later", "---\nname: later\ndescription: 以后用\n---\n先问。\n")
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "c-empty"), 0o755), os.Symlink(filepath.Join(dir, "nowhere"), filepath.Join(dir, "e-link"))); err != nil {
+		t.Fatal(err)
+	}
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		r.Dsh.Do(func(f *enginetest.Faults) { f.SkillsDrop = []string{"later"} })
+		r.send(id, "在吗")
+		r.Sleep(time.Minute)
+		said := func() (out []string) {
+			for _, k := range r.sv.Skills.Installed() {
+				if k.Why != "" {
+					out = append(out, k.Why, k.Detail)
+				}
+			}
+			return out
+		}
+		if zh := said(); len(zh) != 10 || !han.MatchString(zh[0]) {
+			t.Fatalf("中文的时候说的是 %q", zh)
+		}
+		apptest.In(t, "en")
+		r.live.Reworded()
+		r.Settle()
+		for _, s := range said() {
+			if han.MatchString(s) {
+				t.Errorf("换成英文以后还写着 %q", s)
+			}
 		}
 	}, func(c *engine.Config) { c.Skills = dir })
 }

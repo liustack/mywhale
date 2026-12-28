@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/locales"
 )
 
 // extras 是技能、连接器和操作电脑的开关。
@@ -568,8 +569,8 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 			Files: []skills.Carried{{Path: "LICENSE.txt", Size: 1460}, {Path: "reference/fields.md", Size: 5210}, {Path: "reference/merge.md", Size: 3308}, {Path: "scripts/check.py", Size: 1822, Script: true}, {Path: "scripts/fields.py", Size: 2944, Script: true},
 				{Path: "scripts/fill.py", Size: 6120, Script: true}, {Path: "scripts/merge.py", Size: 1511, Script: true}, {Path: "scripts/split.py", Size: 1208, Script: true}, {Path: "scripts/to_image.sh", Size: 377, Script: true}}},
 		{Name: "review-writing", When: "逐句挑一篇稿子的毛病", ByName: true, Left: []string{"examples"}, Changed: ago(40 * day), Body: "一段一段看，只说问题，不替作者改。\n"},
-		{Name: "chart-kit", When: "画折线图、柱状图时用", Changed: ago(3 * day), Body: "先问清横轴是什么。\n", Why: "没装上", Detail: "文件写好了，DeepSeek Harness 没有把它列出来", Fixable: true, Missed: []int64{Builds}},
-		{Name: "old-slides", Changed: ago(200 * day), Body: "做幻灯片。\n", Why: "SKILL.md 开头那几行写得不对，鲸鱼用不了", Detail: "SKILL.md does not begin with a head between two lines of ---"},
+		{Name: "chart-kit", When: "画折线图、柱状图时用", Changed: ago(3 * day), Body: "先问清横轴是什么。\n", Why: locales.MissedNotTaken(), Detail: locales.MissedNotTakenDetail(), Fixable: true, Missed: []int64{Builds}},
+		{Name: "old-slides", Changed: ago(200 * day), Body: "做幻灯片。\n", Why: locales.MissedBadHead(), Detail: "SKILL.md does not begin with a head between two lines of ---"},
 	} {
 		w.Install(k)
 	}
@@ -580,7 +581,7 @@ func (w *World) seedExtras(ago func(time.Duration) time.Time) {
 		{ID: 1102, Everyone: true, Trial: connectors.Works, Tried: ago(2 * day),
 			Definition: connectors.Definition{Name: "issues", Title: "待办清单", Transport: connectors.Web, URL: "https://issues.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}},
 			Tools:      []connectors.Tool{tool("list_issues", "List issues in a project", true, connectors.ToolDirect), tool("create_issue", "Create an issue", false, connectors.ToolAsk), tool("delete_issue", "Delete an issue for good", false, connectors.ToolOff)}},
-		{ID: 1103, Trial: connectors.Broken, Why: "密钥不对，或者过期了", Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
+		{ID: 1103, Trial: connectors.Broken, Why: locales.PlugWrongKey(), Detail: "calling \"initialize\": Unauthorized", Tried: ago(time.Hour),
 			Definition: connectors.Definition{Name: "ledger", Title: "账本", Transport: connectors.Web, URL: "https://ledger.example.com/mcp", Values: []connectors.Value{{Name: "Authorization", Secret: true}}}},
 		{ID: 1104, Trial: connectors.Trying,
 			Definition: connectors.Definition{Name: "notes", Title: "笔记", Transport: connectors.Program, Command: "npx", Args: []string{"-y", "notes-mcp", "--dir", "~/文稿/笔记"}}},

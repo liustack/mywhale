@@ -512,3 +512,44 @@ func TestTourSkills(t *testing.T) {
 		}
 	}
 }
+
+// 没生效的原因是应用自己说的话，跟着窗口的语言，列表里和推进来的一页上都是。
+// 技能的说明和正文是写它的人写的，鲸鱼的名字是你起的，都照原样，假数据里是中文。
+func TestTheSkillsWindowSaysWhyInItsLanguage(t *testing.T) {
+	d := skillsIn(t, prefsSetup{still: true, world: worldIn("en", 0), lang: "en"})
+	var theirs []string
+	var bad []string
+	for _, k := range d.world.Services().Skills.Installed() {
+		theirs = append(theirs, k.When, strings.TrimSpace(k.Body))
+		if k.Why != "" {
+			bad = append(bad, k.Name)
+		}
+	}
+	for _, w := range d.world.Services().Whales.Whales() {
+		theirs = append(theirs, w.Name)
+	}
+	ours := func(where string) {
+		t.Helper()
+		for _, s := range d.Texts() {
+			left := s
+			for _, x := range theirs {
+				if x != "" {
+					left = strings.ReplaceAll(left, x, "")
+				}
+			}
+			if han.MatchString(left) {
+				t.Errorf("%s写着 %q", where, s)
+			}
+		}
+	}
+	if len(bad) == 0 {
+		t.Fatal("假数据里没有没生效的")
+	}
+	ours("那一列里")
+	for _, name := range bad {
+		d.pick(t, name)
+		ours(name + " 那一页上")
+		d.Key(0, ui.KeyEscape)
+		d.Advance(settle)
+	}
+}
