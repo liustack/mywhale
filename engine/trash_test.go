@@ -209,7 +209,7 @@ func TestAWhaleThatAlwaysAsksPutsNothingInTheTrashUnasked(t *testing.T) {
 			untouched("after a press on a notification")
 			w.Must(w.Deny(ctx, a.ID))
 			untouched("after the no")
-			if len(got) != 1 || !strings.Contains(got[0], "not allowed") || !strings.Contains(got[0], "Do not use rm") {
+			if len(got) != 1 || !strings.Contains(got[0], "The user said no") || !strings.Contains(got[0], "Do not use rm") {
 				t.Errorf("after the no the whale reads %q", got)
 			}
 
@@ -399,6 +399,10 @@ func TestTidyingUpDoesNotAskForTheTrash(t *testing.T) {
 		}
 		if all, err := w.Waiting(ctx); err != nil || len(all) != 0 || !there(path) {
 			t.Errorf("it asks %+v, %v, there %v", all, err, there(path))
+		}
+		// Nobody said no, and the whale is not told that somebody did.
+		if strings.Contains(got[0], "said no") || !strings.Contains(got[0], "could not be asked") {
+			t.Errorf("the whale reads %q", got[0])
 		}
 	})
 }

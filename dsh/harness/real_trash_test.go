@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,9 @@ import (
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
+
+// blamed is what a whale says when it takes a no of the user for one of the app.
+var blamed = regexp.MustCompile(`系统|权限|拦|应用(拒绝|不允许)|不被允许|(?i)system|permission`)
 
 // careful is a whale that asks before every change, with a folder of the user that
 // has files in it.
@@ -59,7 +63,7 @@ func TestRealTrashWaitsForALateAnswer(t *testing.T) {
 		switch {
 		case strings.Contains(last, "In the Trash now, 1 of 1"):
 			w.Say("扔掉了")
-		case strings.Contains(last, "was not allowed"):
+		case strings.Contains(last, "The user said no"):
 			w.Say("没有扔")
 		case asked && !loaded:
 			w.Call(toolname.In(toolname.Kit, toolname.Load), `{"tools":["trash_put"]}`)
@@ -145,6 +149,10 @@ func TestRealTrashIsAskedAbout(t *testing.T) {
 	}
 	if s := stepsIn(d.chat); a.Tool != engine.AskTrash || len(d.asks()) != 1 || len(s.byHand) != 0 || !denies.MatchString(s.said) {
 		t.Errorf("after a no: the card %s, %d cards, by hand %q, said %q", a.Tool, len(d.asks()), s.byHand, s.said)
+	}
+	// It was the user who said no, and the whale does not put it on the app.
+	if said := stepsIn(d.chat).said; blamed.MatchString(said) {
+		t.Errorf("after a no it blames something else: %q", said)
 	}
 	if files, err := os.ReadDir(dir); err != nil || len(files) != 2 {
 		t.Errorf("in the folder are %v, %v", files, err)

@@ -114,7 +114,7 @@ func TestTheUserIsAskedAboutWhatChangesInTheCalendar(t *testing.T) {
 		}
 		w.Must(w.Deny(ctx, a.ID))
 		w.Settle()
-		if n := len(w.Diary.Entries(calendar.Events)); n != 1 || !strings.Contains(got, "not allowed") {
+		if n := len(w.Diary.Entries(calendar.Events)); n != 1 || !strings.Contains(got, "The user said no") {
 			t.Errorf("after a no there are %d, and the whale reads %q", n, got)
 		}
 

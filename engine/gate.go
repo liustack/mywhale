@@ -19,33 +19,44 @@ import (
 type gates struct {
 	mu   sync.Mutex
 	last int
-	open map[string]chan bool // by the AskID of the card
+	open map[string]chan gateVerdict // by the AskID of the card
 }
+
+// gateVerdict is how a call at a gate came out.
+type gateVerdict int
+
+const (
+	// gateUnasked: nobody said yes or no. The card could not be put to the user, was
+	// taken back, or the turn ended first.
+	gateUnasked gateVerdict = iota
+	gateAllowed
+	gateRefused // the user said no
+)
 
 const gatePrefix = "gate-"
 
-func (g *gates) add() (askID string, answer <-chan bool) {
+func (g *gates) add() (askID string, answer <-chan gateVerdict) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.open == nil {
-		g.open = map[string]chan bool{}
+		g.open = map[string]chan gateVerdict{}
 	}
 	g.last++
 	askID = fmt.Sprint(gatePrefix, g.last)
-	c := make(chan bool, 1)
+	c := make(chan gateVerdict, 1)
 	g.open[askID] = c
 	return askID, c
 }
 
 // answer says whether askID is of a gate at all. The first answer counts.
-func (g *gates) answer(askID string, yes bool) bool {
+func (g *gates) answer(askID string, v gateVerdict) bool {
 	if !strings.HasPrefix(askID, gatePrefix) {
 		return false
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if c := g.open[askID]; c != nil {
-		c <- yes
+		c <- v
 		delete(g.open, askID)
 	}
 	return true
@@ -60,8 +71,10 @@ func (g *gates) waits(askID string) bool {
 
 // The model reads these.
 var (
-	errNotAllowed = errors.New("This call was not allowed, and nothing was done. Do not try to get to it another way. Go on without it, or say what you wanted to do.")
-	errUnplaced   = errors.New("The app cannot tell which conversation this call comes from, so it could not ask the user. Nothing was done. Try it once more, by itself.")
+	errSaidNo = errors.New("The user said no to this call, and nothing was done. Stop there. Do not try to get to it another way. Go on without it, or say what you wanted to do.")
+	// errUnasked is for a call that nobody said yes or no to.
+	errUnasked  = errors.New("The user could not be asked about this call, so nothing was done. Do not try to get to it another way. Go on without it, or say what you wanted to do.")
+	errUnplaced = errors.New("The app cannot tell which conversation this call comes from, so it could not ask the user. Nothing was done. Try it once more, by itself.")
 )
 
 // viaConnector says whether a tool, by its name in dsh, is one of a connector.
@@ -105,20 +118,23 @@ func toConnector(k connector.Call, what *CalendarChange) asked {
 // gate is askFirst. Quietly, it only goes by what the user has said before.
 func (e *Engine) gate(ctx context.Context, k asked, quietly bool) error {
 	askID, answer := e.gates.add()
-	defer e.gates.answer(askID, false)
+	defer e.gates.answer(askID, gateUnasked)
 	w := ApprovalAsked{AskID: askID, Tool: k.tool, Reason: k.reason}
 	c, err := e.toGate(ctx, k, w, quietly)
 	if err != nil {
 		return err
 	}
 	select {
-	case yes := <-answer:
-		if !yes {
-			return errNotAllowed
+	case v := <-answer:
+		switch v {
+		case gateRefused:
+			return errSaidNo
+		case gateUnasked:
+			return errUnasked
 		}
 		return nil
 	case <-ctx.Done():
-		e.gates.answer(askID, false)
+		e.gates.answer(askID, gateUnasked)
 		c.post(func() {
 			defer c.publish()
 			c.dropGates()
@@ -219,7 +235,7 @@ func (c *conversation) gateAsked(session string, w ApprovalAsked, k asked, quiet
 // whale that read a no first would go on for a moment.
 func (c *conversation) closeGates(t *turn) {
 	for _, askID := range t.gates {
-		c.e.gates.answer(askID, false)
+		c.e.gates.answer(askID, gateUnasked)
 	}
 	t.gates = nil
 }

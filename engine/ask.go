@@ -149,12 +149,24 @@ func (c *conversation) openQuestions(w QuestionAsked, about subject) {
 	}
 }
 
-// decide passes a decision on to whoever asked.
+// decide passes a decision on to whoever asked. A no here is not the user's,
+// see saidNo.
 func (c *conversation) decide(askID string, yes bool) {
-	if c.e.gates.answer(askID, yes) {
+	v := gateUnasked
+	if yes {
+		v = gateAllowed
+	}
+	c.answerGate(askID, v)
+}
+
+// saidNo passes on that the user said no.
+func (c *conversation) saidNo(askID string) { c.answerGate(askID, gateRefused) }
+
+func (c *conversation) answerGate(askID string, v gateVerdict) {
+	if c.e.gates.answer(askID, v) {
 		return
 	}
-	c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, askID, yes) })
+	c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Decide(ctx, askID, v == gateAllowed) })
 }
 
 // reply gives dsh a decision. It has been recorded before, so a failure is
@@ -390,7 +402,7 @@ func (e *Engine) deny(ctx context.Context, id int64, object objection) error {
 		a := c.asks[id]
 		c.settle(id)
 		if a.group == nil {
-			c.decide(a.askID, false)
+			c.saidNo(a.askID)
 			return nil
 		}
 		c.dropQuestions(a.group, approval.Denied)

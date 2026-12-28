@@ -86,7 +86,7 @@ func newClerk(t *testing.T, limit time.Duration) *clerk {
 				}
 			}
 		}
-		for _, what := range []string{"it is in the book", "was not allowed"} {
+		for _, what := range []string{"it is in the book", "The user said no"} {
 			if strings.Contains(last, what) {
 				w.Say(what)
 			}
@@ -134,7 +134,7 @@ func TestRealConnectorAsksFirst(t *testing.T) {
 	time.Sleep(3 * time.Second)
 	k.wrote("before any answer")
 	k.must(k.Deny(k.ctx, a.ID))
-	if _, got := k.answer(m); !strings.Contains(got, "was not allowed") {
+	if _, got := k.answer(m); !strings.Contains(got, "The user said no") {
 		t.Errorf("after a no the whale read %q", got)
 	}
 	k.wrote("after a no")
