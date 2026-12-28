@@ -3,7 +3,6 @@ package computer
 import (
 	"image"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
@@ -70,29 +69,19 @@ func Panel(d Desk, whale int64) {
 		}
 		return At{}
 	})
-	shot := ui.NewSignal[*ui.Bitmap](nil)
-	c := ui.Current()
-	fetch := func(n, _ int64) {
+	seen := kit.NewGlance()
+	fetch := func(n int64) {
 		if n == 0 { // 换了一个应用，或者用完了
-			shot.Set(nil)
+			seen.Clear()
 			return
 		}
-		go func() {
-			img, err := d.Picture(n)
-			if err != nil || img == nil {
-				return // 画面只是给你看一眼，取不到就只有字
-			}
-			c.Post(func() {
-				if at.Peek().Picture == n {
-					shot.Set(ui.NewBitmap(img))
-				}
-			})
-		}()
+		// 画面只是给你看一眼，取不到就只有字
+		seen.Fetch(func() (image.Image, error) { return d.Picture(n) }, func(error) {})
 	}
 	if n := at.Peek().Picture; n != 0 {
-		fetch(n, 0)
+		fetch(n)
 	}
-	ui.Watch(func() int64 { return at.Get().Picture }, fetch)
+	ui.Watch(func() int64 { return at.Get().Picture }, func(n, _ int64) { fetch(n) })
 	ui.Show(func() bool { return at.Get().Whale != 0 }, func() {
 		kit.Block(locales.SettingsComputer(), "", func() {
 			kit.Still(theme.Row, func() {
@@ -104,19 +93,7 @@ func Panel(d Desk, whale int64) {
 					})
 				})
 			}).Style(kit.TallWhen(func() bool { return at.Get().doing() != "" })).Role(ui.RoleStatus).Label(func() string { a := at.Get(); return kit.Say(orReady(a.App), a.doing()) })
-			ui.DynamicOn(shot.Get, func(pic *ui.Bitmap) {
-				if pic == nil {
-					return
-				}
-				w, h := ui.ImageSize(pic)
-				kit.Inset(func() {
-					// 图片自己会要它像素那么高，外面这个框按宽度定高。
-					ui.Box().Style(s.Width(s.Fill), s.AspectRatio(w/h), s.Position(s.Relative), s.Overflow(s.Clip), s.Radius(theme.RadiusSmall)).Children(func() {
-						ui.Image(pic).Fit(ui.Contain).Style(s.Position(s.Absolute), s.Insets(0), s.Width(s.Fill), s.Height(s.Fill)).
-							Role(ui.RoleImage).Label(func() string { return locales.ComputerPicture(at.Get().App) })
-					})
-				}).Style(s.PaddingBottom(theme.MD))
-			})
+			seen.Draw(func() string { return locales.ComputerPicture(at.Get().App) }, nil, nil)
 		})
 	})
 }
