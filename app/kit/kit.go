@@ -430,6 +430,7 @@ func Arrow() ui.Element {
 }
 
 // Dialog 是盖在窗口上、先办完它的小窗口，居中，后面压暗一点。
+// open 比窗口活得久的，窗口关了要自己关掉，不然下次打开窗口它又弹出来。
 func Dialog(open *ui.Signal[bool], width float32, fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(back, panel ui.Element) {
 		back.Style(s.Background(theme.Scrim), ui.Animate(&ui.Transition{Animation: theme.Fade, ExitDuration: theme.SheetAway, ExitEase: ui.Linear, Colors: true, Opacity: true}), s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)))

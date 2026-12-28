@@ -32,7 +32,7 @@ type At struct {
 }
 
 // Sockets 是连接器窗口里的东西：左边一列，自带的几样在最上面，右边是选中的那个。
-// 它比窗口长命，填到一半关了窗口，再打开还在填。
+// 它比窗口长命，填到一半关了窗口，再打开能接着填。
 type Sockets struct {
 	rack     Rack
 	diaries  Diaries
@@ -79,6 +79,12 @@ func (k *Sockets) Show(at At) {
 	if at.New {
 		k.form.fresh()
 	}
+}
+
+// Closed 在窗口关了以后叫：盖在它上面的表单和那一问跟着关，下次打开只有窗口。换语言时画面也会重画，那时它们还开着。
+func (k *Sockets) Closed() {
+	k.form.open.Set(false)
+	k.doomed.Set(false)
 }
 
 // off 是给了它却没连上的，和少了几个工具的那几头。

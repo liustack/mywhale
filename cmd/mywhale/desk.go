@@ -500,8 +500,11 @@ func pick(o mygo.OpenDialogOptions) []string {
 	return paths
 }
 
-// shelf 是技能或连接器的窗口，和里面的东西。里面的一直留着，窗口关了再开，写到一半的还在。
-type shelf[T interface{ View() }] struct {
+// shelf 是技能或连接器的窗口，和里面的东西。里面的一直留着，窗口关了再开，写到一半的能接着写。
+type shelf[T interface {
+	View()
+	Closed()
+}] struct {
 	in  T
 	win *mygo.Window
 }
@@ -523,7 +526,10 @@ func (k *shelf[T]) open(key string, lib *app.Library, unseen bool, do func()) {
 		TitleBarStyle: mygo.TitleBarHiddenInset, StateKey: key, Unseen: unseen, Content: ui.View(k.in.View),
 	})
 	lib.Title = k.win.SetTitle
-	k.win.OnClosed(func() { k.win, lib.Title = nil, nil })
+	k.win.OnClosed(func() {
+		k.win, lib.Title = nil, nil
+		k.in.Closed()
+	})
 }
 
 // openSkills 打开技能的窗口。
