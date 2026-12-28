@@ -1747,38 +1747,25 @@
   "@skillsAlways": {
     "description": "Button on a thread that is done, and menu item of a message and of the Chat menu. The whale writes down how it was done, to do it the same way next time. No ellipsis, it asks nothing."
   },
-  "skillsEdit": "Edit",
-  "@skillsEdit": {
+  "wayEdit": "Edit",
+  "@wayEdit": {
     "description": "Button. The page itself becomes editable, so no ellipsis."
   },
-  "skillsUnsaved": "What you wrote wasn’t saved",
-  "@skillsUnsaved": {
+  "wayUnsaved": "What you wrote wasn’t saved",
+  "@wayUnsaved": {
     "description": "Shown after leaving an edit with changes, next to the button to take it up again."
   },
-  "skillsResume": "Keep Writing",
-  "@skillsResume": {
+  "wayResume": "Keep Writing",
+  "@wayResume": {
     "description": "Button next to that."
   },
-  "skillsNotSaved": "Couldn’t save it",
-  "@skillsNotSaved": {
-    "description": "Title of the message shown when the changes to a skill could not be saved. The reason follows below it."
+  "wayNotSaved": "Couldn’t save it",
+  "@wayNotSaved": {
+    "description": "Title of the message shown when the changes to a memory could not be saved. The reason follows below it."
   },
-  "skillsChangedMeanwhile": "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing.",
-  "@skillsChangedMeanwhile": {
-    "description": "Reason below skillsNotSaved. Quotes commonCancel and skillsResume."
-  },
-  "skillsLeaveTitle": "Save your changes to “{name}”?",
-  "@skillsLeaveTitle": {
-    "description": "Title of the question asked when the page, the window or the app is left with changes not saved.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "skillsLeaveDrop": "Don’t Save",
-  "@skillsLeaveDrop": {
-    "description": "Button of that question."
+  "wayChangedMeanwhile": "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing.",
+  "@wayChangedMeanwhile": {
+    "description": "Reason below wayNotSaved. Quotes commonCancel and wayResume."
   },
   "skillsSearch": "Search Skills",
   "@skillsSearch": {

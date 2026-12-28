@@ -206,7 +206,7 @@ func things() []thing {
 		{name: "右栏：改怎么做一件活", file: "way-edit", show: func(t testing.TB, o setup) *desk {
 			d := wayPage(t, o)
 			d.Advance(time.Second)
-			d.tap(t, locales.SkillsEdit())
+			d.tap(t, locales.WayEdit())
 			return d
 		}},
 		{name: "你不在时", file: "missed", own: 1, show: func(t testing.TB, o setup) *desk {

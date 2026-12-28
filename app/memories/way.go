@@ -71,7 +71,7 @@ func (p *Pages) Name(whale, id int64) func() string {
 func (p *Pages) Tools(whale, id int64) {
 	ui.DynamicOn(func() *pen { return p.pen(id) }, func(now *pen) {
 		if now == nil {
-			kit.Button(locales.SkillsEdit(), kit.Plain, func() {
+			kit.Button(locales.WayEdit(), kit.Plain, func() {
 				if m, ok := p.Book.Find(whale, id); ok {
 					p.start(id, m, m.Text, m.Full)
 				}
@@ -98,7 +98,7 @@ func (p *Pages) Cancel(whale, id int64) bool {
 	if !ui.Untrack(now.dirty) {
 		return true
 	}
-	ui.Current().ToastAction(locales.SkillsUnsaved(), locales.SkillsResume(), func() {
+	ui.Current().ToastAction(locales.WayUnsaved(), locales.WayResume(), func() {
 		m, ok := p.Book.Find(whale, id) // 可能又变过了，接着写是看过以后的事
 		if !ok {
 			ui.Current().Toast(locales.ErrorMemoryGone())
@@ -118,7 +118,7 @@ func (p *Pages) save(id int64) {
 	}
 	if ui.Untrack(now.dirty) {
 		if err := p.Book.Rewrite(now.was, now.line.Peek(), now.full.Peek()); err != nil {
-			kit.Tell(locales.SkillsNotSaved(), err)
+			kit.Tell(locales.WayNotSaved(), err)
 			return
 		}
 	}

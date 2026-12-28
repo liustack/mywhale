@@ -10,7 +10,7 @@ import (
 // Changed 是你改的这会儿，它在别处也被改过了。
 type Changed struct{}
 
-func (Changed) Error() string { return locales.SkillsChangedMeanwhile() }
+func (Changed) Error() string { return locales.WayChangedMeanwhile() }
 
 // Origin 是一条记忆从哪来。取值和 memory 包一致。
 type Origin string

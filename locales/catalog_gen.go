@@ -5653,122 +5653,88 @@ func (msgs Messages) SkillsAlways() string {
 	return Catalog.Format(msgs.locale, "skillsAlways", nil)
 }
 
-// SkillsEdit says "Edit"
+// WayEdit says "Edit"
 // in the language the app shows.
 //
 // Button. The page itself becomes editable, so no ellipsis.
-func SkillsEdit() string {
-	return Catalog.Say("skillsEdit", nil)
+func WayEdit() string {
+	return Catalog.Say("wayEdit", nil)
 }
 
-// SkillsEdit says "Edit"
+// WayEdit says "Edit"
 // in the language of msgs.
 //
 // Button. The page itself becomes editable, so no ellipsis.
-func (msgs Messages) SkillsEdit() string {
-	return Catalog.Format(msgs.locale, "skillsEdit", nil)
+func (msgs Messages) WayEdit() string {
+	return Catalog.Format(msgs.locale, "wayEdit", nil)
 }
 
-// SkillsUnsaved says "What you wrote wasn’t saved"
+// WayUnsaved says "What you wrote wasn’t saved"
 // in the language the app shows.
 //
 // Shown after leaving an edit with changes, next to the button to take it
 // up again.
-func SkillsUnsaved() string {
-	return Catalog.Say("skillsUnsaved", nil)
+func WayUnsaved() string {
+	return Catalog.Say("wayUnsaved", nil)
 }
 
-// SkillsUnsaved says "What you wrote wasn’t saved"
+// WayUnsaved says "What you wrote wasn’t saved"
 // in the language of msgs.
 //
 // Shown after leaving an edit with changes, next to the button to take it
 // up again.
-func (msgs Messages) SkillsUnsaved() string {
-	return Catalog.Format(msgs.locale, "skillsUnsaved", nil)
+func (msgs Messages) WayUnsaved() string {
+	return Catalog.Format(msgs.locale, "wayUnsaved", nil)
 }
 
-// SkillsResume says "Keep Writing"
+// WayResume says "Keep Writing"
 // in the language the app shows.
 //
 // Button next to that.
-func SkillsResume() string {
-	return Catalog.Say("skillsResume", nil)
+func WayResume() string {
+	return Catalog.Say("wayResume", nil)
 }
 
-// SkillsResume says "Keep Writing"
+// WayResume says "Keep Writing"
 // in the language of msgs.
 //
 // Button next to that.
-func (msgs Messages) SkillsResume() string {
-	return Catalog.Format(msgs.locale, "skillsResume", nil)
+func (msgs Messages) WayResume() string {
+	return Catalog.Format(msgs.locale, "wayResume", nil)
 }
 
-// SkillsNotSaved says "Couldn’t save it"
+// WayNotSaved says "Couldn’t save it"
 // in the language the app shows.
 //
-// Title of the message shown when the changes to a skill could not be
+// Title of the message shown when the changes to a memory could not be
 // saved. The reason follows below it.
-func SkillsNotSaved() string {
-	return Catalog.Say("skillsNotSaved", nil)
+func WayNotSaved() string {
+	return Catalog.Say("wayNotSaved", nil)
 }
 
-// SkillsNotSaved says "Couldn’t save it"
+// WayNotSaved says "Couldn’t save it"
 // in the language of msgs.
 //
-// Title of the message shown when the changes to a skill could not be
+// Title of the message shown when the changes to a memory could not be
 // saved. The reason follows below it.
-func (msgs Messages) SkillsNotSaved() string {
-	return Catalog.Format(msgs.locale, "skillsNotSaved", nil)
+func (msgs Messages) WayNotSaved() string {
+	return Catalog.Format(msgs.locale, "wayNotSaved", nil)
 }
 
-// SkillsChangedMeanwhile says "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing."
+// WayChangedMeanwhile says "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing."
 // in the language the app shows.
 //
-// Reason below skillsNotSaved. Quotes commonCancel and skillsResume.
-func SkillsChangedMeanwhile() string {
-	return Catalog.Say("skillsChangedMeanwhile", nil)
+// Reason below wayNotSaved. Quotes commonCancel and wayResume.
+func WayChangedMeanwhile() string {
+	return Catalog.Say("wayChangedMeanwhile", nil)
 }
 
-// SkillsChangedMeanwhile says "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing."
+// WayChangedMeanwhile says "It was changed while you were editing. Cancel to see it as it is now, then choose Keep Writing."
 // in the language of msgs.
 //
-// Reason below skillsNotSaved. Quotes commonCancel and skillsResume.
-func (msgs Messages) SkillsChangedMeanwhile() string {
-	return Catalog.Format(msgs.locale, "skillsChangedMeanwhile", nil)
-}
-
-// SkillsLeaveTitle says "Save your changes to “{name}”?"
-// in the language the app shows.
-//
-// Title of the question asked when the page, the window or the app is left
-// with changes not saved.
-func SkillsLeaveTitle(name string) string {
-	return Catalog.Say("skillsLeaveTitle", map[string]any{"name": name})
-}
-
-// SkillsLeaveTitle says "Save your changes to “{name}”?"
-// in the language of msgs.
-//
-// Title of the question asked when the page, the window or the app is left
-// with changes not saved.
-func (msgs Messages) SkillsLeaveTitle(name string) string {
-	return Catalog.Format(msgs.locale, "skillsLeaveTitle", map[string]any{"name": name})
-}
-
-// SkillsLeaveDrop says "Don’t Save"
-// in the language the app shows.
-//
-// Button of that question.
-func SkillsLeaveDrop() string {
-	return Catalog.Say("skillsLeaveDrop", nil)
-}
-
-// SkillsLeaveDrop says "Don’t Save"
-// in the language of msgs.
-//
-// Button of that question.
-func (msgs Messages) SkillsLeaveDrop() string {
-	return Catalog.Format(msgs.locale, "skillsLeaveDrop", nil)
+// Reason below wayNotSaved. Quotes commonCancel and wayResume.
+func (msgs Messages) WayChangedMeanwhile() string {
+	return Catalog.Format(msgs.locale, "wayChangedMeanwhile", nil)
 }
 
 // SkillsSearch says "Search Skills"
