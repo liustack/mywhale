@@ -70,6 +70,7 @@ type Server struct {
 	stderr    []string
 	drop      map[string]bool // methods whose answer gets lost once
 	tape      *tape
+	pictures  map[string][]byte // attachments, by id
 }
 
 // Prompt is one prompt the server received.
@@ -360,6 +361,7 @@ type proc struct {
 	stdout, stderr io.Reader
 	presets        []preset
 	upload         bool
+	asks           bool // our own part is in, that asks before a call controls the computer
 
 	// guarded by Server.mu
 	cookies map[string]bool
@@ -421,6 +423,7 @@ func (p *proc) readPatch(data []byte) error {
 		Disabled bool
 		Config   json.RawMessage
 		Insert   []struct {
+			ID     string
 			Name   string
 			Config struct {
 				ID      string
@@ -456,6 +459,12 @@ func (p *proc) readPatch(data []byte) error {
 	}
 	for _, r := range rows {
 		for _, in := range r.Insert {
+			if in.ID == "mywhale-computer" {
+				if _, err := os.Stat(in.Name); err != nil {
+					return err
+				}
+				p.asks = true
+			}
 			if in.Name != "@deepseek-ai/dsh-agent-preset" {
 				continue // a part for the whole process
 			}
@@ -811,8 +820,11 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 			Content     []json.RawMessage
 			JobID       string `json:"jobId"`
 			ItemID      string `json:"itemId"`
-			BeforeSeq   *int   `json:"beforeSeq"`
-			MaxMessages int    `json:"maxMessages"`
+			Attachment  struct {
+				ID string `json:"attachmentId"`
+			}
+			BeforeSeq   *int `json:"beforeSeq"`
+			MaxMessages int  `json:"maxMessages"`
 			Address     struct {
 				SessionID string `json:"sessionId"`
 			}
@@ -873,6 +885,12 @@ func (p *proc) call(method string, args json.RawMessage) (any, *failure) {
 		return nil, notFound(id)
 	}
 	switch method {
+	case "session/attachment":
+		data, ok := s.pictures[req.Attachment.ID]
+		if !ok {
+			return nil, &failure{Code: "session/attachment-invalid", Message: "attachment not found", Details: obj{}}
+		}
+		return obj{"attachment": obj{"attachmentId": req.Attachment.ID}, "data": data}, nil
 	case "session/prompt":
 		sess.activate()
 		return obj{"accepted": true}, sess.prompt(req.RequestID, req.Content, req.Mode == "steer")

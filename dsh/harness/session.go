@@ -359,13 +359,6 @@ func (s *session) handle(e dsh.Event) {
 		s.asks(e.ID)
 		q := engine.QuestionAsked{AskID: e.ID, CallID: e.CallID}
 		for _, one := range e.Questions {
-			if one.App != "" {
-				s.r.mu.Lock()
-				s.r.apps[e.ID] = true
-				s.r.mu.Unlock()
-				q.Questions = append(q.Questions, engine.Question{ID: one.ID, App: one.App, Choices: choicesOf(one)})
-				continue
-			}
 			out := engine.Question{ID: one.ID, Header: one.Header, Text: one.Text, Multi: one.MultiSelect}
 			for _, o := range one.Options {
 				out.Choices = append(out.Choices, engine.Choice{Label: o.Label, Detail: o.Description})
@@ -373,6 +366,20 @@ func (s *session) handle(e dsh.Event) {
 			q.Questions = append(q.Questions, out)
 		}
 		s.tell(q)
+		return
+	case dsh.ComputerAsked:
+		if !s.place(e, e.CallID, e.CallID != "") {
+			return
+		}
+		s.asks(e.ID)
+		s.r.mu.Lock()
+		s.r.computer[e.ID] = true
+		s.r.mu.Unlock()
+		if e.App == "" {
+			s.tell(engine.ComputerAsked{AskID: e.ID, CallID: e.CallID})
+			return
+		}
+		s.tell(engine.QuestionAsked{AskID: e.ID, CallID: e.CallID, Questions: []engine.Question{{ID: "app", App: e.App, AppID: e.Bundle}}})
 		return
 	case dsh.PromptTaken:
 		s.hasRead(e.RequestID)
@@ -385,7 +392,8 @@ func (s *session) handle(e dsh.Event) {
 		s.early = slices.DeleteFunc(s.early, func(o dsh.Event) bool {
 			a, _ := o.(dsh.ApprovalRequested)
 			q, _ := o.(dsh.QuestionAsked)
-			return a.ID+q.ID == e.ID
+			c, _ := o.(dsh.ComputerAsked)
+			return a.ID+q.ID+c.ID == e.ID
 		})
 		if s.open {
 			s.tell(engine.AskWithdrawn{AskID: e.ID})
@@ -446,6 +454,10 @@ func (s *session) handle(e dsh.Event) {
 	case dsh.ToolStarted:
 		s.called(e.CallID, e.Name, e.Arguments)
 		s.catchUp()
+	case dsh.ComputerStepped:
+		if e.App != "" {
+			s.tell(engine.ComputerStepped{CallID: e.CallID, App: e.App, Doing: deeds[e.Method], Picture: e.Picture})
+		}
 	case dsh.ToolFinished:
 		s.tell(engine.ToolEnded{CallID: e.CallID, Output: e.Text, Failed: e.Failed, Succeeded: e.Succeeded})
 	case dsh.TurnEnded:
@@ -456,6 +468,15 @@ func (s *session) handle(e dsh.Event) {
 			s.r.readers.Go(s.handAgain)
 		}
 	}
+}
+
+// deeds are the methods of dsh in the terms of the engine.
+var deeds = map[string]engine.Deed{
+	"getApp": engine.DeedOpen, "launchApp": engine.DeedOpen, "activate": engine.DeedOpen, "show": engine.DeedOpen,
+	"listWindows": engine.DeedLook, "getState": engine.DeedLook, "screenshot": engine.DeedLook,
+	"click": engine.DeedClick, "toggleMouse": engine.DeedClick, "performAction": engine.DeedClick, "invoke": engine.DeedClick,
+	"setValue": engine.DeedType, "typeText": engine.DeedType, "paste": engine.DeedType, "pressKey": engine.DeedType, "sendKeyEvent": engine.DeedType,
+	"selectText": engine.DeedSelect, "scroll": engine.DeedScroll, "drag": engine.DeedDrag, "mouseMove": engine.DeedPoint,
 }
 
 // place says whether a request can be told now. Requests overtake the log when

@@ -289,29 +289,32 @@ func (e *Engine) calendarBarred(whaleID int64, k CalendarKind, a CalendarAccess)
 	if changed {
 		e.events.emit(Event{Kind: CalendarsChanged})
 	}
-	e.pointTo(whaleID, k)
+	e.pointTo(whaleID, string(k))
 }
 
 // pointTo puts a card into the chat that leads the user to the switch. One is enough
 // until the user says something again.
-func (e *Engine) pointTo(whaleID int64, k CalendarKind) {
+func (e *Engine) pointTo(whaleID int64, which string) {
 	c := e.of(who{whale: whaleID})
 	if c == nil {
 		return // deleted
 	}
 	c.post(func() {
 		defer c.publish()
-		if slices.Contains(c.pointed, k) {
+		if slices.Contains(c.pointed, which) {
 			return
 		}
-		c.pointed = append(c.pointed, k)
-		c.notice(Notice{Kind: NoticeConnect, Detail: string(k)}, "")
+		c.pointed = append(c.pointed, which)
+		c.notice(Notice{Kind: NoticeConnect, Detail: which}, "")
 	})
 }
 
-// OfferConnection tells a whale how it stands to the Calendar or the Reminders. It
-// never switches anything on.
+// OfferConnection tells a whale how it stands to the Calendar, the Reminders or the
+// computer itself. It never switches anything on.
 func (b backend) OfferConnection(ctx context.Context, c tools.Caller, which string) (tools.Connection, error) {
+	if which == ConnectComputer {
+		return b.offerComputer(ctx, c.WhaleID)
+	}
 	if b.e.canReadCalendar() != nil {
 		return tools.ConnectionNever, nil
 	}
@@ -323,7 +326,7 @@ func (b backend) OfferConnection(ctx context.Context, c tools.Caller, which stri
 	}
 	u := uses[slices.Index(calendar.Kinds, k)]
 	if !u.On {
-		b.e.pointTo(c.WhaleID, k)
+		b.e.pointTo(c.WhaleID, which)
 		return tools.ConnectionOff, nil
 	}
 	own, err := b.e.connectors.Switches(ctx, u.Connector)
@@ -333,10 +336,10 @@ func (b backend) OfferConnection(ctx context.Context, c tools.Caller, which stri
 	has, set := own[c.WhaleID]
 	switch {
 	case !has && (set || !u.Everyone):
-		b.e.pointTo(c.WhaleID, k)
+		b.e.pointTo(c.WhaleID, which)
 		return tools.ConnectionLeftOut, nil
 	case u.Access != calendar.All:
-		b.e.pointTo(c.WhaleID, k)
+		b.e.pointTo(c.WhaleID, which)
 		return tools.ConnectionBarred, nil
 	}
 	return tools.ConnectionOn, nil

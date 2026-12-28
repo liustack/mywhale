@@ -1,6 +1,7 @@
 package dsh
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -194,8 +195,17 @@ var computerRows = []string{"ui-cua", "cua-runtime"}
 // start another program from the folder of the helper, which ours does not have.
 var previewRows = []string{"app-cast", "frame-forwarding"}
 
+// computerPart is ours: it asks us before a whale controls the computer. dsh fails
+// to start when it cannot load it.
+//
+//go:embed computer.mjs
+var computerPart []byte
+
+const computerPartID = "mywhale-computer"
+
 const (
 	computerTool = "cua_run_code"
+	computerStep = "cua" // what a call of computerTool calls for each thing it does
 	skillTool    = "skill"
 )
 
@@ -276,7 +286,7 @@ func (c Config) Patch() ([]byte, error) {
 		// helper.
 		rows = append(rows, patchRow{ID: "cua-macos", Config: obj{
 			"agentPreset": "ptc", "approvalTimeoutMs": false, "helperPath": c.Helper.Path,
-		}})
+		}}, patchRow{Insert: []patchRow{{ID: computerPartID, Name: c.computerFile()}}})
 		disabled = slices.Concat(disabled, previewRows)
 	}
 	for _, id := range disabled {
@@ -296,6 +306,9 @@ func (c Config) Patch() ([]byte, error) {
 
 // controls says whether any whale controls the computer.
 func (c Config) controls() bool { return slices.Contains(c.allTools(), computerTool) }
+
+// computerFile is where dsh loads computerPart from.
+func (c Config) computerFile() string { return filepath.Join(c.DataDir, computerPartID+".mjs") }
 
 func (c Config) patchFile() string { return filepath.Join(c.DataDir, "mywhale.patch.json") }
 

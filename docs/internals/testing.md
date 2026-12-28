@@ -290,6 +290,12 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 密码应用、系统设置、终端、MyWhale 自己，不问用户，直接不让。同名的有一个在名单上也不让。
 - 系统没允许的不显示成「好了」，查不到就说查不到。
 - 授权被收回，鲸鱼停下，说出缺哪一样。
+- 同一时刻只有一头鲸鱼动电脑，对话和支线各算一个。`TestTwoWhalesNeverHaveTheComputerAtOnce`。
+- 前一头放手，等着的就轮到。做完、停住、dsh 断了、鲸鱼删了、一分钟没碰电脑都算放手，停不下来的不算。`TestAWaitingWhaleGetsTheComputerWhenTheFirstLetsGo`、`TestAWhaleThatDoesSomethingElseLetsGoOfTheComputer`、`TestAStopFreesTheComputer`、`TestACrashFreesTheComputer`、`TestADeletedWhaleFreesTheComputer`、`TestAStopThatFailsDoesNotFreeTheComputer`。
+- 停下来的鲸鱼不会在后面轮到电脑。`TestAStoppedWhaleGivesUpItsPlace`。
+- 没问过我们，什么都不动：每段代码开跑前问一次，每个应用再问一次，没有清楚的「可以」就不跑。`TestEveryCallThatControlsTheComputerAsksFirst`。没问就动了的停下。`TestAWhaleAtTheComputerWithoutAWordIsStopped`。
+- 收回「以后不问」的应用，关掉操作电脑，下一次调用就算数。`TestTakingAnAppBackHoldsForTheNextCall`、`TestSwitchingOffHoldsForTheNextCall`。
+- 只答应一次的只管那一段对话，同名的别的应用不跟着放行。`TestAnAppAllowedOnceIsForOneConversation`、`TestAnAppOfTheSameNameIsAnotherApp`。
 
 ### 日历和提醒事项
 

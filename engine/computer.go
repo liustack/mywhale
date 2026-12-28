@@ -13,6 +13,7 @@ import (
 
 	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
 )
 
 const (
@@ -106,7 +107,7 @@ func (u ComputerUse) Ready() bool {
 const (
 	AppOnce   = "once"   // for this conversation
 	AppDeny   = "deny"   // not in this conversation
-	AppAlways = "always" // and never ask again
+	AppAlways = "always" // and never ask again, see AllowedApps
 )
 
 // computerSetting is how it is stored.
@@ -368,41 +369,6 @@ func (e *Engine) AskComputer(ctx context.Context, p computer.Permission, g compu
 	return nil
 }
 
-// appAsked is dsh asking whether the whale may operate an application. For some of
-// them no user is asked. dsh tells the name only, so what is called like that is
-// looked up first.
-func (c *conversation) appAsked(t *turn, w QuestionAsked) {
-	app := w.Questions[0].App
-	if c.e.cfg.Operator == nil {
-		panic("engine: dsh controls the computer without a program for it")
-	}
-	t.lookups = append(t.lookups, w.AskID)
-	c.e.spawn(func() {
-		ids, err := c.e.cfg.Operator.Called(c.e.ctx, app)
-		c.post(func() {
-			defer c.publish()
-			i := slices.Index(t.lookups, w.AskID)
-			if i < 0 || c.turn != t || c.stopping != nil {
-				return // taken back, or stopped
-			}
-			t.lookups = slices.Delete(t.lookups, i, i+1)
-			if err != nil {
-				c.e.log(fmt.Errorf("engine: look %q up: %w", app, err))
-			}
-			if !slices.ContainsFunc(ids, computer.OffLimits) {
-				c.openQuestions(w)
-				return
-			}
-			c.notice(Notice{Kind: NoticeOffLimits, Detail: app}, "")
-			c.outbox = append(c.outbox, outgoing{request: "off-limits-" + w.AskID, text: OffLimitsText(app)})
-			c.post(c.next)
-			c.reply(func(ctx context.Context) error {
-				return c.e.cfg.Harness.Answer(ctx, w.AskID, []Answer{{QuestionID: w.Questions[0].ID, Choices: []string{AppDeny}}})
-			})
-		})
-	})
-}
-
 // operated looks after a call that controls the computer has begun or ended whether
 // it still may. output is what the whale got back, and may hold an error that its
 // own code has caught.
@@ -457,6 +423,36 @@ func (c *conversation) barredBySystem(t *turn, needs []computer.Permission) {
 		c.quiet = true
 		c.halt(&stopping{silent: true})
 	}
+}
+
+// ConnectComputer is the Detail of a NoticeConnect that is about controlling the
+// computer.
+const ConnectComputer = "computer"
+
+func (b backend) offerComputer(ctx context.Context, whaleID int64) (tools.Connection, error) {
+	if !atLeast(b.e.cfg.MacOS, oldestMacOS) || !b.e.canOperate() {
+		return tools.ConnectionNever, nil
+	}
+	s, err := b.e.computerSetting(ctx)
+	if err != nil {
+		return "", err
+	}
+	is := tools.ConnectionOn
+	switch {
+	case !s.On:
+		is = tools.ConnectionOff
+	case !s.has(whaleID):
+		is = tools.ConnectionLeftOut
+	default:
+		// What the user has just allowed is not to be denied to the whale.
+		if a, ok := b.e.look(ctx); !ok || a.Control == computer.None || !a.Screen {
+			is = tools.ConnectionBarred
+		}
+	}
+	if is != tools.ConnectionOn {
+		b.e.pointTo(whaleID, ConnectComputer)
+	}
+	return is, nil
 }
 
 func systemVersion() string {

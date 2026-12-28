@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/computer"
 	"github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/dsh"
 )
@@ -81,6 +82,57 @@ func TestRealConnectorsAndSkills(t *testing.T) {
 	}
 	if !slices.Equal(missing, []string{"dead", "silent"}) {
 		t.Errorf("missing = %v", missing)
+	}
+}
+
+// Our own part of dsh loads, asks before a program that controls the computer runs,
+// and keeps it from running on a no. The program only counts: it opens no
+// application and leaves the screen alone. Needs "make computer".
+func TestRealProgramsForTheComputerAskFirst(t *testing.T) {
+	h, err := computer.Open(filepath.Join("..", "build", "helpers", computer.Bundle))
+	if err != nil {
+		t.Skipf("no helper: %v", err)
+	}
+	path, err := filepath.Abs(h.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := realConfig(t)
+	r.cfg.Helper = &dsh.Helper{Path: path, Harness: h.Harness()}
+	w := &r.cfg.Whales[0]
+	w.Tools = append(slices.Clone(w.Tools), "cua_run_code")
+	s := realSession(t, realStart(t, r.cfg))
+	for _, yes := range []bool{false, true} {
+		if _, err := s.Send(realContext(t), dsh.Prompt{Text: "调一次 cua_run_code，代码只有这一行，一字不改：inspect(6 * 7)。不要打开任何应用，不要调别的工具。不成就算了，不要再试，说一句就结束。"}); err != nil {
+			t.Fatal(err)
+		}
+		var asked int
+		for over := false; !over; {
+			e, err := s.Next(realContext(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch e := e.(type) {
+			case dsh.ComputerAsked:
+				if asked++; e.App != "" || e.CallID == "" {
+					t.Errorf("asked %+v, want about the call", e)
+				}
+				if err := s.Let(realContext(t), e.ID, yes); err != nil {
+					t.Fatal(err)
+				}
+			case dsh.ToolFinished:
+				if e.Failed == yes || strings.Contains(e.Text, "42") != yes {
+					t.Errorf("after %v: %+v", yes, e)
+				}
+			case dsh.ComputerStepped:
+				t.Errorf("it touched the computer: %+v", e)
+			case dsh.TurnEnded:
+				over = true
+			}
+		}
+		if asked != 1 {
+			t.Errorf("asked %d times about one program, answer %v", asked, yes)
+		}
 	}
 }
 

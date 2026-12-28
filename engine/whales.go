@@ -71,20 +71,24 @@ const (
 	// WaitFolder is for a long task: another one, Wait.Task, changes the folder it
 	// is to change. It begins once that one stops working.
 	WaitFolder WaitFor = "folder"
+	// WaitComputer is for the whale in Whales, or its long task in Task, to be done
+	// with the computer. It is the one of these that keeps a turn under way, not a
+	// message.
+	WaitComputer WaitFor = "computer"
 )
 
 // Wait says why something has not begun. It is empty when nothing is in the
 // way.
 type Wait struct {
 	For    WaitFor
-	Whales []int64 // for WaitOthers, by number. The whale itself can be among them.
-	Task   int64   // for WaitFolder
+	Whales []int64 // for WaitOthers and WaitComputer, by number. The whale itself can be among them.
+	Task   int64   // for WaitFolder and WaitComputer
 }
 
 func (c *conversation) waitsFor() Wait {
 	switch {
 	case len(c.outbox) == 0:
-		return Wait{}
+		return c.e.console.waitsFor(c.who())
 	case c.round != nil || c.compacting:
 		return Wait{For: WaitTidying}
 	case c.kept:
@@ -575,6 +579,7 @@ func (c *conversation) dismiss() {
 	delete(e.tokens, c.whale)
 	delete(e.lookTokens, c.whale)
 	e.mu.Unlock()
+	c.leaveComputer()
 	c.closeSession()
 	e.tools.Revoke(c.whale)
 	e.sessions.closeWhale(c.whale)

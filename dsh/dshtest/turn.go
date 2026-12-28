@@ -3,6 +3,7 @@ package dshtest
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -24,9 +25,10 @@ type session struct {
 	header   []string // tools in the last request/header of this dsh, nil without one
 	loaded   []string // tools the model has loaded in this dsh
 	seen     map[string]bool
-	queue    []queuedPrompt // waits for a turn
-	steered  []queuedPrompt // waits for a step
-	awake    bool           // something came in while a turn was being stopped
+	apps     map[string]bool // that dsh has asked about in this session
+	queue    []queuedPrompt  // waits for a turn
+	steered  []queuedPrompt  // waits for a step
+	awake    bool            // something came in while a turn was being stopped
 	turns    int
 	turn     *Turn
 	jobs     []*job
@@ -893,10 +895,144 @@ func (t *Turn) Ask(questions ...dsh.Question) []dsh.Answer {
 	return outcome.Value.Answers
 }
 
+// Operate calls the tool that controls the computer, and says whether the program
+// ran. Our own part of dsh asks first, when it is there.
+func (t *Turn) Operate(program func(*Program)) bool {
+	g := &Program{t: t, asked: map[string]bool{}}
+	t.do(func() { g.call = t.startCall("cua_run_code", `{"code":"await cua.getApp()"}`) })
+	if !g.ask("Control the computer?", "", "") {
+		t.do(func() { t.endCall(g.call, "Error: MyWhale did not let this begin", "ToolDenied", "") })
+		return false
+	}
+	program(g)
+	t.do(func() { t.endCall(g.call, "done", "", "") })
+	return true
+}
+
+// Program is the code of one Operate.
+type Program struct {
+	t     *Turn
+	call  string
+	steps int
+	asked map[string]bool // applications, and whether they may be used
+}
+
+func (g *Program) ask(question, app, bundle string) bool {
+	if !g.t.x.s.asksForComputer() {
+		return true
+	}
+	detail := obj{"call": g.call}
+	subject := "the computer"
+	if app != "" {
+		detail["app"], detail["bundle"], subject = app, bundle, app
+	}
+	text, _ := json.Marshal(detail)
+	return g.t.ask(g.call, obj{
+		"id": "mywhale-computer", "question": question, "detail": string(text), "options": []obj{{"label": "Yes"}, {"label": "No"}},
+		"intent": obj{"kind": "approval", "approve": "Yes", "reject": "No", "subject": obj{"name": subject}},
+	}) == "Yes"
+}
+
+func (s *Server) asksForComputer() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.proc.asks
+}
+
+func (g *Program) step(kind, method, handle string, more obj) {
+	params := obj{}
+	if handle != "" {
+		params["appHandle"] = handle
+	}
+	d := obj{
+		"rootCallId": g.call, "parentCallId": g.call, "subCallId": fmt.Sprintf("%s:ptc:%d", g.call, g.steps),
+		"name": "cua", "arguments": obj{"method": method, "params": params},
+	}
+	maps.Copy(d, more)
+	g.t.do(func() { g.t.x.append(kind, d) })
+}
+
+func (g *Program) begins(method, handle string) {
+	g.steps++
+	g.step("tool/ptc-dispatch-start", method, handle, nil)
+}
+
+func (g *Program) ends(method, handle string, content ...obj) {
+	g.step("tool/ptc-dispatch", method, handle, obj{"isError": false, "content": content})
+}
+
+func (g *Program) fails(method, handle, why string) bool {
+	g.step("tool/ptc-dispatch", method, handle, obj{"isError": true, "content": []obj{{"type": "text", "text": why}}, "error": obj{"message": why}})
+	return false
+}
+
+// Open selects an application, about which dsh itself asks once in a session.
+func (g *Program) Open(name, bundle string) bool {
+	g.begins("getApp", "")
+	var known bool
+	g.t.do(func() { known = g.t.x.apps[name] })
+	if !known {
+		if chosen := g.t.ask(g.call, appQuestion(name)); chosen != "Allow for this session" && chosen != "Always allow" {
+			return g.fails("getApp", "", "APP_ACCESS_DENIED")
+		}
+		g.t.do(func() {
+			if g.t.x.apps == nil {
+				g.t.x.apps = map[string]bool{}
+			}
+			g.t.x.apps[name] = true
+		})
+	}
+	text, _ := json.Marshal(obj{"appHandle": "handle-" + bundle, "name": name, "bundleId": bundle, "running": true})
+	g.ends("getApp", "", obj{"type": "text", "text": string(text)})
+	return true
+}
+
+// Do does something in an application that Open gave. Our part asks about it once
+// in a program.
+func (g *Program) Do(method, name, bundle string) bool {
+	handle := "handle-" + bundle
+	g.begins(method, handle)
+	may, asked := g.asked[handle]
+	if !asked {
+		may = g.ask("Operate "+name+"?", name, bundle)
+		g.asked[handle] = may
+	}
+	if !may {
+		return g.fails(method, handle, "The user does not allow "+name)
+	}
+	g.ends(method, handle, obj{"type": "text", "text": "{}"})
+	return true
+}
+
+// Shoot is Do for a picture of the application.
+func (g *Program) Shoot(name, bundle string, picture []byte) bool {
+	handle := "handle-" + bundle
+	g.begins("screenshot", handle)
+	if !g.asked[handle] {
+		if g.asked[handle] = g.ask("Operate "+name+"?", name, bundle); !g.asked[handle] {
+			return g.fails("screenshot", handle, "The user does not allow "+name)
+		}
+	}
+	s, id := g.t.x.s, ""
+	g.t.do(func() {
+		id = s.newID("attachment")
+		if s.pictures == nil {
+			s.pictures = map[string][]byte{}
+		}
+		s.pictures[id] = picture
+	})
+	g.ends("screenshot", handle, obj{"type": "text", "text": "{}"}, obj{"type": "image", "attachment": obj{
+		"attachmentId": id, "bytes": len(picture), "width": 800, "height": 600, "mediaType": "image/png",
+	}})
+	return true
+}
+
 // AskApp has the computer tool ask whether the application may be operated, as it
 // does before the first use of each, and gives what the user chose.
-func (t *Turn) AskApp(name string) string {
-	return t.askHost(obj{
+func (t *Turn) AskApp(name string) string { return t.askHost(appQuestion(name)) }
+
+func appQuestion(name string) obj {
+	return obj{
 		"id": "cua-app-access", "question": "Allow computer use to launch if needed, read, capture, and control " + name + "?",
 		"detail":  "Applies to this conversation.",
 		"options": []obj{{"label": "Allow for this session"}, {"label": "Deny"}, {"label": "Always allow"}, {"label": "Always deny"}},
@@ -904,7 +1040,7 @@ func (t *Turn) AskApp(name string) string {
 			"kind": "approval", "approve": "Allow for this session", "reject": "Deny",
 			"remember": obj{"approve": "Always allow", "reject": "Always deny"}, "subject": obj{"name": name},
 		},
-	})
+	}
 }
 
 // NoticeComputer has dsh introduce computer use, as it does before the first
@@ -922,6 +1058,19 @@ func (t *Turn) NoticeComputer() {
 func (t *Turn) askHost(question obj) string {
 	var call string
 	t.do(func() { call = t.startCall("cua_run_code", `{"code":"await computer.getApp()"}`) })
+	chosen := t.ask(call, question)
+	t.do(func() {
+		if chosen == "Allow for this session" || chosen == "Always allow" || chosen == "Got it" {
+			t.endCall(call, "done", "", "")
+			return
+		}
+		t.endCall(call, "Error: APP_ACCESS_DENIED: User denied access to the application. Do not use another tool to bypass this decision.", "NativeError", "APP_ACCESS_DENIED")
+	})
+	return chosen
+}
+
+// ask puts a question that is not the model's to the user, in a call that goes on.
+func (t *Turn) ask(call string, question obj) string {
 	raw := t.wait("user-questions/request", obj{"questions": []obj{question}}, func() {
 		t.endCall(call, "Error: aborted", "AbortError", "ABORTED")
 	})
@@ -934,13 +1083,6 @@ func (t *Turn) askHost(question obj) string {
 	if a := outcome.Value.Answers; outcome.Kind == "result" && len(a) == 1 && a[0].ID == question["id"] && len(a[0].Selected) == 1 && a[0].Custom == "" {
 		chosen = a[0].Selected[0]
 	}
-	t.do(func() {
-		if chosen == "Allow for this session" || chosen == "Always allow" || chosen == "Got it" {
-			t.endCall(call, "done", "", "")
-			return
-		}
-		t.endCall(call, "Error: APP_ACCESS_DENIED: User denied access to the application. Do not use another tool to bypass this decision.", "NativeError", "APP_ACCESS_DENIED")
-	})
 	return chosen
 }
 

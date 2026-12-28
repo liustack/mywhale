@@ -47,7 +47,8 @@ type Disk struct {
 	tasks    map[string]int64           // session to the long task it is told it does
 	unread   map[string][]engine.Prompt // at the end of the last process, see writeLag
 	last     int
-	logs     map[string][]string // what a session has in its context
+	logs     map[string][]string        // what a session has in its context
+	apps     map[string]map[string]bool // that a session was let into
 }
 
 // writeLag is how long dsh may keep what it has taken in memory only. A message
@@ -70,7 +71,7 @@ type place struct{ preset, dir string }
 func (d *Disk) aside(session string) bool { return d.tasks[session] != 0 }
 
 func NewDisk() *Disk {
-	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]string{}}
+	return &Disk{sessions: map[string]place{}, taken: map[string]bool{}, tasks: map[string]int64{}, unread: map[string][]engine.Prompt{}, logs: map[string][]string{}, apps: map[string]map[string]bool{}}
 }
 
 // Forget loses a session, so that it cannot be resumed.
@@ -118,6 +119,7 @@ type Harness struct {
 	prompts  []engine.Prompt
 	stops    int
 	compacts int
+	pictures [][]byte
 
 	// What to do wrong. Set with Do.
 	Faults Faults
@@ -185,6 +187,8 @@ type asked struct {
 	allow  chan bool
 	answer chan []engine.Answer
 	done   bool
+	// computer: to control the computer, which no ApprovalSettled follows
+	computer bool
 
 	questions []engine.Question
 }
@@ -1292,7 +1296,7 @@ func (t *Turn) finish() {
 	for id, a := range h.asks {
 		if a.turn == t && !a.done {
 			withdrawn = append(withdrawn, engine.AskWithdrawn{AskID: id})
-			if a.allow != nil {
+			if a.allow != nil && !a.computer {
 				withdrawn = append(withdrawn, engine.ApprovalSettled{CallID: a.call})
 			}
 		}
@@ -1374,8 +1378,17 @@ func (t *Turn) Drop() {
 
 func (t *Turn) Think(text string) { t.signal(engine.ThinkingGrew{Text: text}) }
 
-// Call starts a tool and gives the number of the call.
+// Call starts a tool and gives the number of the call. One that controls the
+// computer waits until it may, and has failed if it may not.
 func (t *Turn) Call(tool, args string) string {
+	id := t.begins(tool, args)
+	if tool == computerTool {
+		t.mayOperate(id)
+	}
+	return id
+}
+
+func (t *Turn) begins(tool, args string) string {
 	t.settle()
 	t.calls++
 	id := fmt.Sprintf("%s-call-%d", t.Prompt.RequestID, t.calls)

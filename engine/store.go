@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -164,6 +165,19 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	// The routine that told the user something itself. Only the last time of
 	// each waits for the whale. 0 is news of anything else.
 	`ALTER TABLE engine_news ADD COLUMN routine_id INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "engine/0013-apps", Stmts: []string{
+	// Applications that whales were let into when controlling the computer, by the
+	// name the user saw and what else identified them. One without a session is
+	// for good and for all whales, and whale_id is 0 then. dsh keeps the same for
+	// itself and takes nothing back, so this is what counts.
+	`CREATE TABLE engine_app (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		session TEXT NOT NULL,
+		name TEXT NOT NULL,
+		ids TEXT NOT NULL,
+		at INTEGER NOT NULL
+	)`,
 }}}
 
 type store struct{ d *sql.DB }
@@ -385,8 +399,81 @@ func (s store) tidyBatch(ctx context.Context, whaleID, id int64) (batch int64, e
 	return batch, err
 }
 
+// apps gives the applications whales were let into, by name.
+func (s store) apps(ctx context.Context) ([]appRow, error) {
+	return s.appsIn(ctx, s.d)
+}
+
+func (s store) appsIn(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}) ([]appRow, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, session, name, ids, at FROM engine_app ORDER BY name COLLATE NOCASE, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []appRow
+	for rows.Next() {
+		var r appRow
+		var ids string
+		var at int64
+		if err := rows.Scan(&r.id, &r.session, &r.name, &ids, &at); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(ids), &r.ids); err != nil {
+			return nil, err
+		}
+		r.at = time.UnixMilli(at)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// addApp keeps one, unless it is on record already.
+func (s store) addApp(ctx context.Context, whaleID int64, r appRow) error {
+	ids, err := json.Marshal(r.ids)
+	if err != nil {
+		return err
+	}
+	if r.session == "" {
+		whaleID = 0
+	}
+	return s.write(ctx, func(tx *sql.Tx) error {
+		all, err := s.appsIn(ctx, tx)
+		if err != nil || slices.ContainsFunc(all, func(o appRow) bool { return o.session == r.session && o.covers(r.app) }) {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO engine_app (whale_id, session, name, ids, at) VALUES (?, ?, ?, ?, ?)`, whaleID, r.session, r.name, string(ids), r.at.UnixMilli())
+		return err
+	})
+}
+
+// dropApp forgets one, and that any conversation was let into the same.
+func (s store) dropApp(ctx context.Context, id int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		all, err := s.appsIn(ctx, tx)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(all, func(r appRow) bool { return r.id == id })
+		if i < 0 {
+			return nil // it was taken back already
+		}
+		gone := all[i]
+		for _, r := range all {
+			if r.name != gone.name && !slices.ContainsFunc(r.ids, func(id string) bool { return slices.Contains(gone.ids, id) }) {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM engine_app WHERE id = ?`, r.id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func (s store) deleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
-	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news", "engine_trash"} {
+	for _, table := range []string{"engine_whale", "engine_session", "engine_tidy", "engine_news", "engine_trash", "engine_app"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE whale_id = ?`, whaleID); err != nil {
 			return fmt.Errorf("engine: delete whale %d: %w", whaleID, err)
 		}

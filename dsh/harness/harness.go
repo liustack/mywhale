@@ -156,7 +156,7 @@ func (h *Harness) Start(ctx context.Context, setup engine.Setup) error {
 	}
 	r := &run{
 		h: h, client: client, quit: make(chan struct{}), watched: make(chan struct{}),
-		presets: map[string]engine.Preset{}, sessions: map[string]*session{}, asks: map[string]*session{}, apps: map[string]bool{},
+		presets: map[string]engine.Preset{}, sessions: map[string]*session{}, asks: map[string]*session{}, computer: map[string]bool{},
 	}
 	for _, p := range setup.Presets {
 		r.presets[p.Name] = p
@@ -500,66 +500,51 @@ func (h *Harness) SetPermission(ctx context.Context, id string, p engine.Permiss
 
 // Decide implements engine.Harness.
 func (h *Harness) Decide(ctx context.Context, askID string, allow bool) error {
-	return h.settle(askID, func(s *dsh.Session) error { return s.Approve(ctx, askID, allow) })
+	computer := h.aboutComputer(askID)
+	return h.settle(askID, func(s *dsh.Session) error {
+		if computer {
+			return s.Let(ctx, askID, allow)
+		}
+		return s.Approve(ctx, askID, allow)
+	})
 }
 
 // Answer implements engine.Harness.
 func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Answer) error {
-	about := h.aboutApp(askID)
+	computer := h.aboutComputer(askID)
 	return h.settle(askID, func(s *dsh.Session) error {
+		if computer {
+			return s.Let(ctx, askID, len(answers) == 1 && slices.Equal(answers[0].Choices, []string{engine.AppOnce}))
+		}
 		if answers == nil {
 			return s.Decline(ctx, askID)
 		}
 		out := make([]dsh.Answer, len(answers))
 		for i, a := range answers {
 			out[i] = dsh.Answer{ID: a.QuestionID, Selected: a.Choices, Custom: a.Text}
-			if about {
-				out[i].Selected = labelsOf(a.Choices)
-			}
 		}
 		return s.Answer(ctx, askID, out)
 	})
 }
 
-// appChoices are the answers dsh takes when it asks about an application, and what
-// the engine calls them. It also takes "Always deny", which is left out: nothing
-// in mywhale takes that back.
-var appChoices = []struct{ code, label string }{
-	{engine.AppOnce, "Allow for this session"}, {engine.AppAlways, "Always allow"}, {engine.AppDeny, "Deny"},
-}
-
-func labelsOf(codes []string) []string {
-	var out []string
-	for _, code := range codes {
-		for _, c := range appChoices {
-			if c.code == code {
-				out = append(out, c.label)
-			}
-		}
+// Picture implements engine.Harness.
+func (h *Harness) Picture(ctx context.Context, id, picture string) ([]byte, error) {
+	r, s, err := h.session(id)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	data, err := s.dsh.Picture(ctx, picture)
+	return data, r.fault(err)
 }
 
-// choicesOf gives those of a question about an application that dsh offers. It
-// leaves "always" out when it could not keep it.
-func choicesOf(q dsh.Question) []engine.Choice {
-	var out []engine.Choice
-	for _, c := range appChoices {
-		if slices.ContainsFunc(q.Options, func(o dsh.Option) bool { return o.Label == c.label }) {
-			out = append(out, engine.Choice{Label: c.code})
-		}
-	}
-	return out
-}
-
-func (h *Harness) aboutApp(askID string) bool {
+func (h *Harness) aboutComputer(askID string) bool {
 	r, err := h.current()
 	if err != nil {
 		return false // settle says so
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.apps[askID]
+	return r.computer[askID]
 }
 
 // settle gives dsh an answer. One that comes after the call was cut off is not
@@ -608,7 +593,7 @@ type run struct {
 	presets  map[string]engine.Preset
 	sessions map[string]*session
 	asks     map[string]*session // that waits for the answer
-	apps     map[string]bool     // the asks that are about an application
+	computer map[string]bool     // the asks that are about controlling it
 }
 
 func (r *run) preset(name string) (engine.Preset, bool) {

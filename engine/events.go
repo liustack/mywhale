@@ -42,6 +42,9 @@ const (
 	BrowserChanged EventKind = "browser_changed"
 	// ComputerChanged says that Computer is to be read again.
 	ComputerChanged EventKind = "computer_changed"
+	// ComputerMoved says that AtComputer is to be read again. WhaleID has the computer,
+	// or had it.
+	ComputerMoved EventKind = "computer_moved"
 	// CalendarsChanged says that Calendars is to be read again.
 	CalendarsChanged EventKind = "calendars_changed"
 	// HealthChanged says that Health is to be read again.

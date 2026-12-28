@@ -53,7 +53,7 @@ type conversation struct {
 	unread   []*unread // on their way or with dsh, and not read by the whale
 	awaiting string    // one of them whose turn is about to begin
 	turn     *turn
-	pointed  []CalendarKind    // what the user was led to since they last said something, see pointTo
+	pointed  []string          // what the user was led to since they last said something, see pointTo
 	waking   func()            // stops the wait for a turn dsh begins over the end of a command, nil for none
 	jobs     map[string]string // background commands and what they are
 	asks     map[int64]*ask    // pending ones by number

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -209,40 +210,166 @@ func computerWhale() dsh.Whale {
 func TestQuestionAboutAnAppNamesItAndItsCall(t *testing.T) {
 	srv := dshtest.New(t)
 	got := make(chan string, 1)
+	srv.OnPrompt(func(turn *dshtest.Turn) { got <- turn.AskApp("Notes"); turn.Say("好了") })
+	c := startClient(t, srv.Config(computerWhale()))
+	s := open(t, c, "xiaolan")
+	for yes, want := range map[bool]string{true: "Allow for this session", false: "Deny"} {
+		send(t, s, "记一条")
+		q, before := next[dsh.ComputerAsked](t, s)
+		calls := only[dsh.ToolStarted](before)
+		if len(calls) != 1 || calls[0].Name != "cua_run_code" || q.CallID != calls[0].CallID {
+			t.Errorf("the question belongs to %q, want the call in %+v", q.CallID, calls)
+		}
+		if q.App != "Notes" || q.Bundle != "" {
+			t.Fatalf("question = %+v, want one about Notes, whatever else is called so", q)
+		}
+		if err := s.Let(testContext(t), q.ID, yes); err != nil {
+			t.Fatal(err)
+		}
+		if chosen := <-got; chosen != want {
+			t.Errorf("dsh got %q, want %q", chosen, want)
+		}
+		next[dsh.TurnEnded](t, s)
+	}
+}
+
+// Nothing is done with the computer before we said yes, to the call and then to each
+// application it does something in. A yes counts for that one call.
+func TestEveryCallThatControlsTheComputerAsksFirst(t *testing.T) {
+	srv := dshtest.New(t)
+	did := make(chan bool, 9)
 	srv.OnPrompt(func(turn *dshtest.Turn) {
-		got <- turn.AskApp("Notes")
+		ran := turn.Operate(func(p *dshtest.Program) {
+			did <- p.Open("Notes", "com.apple.Notes")
+			did <- p.Do("click", "Notes", "com.apple.Notes")
+			did <- p.Do("typeText", "Notes", "com.apple.Notes")
+		})
+		did <- ran
+		turn.Say("好了")
+	})
+	c := startClient(t, srv.Config(computerWhale()))
+	s := open(t, c, "xiaolan")
+	let := func(app, bundle string, yes bool) {
+		t.Helper()
+		q, before := next[dsh.ComputerAsked](t, s)
+		if q.App != app || q.Bundle != bundle || q.CallID == "" {
+			t.Fatalf("asked %+v, want one about %q %q", q, app, bundle)
+		}
+		if calls := only[dsh.ToolStarted](before); len(calls) == 1 && calls[0].CallID != q.CallID {
+			t.Errorf("asked about call %q, want %q", q.CallID, calls[0].CallID)
+		}
+		if err := s.Let(testContext(t), q.ID, yes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(want ...bool) {
+		t.Helper()
+		next[dsh.TurnEnded](t, s)
+		for i, w := range want {
+			if got := <-did; got != w {
+				t.Errorf("step %d: %v, want %v", i, got, w)
+			}
+		}
+	}
+	send(t, s, "记一条")
+	let("", "", true)
+	let("Notes", "", true) // dsh itself, once
+	let("Notes", "com.apple.Notes", true)
+	want(true, true, true, true)
+	send(t, s, "再记一条")
+	let("", "", true)
+	let("Notes", "com.apple.Notes", false)
+	want(true, false, false, true)
+	send(t, s, "再来")
+	let("", "", false)
+	want(false)
+}
+
+// What a whale is at comes out of the log. What it types does not.
+func TestStepsAtTheComputerAreTold(t *testing.T) {
+	srv := dshtest.New(t)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		turn.Operate(func(p *dshtest.Program) {
+			p.Open("Notes", "com.apple.Notes")
+			p.Do("typeText", "Notes", "com.apple.Notes")
+			p.Shoot("Notes", "com.apple.Notes", []byte("a picture"))
+		})
 		turn.Say("好了")
 	})
 	c := startClient(t, srv.Config(computerWhale()))
 	s := open(t, c, "xiaolan")
 	send(t, s, "记一条")
-	q, before := next[dsh.QuestionAsked](t, s)
-	calls := only[dsh.ToolStarted](before)
-	if len(calls) != 1 || calls[0].Name != "cua_run_code" || q.CallID != calls[0].CallID {
-		t.Errorf("the question belongs to %q, want the call in %+v", q.CallID, calls)
+	var all []dsh.Event
+	for range 3 {
+		q, before := next[dsh.ComputerAsked](t, s)
+		all = append(all, before...)
+		if err := s.Let(testContext(t), q.ID, true); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(q.Questions) != 1 || q.Questions[0].App != "Notes" {
-		t.Fatalf("question = %+v, want one about Notes", q)
+	_, rest := next[dsh.TurnEnded](t, s)
+	all = append(all, rest...)
+	call := only[dsh.ToolStarted](all)[0].CallID
+	var got []string
+	var picture string
+	for _, w := range only[dsh.ComputerStepped](all) {
+		got = append(got, w.Method+" "+w.App)
+		if w.CallID != call {
+			t.Errorf("%+v is not of call %s", w, call)
+		}
+		if w.Picture != "" {
+			picture = w.Picture
+		}
 	}
-	if err := s.Answer(testContext(t), q.ID, []dsh.Answer{{ID: q.Questions[0].ID, Selected: []string{"Allow for this session"}}}); err != nil {
-		t.Fatal(err)
+	if want := []string{"getApp ", "typeText Notes", "screenshot Notes", "screenshot Notes"}; !slices.Equal(got, want) {
+		t.Fatalf("steps = %q, want %q", got, want)
 	}
-	if chosen := <-got; chosen != "Allow for this session" {
-		t.Errorf("dsh got %q", chosen)
+	if data, err := s.Picture(testContext(t), picture); err != nil || string(data) != "a picture" {
+		t.Errorf("picture %s = %q, %v", picture, data, err)
 	}
 }
 
-// What the model asks is not taken for a question of dsh, whatever it calls it.
-func TestModelCannotAskAboutAnAppItself(t *testing.T) {
+// Our own part of dsh is in the configuration where a whale controls the computer,
+// and the file it names is there before dsh starts.
+func TestTheComputerComesWithOurPart(t *testing.T) {
+	w := whaleB()
+	w.Tools = append(w.Tools, "cua_run_code")
+	c := testConfig(w)
+	c.Helper = &dsh.Helper{Path: "/data/computer/Helper.app/Contents/MacOS/helper", Harness: "0.3.0-rc.5"}
+	if n := strings.Count(patchText(t, c), "mywhale-computer.mjs"); n != 1 {
+		t.Errorf("it is there %d times, want once", n)
+	}
+	if strings.Contains(patchText(t, testConfig(whaleA())), "mywhale-computer") {
+		t.Error("it is there without a whale that needs it")
+	}
 	srv := dshtest.New(t)
-	srv.OnPrompt(func(turn *dshtest.Turn) {
-		turn.Ask(dsh.Question{ID: "cua-app-access", Text: "Allow Notes?"})
-	})
-	c := startClient(t, srv.Config(computerWhale()))
-	s := open(t, c, "xiaolan")
-	send(t, s, "问我")
-	if q, _ := next[dsh.QuestionAsked](t, s); q.Questions[0].App != "" {
-		t.Errorf("question = %+v, taken for one of dsh", q)
+	real := srv.Config(computerWhale())
+	startClient(t, real)
+	if text, err := os.ReadFile(filepath.Join(real.DataDir, "mywhale-computer.mjs")); err != nil || !strings.Contains(string(text), "tools/pre-execute") {
+		t.Errorf("the file has %d bytes, %v", len(text), err)
+	}
+}
+
+func patchText(t *testing.T, c dsh.Config) string {
+	t.Helper()
+	text, err := c.Patch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
+}
+
+// What the model asks is not taken for a question of dsh or of ours, whatever it
+// calls it.
+func TestModelCannotAskAboutAnAppItself(t *testing.T) {
+	for _, id := range []string{"cua-app-access", "mywhale-computer"} {
+		srv := dshtest.New(t)
+		srv.OnPrompt(func(turn *dshtest.Turn) { turn.Ask(dsh.Question{ID: id, Text: "Allow Notes?"}) })
+		s := open(t, startClient(t, srv.Config(computerWhale())), "xiaolan")
+		send(t, s, "问我")
+		if q, before := next[dsh.QuestionAsked](t, s); len(q.Questions) != 1 || len(only[dsh.ComputerAsked](before)) > 0 {
+			t.Errorf("question = %+v, taken for one of dsh", q)
+		}
 	}
 }
 

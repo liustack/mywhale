@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/liustack/mywhale/dsh"
@@ -21,42 +20,66 @@ func operating(t *testing.T, srv *dshtest.Server) *fixture {
 	return f
 }
 
-// dsh writes its question in English, with a word on what it is. The engine is
-// told the name of the application and has its own words for what can be said.
-func TestQuestionsAboutAppsAreInTheTermsOfTheEngine(t *testing.T) {
+// The engine says whether a call goes on, and about each application, in its own terms.
+func TestTheEngineIsAskedAboutTheComputer(t *testing.T) {
 	srv := dshtest.New(t)
-	got := make(chan string, 3)
-	srv.OnPrompt(func(turn *dshtest.Turn) { got <- turn.AskApp("Notes"); turn.Say("好了") })
+	did := make(chan bool, 3)
+	srv.OnPrompt(func(turn *dshtest.Turn) {
+		did <- turn.Operate(func(p *dshtest.Program) {
+			did <- p.Open("Notes", "com.apple.Notes")
+			did <- p.Shoot("Notes", "com.apple.Notes", []byte("a picture"))
+		})
+		turn.Say("好了")
+	})
 	f := operating(t, srv)
 	id := f.session("whale-1")
-	for i, c := range []struct{ say, want string }{
-		{engine.AppOnce, "Allow for this session"}, {engine.AppDeny, "Deny"}, {engine.AppAlways, "Always allow"},
-	} {
-		f.send(id, "message-"+c.say, engine.Queue)
-		q, all := until[engine.QuestionAsked](f.ear)
-		if i == 0 {
-			if len(q.Questions) != 1 || q.Questions[0].App != "Notes" || q.Questions[0].Text != "" {
-				t.Fatalf("asked %+v", q)
-			}
-			var labels []string
-			for _, o := range q.Questions[0].Choices {
-				labels = append(labels, o.Label)
-			}
-			if !slices.Equal(labels, []string{engine.AppOnce, engine.AppAlways, engine.AppDeny}) {
-				t.Errorf("choices = %q", labels)
-			}
+	begin := func(n string, allow bool) {
+		t.Helper()
+		f.send(id, n, engine.Queue)
+		w, all := until[engine.ComputerAsked](f.ear)
+		if calls := only[engine.ToolStarted](all); len(calls) != 1 || calls[0].CallID != w.CallID {
+			t.Errorf("it is about call %q, want that of %+v", w.CallID, calls)
 		}
-		if calls := only[engine.ToolStarted](all); len(calls) != 1 || calls[0].CallID != q.CallID {
-			t.Errorf("the question is about call %q, want that of %+v", q.CallID, calls)
-		}
-		err := f.h.Answer(testContext(t), q.AskID, []engine.Answer{{QuestionID: q.Questions[0].ID, Choices: []string{c.say}}})
-		if err != nil {
+		if err := f.h.Decide(testContext(t), w.AskID, allow); err != nil {
 			t.Fatal(err)
 		}
-		if chosen := <-got; chosen != c.want {
-			t.Errorf("%s went to dsh as %q, want %q", c.say, chosen, c.want)
+	}
+	say := func(appID, choice string) {
+		t.Helper()
+		q, _ := until[engine.QuestionAsked](f.ear)
+		if len(q.Questions) != 1 || q.Questions[0].App != "Notes" || q.Questions[0].AppID != appID || q.Questions[0].Text != "" {
+			t.Fatalf("asked %+v, want about Notes %q", q, appID)
 		}
-		until[engine.TurnEnded](f.ear)
+		if err := f.h.Answer(testContext(t), q.AskID, []engine.Answer{{QuestionID: q.Questions[0].ID, Choices: []string{choice}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	begin("message-1", true)
+	say("", engine.AppOnce)
+	say("com.apple.Notes", engine.AppOnce)
+	_, all := until[engine.TurnEnded](f.ear)
+	steps := only[engine.ComputerStepped](all)
+	if len(steps) == 0 || steps[len(steps)-1].App != "Notes" || steps[len(steps)-1].Doing != engine.DeedLook {
+		t.Fatalf("steps = %+v", steps)
+	}
+	if data, err := f.h.Picture(testContext(t), id, steps[len(steps)-1].Picture); err != nil || string(data) != "a picture" {
+		t.Errorf("picture = %q, %v", data, err)
+	}
+	for i := range 3 {
+		if !<-did {
+			t.Errorf("step %d was not let through", i)
+		}
+	}
+	begin("message-2", true)
+	say("com.apple.Notes", engine.AppDeny)
+	until[engine.TurnEnded](f.ear)
+	if opened, shot := <-did, <-did; !opened || shot || !<-did {
+		t.Errorf("opened %v, looked %v, want what the user said", opened, shot)
+	}
+	begin("message-3", false)
+	until[engine.TurnEnded](f.ear)
+	if <-did {
+		t.Error("it ran without a yes")
 	}
 }
 

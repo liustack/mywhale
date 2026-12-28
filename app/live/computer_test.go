@@ -176,6 +176,7 @@ func TestAskingAboutAnApp(t *testing.T) {
 		id := r.NewWhale("小鲸", "")
 		r.must(r.sv.Computer.Set(true))
 		r.Sleep(3 * time.Second)
+		r.Operator.Install("备忘录", "com.apple.Notes")
 		allowed := false
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
 			_, allowed = t.Operate("备忘录")

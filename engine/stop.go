@@ -49,6 +49,7 @@ func (c *conversation) stop() {
 func (c *conversation) halt(s *stopping) {
 	c.stopping = s
 	c.cancelAsks()
+	c.refuseComputer()
 	if c.calling != nil {
 		// The message may have got through all the same, so dsh is asked to
 		// stop once the call is back.
@@ -160,13 +161,13 @@ func (c *conversation) endStop(s *stopping) {
 	}
 	switch {
 	case len(left) > 0 || c.turn != nil || s.err != nil:
-		n := Notice{Kind: NoticeNotStopped, Did: did, Left: left}
+		n := Notice{Kind: NoticeNotStopped, Did: did, Left: left, Apps: touched(ended)}
 		if s.err != nil {
 			n.Detail = s.err.Error()
 		}
 		c.notice(n, "")
 	case !s.silent:
-		c.notice(Notice{Kind: NoticeStopped, Did: did}, "")
+		c.notice(Notice{Kind: NoticeStopped, Did: did, Apps: touched(ended)}, "")
 	}
 	if c.round != nil && c.turn == nil {
 		c.endRound(false)

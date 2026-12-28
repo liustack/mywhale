@@ -63,6 +63,7 @@ type work struct {
 	stray   bool           // some of it dsh had not told of, so no signal will say that it ended
 	nudged  bool           // reminded to close the task
 	last    string         // the last thing it said
+	touched []string       // applications it did something in, see touched
 	idle    func()         // stops the timer that runs while it rests
 	told    int            // counts the messages to it
 	waitFor map[int64]bool // cards of the user it waits for between two turns
@@ -620,6 +621,7 @@ func (c *conversation) closeWork() {
 func (c *conversation) dismissWork() {
 	k := c.work
 	c.leftWork(false)
+	c.leaveComputer()
 	k.closed = true
 	k.idle()
 	c.closeSession()
@@ -721,6 +723,9 @@ func (c *conversation) parted(why Notice) {
 	if err != nil {
 		c.check(err)
 		return
+	}
+	if why.Kind == NoticeStopped {
+		why.Apps = c.work.touched
 	}
 	c.outcome(k, &why)
 	if c.work.over() {

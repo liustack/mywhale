@@ -4,6 +4,7 @@ import (
 	"context"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -108,18 +109,91 @@ func (o *Operator) Renew(context.Context) error {
 	return o.fail
 }
 
-// Operate begins a call that controls the computer, and asks for the application
-// as dsh does before the first use of each. The scene ends the call.
+// Operate begins a call that controls the computer and uses an application in it.
+// It says whether the whale was let in. The scene ends the call.
 func (t *Turn) Operate(app string) (call string, allowed bool) {
-	call = t.Call("cua_run_code", `{"code":"await computer.getApp()"}`)
-	q := engine.Question{ID: "app", App: app, Choices: []engine.Choice{{Label: engine.AppOnce}, {Label: engine.AppAlways}, {Label: engine.AppDeny}}}
+	call = t.Call(computerTool, `{"code":"await computer.getApp()"}`)
+	return call, t.Enter(call, app, "")
+}
+
+const computerTool = "cua_run_code"
+
+// Enter has a call begin to use an application. dsh asks about each only once in a
+// session, and keeps that through a restart. Our own part of it asks again in every
+// call, and is the one that knows the bundle identifier.
+func (t *Turn) Enter(call, app, id string) bool {
+	d := t.h.disk
+	d.mu.Lock()
+	granted := d.apps[t.s.id][app]
+	d.mu.Unlock()
+	if !granted {
+		if !t.askApp(engine.Question{ID: "app", App: app}, call) {
+			return false
+		}
+		d.mu.Lock()
+		if d.apps[t.s.id] == nil {
+			d.apps[t.s.id] = map[string]bool{}
+		}
+		d.apps[t.s.id][app] = true
+		d.mu.Unlock()
+	}
+	return t.askApp(engine.Question{ID: "computer", App: app, AppID: id}, call)
+}
+
+func (t *Turn) askApp(q engine.Question, call string) bool {
+	q.Choices = []engine.Choice{{Label: engine.AppOnce}, {Label: engine.AppDeny}}
 	a := &asked{call: call, answer: make(chan []engine.Answer, 1), questions: []engine.Question{q}}
 	t.signal(engine.QuestionAsked{AskID: t.ask(a), CallID: call, Questions: a.questions})
 	select {
 	case answers := <-a.answer:
-		return call, len(answers) == 1 && len(answers[0].Choices) == 1 && answers[0].Choices[0] != engine.AppDeny
+		return len(answers) == 1 && len(answers[0].Choices) == 1 && answers[0].Choices[0] == engine.AppOnce
 	case <-t.stop:
 		runtime.Goexit()
-		return "", false
+		return false
 	}
+}
+
+// mayOperate holds a call that controls the computer until it may go on. One that
+// may not has failed.
+func (t *Turn) mayOperate(call string) bool {
+	a := &asked{call: call, allow: make(chan bool, 1), computer: true}
+	t.signal(engine.ComputerAsked{AskID: t.ask(a), CallID: call})
+	select {
+	case yes := <-a.allow:
+		if !yes {
+			t.Fault(call, "Error: MyWhale did not let this begin")
+		}
+		return yes
+	case <-t.stop:
+		runtime.Goexit()
+		return false
+	}
+}
+
+// Sneak is a call that controls the computer though nobody was asked.
+func (t *Turn) Sneak(output string) { t.Return(t.begins(computerTool, `{}`), output) }
+
+// Step tells one thing a call does with the computer, and has a picture of it when
+// there is one.
+func (t *Turn) Step(call, app string, deed engine.Deed, picture []byte) {
+	w := engine.ComputerStepped{CallID: call, App: app, Doing: deed}
+	if picture != nil {
+		h := t.h
+		h.mu.Lock()
+		h.pictures = append(h.pictures, picture)
+		w.Picture = strconv.Itoa(len(h.pictures) - 1)
+		h.mu.Unlock()
+	}
+	t.signal(w)
+}
+
+// Picture implements engine.Harness.
+func (h *Harness) Picture(_ context.Context, _, picture string) ([]byte, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n, err := strconv.Atoi(picture)
+	if err != nil || !h.up {
+		return nil, engine.ErrGone
+	}
+	return h.pictures[n], nil
 }

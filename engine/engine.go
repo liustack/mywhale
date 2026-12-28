@@ -190,6 +190,7 @@ type Engine struct {
 
 	keeper   *keeper
 	desk     *desk
+	console  console
 	diaries  diaries
 	schedule *schedule
 	notices  *notifications

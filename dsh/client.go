@@ -87,6 +87,11 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return nil, err
 	}
+	if cfg.controls() {
+		if err := writeFile(cfg.computerFile(), computerPart); err != nil {
+			return nil, err
+		}
+	}
 	if err := launcher.Configure(patchFile, patch); err != nil {
 		return nil, err
 	}

@@ -73,7 +73,7 @@ flowchart TB
 | 每个网页最近一次查看的结论和卡片小图 | `page` | 引擎。只对那一版文件算数 |
 | 技能、草稿、开给谁 | `skill` | 引擎。磁盘上的只是副本 |
 | 连接器怎么连、有哪些工具、各工具的档位、开给谁 | `connector`，密钥在钥匙串 | 引擎 |
-| 鲸鱼之间的转交、整理记录、设置、还没告诉鲸鱼的消息、移进废纸篓的文件原来在哪 | `engine` 自己的表 | 引擎 |
+| 鲸鱼之间的转交、整理记录、设置、还没告诉鲸鱼的消息、答应过能动的应用、移进废纸篓的文件原来在哪 | `engine` 自己的表 | 引擎 |
 | 模型的上下文 | dsh 的会话 | dsh |
 
 ## 数据在哪
@@ -673,10 +673,14 @@ flowchart LR
 - **交给 dsh。** 补丁里 `cua-macos` 那行写明 `helperPath`（`dsh/config.go`）。小程序记着它是给哪一版 dsh 编的，对不上时 `Start` 返回 `ErrOtherOperator`，引擎把操作电脑收起来，别的照常，界面写「暂时用不了」。小程序不在也一样。两种情况都不换回 dsh 自带的那个。
 - **每种授权有几种样子：** 还没问、没给、只给了几个应用、全给了、查不到。只有那一页开着，或者那张去允许的卡片还在时才定时问系统（缺东西时 2 秒一次，齐了 10 秒一次），每次都另起一个进程，因为录屏权限只有新起的进程看得到。录屏刚给上时让 dsh 手上的那个小程序重开（`Renew`），不用重开 MyWhale。
 - **每个系统版本怎么点**只写在 `app/computer/ways.go`。系统改了那一页，在那里加一行。
-- **头一次动某个应用前 dsh 会问**，卡片一直等。可以只答应这一次，也可以以后都不问。答应后在那个应用里的单步不再问。dsh 自己另有一条介绍这项功能的提示，在 `dsh` 包里直接收掉。
-- **谁也不许动的应用**（钥匙串、密码应用、系统设置、终端、MyWhale 自己）在 `computer/apps.go`。dsh 的提问里只有应用的名字，没有标识，所以先让小程序按名字查出标识，同名的里面有一个在名单上就替用户回答不行，对话里写一句，也告诉鲸鱼不是用户拒绝的。查不出来就照常问用户。
+- **每一次都先问我们。** 补丁里还插了一个我们自己的 dsh 插件 `dsh/computer.mjs`，编在主程序里，`Start` 写进数据目录。它只问，不作决定：鲸鱼的每段代码开跑之前问一次，那段代码头一次在某个应用里做事之前再问一次，没得到清楚的「可以」就不跑。装不上时 dsh 起不来，不会悄悄没有它。哪一次没问过就动了电脑，引擎把鲸鱼停下（`NoticeUnapproved`）。
+- **一次只让一头用电脑**（`engine/operating.go` 的 `console`）。问开跑的那一下（`ComputerAsked`）轮到了才答，没轮到就压着，按来的先后，等的那一头写着在等谁（`WaitComputer`）。对话和每条支线各算一个，同一头鲸鱼的也不能同时动。这几件事让它放手，下一个接着用：这一回合完了（做完、出错、dsh 断了），停住了，鲸鱼或者支线删了，或者有一分钟没碰电脑（`restsAfter`）。停不下来的不放手。正在跑的代码不算闲着，在等用户答应一个应用时也不算。
+- **动某个应用之前问用户**，卡片一直等。「这次可以」管这段会话，「可以，以后不问」管所有鲸鱼，记在我们自己的 `engine_app` 表里。dsh 只听得到「这段会话可以」，它自己也问一遍，但它答应过的收不回来，所以不靠它记。收回（`Engine.TakeAppBack`）在下一次调用时生效，已经开着的会话也一样。没有标识的应用只能答应这一次，因为名字谁都可以叫。
+- **谁也不许动的应用**（钥匙串、密码应用、系统设置、终端、MyWhale 自己）在 `computer/apps.go`。在名单上就替用户回答不行，对话里写一句，也告诉鲸鱼不是用户拒绝的。插件问的时候带着标识。dsh 自己问的那一遍只有名字，先让小程序按名字查出标识，同名的里面有一个在名单上也不行，查不出来就照常问用户。
+- **正在做什么**从 dsh 的会话记录里读（`dsh/events.go` 的 `ComputerStepped`）：在哪个应用，在看、在点还是在打字，打了什么字不读。鲸鱼自己截过图才有画面，引擎不替它截。画面只留最后一张，只在内存里（`Engine.AtComputer`、`Engine.ComputerPicture`），放手就丢。
+- **停下**说得出已经在哪些应用里点过、打过字（`Notice.Apps`），那些收不回来。
+- dsh 自己另有一条介绍这项功能的提示，在 `dsh` 包里直接收掉。
 - **做到一半被系统挡住。** 用户只给了几个应用时，从小程序的报错里认出是哪个应用，写进对话，鲸鱼可以接着做别的。授权被收回时停下这一回合或这件支线，写明缺哪一样。
-- 一头动电脑时别的鲸鱼不排队，也没有「正在操作」的提示，还没做。
 
 ## 日历和提醒事项
 
@@ -884,7 +888,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 目标怎么算数和三种卡片 | `whale/goal.go`，`whale/matter.go`（改回），`engine/goal.go`，`tools/goals.go`，卡片 `app/approvals/goal.go`，右栏和编辑 `app/whales/goal.go` `app/whales/name.go` |
 | 网页查看和查看页 | `page/view`，`page`，`engine/pages.go`，画面 `app/pages`，卡片在 `app/files/page.go` |
 | 给鲸鱼的命令 | `cmd/whalekit`，`page/build`，`whale/workdir`，`cmd/mywhale/helpers.go` |
-| 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
+| 操作电脑 | `cmd/computer`（小程序），`computer`，`engine/computer.go`，谁在用和答应过的应用在 `engine/operating.go`，先问我们的插件 `dsh/computer.mjs`，`dsh/config.go`，画面 `app/computer`，怎么点在 `app/computer/ways.go`，装上它在 `cmd/mywhale/house.go` |
 | 日历和提醒事项 | `cmd/calendar`（小程序），`calendar`（工具和要改什么），`engine/calendar.go`，画面 `app/connectors/diary.go`，卡片怎么写在 `app/live/diary.go`，假日历 `calendar/calendartest` |
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |

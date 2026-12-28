@@ -44,6 +44,7 @@ type turn struct {
 	// About controlling the computer: questions of dsh about an application that is
 	// being looked up, and those the user is told not to have allowed.
 	lookups, leftOut []string
+	hands            hands
 }
 
 func (t *turn) hears(text string) {
@@ -202,6 +203,10 @@ func (c *conversation) handle(session string, what What) {
 		c.approvalAsked(t, w, args, shown{detail: args})
 	case QuestionAsked:
 		c.questionAsked(t, w)
+	case ComputerAsked:
+		c.computerAsked(t, w)
+	case ComputerStepped:
+		c.stepped(t, w)
 	case AskWithdrawn:
 		c.askWithdrawn(w.AskID)
 	case ApprovalSettled:
@@ -382,11 +387,17 @@ func (c *conversation) toolEnded(t *turn, w ToolEnded) {
 		// Cut off by the stop, which dsh reports as a failure of the tool.
 		// The line is closed, but it is not among what was done.
 		c.endTool(k, w, whale.StateStopped)
+		if k.tool == computerTool {
+			c.computerEnded(t, w.CallID, true)
+		}
 		delete(t.calls, w.CallID)
 		t.order = slices.DeleteFunc(t.order, func(o *call) bool { return o == k })
 		return
 	}
 	k.done, k.failed = true, w.Failed
+	if k.tool == computerTool {
+		c.computerEnded(t, w.CallID, w.Failed)
+	}
 	c.worked()
 	c.endTool(k, w, whale.StateDone)
 	if c.work != nil && !w.Failed {
@@ -436,6 +447,10 @@ func (c *conversation) closeTurn(t *turn, state whale.State) {
 	}
 	c.cancelAsks()
 	c.closeGates(t)
+	c.leaveComputer()
+	if c.work != nil {
+		c.work.touched = slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.work.touched, touched([]*turn{t})))))
+	}
 	for _, id := range t.drafts {
 		c.e.draftOver(id, DraftNotWritten)
 	}

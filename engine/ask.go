@@ -37,6 +37,7 @@ type questions struct {
 	answers []Answer
 	ids     []int64 // the cards
 	left    int
+	app     *app // that it is about, nil for none
 }
 
 // shown is what a card is to show.
@@ -102,12 +103,13 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		c.appAsked(t, w)
 		return
 	}
-	c.openQuestions(w)
+	c.openQuestions(w, nil)
 }
 
-// openQuestions opens a card for each.
-func (c *conversation) openQuestions(w QuestionAsked) {
-	g := &questions{askID: w.AskID, left: len(w.Questions)}
+// openQuestions opens a card for each. about is the application dsh asks about, if it
+// does.
+func (c *conversation) openQuestions(w QuestionAsked, about *app) {
+	g := &questions{askID: w.AskID, left: len(w.Questions), app: about}
 	for i, q := range w.Questions {
 		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi, App: q.App})
 		if err != nil {
@@ -168,6 +170,7 @@ func (c *conversation) reply(call func(context.Context) error) {
 func (c *conversation) askWithdrawn(askID string) {
 	if t := c.turn; t != nil {
 		t.lookups = slices.DeleteFunc(t.lookups, func(id string) bool { return id == askID })
+		t.hands.waits = slices.DeleteFunc(t.hands.waits, func(w ComputerAsked) bool { return w.AskID == askID })
 	}
 	for _, id := range c.pendingAsks() {
 		a := c.asks[id]
@@ -419,6 +422,15 @@ func (e *Engine) answer(ctx context.Context, id int64, object objection, answers
 			}
 		}
 		g.answers[a.index].Text = strings.Join(own, "\n")
+		if g.app != nil && len(g.answers[a.index].Choices) == 1 {
+			said, err := c.appAnswered(*g.app, g.answers[a.index].Choices[0])
+			if err != nil {
+				// Not on record means not allowed, and the user is told why.
+				c.check(err)
+				said = AppDeny
+			}
+			g.answers[a.index].Choices[0] = said
+		}
 		if g.left--; g.left == 0 {
 			c.reply(func(ctx context.Context) error { return e.cfg.Harness.Answer(ctx, g.askID, g.answers) })
 		}

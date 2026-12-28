@@ -915,6 +915,15 @@ func (s *Session) Send(ctx context.Context, p Prompt) (string, error) {
 	}), nil)
 }
 
+// Picture gives what a ComputerStepped names, an encoded image.
+func (s *Session) Picture(ctx context.Context, picture string) ([]byte, error) {
+	var out struct {
+		Data []byte `json:"data"`
+	}
+	err := s.c.callSafe(ctx, "session/attachment", request1(obj{"sessionId": s.id, "attachment": json.RawMessage(picture)}), &out)
+	return out.Data, err
+}
+
 // Queued gives the request ids of the prompts the model has not read, those of
 // an earlier dsh process included. Of those it only knows what that one had
 // time to write down, see Send.

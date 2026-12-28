@@ -74,11 +74,14 @@ type Harness interface {
 	// has asked before.
 	SetPermission(ctx context.Context, session string, p Permission) error
 
-	// Decide answers an ApprovalAsked, once.
+	// Decide answers an ApprovalAsked or a ComputerAsked, once.
 	Decide(ctx context.Context, askID string, allow bool) error
 	// Answer answers a QuestionAsked, once, with an answer to each question.
 	// Nil says that the user will not answer.
 	Answer(ctx context.Context, askID string, answers []Answer) error
+
+	// Picture gives what a ComputerStepped names, an encoded image.
+	Picture(ctx context.Context, session, picture string) ([]byte, error)
 }
 
 var (
@@ -278,6 +281,19 @@ type (
 		CallID    string
 		Questions []Question
 	}
+	// ComputerAsked holds a call that controls the computer until Decide, each one
+	// and before anything of it is done. No call goes on without a yes. What it
+	// does in an application is asked about apart from that, see Question.App.
+	ComputerAsked struct{ AskID, CallID string }
+	// ComputerStepped tells one thing such a call is about to do, also when it is
+	// about to be asked whether it may use App. With a Picture it is done.
+	ComputerStepped struct {
+		CallID string
+		App    string // where, empty when that cannot be told
+		Doing  Deed   // empty for one nobody here knows
+		// Picture names what the whale saw of App, for Harness.Picture.
+		Picture string
+	}
 	// AskWithdrawn takes back an approval or the questions of a call: nobody
 	// waits for an answer any more.
 	AskWithdrawn struct{ AskID string }
@@ -319,9 +335,12 @@ type MissingConnector struct {
 type Question struct {
 	ID string
 	// App is set when it is not the model that asks but dsh, whether the whale may
-	// operate the application of that name. The choices are AppOnce, AppDeny and
-	// AppAlways, and there is no Text.
+	// operate the application of that name. The answer is AppOnce or AppDeny, and
+	// there is no Text. It comes before the first use in a session, and again with
+	// each call that does something there. AppID is its bundle identifier, which is
+	// not always known.
 	App     string
+	AppID   string
 	Header  string
 	Text    string
 	Choices []Choice
@@ -376,4 +395,6 @@ func (JobStarted) what()        {}
 func (JobEnded) what()          {}
 func (ApprovalAsked) what()     {}
 func (QuestionAsked) what()     {}
+func (ComputerAsked) what()     {}
+func (ComputerStepped) what()   {}
 func (Gone) what()              {}

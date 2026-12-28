@@ -29,6 +29,7 @@ type request struct {
 	callID  string
 	event   Event
 	notice  []Answer // settles it without the user
+	yes, no []Answer // to a ComputerAsked
 
 	link  int // the connection it was last delivered on
 	state requestState
@@ -68,9 +69,7 @@ func (c *Client) requested(l *link, id, session, kind string, raw json.RawMessag
 		r.callID = d.CallID
 		r.event = ApprovalRequested{ID: id, CallID: d.CallID, Tool: d.ToolName, Reason: d.Reason}
 	case questionRequest:
-		var questions []Question
-		questions, r.notice, err = readQuestions(raw)
-		r.event = QuestionAsked{ID: id, Questions: questions}
+		err = r.readQuestions(raw)
 	default:
 		// The turn would hang forever without anyone knowing.
 		err = errors.New("unknown kind")
@@ -91,54 +90,77 @@ func (c *Client) requested(l *link, id, session, kind string, raw json.RawMessag
 	}
 }
 
-// Questions of dsh itself come out of a call of computerTool.
+// Questions that are not the model's come out of a call of computerTool. The one of
+// our own part has computerPartID.
 const (
 	appQuestion    = "cua-app-access"
 	noticeQuestion = "cua-first-use"
 )
 
+type wireQuestion struct {
+	Question
+	Detail string `json:"detail"`
+	Intent struct {
+		Kind    string `json:"kind"`
+		Approve string `json:"approve"`
+		Reject  string `json:"reject"`
+		Subject struct {
+			Name string `json:"name"`
+		} `json:"subject"`
+	} `json:"intent"`
+}
+
 // readQuestions reads a request. The model can use any id, but it can fill in
-// neither intent nor detail, so those tell the questions of dsh from its own.
-// notice answers a question that only introduces a feature of dsh.
-func readQuestions(raw json.RawMessage) (out []Question, notice []Answer, err error) {
+// neither intent nor detail, so those tell the other questions from its own. A
+// notice only introduces a feature of dsh.
+func (r *request) readQuestions(raw json.RawMessage) error {
 	var d struct {
-		Questions []struct {
-			Question
-			Detail string `json:"detail"`
-			Intent struct {
-				Kind    string `json:"kind"`
-				Subject struct {
-					Name string `json:"name"`
-				} `json:"subject"`
-			} `json:"intent"`
-		} `json:"questions"`
+		Questions []wireQuestion `json:"questions"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
-		return nil, nil, err
+		return err
 	}
+	if len(d.Questions) == 1 {
+		switch q := d.Questions[0]; {
+		case q.ID == noticeQuestion && q.Detail != "" && len(q.Options) == 1:
+			r.notice = []Answer{{ID: q.ID, Selected: []string{q.Options[0].Label}}}
+		case (q.ID == appQuestion || q.ID == computerPartID) && q.Intent.Kind == "approval":
+			return r.readComputer(q)
+		}
+	}
+	asked := QuestionAsked{ID: r.id}
 	for _, q := range d.Questions {
-		if q.ID == noticeQuestion && q.Detail != "" && len(q.Options) == 1 {
-			notice = append(notice, Answer{ID: q.ID, Selected: []string{q.Options[0].Label}})
-		}
-		if q.ID == appQuestion && q.Intent.Kind == "approval" {
-			if q.Intent.Subject.Name == "" {
-				return nil, nil, errors.New("it does not say which application")
-			}
-			q.App = q.Intent.Subject.Name
-		}
-		out = append(out, q.Question)
+		asked.Questions = append(asked.Questions, q.Question)
 	}
-	if len(notice) < len(out) {
-		notice = nil
+	r.event = asked
+	return nil
+}
+
+func (r *request) readComputer(q wireQuestion) error {
+	asked := ComputerAsked{ID: r.id, App: q.Intent.Subject.Name}
+	if q.ID == computerPartID {
+		var d struct{ Call, App, Bundle string }
+		if err := json.Unmarshal([]byte(q.Detail), &d); err != nil {
+			return err
+		}
+		if d.Call == "" {
+			return errors.New("it does not say for which call")
+		}
+		r.callID, asked.App, asked.Bundle = d.Call, d.App, d.Bundle
+	} else if asked.App == "" {
+		return errors.New("it does not say which application")
 	}
-	return out, notice, nil
+	r.yes = []Answer{{ID: q.ID, Selected: []string{q.Intent.Approve}}}
+	r.no = []Answer{{ID: q.ID, Selected: []string{q.Intent.Reject}}}
+	r.event = asked
+	return nil
 }
 
 // dismiss settles a notice, which the turn waits on like on any question.
 func (c *Client) dismiss(r *request) {
 	ctx, cancel := context.WithTimeout(context.Background(), reconnectLimit)
 	defer cancel()
-	err := c.answer(ctx, r.session, r.id, questionRequest, obj{"kind": "result", "value": obj{"answers": r.notice}})
+	err := c.answer(ctx, r.session, r.id, questionRequest, result(r.notice))
 	if err != nil && !errors.Is(err, ErrWithdrawn) && c.Err() == nil {
 		c.fail(&ProtocolError{Problem: "a notice of dsh could not be settled: " + err.Error()})
 	}
@@ -186,14 +208,15 @@ func (s *Session) ask(r *request) {
 
 // callOf finds the tool call a request is about. dsh does not name the call of
 // a question, so that is the oldest one that has none yet. A call that controls
-// the computer may lead to several.
+// the computer may lead to several, and only ours name it.
 func (s *Session) callOf(r *request) (ToolStarted, bool) {
-	if r.kind == approvalRequest {
+	_, computer := r.event.(ComputerAsked)
+	if r.kind == approvalRequest || computer && r.callID != "" {
 		call, ok := s.live.calls[r.callID]
 		return call, ok || r.callID == ""
 	}
 	tool := questionTool
-	if q := r.event.(QuestionAsked).Questions; len(q) > 0 && q[0].App != "" {
+	if computer {
 		tool = computerTool
 	}
 	var found ToolStarted
@@ -226,6 +249,9 @@ func (s *Session) deliver(r *request, call ToolStarted) {
 		s.questioned[call.CallID] = true
 		e.CallID = call.CallID
 		s.push(e)
+	case ComputerAsked:
+		e.CallID = call.CallID
+		s.push(e)
 	}
 }
 
@@ -248,8 +274,26 @@ func (s *Session) Answer(ctx context.Context, id string, answers []Answer) error
 			answers[i].Selected = []string{}
 		}
 	}
-	return s.c.answer(ctx, s.id, id, questionRequest, obj{"kind": "result", "value": obj{"answers": answers}})
+	return s.c.answer(ctx, s.id, id, questionRequest, result(answers))
 }
+
+// Let answers a ComputerAsked. dsh keeps a yes about an application until the
+// session is gone, but our own part asks again with the next call.
+func (s *Session) Let(ctx context.Context, id string, yes bool) error {
+	s.c.mu.Lock()
+	r := s.c.requests[id]
+	s.c.mu.Unlock()
+	if r == nil || r.yes == nil {
+		return ErrUnknownRequest
+	}
+	answers := r.no
+	if yes {
+		answers = r.yes
+	}
+	return s.c.answer(ctx, s.id, id, questionRequest, result(answers))
+}
+
+func result(answers []Answer) obj { return obj{"kind": "result", "value": obj{"answers": answers}} }
 
 // Decline tells the model that the user does not want to answer.
 func (s *Session) Decline(ctx context.Context, id string) error {

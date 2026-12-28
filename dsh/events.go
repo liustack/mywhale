@@ -150,6 +150,31 @@ type (
 		Questions []Question
 	}
 
+	// ComputerAsked waits for Session.Let. Every call that controls the computer
+	// asks before it begins, without an App. Then it asks about each application
+	// it does something in. dsh asks about one as well, before a session uses it
+	// for the first time, and then Bundle is empty: it tells the name only.
+	ComputerAsked struct {
+		ID     string
+		CallID string
+		App    string
+		Bundle string
+	}
+
+	// ComputerStepped is one thing a call does with the computer, told as it
+	// begins and before a ComputerAsked about it. Method is dsh's name for it. App
+	// is empty when it is about none, or about one it did not select before.
+	//
+	// It is told once more when it is done and there is a Picture of the
+	// application, for Session.Picture.
+	ComputerStepped struct {
+		At
+		CallID  string
+		App     string
+		Method  string
+		Picture string
+	}
+
 	// RequestWithdrawn means an approval or question no longer needs an answer.
 	RequestWithdrawn struct{ ID string }
 
@@ -238,9 +263,6 @@ type Question struct {
 	Text        string   `json:"question"`
 	Options     []Option `json:"options"`
 	MultiSelect bool     `json:"multiSelect"`
-	// App is set when it is dsh that asks, whether the whale may operate the
-	// application of that name. dsh tells no more of it than the name.
-	App string `json:"-"`
 }
 
 // Option is one choice of a Question.
@@ -280,6 +302,8 @@ func (e BackgroundEnded) size() int   { return baseSize + len(e.Job.Label) }
 func (e ApprovalRequested) size() int { return baseSize + len(e.Arguments) }
 func (e ApprovalDecided) size() int   { return baseSize }
 func (e QuestionAsked) size() int     { return baseSize }
+func (e ComputerAsked) size() int     { return baseSize }
+func (e ComputerStepped) size() int   { return baseSize + len(e.Picture) }
 func (e RequestWithdrawn) size() int  { return baseSize }
 func (e ConnectorsChecked) size() int { return baseSize }
 func (e ToolsChecked) size() int      { return baseSize }
@@ -360,6 +384,7 @@ type reader struct {
 	asked    map[string]string // approval id to call id
 	compacts map[string]error  // by command id, manual ones only
 	commands map[string]bool   // finished commands
+	apps     map[string]string // names of applications, by the handle dsh gave out
 
 	// inbox mirrors what waits in dsh, by queue, as request ids. An entry that
 	// is not a prompt is empty, one from before we looked is unknownPrompt.
@@ -385,6 +410,7 @@ func newReader(seq int64) reader {
 		asked:    map[string]string{},
 		compacts: map[string]error{},
 		commands: map[string]bool{},
+		apps:     map[string]string{},
 		inbox:    map[string][]string{},
 		canceled: map[string]bool{},
 	}
@@ -502,7 +528,10 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 			delete(r.jobs, id)
 		}
 		clear(r.exited0)
+		clear(r.apps)
 		return out, nil
+	case "tool/ptc-dispatch-start", "tool/ptc-dispatch":
+		return r.readStep(e, at)
 	case "turn/start", "turn/end", "user/message", "request/context", "assistant/message",
 		"tool/call", "tool/result", "approval/asked", "approval/decided",
 		"compaction/start", "compaction/summary", "compaction/end", "command/done", "llm/retry":
@@ -607,6 +636,62 @@ func (r *reader) readEntry(e logEvent) ([]Event, error) {
 		end.At, end.Turn, end.RequestIDs = at, d.Turn, r.prompts
 		r.running, r.prompts = false, nil
 		return []Event{end}, nil
+	}
+	return nil, nil
+}
+
+// readStep reads what a program does, before and after. What it types may be a
+// secret and stays here.
+func (r *reader) readStep(e logEvent, at At) ([]Event, error) {
+	var d struct {
+		Call string `json:"rootCallId"`
+		Name string `json:"name"`
+		Args struct {
+			Method string `json:"method"`
+			Params struct {
+				App string `json:"appHandle"`
+			} `json:"params"`
+		} `json:"arguments"`
+		Failed  bool `json:"isError"`
+		Content []struct {
+			wireBlock
+			Attachment json.RawMessage `json:"attachment"`
+		} `json:"content"`
+	}
+	var which struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(e.Data, &which); err != nil {
+		return nil, malformed(e, err)
+	}
+	if which.Name != computerStep {
+		return nil, nil
+	}
+	if err := json.Unmarshal(e.Data, &d); err != nil {
+		return nil, malformed(e, err)
+	}
+	step := ComputerStepped{At: at, CallID: d.Call, App: r.apps[d.Args.Params.App], Method: d.Args.Method}
+	switch {
+	case e.Type == "tool/ptc-dispatch-start":
+		return []Event{step}, nil
+	case d.Failed:
+		return nil, nil
+	}
+	for _, b := range d.Content {
+		switch {
+		case step.Method == "getApp" && b.Type == "text":
+			var app struct {
+				Handle string `json:"appHandle"`
+				Name   string `json:"name"`
+			}
+			if err := json.Unmarshal([]byte(b.Text), &app); err != nil {
+				return nil, malformed(e, err)
+			}
+			r.apps[app.Handle] = app.Name
+		case step.Method == "screenshot" && b.Type == "image" && len(b.Attachment) > 0:
+			step.Picture = string(b.Attachment)
+			return []Event{step}, nil
+		}
 	}
 	return nil, nil
 }
