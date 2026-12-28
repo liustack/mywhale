@@ -29,9 +29,16 @@ type Papered interface {
 	// Under is what lies between two points, from the view's top left, on the
 	// page the first is on, false for nothing of it.
 	Under(a, b ui.Point) (kit.Patch, bool)
-	Mark(all []mark, ink, on s.Color)
+	Mark(all []mark, as inks)
 	GoTo(p kit.Patch)
 	Push(dx, dy float32)
+}
+
+// inks are what a view of the system's draws the marks in: the color of the edges
+// and the numbers' ground, that of the figures on it, and how large those are.
+type inks struct {
+	edge, on s.Color
+	figures  float32
 }
 
 // mark is a part that shows as marked. n is its number above the field, 0 for one
@@ -135,7 +142,7 @@ func (sit *sitting) overlay(l *leaf) {
 		ui.Effect(func() {
 			if v, ok := l.live.Get().(Papered); ok {
 				t := sit.c.Theme()
-				v.Mark(sit.marks(l.i), t.Accent, t.AccentText)
+				v.Mark(sit.marks(l.i), inks{t.Accent, t.AccentText, theme.Pt(theme.SizeNote)()})
 			}
 		})
 	}

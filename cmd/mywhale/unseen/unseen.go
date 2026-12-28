@@ -208,12 +208,13 @@ func Tour() []string {
 // fingers scrolled to, and one zoomed in. Then, out of the mode, a drag chooses the
 // PDF's text again, and a picture has a part marked. In each picture the frame is
 // around what was dragged over, and the small one above the field shows the same.
+// Pinched smaller, the marks are as large as they were.
 func marking() []string {
 	return strings.Fields("goto:runs.pdf wait:1 do:standard wait:1 do:gallery-mark wait:1 " +
 		"drag:320,220,200,60 wait:2 look:pdf-mark clickat:420,400 wait:2 look:pdf-mark-point " +
 		"swipe:460,300,0,-900 wait:1 pdf drag:320,220,200,60 wait:2 look:pdf-mark-page " +
 		"do:bigger do:bigger wait:1 drag:420,250,200,100 wait:2 look:pdf-mark-zoomed do:standard " +
-		"do:gallery-mark wait:1 drag:340,300,200,60 pdf look:pdf-chosen " +
+		"do:gallery-mark wait:1 rawpinch:420,330,0.3 wait:1 pdf look:pdf-mark-out do:standard wait:1 drag:340,300,200,60 pdf look:pdf-chosen " +
 		"goto:photo.heic wait:2 do:gallery-mark wait:1 drag:560,300,120,90 wait:2 look:heic-mark")
 }
 

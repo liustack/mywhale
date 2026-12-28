@@ -149,7 +149,9 @@ type paperView struct {
 	found id // what the last Find found, an NSArray of PDFSelections
 	at    int
 	was   float64 // the scale before ActualSize
-	marks []note
+	board id      // what the marks lie on, none without any
+	marks []shownMark
+	as    inks
 }
 
 func newPDF(ground s.Color) Live {
@@ -184,6 +186,7 @@ func (p *paperView) Show(path string) error {
 	// Fitting its width, PDFView grows the page around the middle, and
 	// opens it with the top cut off.
 	p.view.Send(sel("documentView")).Send(sel("scrollPoint:"), point{})
+	p.remark()
 	return nil
 }
 
