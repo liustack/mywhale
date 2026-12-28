@@ -402,15 +402,6 @@ func (b *Cupboard) ails(id int64) {
 		}
 		return ""
 	}
-	bad := func() string {
-		switch who := some(k().Missed); {
-		case !b.failed(k()):
-			return ""
-		case who != "":
-			return kit.Named(locales.SkillsNotFor, who)
-		}
-		return kit.NotInForce()
-	}
 	waits := func() string {
 		switch who := some(k().Waiting); {
 		case k().Why != "" || len(b.names(k().Waiting)) == 0:
@@ -441,18 +432,49 @@ func (b *Cupboard) ails(id int64) {
 		})
 	}
 	nothing := func() kit.Mark { return kit.Mark{} }
-	ui.Show(func() bool { return bad()+waits()+named()+left() != "" }, func() {
+	failed := func() bool { return b.failed(k()) }
+	ui.Show(func() bool { return failed() || waits()+named()+left() != "" }, func() {
 		kit.Group("", "", func() {
-			line(bad, func() kit.Mark {
-				m := kit.Mark{Why: k().Why, Raw: k().Detail}
-				if k().Fixable {
-					m.Fix, m.Do = locales.CommonTryAgain(), b.again
+			ui.Show(failed, func() {
+				who := func() string {
+					if who := some(k().Missed); who != "" {
+						return kit.Named(locales.SkillsNotFor, who)
+					}
+					return ""
 				}
-				return m
+				b.fault(k, who)
 			})
 			line(waits, nothing)
 			line(named, nothing)
 			line(left, func() kit.Mark { return kit.Mark{Why: kit.List(k().Left...)} })
+		})
+	})
+}
+
+// fault 是没生效的那一行，照系统设置里出了错的一项：为什么写在前面，只对几头没生效的，底下一行灰字是哪几头。
+// 看原话、再试一次在同一行的右端，和整行的正中对齐。原话点开在这一行底下。
+func (b *Cupboard) fault(k func() Installed, who func() string) {
+	open := ui.NewSignal(false)
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		kit.Still(theme.Row, func() {
+			kit.Two(func() {
+				ui.Text(func() string { return k().Why }).Style(theme.Body, s.MinWidth(0))
+			}, func() {
+				ui.Show(func() bool { return who() != "" }, func() { ui.Text(who).Style(note, s.MinWidth(0)) })
+			})
+			ui.Show(func() bool { return k().Detail != "" }, func() {
+				verb := func() string {
+					if open.Get() {
+						return locales.CommonHideOriginal()
+					}
+					return locales.CommonSeeOriginal()
+				}
+				kit.Turning(verb, func() { open.Set(!open.Peek()) }).Expanded(open)
+			})
+			ui.Show(func() bool { return k().Fixable }, func() { kit.Button(locales.CommonTryAgain(), kit.Plain, b.again) })
+		}).Style(kit.TallWhen(func() bool { return who() != "" }))
+		kit.Reveal(open.Get, func() {
+			ui.Text(func() string { return k().Detail }).Style(theme.Code, s.TextColor(theme.Secondary), s.Padding(0, theme.MD, theme.MD, theme.MD)).Selectable()
 		})
 	})
 }

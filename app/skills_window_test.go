@@ -286,7 +286,7 @@ func TestAnInstalledSkillSaysWhatIsWrong(t *testing.T) {
 		}
 	}
 	d.pick(t, "old-slides")
-	has("没生效", "SKILL.md 开头那几行写得不对，鲸鱼用不了")
+	has("SKILL.md 开头那几行写得不对，鲸鱼用不了")
 	if _, ok := d.AccessByRole(ui.RoleButton, "再试一次"); ok {
 		t.Error("要改文件才好的也给了「再试一次」")
 	}
@@ -601,5 +601,32 @@ func TestTheSkillsHeadFollowsTheColumn(t *testing.T) {
 		if !near(back.Bounds.X, start) || !near(reveal.Bounds.X+reveal.Bounds.W, right) {
 			t.Errorf("窗口宽 %v，那一列从 %v 到 %v，返回从 %v 起，在访达中显示到 %v 止", wide, left, right, back.Bounds.X, reveal.Bounds.X+reveal.Bounds.W)
 		}
+	}
+}
+
+// 一页上没生效的那一个照系统设置里出了错的一项：一行写清为什么，「看原话」「再试一次」在同一行的右端，
+// 不另起一个写着「没生效」的标题。只对几头鲸鱼没生效的，是哪几头写在原因底下一行灰字。
+func TestWhatIsWrongWithASkillIsOneLineOnItsPage(t *testing.T) {
+	d := skillsIn(t, prefsSetup{still: true})
+	mid := func(r ui.Rect) float32 { return r.Y + r.H/2 }
+	near := func(a, b float32) bool { return a-b < 0.5 && b-a < 0.5 }
+	d.pick(t, "old-slides")
+	why, _ := d.Find("SKILL.md 开头那几行写得不对，鲸鱼用不了")
+	raw, ok := d.Find("看原话")
+	if slices.Contains(d.Texts(), "没生效") || !ok || !near(mid(why), mid(raw)) || raw.X < why.X+why.W {
+		t.Errorf("原因在 %+v，看原话在 %+v：%q", why, raw, d.Texts())
+	}
+	d.do(t, "返回")
+
+	d.pick(t, "chart-kit")
+	why, _ = d.Find("没装上")
+	who, _ := d.Find("在夜里的构建那里没生效")
+	raw, _ = d.Find("看原话")
+	again, ok := d.Find("再试一次")
+	if slices.Contains(d.Texts(), "没生效") || !ok || !near(mid(raw), mid(again)) || who.Y < why.Y+why.H || !near(who.X, why.X) || again.X < raw.X {
+		t.Errorf("原因在 %+v，哪一头在 %+v，看原话在 %+v，再试一次在 %+v：%q", why, who, raw, again, d.Texts())
+	}
+	if !near(mid(again), (why.Y+who.Y+who.H)/2) {
+		t.Errorf("再试一次在 %+v，没在原因和底下那行的正中", again)
 	}
 }
