@@ -33,6 +33,7 @@
 //	lift:<x>,<y>        the fingers held down leaving the touchpad there, with no throw
 //	dblat:<x>,<y>       a double click at a point
 //	move:<x>,<y>        the pointer moving to a point
+//	drag:<x>,<y>,<dx>,<dy>   the mouse's button held from a point and let go dx, dy from it
 //	pdf                 how far the PDF that shows is scrolled and zoomed, into the results
 //	wait:<seconds>      a while
 //	shot:<name>         a picture of the window alone, <name>.png
@@ -298,6 +299,9 @@ func (ck *check) run(steps []string) {
 		case "move":
 			n := nums()
 			ck.move(n[0], n[1])
+		case "drag":
+			n := nums()
+			ck.drag(n[0], n[1], n[2], n[3])
 		case "key":
 			n := nums()
 			ck.press(uint16(n[0]))
@@ -617,6 +621,36 @@ func (ck *check) click(x, y float64, clicks int) {
 			ev := mouseEvent(class("NSEvent"), sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
 				t.kind, loc, 0, uptime(), n, 0, 0, clicks, 1)
 			hit.Send(sel(t.do), ev)
+		}
+	})
+}
+
+// drag is the mouse's button going down at a point of the window, the pointer
+// going dx, dy with it held, and the button coming up, handed to the view under
+// where it went down as click hands a click.
+func (ck *check) drag(x, y, dx, dy float64) {
+	onMain(func() {
+		win := ck.nswin()
+		content := objc.Send[rect](win.Send(sel("contentView")), sel("frame"))
+		n := objc.Send[int](win, sel("windowNumber"))
+		hit := win.Send(sel("contentView")).Send(sel("hitTest:"), point{x, content.H - y})
+		if hit == 0 {
+			ck.say("nothing under %.0f,%.0f", x, y)
+			return
+		}
+		ck.say("drag %.0f,%.0f by %.0f,%.0f over %s", x, y, dx, dy, text(hit.Send(sel("className"))))
+		const steps = 6
+		for i := 0; i <= steps+1; i++ {
+			kind, do, f := uint(6), "mouseDragged:", float64(i)/steps
+			switch i {
+			case 0:
+				kind, do = 1, "mouseDown:"
+			case steps + 1:
+				kind, do, f = 2, "mouseUp:", 1
+			}
+			ev := mouseEvent(class("NSEvent"), sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+				kind, point{x + dx*f, content.H - (y + dy*f)}, 0, uptime(), n, 0, 0, 1, 1)
+			hit.Send(sel(do), ev)
 		}
 	})
 }
