@@ -18,7 +18,7 @@ type Trashed struct {
 func (s *Server) addTrashTools() {
 	add(s, OnDemand, "trash_put",
 		"Use when the user wants files or folders gone, deleted, cleaned up or thrown out: moves them to the Trash, where they can be put back. Never use rm for that.\n"+
-			"You can move what you may write to. If the user has said what is to go, do not ask again. If it is up to you what counts as old or useless, look first, and leave out what you are not sure of. "+
+			"You can move what you may write to. When the user wants to be asked before every change, you can name anything: the app asks them, and this waits for the answer. If the user has said what is to go, do not ask again yourself. If it is up to you what counts as old or useless, look first, and leave out what you are not sure of. "+
 			"The result says for each path whether it was moved.",
 		object(props{
 			"paths":   list("Absolute paths of the files and folders, no wildcards. A folder goes with all that is in it.", map[string]any{"type": "string", "maxLength": MaxPath}, MaxFiles),

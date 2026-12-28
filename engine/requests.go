@@ -107,7 +107,7 @@ func (b backend) RequestFolder(ctx context.Context, c tools.Caller, r tools.Fold
 		return err
 	}
 	if w.Permission == whale.PermissionReadOnly {
-		return refuse("The user has set you to read only, so a folder would not help. Tell them what you would need to change.")
+		return refuse("The user wants to be asked before every change you make, so a folder would not help, and you need none. Make the change itself, also in a chat: the app shows it to them first, and it is done once they say yes.")
 	}
 	if ok, err := e.canWrite(ctx, c.WhaleID, real); err != nil {
 		return err

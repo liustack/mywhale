@@ -500,8 +500,8 @@ func (e *Engine) atWork(whaleID int64) int {
 }
 
 // mayWorkIn gives the folder a task of the whale is to change, without links, or
-// refuses it. A whale that may only read can have a task in a folder added for
-// it: that asks before each change.
+// refuses it. A whale that asks before every change can have a task in a folder
+// added for it: that asks as well.
 func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (string, error) {
 	real, err := realFolder(folder)
 	if err != nil {
@@ -520,7 +520,7 @@ func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (s
 		return real, nil
 	}
 	if w.Permission == whale.PermissionReadOnly {
-		return "", refuse("The user has set you to read only, so you may not change %s. Leave folder out, and tell them what you would need to change.", folder)
+		return "", refuse("The user wants to be asked before every change you make, and no long task may start in %s, as it was not added for you. You need no folder. Make the change itself, here in the chat or in a long task without folder: the app shows it to them first, and it is done once they say yes.", folder)
 	}
 	return "", refuse("You may not change %s. Ask for it with folder_request first, or leave folder out.", folder)
 }
