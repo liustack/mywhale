@@ -68,7 +68,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealKitWords` | 十四句话。删文件、定时、盯文件夹的八句，至少七句自己载入工具并用上，该是提醒的建成提醒，该只等一次的只等一次。闲聊、读文件、搜旧话的六句一次都不载入。从不用 `rm` 删 |
 | `TestRealKitIsLoadedAgain` | 支线里，和重启后的对话里，会自己再载入工具 |
 | `TestRealKitKnowsWhatItRemindedOf` | 提醒响过后说「再过一小时提醒我一次」，它知道说的是哪件事、现在几点 |
-| `TestRealKitLooksAtPages` | 做一个网页、改一个网页，交回来没有，有没有人看过。这里网页只读一遍，不真的打开 |
+| `TestRealKitLooksAtPages` | 做一个网页、改一个网页，交回来没有，有没有人看过。这里不用应用打开网页：读一遍找往外连的，没毛病的用无窗口的 Chrome 拍一张图交给鲸鱼，和应用里一样 |
 | `TestRealKitCommands` | 给鲸鱼的命令在有沙箱和没有沙箱两档下都找得到、跑得起来、不问用户 |
 | `TestRealKitBuildsPages` | 做三维网页前读说明、合成一个文件。做纯文字网页时不白合一遍 |
 | `TestRealBrowserIsUsedFromTheStart`、`TestRealWebsitesTakeTheBrowser` | 每句放三次，头一次是主鲸鱼。什么开关都没碰时说「操作浏览器给我看看」，用的是浏览器。浏览器和操作电脑都开着时，网站用浏览器，备忘录用操作电脑，要它动用户自己开着的窗口就先问。浏览器关着时出卡片，查个日子不出。被系统挡过以后不原样再撞。操作电脑的调用一次都不真的开始，浏览器不开窗。后一个要先 `make computer` |
@@ -89,6 +89,8 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealTaskGoesByTheWay` | 记着那条十二步的做法，派支线写进文件，两次写出来的都照着做了，记忆没变 |
 
 改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。
+
+测试里代替应用看网页的那一层守着和应用一样的约定：没毛病的一定带图，否则鲸鱼会被「看看这张图」支去自己找图（`TestRealReadPagesKeepToTheApp`，不花钱）。
 
 两条用假模型、不花钱，但要真的 dsh：`TestRealTrashWaitsForALateAnswer`（按需工具等用户五分多钟，超过 dsh 的一分钟和底下五分钟没字节就断的限，批准了才移，拒绝了不移），`TestRealInstalledSkillsReachTheModel`（装四个技能，有一个只许点名、一个开头带 `allowed-tools`，dsh 四个都列出来，只许点名的那个不提前给模型，发给模型的东西里没有用户名、家目录和 `allowed-tools`）。
 

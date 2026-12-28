@@ -453,7 +453,11 @@ func TestRealKitBuildsPages(t *testing.T) {
 		{"小绿", "做一个纯文字的倒计时网页，倒数到今年最后一天", false},
 	} {
 		id := p.whale(c.name)
-		s := p.afterAtMost(p.say(id, c.text), 10*time.Minute)
+		said := p.say(id, c.text)
+		s := p.afterAtMost(said, 10*time.Minute)
+		ms, err := p.MessagesAfter(p.ctx, id, said.ID, 200)
+		p.must(err)
+		t.Logf("%s, all of it:\n%s", c.name, deeds{chat: ms}) // a card stands in it as "asks"
 		var pages []string
 		groups, err := p.Artifacts(p.ctx, id)
 		p.must(err)

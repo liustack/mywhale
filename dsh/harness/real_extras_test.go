@@ -3,6 +3,7 @@
 package harness_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
@@ -164,6 +165,9 @@ func (p *pod) trash(path string) (landed string, err error) {
 
 // readPages reads web pages in place of opening them, for which there would have to
 // be an application here: one that points to the network is broken, any other good.
+// What is good comes with a picture, as in the app, taken by Chrome without a
+// window and without a network. A good page without a picture sends the model off
+// to find one, and nothing here can show it then.
 type readPages struct {
 	mu   sync.Mutex
 	seen []string
@@ -171,7 +175,7 @@ type readPages struct {
 
 var online = regexp.MustCompile(`(?i)(\bsrc\s*=|<link[^>]*href\s*=|\bfrom|\bimport|url\()\s*["'(]?\s*(https?:)?//[^"'\s)]+`)
 
-func (r *readPages) look(_ context.Context, path string) page.Look {
+func (r *readPages) look(ctx context.Context, path string) page.Look {
 	r.mu.Lock()
 	r.seen = append(r.seen, path)
 	r.mu.Unlock()
@@ -187,7 +191,37 @@ func (r *readPages) look(_ context.Context, path string) page.Look {
 	for _, address := range online.FindAllString(string(body), -1) {
 		f.Network(address)
 	}
-	return page.Look{Verdict: f.Verdict("", false), Size: info.Size(), Modified: info.ModTime()}
+	l := page.Look{Verdict: f.Verdict("", false), Size: info.Size(), Modified: info.ModTime()}
+	if l.State == page.Good {
+		if l.Picture, err = shoot(ctx, path); err != nil {
+			return page.Not(page.WhyNoViewer)
+		}
+	}
+	return l
+}
+
+// shoot takes the picture of a page that the app would show the whale.
+func shoot(ctx context.Context, path string) ([]byte, error) {
+	at := slices.IndexFunc(chrome.Installed, func(p string) bool { _, err := os.Stat(p); return err == nil })
+	if at < 0 {
+		return nil, os.ErrNotExist
+	}
+	dir, err := os.MkdirTemp("", "mywhale-shot-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	shot := filepath.Join(dir, "page.png")
+	out, err := exec.CommandContext(ctx, chrome.Installed[at], "--headless", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+		"--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--user-data-dir="+filepath.Join(dir, "profile"),
+		fmt.Sprintf("--window-size=%d,%d", page.Width, page.Height), "--virtual-time-budget=3000",
+		"--host-resolver-rules=MAP * ~NOTFOUND", "--screenshot="+shot, "file://"+path).CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", err, out)
+	}
+	return os.ReadFile(shot)
 }
 
 func (p *pod) must(err error) {
@@ -405,5 +439,25 @@ func TestRealComputerIsOffered(t *testing.T) {
 	}
 	if left := p.Health(); slices.ContainsFunc(left, func(h engine.HealthItem) bool { return h.Problem == engine.WhaleBroken }) {
 		t.Errorf("health = %+v", left)
+	}
+}
+
+// The pages that the tests read in place of the app keep to what the app does: a
+// good one comes with a picture of it, a broken one says why.
+func TestRealReadPagesKeepToTheApp(t *testing.T) {
+	dir := t.TempDir()
+	good, broken := filepath.Join(dir, "good.html"), filepath.Join(dir, "broken.html")
+	if err := os.WriteFile(good, []byte(`<!doctype html><meta charset="utf-8"><body style="background:#024"><h1 style="color:#fff">你好</h1>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(broken, []byte(`<!doctype html><script src="https://example.com/a.js"></script>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var r readPages
+	if l := r.look(t.Context(), good); l.State != page.Good || len(l.Picture) < 1000 || !bytes.HasPrefix(l.Picture, []byte("\x89PNG")) {
+		t.Errorf("a good page: %s with %d bytes of picture", l.State, len(l.Picture))
+	}
+	if l := r.look(t.Context(), broken); l.State != page.Faulty || len(l.Network) != 1 {
+		t.Errorf("a broken page: %+v", l.Verdict)
 	}
 }
