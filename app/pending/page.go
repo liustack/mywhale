@@ -371,7 +371,22 @@ func (p *Page) day() {
 // halted 是一条停在半路的支线：为什么停在这里，和它那一页、对话里那一行一样的按钮。
 func (p *Page) halted(id int64) {
 	task := kit.Follow(p.Board.Watch, func() tasks.Task { k, _ := p.Board.Task(id); return k })
-	tasks.Waits(task.Get, p.Board)
+	tasks.Waits(task.Get, away{p.Board, p})
+}
+
+// away 是「需要你的」里的 Board：先放着的那一件整张不见了，所以说一声，还能反悔。和审批卡片的以后再说一样。
+type away struct {
+	tasks.Board
+	p *Page
+}
+
+func (a away) PutOff(id int64) (time.Time, error) {
+	until, err := a.Board.PutOff(id)
+	if err == nil {
+		a.p.c.AddToast(ui.Toast{Title: approvals.Back(until, a.p.c.Now()), Action: locales.CommonUndo(),
+			OnAction: func() { kit.Tell(locales.CommonFailed(), a.Board.TakeUp(id)) }})
+	}
+	return until, err
 }
 
 // stuck 是一头被卡住的鲸鱼：被什么卡住，它最后说了什么。挡住它的是应用的毛病，

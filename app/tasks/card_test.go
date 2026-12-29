@@ -36,6 +36,11 @@ type hands struct {
 }
 
 func (h *hands) Stop(int64) error { h.did = append(h.did, "停"); return h.refuse }
+func (h *hands) PutOff(int64) (time.Time, error) {
+	h.did = append(h.did, "以后再说")
+	return noon.Add(22 * time.Hour), h.refuse
+}
+func (h *hands) TakeUp(int64) error { h.did = append(h.did, "现在处理"); return h.refuse }
 func (h *hands) Continue(_, limit int64) error {
 	h.did, h.limits = append(h.did, "接着做"), append(h.limits, limit)
 	return h.refuse

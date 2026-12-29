@@ -90,6 +90,16 @@ func (b board) Continue(id, limit int64) error {
 	return plain(b.l.eng.ContinueTask(b.l.ctx, id, limit))
 }
 
+func (b board) PutOff(id int64) (until time.Time, err error) {
+	defer b.l.now(dirt{tasks: map[int64]bool{id: true}})
+	return until, b.l.using(func() (err error) { until, err = b.l.eng.PutOffTask(b.l.ctx, id); return err })
+}
+
+func (b board) TakeUp(id int64) error {
+	defer b.l.now(dirt{tasks: map[int64]bool{id: true}})
+	return b.l.using(func() error { return b.l.eng.TakeUpTask(b.l.ctx, id) })
+}
+
 // 引擎不会停在等你验收：做完就是做完，核对过没有写在阶段上。
 var errNoReview = &saying{locales.ErrorNoReview}
 
@@ -215,7 +225,7 @@ func (l *Live) task(k engine.Task) tasks.Task {
 		Origin:   tasks.Origin{Entry: k.Origin.MessageID, Routine: k.Origin.RoutineID, Handover: k.Origin.HandoffID},
 		Progress: -1, // 引擎说不准做到几成，也不分步
 		Spent:    k.Tokens, Guessed: k.Guessed, Limit: k.TokenLimit, Started: k.StartedAt, Ended: k.EndedAt,
-		Summary: k.Summary, Stopping: k.Stopping, Left: k.Left, Resumes: k.Resumes,
+		Summary: k.Summary, Stopping: k.Stopping, Left: k.Left, Resumes: k.Resumes, Later: k.Later,
 		Folder: k.Folder, Copy: k.Copy, Branch: k.Branch, Changed: k.Changed,
 	}
 	if k.Wait.For == engine.WaitFolder && k.Wait.Task != 0 {

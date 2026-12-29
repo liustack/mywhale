@@ -641,6 +641,9 @@ func (l *Live) readTray() error {
 		return reading(locales.ReadInbox, err)
 	}
 	for _, k := range halted {
+		if !k.Later.IsZero() { // 推迟了的在对话里还能定，这里先不提
+			continue
+		}
 		t := l.task(k)
 		items = append(items, pending.Item{Whale: k.WhaleID, Entry: k.CardID, In: k.ID, At: k.UpdatedAt, Task: &t})
 	}

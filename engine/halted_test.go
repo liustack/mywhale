@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -112,6 +113,74 @@ func TestAwayCountsACutOffThreadAsWaiting(t *testing.T) {
 		a := away(w, id)
 		if a.Failed.Count != 0 || !slices.Equal(a.Halted, []int64{k.ID}) || a.None() {
 			t.Errorf("%+v", a)
+		}
+	})
+}
+
+// A thread that was cut off can be put off as a card can. Nothing is decided:
+// it stays cut off, is still listed, counts on its whale as put off, and comes
+// back in the morning, told of once more. It can be decided while put off.
+func TestACutOffThreadCanBePutOff(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "下载", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		other := w.StartTask(id, "整理", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		w.Sleep(time.Minute)
+		w.Notifications()
+		until, err := w.PutOffTask(ctx, k.ID)
+		w.Must(err)
+		if in := until.Sub(w.Clock()); until.Hour() != 9 || in < 4*time.Hour || in > 28*time.Hour {
+			t.Errorf("it comes back %s, in %s", until, in)
+		}
+		if got := phase(t, w, k.ID, engine.TaskInterrupted); !got.Later.Equal(until) {
+			t.Errorf("put off: %+v", got.Later)
+		}
+		if got := halted(w); !slices.Equal(got, []int64{k.ID, other.ID}) {
+			t.Errorf("waiting: %v", got)
+		}
+		if n := w.Whale(id); n.Waiting != 1 || n.PutOff != 1 {
+			t.Errorf("the whale: %d waiting, %d put off", n.Waiting, n.PutOff)
+		}
+		if a := away(w, id); slices.Contains(a.Halted, k.ID) {
+			t.Errorf("away counts the one put off: %+v", a)
+		}
+		if _, err := w.PutOffTask(ctx, 99); err == nil {
+			t.Error("put off one that is not there")
+		}
+		w.Sleep(until.Sub(w.Clock()) - time.Minute)
+		if len(w.Notifications()) != 0 || w.TaskNow(k.ID).Later.IsZero() {
+			t.Error("back before its time")
+		}
+		w.Sleep(time.Minute)
+		wantTold(t, w, "needs_you: 小蓝: 下载")
+		if got := phase(t, w, k.ID, engine.TaskInterrupted); !got.Later.IsZero() {
+			t.Errorf("still put off: %v", got.Later)
+		}
+		if n := w.Whale(id); n.Waiting != 2 || n.PutOff != 0 {
+			t.Errorf("the whale: %d waiting, %d put off", n.Waiting, n.PutOff)
+		}
+
+		_, err = w.PutOffTask(ctx, other.ID)
+		w.Must(err)
+		w.Restart()
+		w.Settle()
+		if got := w.TaskNow(other.ID); got.Later.IsZero() {
+			t.Error("a restart took back putting it off")
+		}
+		w.Must(w.TakeUpTask(ctx, other.ID))
+		if got := w.TaskNow(other.ID); !got.Later.IsZero() {
+			t.Errorf("taken up: %v", got.Later)
+		}
+		_, err = w.PutOffTask(ctx, other.ID)
+		w.Must(err)
+		w.Dsh.PlayTask(id, done)
+		w.Must(w.ContinueTask(ctx, other.ID, 0))
+		w.Settle()
+		if got := w.TaskNow(other.ID); !got.Later.IsZero() || got.Phase == engine.TaskInterrupted {
+			t.Errorf("went on: %s, put off until %v", got.Phase, got.Later)
+		}
+		if _, err := w.PutOffTask(ctx, other.ID); !errors.Is(err, engine.ErrTaskOver) {
+			t.Errorf("putting off one that went on: %v", err)
 		}
 	})
 }

@@ -888,12 +888,17 @@ func (w *World) Trusted() []int64 {
 
 // Later 和引擎一样，到早上九点再提醒，离那时不到四小时就是明天。
 func (d desk) Later(id int64) (time.Time, error) {
-	now := d.w.now()
+	until := laterFrom(d.w.now())
+	return until, d.put(id, until)
+}
+
+// laterFrom 是现在推迟的什么时候回来。
+func laterFrom(now time.Time) time.Time {
 	until := time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, now.Location())
 	for until.Sub(now) < 4*time.Hour {
 		until = until.AddDate(0, 0, 1)
 	}
-	return until, d.put(id, until)
+	return until
 }
 
 func (d desk) TakeUp(id int64) error { return d.put(id, time.Time{}) }
@@ -975,7 +980,7 @@ func (w *World) pending() []pending.Item {
 
 // putOff 报告一件是不是推迟了。
 func putOff(it pending.Item) bool {
-	return it.Request != nil && it.Request.PutOff() || it.Question != nil && it.Question.PutOff()
+	return it.Request != nil && it.Request.PutOff() || it.Question != nil && it.Question.PutOff() || it.Task != nil && it.Task.PutOff()
 }
 
 // undecided 是没定的全部，推迟了的也在。拿着锁叫。

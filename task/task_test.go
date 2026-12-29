@@ -601,3 +601,54 @@ func TestWhatComesWithAnEndIsWrittenWithItOrNotAtAll(t *testing.T) {
 		t.Errorf("after all that: %+v, %v", got, err)
 	}
 }
+
+// One that was cut off can be put off until a time. That decides nothing, and
+// whatever moves it on takes the time away, so it never comes back of itself.
+func TestPutOffAnInterruptedTask(t *testing.T) {
+	s, c := open(t)
+	k := in(t, s, task.Interrupted)
+	other := in(t, s, task.Interrupted)
+	if _, err := s.PutOff(ctx, in(t, s, task.Running).ID, c.t); !errors.Is(err, task.ErrNotInterrupted) {
+		t.Errorf("putting off one that runs: %v", err)
+	}
+	if _, err := s.PutOff(ctx, 99, c.t); !errors.Is(err, task.ErrNotFound) {
+		t.Errorf("putting off one that is not there: %v", err)
+	}
+	until := c.t.Add(5 * time.Hour)
+	got, err := s.PutOff(ctx, k.ID, until)
+	if err != nil || !got.Later.Equal(until) || got.Phase != task.Interrupted || !got.UpdatedAt.Equal(k.UpdatedAt) {
+		t.Fatalf("PutOff: %+v, %v", got, err)
+	}
+	if _, err := s.PutOff(ctx, other.ID, until.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := s.NextLater(ctx); err != nil || !next.Equal(until) {
+		t.Errorf("next: %v, %v", next, err)
+	}
+	if back, err := s.TakeUpDue(ctx, until.Add(-time.Minute)); err != nil || len(back) != 0 {
+		t.Errorf("before its time: %v, %v", ids(back), err)
+	}
+	back, err := s.TakeUpDue(ctx, until)
+	if err != nil || !slices.Equal(ids(back), []int64{k.ID}) || !back[0].Later.IsZero() {
+		t.Fatalf("at its time: %+v, %v", back, err)
+	}
+	if got, _ := s.Get(ctx, k.ID); !got.Later.IsZero() {
+		t.Errorf("still put off: %+v", got)
+	}
+	if _, err := s.Move(ctx, other.ID, task.Running, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Get(ctx, other.ID); !got.Later.IsZero() {
+		t.Errorf("went on, and still put off: %+v", got)
+	}
+	if next, err := s.NextLater(ctx); err != nil || !next.IsZero() {
+		t.Errorf("next: %v, %v", next, err)
+	}
+	got, err = s.PutOff(ctx, k.ID, until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err = s.PutOff(ctx, k.ID, time.Time{}); err != nil || !got.Later.IsZero() {
+		t.Errorf("taken up: %+v, %v", got, err)
+	}
+}

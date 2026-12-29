@@ -513,7 +513,7 @@ flowchart LR
 
 关应用时支线先收尾，标成中断并写明原因。上次非正常退出的，对账时补标。用户点「接着做」才接着做：原会话在就接原会话，不在就带着交代过的话和做过的事重开。
 
-**停在半路等你定的。** 中断了的（接着做还是不做了）和停不掉的（要不要再停一次）不是审批，不进 `approval`，由 `Engine.Halted` 列出来：数据库里阶段是中断的，加上内存里停不掉、还有命令在跑的，试运行的不算，等得最久的在前。它们和审批、提问一样算「需要你的」：`Whale.Waiting` 把它们算进去（左栏的点和数、胶囊），界面的「需要你的」列出它们，「你不在时」的 `Away.Halted` 数它们，运行中被切断的发一条「要你拿主意」的通知（`NotifyNeedsYou`），凑的那几秒里已经接着做或不做了的不再发。关应用、非正常退出切断的那一批不发通知，重开以后在「需要你的」里一件件过。定它们只有两条路：`ContinueTask` 和 `StopTask`，支线那一页、目标对话里那一行、「需要你的」那张卡片叫的都是这两个，用户在对话里说一句、鲸鱼替他调 `task_continue` 和 `task_stop` 时也是。
+**停在半路等你定的。** 中断了的（接着做还是不做了）和停不掉的（要不要再停一次）不是审批，不进 `approval`，由 `Engine.Halted` 列出来：数据库里阶段是中断的，加上内存里停不掉、还有命令在跑的，试运行的不算，等得最久的在前。它们和审批、提问一样算「需要你的」：`Whale.Waiting` 把它们算进去（左栏的点和数、胶囊），界面的「需要你的」列出它们，「你不在时」的 `Away.Halted` 数它们，运行中被切断的发一条「要你拿主意」的通知（`NotifyNeedsYou`），凑的那几秒里已经接着做或不做了的不再发。关应用、非正常退出切断的那一批不发通知，重开以后在「需要你的」里一件件过。中断了的能以后再说（`PutOffTask`，`TakeUpTask` 叫回来），和推迟的卡片一样：还在 `Halted` 里，带着 `Task.Later`，`Whale.Waiting`、`Away.Halted`、通知都不算它，算进 `Whale.PutOff`，到点由 `schedule` 叫回来再提醒一次，放宽今天的上限照样接着做它。定它们只有两条路：`ContinueTask` 和 `StopTask`，支线那一页、目标对话里那一行、「需要你的」那张卡片叫的都是这两个，用户在对话里说一句、鲸鱼替他调 `task_continue` 和 `task_stop` 时也是。
 
 ## 自动化
 
@@ -1005,7 +1005,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 访达右键菜单 | `cmd/finder`，`cmd/mywhale/finder.go`，`cmd/mywhale/link.go`，`release/release.sh` |
 | 移到废纸篓 | `engine/trash.go` 查权限、先问、核对、记原处。移那一下在 `cmd/mywhale/main.go` 接上 |
 | 外部工具先问再调 | `connector` 的 `Relay`，`engine/gate.go` |
-| 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard` |
+| 卡片以后再说，鲸鱼建议哪个 | `engine/later.go`，卡片 `app/approvals/card.go` 的 `Later` `AwayCard`。中断了的支线是 `Engine.PutOffTask`，时间存在 `task` 表的 `later`，换阶段就清掉，卡片 `app/tasks/settle.go` 的 `putOff` |
 | 对话里「你不在时」那一行 | `engine/away.go`，`whale` 的 `Unseen`，画面 `app/chat/away.go`，什么时候算来了、走了在 `app/window.go` 的 `arrive` `depart` |
 | 鲸鱼的浏览器 | 规矩在 `connector/browse.go`，什么要问在 `connector/rules.go`，起程序和 Playwright 在 `connector/chrome`，卡片和接手在 `engine/browser.go` `app/approvals/browser.go` `app/browse`，右栏的画面在 `connector/see.go` `connector/chrome/glimpse.go` `app/kit/glance.go` |
 | 命令会删掉什么 | `approval/shell.go` `approval/loss.go` |

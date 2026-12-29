@@ -75,6 +75,9 @@ type Task struct {
 	// interrupted task begins again, from its brief and what it said so far.
 	Resumes bool
 	Asks    []Ask // what it waits for the user with
+	// Later is when one that was cut off comes back to the user, who put it off
+	// until then. Zero when it was not put off. See PutOffTask.
+	Later   time.Time
 	Note    string
 	Summary string
 	// Why says how one that is TaskInterrupted or TaskStopped was left, and what
@@ -185,7 +188,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		Origin: Origin{MessageID: k.Origin.MessageID, MemoryID: k.Origin.MemoryID, RunID: k.Origin.RoutineRunID, HandoffID: k.Origin.HandoffID},
 		Note:   k.Note, Summary: k.Summary, Evidence: k.Evidence, WorkDir: k.WorkDir, TokenLimit: k.TokenLimit,
 		Copy: k.Copy, Branch: k.Branch, Asleep: task.Asleep(k.Phase), Round: k.Round, Changed: k.Changed,
-		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt, UpdatedAt: k.UpdatedAt,
+		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt, UpdatedAt: k.UpdatedAt, Later: k.Later,
 	}
 	if k.WorkDir != e.taskDir(k) {
 		out.Folder = k.WorkDir
@@ -251,7 +254,8 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 // Halted lists, across all whales, the long tasks that wait for the user
 // without asking anything: those that were interrupted, to go on or be given
 // up, and those that would not stop, to be stopped once more. The one that
-// waits longest comes first. See ContinueTask and StopTask.
+// waits longest comes first. See ContinueTask and StopTask. Those put off are
+// among them, with Later.
 func (e *Engine) Halted(ctx context.Context) ([]Task, error) {
 	all, err := e.halted(ctx)
 	if err != nil {

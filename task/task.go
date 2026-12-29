@@ -54,6 +54,8 @@ var (
 	ErrTransition   = errors.New("task: phase change not allowed")
 	ErrOutcome      = errors.New("task: an outcome is set by Finish or Fail")
 	ErrEvidenceKind = errors.New("task: unknown kind of evidence")
+	// ErrNotInterrupted is for putting off one that does not wait to be gone on.
+	ErrNotInterrupted = errors.New("task: not interrupted")
 )
 
 // Origin is what caused a task. At least one field is not zero.
@@ -106,7 +108,11 @@ type Task struct {
 	Follow bool
 	// Changed is how many files the latest round changed in the folder it works
 	// in, -1 when that is not known.
-	Changed   int
+	Changed int
+	// Later is when one that is Interrupted comes back to the user, who put it
+	// off until then. Zero when it was not put off. Any change of phase takes it
+	// away. See Store.PutOff.
+	Later     time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	StartedAt time.Time // of the latest start

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/approval"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -58,6 +59,35 @@ func (e *Engine) TakeUp(ctx context.Context, id int64) error {
 	})
 }
 
+// PutOffTask puts a task that was cut off off until some morning, as Later
+// does a card, and says until when. Nothing is decided: it stays as it is.
+func (e *Engine) PutOffTask(ctx context.Context, id int64) (until time.Time, err error) {
+	return until, e.onTask(ctx, id, func(c *conversation) error {
+		if c.work.phase != task.Interrupted {
+			return ErrTaskGoesOn
+		}
+		until = laterFrom(e.now().In(e.cfg.Location))
+		if _, err := e.tasks.PutOff(e.ctx, id, until); err != nil {
+			return err
+		}
+		e.schedule.post(e.schedule.look) // the timer has one more to wait for
+		return e.tellTask(id)
+	})
+}
+
+// TakeUpTask brings back a task that was put off, before its time.
+func (e *Engine) TakeUpTask(ctx context.Context, id int64) error {
+	return e.onTask(ctx, id, func(c *conversation) error {
+		if c.work.phase != task.Interrupted {
+			return ErrTaskGoesOn
+		}
+		if _, err := e.tasks.PutOff(e.ctx, id, time.Time{}); err != nil {
+			return err
+		}
+		return e.tellTask(id)
+	})
+}
+
 // cardMoved tells of a pending card that was put off or is back.
 func (c *conversation) cardMoved(id int64) {
 	if card, ok := c.e.cards.Load(id); ok {
@@ -70,6 +100,9 @@ func (c *conversation) cardMoved(id int64) {
 func (s *schedule) takeUpDue() error {
 	due, err := s.e.approvals.TakeUpDue(s.e.ctx, s.e.now())
 	if err != nil {
+		return err
+	}
+	if err := s.takeUpTasks(); err != nil {
 		return err
 	}
 	for _, r := range due {
@@ -88,6 +121,49 @@ func (s *schedule) takeUpDue() error {
 		}
 	}
 	return nil
+}
+
+// takeUpTasks brings back the tasks put off whose time has come, and tells the
+// user of them as of one that was cut off just now.
+func (s *schedule) takeUpTasks() error {
+	due, err := s.e.tasks.TakeUpDue(s.e.ctx, s.e.now())
+	if err != nil {
+		return err
+	}
+	for _, k := range due {
+		if err := s.e.tellTask(k.ID); err != nil && !errors.Is(err, task.ErrNotFound) {
+			return err
+		}
+		m, err := s.e.whales.Card(s.e.ctx, k.WhaleID, 0, whale.KindTask, k.ID)
+		if errors.Is(err, whale.ErrMessageNotFound) || errors.Is(err, whale.ErrWhaleNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		why, err := s.e.whyLeft(s.e.ctx, k)
+		if err != nil {
+			return err
+		}
+		o := outcomeOf(k, why)
+		s.e.notices.tell(heads{halt: k.ID, Notification: Notification{
+			Kind: NotifyNeedsYou, About: []About{{Outcome: &o}}, WhaleID: k.WhaleID, TaskID: k.ID, MessageID: m.ID,
+		}})
+	}
+	return nil
+}
+
+// nextLater is when the next card or task put off comes back, zero for none.
+func (s *schedule) nextLater(ctx context.Context) (time.Time, error) {
+	cards, err := s.e.approvals.NextLater(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	tasks, err := s.e.tasks.NextLater(ctx)
+	if err != nil || cards.IsZero() || !tasks.IsZero() && tasks.Before(cards) {
+		return tasks, err
+	}
+	return cards, nil
 }
 
 // marks are how a whale says behind a label that it would take that one. dsh
