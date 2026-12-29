@@ -124,10 +124,6 @@ func (e *Engine) muted(ctx context.Context) (muted []NotificationKind, err error
 	return muted, e.store.setting(ctx, settingMuted, &muted)
 }
 
-// SetFocus says which whale the user is looking at, in a window that is in
-// front. 0 is none.
-func (e *Engine) SetFocus(whaleID int64) { e.notices.focus.Store(whaleID) }
-
 // notifications gathers what is to be shown, and leaves out what the user does
 // not want or need to be told by the time it is.
 type notifications struct {

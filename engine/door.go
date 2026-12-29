@@ -56,7 +56,7 @@ func (c *conversation) rang() {
 // answerDoor begins a turn for what waits in the inbox, if it may begin now. It
 // is called at rest, with nothing to send.
 func (c *conversation) answerDoor() {
-	if !c.rung || c.work != nil || len(c.outbox) > 0 || !c.atRest() {
+	if !c.rung || c.work != nil || c.waking != nil || len(c.outbox) > 0 || !c.atRest() {
 		return
 	}
 	ctx := c.e.ctx
@@ -99,6 +99,15 @@ func (c *conversation) answerDoor() {
 	if n >= maxWakes {
 		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
 		c.notice(Notice{Kind: NoticeWakeHeld, Woken: n}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
+		return
+	}
+	at, err := c.notBefore(rows[0].at)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if at.After(c.e.now()) {
+		c.doorAt(at)
 		return
 	}
 	cards, err := c.e.awaitingUser(ctx, c.whale)

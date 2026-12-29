@@ -83,9 +83,11 @@ type conversation struct {
 	ageTimer     func()
 	toolsTimer   func()
 
-	rung   bool   // something may wait in the inbox, see answerDoor
-	unseen bool   // finished something the user has not looked at
-	status Status // as last published
+	rung bool // something may wait in the inbox, see answerDoor
+	// doorTimer stops the wait for the user to be done, see notBefore.
+	doorTimer func()
+	unseen    bool   // finished something the user has not looked at
+	status    Status // as last published
 }
 
 // session is the dsh session of the main chat.
