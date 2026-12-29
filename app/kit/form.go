@@ -260,9 +260,11 @@ func Area(value *ui.Signal[string], placeholder string, height float32) *ui.Text
 	return a
 }
 
-// glow 是聚焦时那条细边变成强调色。外面不加一圈，系统那圈 3 宽的太粗（用户定）。
+// glow 是聚焦时那条边变成强调色，宽 FieldFocusWidth。边本身只有 Line 宽，多出来的
+// 是贴着边往外的一圈影子，框里的字不挪地方。
 func glow() s.Attr {
-	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true}), s.Focused(s.BorderColor(theme.Halo)))
+	edge := s.BoxShadow{Spread: theme.FieldFocusWidth - theme.Line, Color: theme.Halo}
+	return s.Of(ui.Animate(&ui.Transition{Animation: theme.Glow, Colors: true}), s.Focused(s.BorderColor(theme.Halo), s.Shadow(edge)))
 }
 
 // inplace 是原地改字的样子：字还在原来的地方，字号、行距、颜色都不动，平时和不能改的时候看不出差别。
