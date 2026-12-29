@@ -96,6 +96,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealTaskWorksWithItsOwnTools` | 主鲸鱼放后台写一份通知，三次都写成、交回那个文件，支线只用支线的工具，没去够对话的，没出卡片。做完算数，应用核对过没有另外打印出来 |
 | `TestRealWhaleForwardsWhatBelongsToNoGoal` | 对账的鲸鱼听到「明年要考潜水证，接下来几个月常来商量」，三次都转给小鲸，小鲸出卡片提议一头新鲸鱼。只问「潜水证要学几天」的两次就地回答，不转 |
 | `TestRealWhaleKnowsItsFolders` | 鲸鱼有一个装修文件夹。问「报价单上的总价是多少」，三次都自己找到文件答出 38,600，不问在哪、不出卡片。说「灯具改成 4,800，总价跟着改」，两次都在那个文件夹开支线改好，没要文件夹 |
+| `TestRealTaskListSaysWhereAndWhat` | 演一条在文件夹里写了「报价单-终版.md」的支线，换新会话后问「在哪个文件夹做的、交回来的文件叫什么」，三次都用 `task_list` 查到并说对 |
 
 改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。
 
