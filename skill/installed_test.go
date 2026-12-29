@@ -324,14 +324,19 @@ func TestTheCopyFollows(t *testing.T) {
 		t.Errorf("x.md = %q", got)
 	}
 
-	for what, change := range map[string]func(){
-		"a new text":    func() { write(t, "2", dir, "a", "x.md") },
-		"a file more":   func() { write(t, "3", dir, "a", "y.md") },
-		"a file less":   func() { must(t, os.Remove(filepath.Join(dir, "a", "y.md"))) },
-		"a skill more":  func() { write(t, head("c", "d"), dir, "c", "SKILL.md") },
-		"another right": func() { must(t, os.Chmod(filepath.Join(dir, "a", "x.md"), 0o755)) },
+	// In this order: a file less takes away what a file more put there.
+	for _, c := range []struct {
+		what   string
+		change func()
+	}{
+		{"a new text", func() { write(t, "2", dir, "a", "x.md") }},
+		{"a file more", func() { write(t, "3", dir, "a", "y.md") }},
+		{"a file less", func() { must(t, os.Remove(filepath.Join(dir, "a", "y.md"))) }},
+		{"a skill more", func() { write(t, head("c", "d"), dir, "c", "SKILL.md") }},
+		{"another right", func() { must(t, os.Chmod(filepath.Join(dir, "a", "x.md"), 0o755)) }},
 	} {
-		change()
+		what := c.what
+		c.change()
 		if now := skill.StampInstalled(dir); now == was {
 			t.Errorf("%s does not show", what)
 		} else {
