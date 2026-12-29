@@ -34,6 +34,7 @@ const (
 	DeedTasks         Deed = "tasks"
 	DeedProgress      Deed = "progress"
 	DeedFinish        Deed = "finish"
+	DeedQuiet         Deed = "quiet"
 	DeedRoutineNew    Deed = "routine-new"
 	DeedRoutineOffer  Deed = "routine-offer"
 	DeedRoutines      Deed = "routines"
@@ -101,6 +102,7 @@ var deeds = map[Deed]phrases{
 	DeedTasks:         {locales.StepTasks, locales.StepTasksNow, locales.StepTasksDid, nil},
 	DeedProgress:      {locales.StepProgress, locales.StepProgressNow, locales.StepProgressDid, nil},
 	DeedFinish:        {locales.StepFinish, locales.StepFinishNow, locales.StepFinishDid, nil},
+	DeedQuiet:         {locales.StepQuiet, locales.StepQuietNow, locales.StepQuietDid, nil},
 	DeedRoutineNew:    {locales.StepRoutineNew, locales.StepRoutineNewNow, locales.StepRoutineNewDid, nil},
 	DeedRoutineOffer:  {locales.StepRoutineOffer, locales.StepRoutineOfferNow, locales.StepRoutineOfferDid, nil},
 	DeedRoutines:      {locales.StepRoutines, locales.StepRoutinesNow, locales.StepRoutinesDid, nil},

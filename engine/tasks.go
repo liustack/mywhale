@@ -81,6 +81,9 @@ type Task struct {
 	Why *Notice
 	// Evidence is what its latest round was closed with, checked.
 	Evidence []TaskEvidence
+	// Quiet is when the chat looked at what came of a round and told the user
+	// nothing, the oldest first. Only a task the whale follows has it.
+	Quiet []Quieted
 	// WorkDir is the folder it is about: Folder, or one of its own for what it
 	// makes.
 	WorkDir string
@@ -199,6 +202,9 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		out.Origin.RoutineID = run.RoutineID
 	}
 	if out.Rounds, err = e.originals.Rounds(ctx, k.ID); err != nil {
+		return out, err
+	}
+	if out.Quiet, err = e.store.quietOf(ctx, k.ID); err != nil {
 		return out, err
 	}
 	out.Rounds = slices.DeleteFunc(out.Rounds, func(r KeptRound) bool {
@@ -470,7 +476,7 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 		if running := b.e.atWork(c.WhaleID); running >= maxTasks {
 			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", running)
 		}
-		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, limit: n.TokenLimit, origin: origin, outside: at.outside})
+		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, follow: n.WakeMe, limit: n.TokenLimit, origin: origin, outside: at.outside})
 		return err
 	})
 	return toolTask(k, 0), err

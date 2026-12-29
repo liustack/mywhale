@@ -1,0 +1,27 @@
+<mywhale-note>
+The app began this turn by itself, because of what is above. The user did not ask for it, and may not be looking. Nothing waits for the user to decide.
+Check what came in against what you look after, then:
+- If there is a next step you may take, take it now.
+- If the user has to decide something, ask with a card, not in words.
+- Speak only when the user has to do something, when what they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences.
+- Otherwise call stay_quiet with the reason, and write nothing.
+</mywhale-note>---
+<mywhale-note>
+The app began this turn by itself, because of what is above. The user did not ask for it, and may not be looking. One card waits for the user to decide. Until they have, start nothing that would ask them more: do what you can without it.
+Check what came in against what you look after, then:
+- If there is a next step you may take, take it now.
+- If the user has to decide something, ask with a card, not in words.
+- Speak only when the user has to do something, when what they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences.
+- Otherwise call stay_quiet with the reason, and write nothing.
+</mywhale-note>---
+<mywhale-note>
+The app began this turn by itself, because of what is above. The user did not ask for it, and may not be looking. 3 cards wait for the user to decide. Until they have, start nothing that would ask them more: do what you can without it.
+Check what came in against what you look after, then:
+- If there is a next step you may take, take it now.
+- If the user has to decide something, ask with a card, not in words.
+- Speak only when the user has to do something, when what they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences.
+- Otherwise call stay_quiet with the reason, and write nothing.
+</mywhale-note>---
+<mywhale-note>
+Your last turn ended without a word and without stay_quiet. Look again at what came in: act on it, speak, or call stay_quiet with the reason.
+</mywhale-note>

@@ -953,6 +953,35 @@ const SilentText = noteOpen + `
 Your last turn ended without a word to the user, and they are still waiting. Answer what they last said.
 ` + noteClose
 
+// DoorText begins a turn the app sets off by itself, for what came in while the
+// whale was at rest. What came in is in the news in front of it. When to speak
+// follows how Claude Projects keeps a thread quiet, as ludamn quotes it
+// (2026-12), rewritten for one whale and its goal. cards are those that wait
+// for the user to decide.
+func DoorText(cards int) string {
+	waits := "Nothing waits for the user to decide."
+	switch {
+	case cards == 1:
+		waits = "One card waits for the user to decide. Until they have, start nothing that would ask them more: do what you can without it."
+	case cards > 1:
+		waits = fmt.Sprintf("%d cards wait for the user to decide. Until they have, start nothing that would ask them more: do what you can without it.", cards)
+	}
+	return noteOpen + `
+The app began this turn by itself, because of what is above. The user did not ask for it, and may not be looking. ` + waits + `
+Check what came in against what you look after, then:
+- If there is a next step you may take, take it now.
+- If the user has to decide something, ask with a card, not in words.
+- Speak only when the user has to do something, when what they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences.
+- Otherwise call stay_quiet with the reason, and write nothing.
+` + noteClose
+}
+
+// SilentDoorText asks once more, when a turn the app began by itself ended
+// without a word and without stay_quiet.
+const SilentDoorText = noteOpen + `
+Your last turn ended without a word and without stay_quiet. Look again at what came in: act on it, speak, or call stay_quiet with the reason.
+` + noteClose
+
 // ApprovedLateText tells the whale that a request that had lapsed is approved.
 func ApprovedLateText(tool, args string) string {
 	return noteOpen + "\nYou asked the user for approval, and the app was cut off before they answered. They have now approved it. Make the very same call again, with exactly these arguments, and it will go through without asking. Anything different is asked about again.\nTool: " +

@@ -10955,6 +10955,56 @@ func (msgs Messages) StepFinishDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFinishDid", map[string]any{"count": count})
 }
 
+// StepQuiet says "Decide not to bother you"
+// in the language the app shows.
+//
+// A whale looked at what came in while you were away and keeps it to
+// itself.
+func StepQuiet() string {
+	return Catalog.Say("stepQuiet", nil)
+}
+
+// StepQuiet says "Decide not to bother you"
+// in the language of msgs.
+//
+// A whale looked at what came in while you were away and keeps it to
+// itself.
+func (msgs Messages) StepQuiet() string {
+	return Catalog.Format(msgs.locale, "stepQuiet", nil)
+}
+
+// StepQuietNow says "Deciding not to bother you {what}"
+// in the language the app shows.
+//
+// what is what it says.
+func StepQuietNow(what string) string {
+	return Catalog.Say("stepQuietNow", map[string]any{"what": what})
+}
+
+// StepQuietNow says "Deciding not to bother you {what}"
+// in the language of msgs.
+//
+// what is what it says.
+func (msgs Messages) StepQuietNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepQuietNow", map[string]any{"what": what})
+}
+
+// StepQuietDid says "{count, plural, one {Decided once not to bother you} other {Decided # times not to bother you}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepQuietDid(count int) string {
+	return Catalog.Say("stepQuietDid", map[string]any{"count": count})
+}
+
+// StepQuietDid says "{count, plural, one {Decided once not to bother you} other {Decided # times not to bother you}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepQuietDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepQuietDid", map[string]any{"count": count})
+}
+
 // StepRoutineNew says "Set up an automation"
 // in the language the app shows.
 //
@@ -24241,6 +24291,58 @@ func NoticeOverDay(used string, limit string, parts string) string {
 // noticeOverPart.
 func (msgs Messages) NoticeOverDay(used string, limit string, parts string) string {
 	return Catalog.Format(msgs.locale, "noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
+}
+
+// NoticeWakeHeldDay says "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with …"
+// in the language the app shows.
+//
+// In the chat, after a thread the whale follows ended. used and limit are
+// amounts with their unit.
+func NoticeWakeHeldDay(used string, limit string) string {
+	return Catalog.Say("noticeWakeHeldDay", map[string]any{"used": used, "limit": limit})
+}
+
+// NoticeWakeHeldDay says "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with …"
+// in the language of msgs.
+//
+// In the chat, after a thread the whale follows ended. used and limit are
+// amounts with their unit.
+func (msgs Messages) NoticeWakeHeldDay(used string, limit string) string {
+	return Catalog.Format(msgs.locale, "noticeWakeHeldDay", map[string]any{"used": used, "limit": limit})
+}
+
+// NoticeWakeHeldTurns says "{count, plural, one {It went on by itself once since you last spoke, so it’s waiting for you now.} other {It went o…"
+// in the language the app shows.
+//
+// In the chat.
+func NoticeWakeHeldTurns(count int) string {
+	return Catalog.Say("noticeWakeHeldTurns", map[string]any{"count": count})
+}
+
+// NoticeWakeHeldTurns says "{count, plural, one {It went on by itself once since you last spoke, so it’s waiting for you now.} other {It went o…"
+// in the language of msgs.
+//
+// In the chat.
+func (msgs Messages) NoticeWakeHeldTurns(count int) string {
+	return Catalog.Format(msgs.locale, "noticeWakeHeldTurns", map[string]any{"count": count})
+}
+
+// NoticeWakeLost says "It was going to go on by itself, but that turn never reached it. Say something and it’ll see what came in."
+// in the language the app shows.
+//
+// In the chat: the app was cut off after it set the whale going, and does
+// not do it twice.
+func NoticeWakeLost() string {
+	return Catalog.Say("noticeWakeLost", nil)
+}
+
+// NoticeWakeLost says "It was going to go on by itself, but that turn never reached it. Say something and it’ll see what came in."
+// in the language of msgs.
+//
+// In the chat: the app was cut off after it set the whale going, and does
+// not do it twice.
+func (msgs Messages) NoticeWakeLost() string {
+	return Catalog.Format(msgs.locale, "noticeWakeLost", nil)
 }
 
 // NoticeOverTask says "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"

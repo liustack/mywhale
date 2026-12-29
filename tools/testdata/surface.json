@@ -1,5 +1,5 @@
 {
-  "fingerprint": "49416bb45407311564110f106b9fc373d29c8113a37dfa0494481137d4091bf0",
+  "fingerprint": "976224852dc51563fc52e8d52393bfdccbbcff87f77f0504af05a1ab82f3bf99",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -359,6 +359,29 @@
       }
     },
     {
+      "name": "stay_quiet",
+      "description": "Only in a turn the app began by itself, with no word of the user, as for a long task you follow that ended: tell the user nothing this time, and say why. They see no message of this turn. Call it instead of writing that there is nothing to say.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "description": "nothing_to_add: it came out as it should, and there is no next step to tell of. already_told: you told the user this before, or they are looking at it themselves. asked_to_be_quiet: the user said not to tell them of such things. holding: you wait for something else first, another long task you follow that is still at work, or a card the user has yet to decide.",
+            "enum": [
+              "nothing_to_add",
+              "already_told",
+              "asked_to_be_quiet",
+              "holding"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "task_continue",
       "description": "Wake a long task that is done for more of the same job: a follow-up, a fix, the next part. It goes on where it worked before, with what it did and said. Use it instead of task_start when the new work is about what that task made, and start a new task for a different job. Returns at once. The result comes back to the chat later and you will be told.",
       "input": {
@@ -523,6 +546,10 @@
           "token_limit": {
             "description": "Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away.",
             "type": "integer"
+          },
+          "wake_me": {
+            "description": "True when you take the next step yourself once it ends: you are woken at once with its result, whether or not the user is there. Leave it out when the user is to see the result first, or there is nothing more to do after it.",
+            "type": "boolean"
           }
         },
         "required": [

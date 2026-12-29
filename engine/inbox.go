@@ -181,7 +181,7 @@ func (e *Engine) takeDoorbell(ctx context.Context, m *queue.Message) error {
 		return err
 	}
 	if c := e.of(who{whale: b.Whale}); c != nil {
-		c.post(c.next)
+		c.post(c.rang)
 	}
 	return nil
 }

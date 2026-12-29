@@ -214,6 +214,10 @@ func (r refusing) OfferConnection(context.Context, tools.Caller, string) (tools.
 	return "", r.no("OfferConnection")
 }
 
+func (r refusing) StayQuiet(context.Context, tools.Caller, tools.Quiet) error {
+	return r.no("StayQuiet")
+}
+
 func (r refusing) Hold(_ context.Context, _ tools.Caller, h tools.Held) error {
 	return r.no(h.Tool)
 }

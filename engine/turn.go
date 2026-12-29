@@ -25,6 +25,8 @@ const maxOutput = 4000
 type turn struct {
 	request  string
 	attended bool // the user set it off
+	woke     bool // the app began it for the inbox, see answerDoor
+	quiet    bool // and the whale says nothing of it
 	hidden   bool // a round of tidying up
 	cause    cause
 	said     string   // the last reply in it
@@ -258,6 +260,7 @@ func (c *conversation) turnStarted(w TurnStarted) {
 		if w.RequestID == c.sent.request {
 			t.cause = c.sent.cause
 			t.attended = !c.sent.unwatched
+			t.woke = c.sent.bell
 		}
 		if c.awaiting == w.RequestID {
 			c.awaiting = ""
@@ -392,6 +395,9 @@ func (c *conversation) toolStarted(t *turn, w ToolStarted) {
 	}
 	c.endReply(t, whale.StateDone)
 	defer c.mayOnlyLook(w.Tool)
+	if k.tool == quietTool {
+		return // it says the user sees nothing of the turn
+	}
 	k.message, _ = c.add(whale.NewMessage{Kind: whale.KindTool, State: whale.StateStreaming, Data: toolLine(toolData{Tool: k.tool, Args: k.raw})})
 	if k.tool == computerTool {
 		c.operated(t, false, "", false)
@@ -482,7 +488,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	if w.End == EndCompleted && c.stopping == nil && c.unanswered(t) {
 		switch {
 		case len(c.outbox) > 0 || slices.ContainsFunc(c.unread, func(u *unread) bool { return !u.adrift }):
-			// What the user said next is answered along with it.
+		// What the user said next is answered along with it.
 		case t.cause.handoff == 0 && !askedAgain(t.request):
 			again = true
 		default:
@@ -508,7 +514,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		if !c.looks() {
 			c.e.health.clear(c.whale, ModelError, ModelGone, WhaleBroken, Broken)
 		}
-		if !t.hidden && !again {
+		if !t.hidden && !again && !t.quiet {
 			c.unseen = true
 		}
 	}
@@ -562,8 +568,14 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 	if t.hidden {
 		c.endRound(w.End == EndCompleted)
 	}
-	if again {
+	switch {
+	case again && t.woke:
+		// Asked again, it may still say nothing with stay_quiet.
+		c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("%s%d", silentPrefix, c.e.now().UnixNano()), text: SilentDoorText, alone: true, unwatched: true, bell: true})
+	case again:
 		c.outbox = append(c.outbox, outgoing{request: fmt.Sprintf("%s%d", silentPrefix, c.e.now().UnixNano()), text: SilentText})
+	case !t.hidden:
+		c.wakeEnded()
 	}
 	c.next()
 }
@@ -573,10 +585,11 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 // left running. What the model thinks is not kept, and loading tools has no
 // line.
 func (c *conversation) unanswered(t *turn) bool {
-	if c.work != nil || t.hidden || !t.attended || t.said != "" || t.reply != nil && t.reply.text != "" || len(t.forwards) > 0 || len(c.jobs) > 0 {
+	if c.work != nil || t.hidden || !t.attended && !t.woke || t.quiet || t.said != "" || t.reply != nil && t.reply.text != "" || len(t.forwards) > 0 || len(c.jobs) > 0 {
 		return false
 	}
-	return !slices.ContainsFunc(t.order, func(k *call) bool { return !toolname.Loads(k.tool) })
+	// What stay_quiet refused is not a word either.
+	return !slices.ContainsFunc(t.order, func(k *call) bool { return !toolname.Loads(k.tool) && k.tool != quietTool })
 }
 
 // Requests that ask the whale to go on: after a turn without a word, and when
@@ -892,6 +905,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		c.showMemories()
 	}
 	if err := e.reconcileTasks(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileWakes(ctx); err != nil {
 		return err
 	}
 	if err := e.reconcileTrials(ctx); err != nil {

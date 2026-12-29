@@ -58,7 +58,7 @@ func TestATaskTheWhaleFollowsRingsForIt(t *testing.T) {
 		follows(w, followed.ID)
 		w.StartTask(id, "月报", later)
 		w.Sleep(2 * time.Hour)
-		wakesAre(t, w, fmt.Sprintf("task %d waiting unread", followed.ID))
+		wakesAre(t, w, fmt.Sprintf("task %d done", followed.ID))
 	})
 }
 
@@ -80,7 +80,7 @@ func TestADoorbellThatCouldNotBeTakenComesAgain(t *testing.T) {
 		if took := w.Clock().Sub(from); took < 500*time.Millisecond || took > 2*time.Second {
 			t.Errorf("taken again after %v", took)
 		}
-		wakesAre(t, w, fmt.Sprintf("task %d waiting unread", k.ID))
+		wakesAre(t, w, fmt.Sprintf("task %d done", k.ID))
 		w.Logged()
 	})
 }
@@ -94,9 +94,9 @@ func TestADoorbellOutlastsACrash(t *testing.T) {
 		w.Sleep(time.Hour)
 		w.Must(execErr(w, `DROP TRIGGER no_wake`))
 		w.Kill() // before the doorbell is taken again
-		wakesAre(t, w, fmt.Sprintf("task %d waiting unread", k.ID))
+		wakesAre(t, w, fmt.Sprintf("task %d done", k.ID))
 		w.Restart()
-		wakesAre(t, w, fmt.Sprintf("task %d waiting unread", k.ID))
+		wakesAre(t, w, fmt.Sprintf("task %d done", k.ID))
 		w.Logged()
 	})
 }

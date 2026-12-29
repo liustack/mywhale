@@ -199,6 +199,9 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 没有证据的支线不显示成做完。空文件、内容和后缀对不上的文件不算证据，也不收成产物。
 - 一个字都没说过就停下的支线，不显示成做完，也不显示成它说做完了，是中断，能接着做。`TestATaskThatNeverSaysAWordIsNotClaimedDone`。
 - 支线的结局和要告诉鲸鱼的那句一起写下：写不下那句，结局也不算，不会有做完了而鲸鱼永远不知道的支线。做完、没做成、叫停、关应用打断、重启时补标都一样。`TestATaskEndsOnlyWithWhatTheWhaleIsToBeTold`、`TestATaskStoppedEndsOnlyWithWhatTheWhaleIsToBeTold`、`TestATaskCutOffByTheEndOfTheAppIsToldOfOnce`。
+- 鲸鱼说了做完接着的支线做完，主线自己接一轮，算没人看着的额度。今天的额度用完了就不开，记成等你，对话里一行（`TestAWhaleGoesOnByItselfFromATaskItFollows`、`TestAWhaleIsNotWokenPastTheLimitOfTheDay`）。用户上一句话以后最多自己接 10 轮（`TestAWhaleGoesOnByItselfTenTimesAtMost`）。
+- 同一条门铃只开一轮：送两次只记一行，崩了以后再来一次（`TestADoorbellThatCouldNotBeTakenComesAgain`、`TestADoorbellOutlastsACrash`）。用户先说了话就跟着他的话走，不另开（`TestWhatTheUserSaysTakesTheNewsAlong`）。开了没读到就崩的，重启后不再开，对话里一行（`TestAWakeThatWasNotReadIsNotSentAgain`）。
+- 叫醒的一轮什么都没出、也没调 `stay_quiet`，不算答完，再问一次，还空就记成模型出错（`TestAWokenWhaleThatSaysNothingIsAskedAgain`）。`stay_quiet` 只在叫醒的一轮里收（`TestQuietIsOnlyForAWake`）。
 - 应用自己找到的测试、提交、PR 不能让支线变成做完了。最后一次测试没过，就不显示成做完。
 - 只在鲸鱼嘴里有的测试、提交、PR 不出现在证据里，支线干活时用户自己的提交也不算它的。
 - PR 写的是支线最后一次看到的样子，不说成现在的。让它合并了、没再看过的，不写「已合并」。

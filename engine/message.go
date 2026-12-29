@@ -154,6 +154,8 @@ const (
 	NoticeMatter      NoticeKind = "matter"       // the whale wrote what it is called and looks after, see Matter
 	NoticeConnect     NoticeKind = "connect"      // the whale needs what is not connected or not allowed: Detail is a CalendarKind, ConnectBrowser or ConnectComputer
 	NoticeReachedKept NoticeKind = "reached_kept" // the goal is reached, and the whale was not archived: Detail is a BusyWith
+	NoticeWakeHeld    NoticeKind = "wake_held"    // what came in waits for the user: at the limit of the day, see Over, or after Woken turns
+	NoticeWakeLost    NoticeKind = "wake_lost"    // a turn begun for what came in never got to the whale
 	// About controlling the computer. Detail is the name of the application.
 	NoticeNoPermission NoticeKind = "no_permission" // macOS does not let it go on, see Needs, and it was stopped
 	NoticeAppLeftOut   NoticeKind = "app_left_out"  // the user picked applications, and not this one
@@ -172,6 +174,7 @@ type Notice struct {
 	Memory  *MemoryChange `json:"memory,omitempty"`
 	Over    *Spending     `json:"over,omitempty"`
 	Matter  *Matter       `json:"matter,omitempty"`
+	Woken   int           `json:"woken,omitempty"` // turns the whale began by itself
 	// Apps are those in which something was done that a stop does not take back.
 	Apps []string `json:"apps,omitempty"`
 	// Needs are the permissions of macOS that are missing.

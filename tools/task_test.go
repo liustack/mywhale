@@ -18,6 +18,9 @@ func TestTaskStart(t *testing.T) {
 	e.ok(s, "task_start", args{"title": "Fix signup", "brief": "b", "folder": "/code", "parallel": true},
 		"StartTask", tools.Caller{WhaleID: 1}, tools.NewTask{Title: "Fix signup", Brief: "b", Folder: "/code", Parallel: true},
 		"Started long task #6. The result comes back on its own, do not wait for it or start it again.")
+	e.ok(s, "task_start", args{"title": "Draft", "brief": "b", "wake_me": true},
+		"StartTask", tools.Caller{WhaleID: 1}, tools.NewTask{Title: "Draft", Brief: "b", WakeMe: true},
+		"Started long task #6. You are woken as soon as it ends, with no word of the user: do not wait for it or start it again.")
 	long := func(n int) string { return strings.Repeat("a", n+1) }
 	e.ok(s, "task_start", args{"title": "Sort photos", "brief": "b", "memory_id": 12},
 		"StartTask", tools.Caller{WhaleID: 1}, tools.NewTask{Title: "Sort photos", Brief: "b", MemoryID: 12},
@@ -130,4 +133,15 @@ func TestTaskFinishWithPagesToFix(t *testing.T) {
 	if !isErr || got != want {
 		t.Errorf("got error=%v\n%s\nwant\n%s", isErr, got, want)
 	}
+}
+
+func TestStayQuiet(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "stay_quiet", args{"reason": "nothing_to_add"}, "StayQuiet", tools.Caller{WhaleID: 1}, tools.Quiet("nothing_to_add"),
+		"Noted. The user sees nothing of this turn. Write nothing more in it.")
+	e.rejects(s,
+		bad{"stay_quiet", args{}, "reason is required"},
+		bad{"stay_quiet", args{"reason": "bored"}, "reason must be one of"},
+	)
 }

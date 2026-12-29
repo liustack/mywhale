@@ -236,6 +236,7 @@ type newTask struct {
 	title, brief string
 	folder       string // empty for one of its own
 	parallel     bool   // see tools.NewTask
+	follow       bool   // the chat goes on by itself when a round ends, see answerDoor
 	limit        int64
 	origin       task.Origin
 	outside      bool
@@ -253,7 +254,7 @@ type newTask struct {
 func (c *conversation) startWork(n newTask) (task.Task, error) {
 	ctx := c.e.ctx
 	k, err := c.e.tasks.Create(ctx, task.New{
-		WhaleID: c.whale, Title: n.title, Brief: n.brief, Origin: n.origin, WorkDir: n.folder, TokenLimit: n.limit,
+		WhaleID: c.whale, Title: n.title, Brief: n.brief, Origin: n.origin, WorkDir: n.folder, TokenLimit: n.limit, Follow: n.follow,
 	})
 	if err != nil {
 		return k, err

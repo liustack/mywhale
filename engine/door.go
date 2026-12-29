@@ -1,0 +1,311 @@
+package engine
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
+	"github.com/liustack/mywhale/whale"
+)
+
+// How the chat of a whale answers its inbox, see inbox.go. When the whale is at
+// rest and something is waiting, a turn begins for all that waits, unless the
+// user is in the middle of something with it, or a limit is reached. What it
+// learns is the news it is told in front of the turn, as with any message.
+
+// wakePrefix begins the request of a turn the app began for the inbox.
+const wakePrefix = "wake-"
+
+// maxWakes is how many turns a whale begins by itself after the user last spoke.
+// It is the number of requests one message of the user may lead to.
+const maxWakes = maxRound
+
+// wakesKept is how long what was done in the inbox stays on record.
+const wakesKept = 30 * 24 * time.Hour
+
+type (
+	// Quiet is why a whale that was woken told the user nothing.
+	Quiet = tools.Quiet
+	// Quieted is when it did, of a round of a task.
+	Quieted struct {
+		At  time.Time
+		Why Quiet
+	}
+)
+
+// The reasons there are.
+const (
+	QuietNothingToAdd = tools.QuietNothingToAdd
+	QuietAlreadyTold  = tools.QuietAlreadyTold
+	QuietAskedTo      = tools.QuietAskedTo
+	QuietHolding      = tools.QuietHolding
+)
+
+// rang notes that something waits in the inbox.
+func (c *conversation) rang() {
+	c.rung = true
+	c.next()
+}
+
+// answerDoor begins a turn for what waits in the inbox, if it may begin now. It
+// is called at rest, with nothing to send.
+func (c *conversation) answerDoor() {
+	if !c.rung || c.work != nil || len(c.outbox) > 0 || !c.atRest() {
+		return
+	}
+	ctx := c.e.ctx
+	if err := c.e.store.joinWakes(ctx, c.whale, c.e.now()); err != nil {
+		c.check(err)
+		return
+	}
+	rows, err := c.e.store.wakes(ctx, `WHERE whale_id = ? AND status = ? ORDER BY id`, c.whale, wakeWaiting)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if len(rows) == 0 {
+		c.rung = false
+		return
+	}
+	if c.quiet {
+		// It was stopped: only the user sets it going again.
+		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
+		return
+	}
+	left, err := c.e.dayLeft(ctx)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if !left {
+		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
+		today, err := c.e.SpentToday(ctx)
+		c.check(err)
+		c.notice(Notice{Kind: NoticeWakeHeld, Over: &today}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
+		c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Over: &today}}, WhaleID: c.whale}})
+		return
+	}
+	n, err := c.wakesSinceTheUser()
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if n >= maxWakes {
+		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
+		c.notice(Notice{Kind: NoticeWakeHeld, Woken: n}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
+		return
+	}
+	cards, err := c.e.awaitingUser(ctx, c.whale)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if err := c.e.store.moveWakes(ctx, rows, wakeStarted, c.e.now()); err != nil {
+		c.check(err)
+		return
+	}
+	c.rung = false
+	c.outbox = append(c.outbox, outgoing{
+		request: fmt.Sprintf("%s%d", wakePrefix, rows[len(rows)-1].id), text: DoorText(cards), alone: true, unwatched: true, bell: true,
+	})
+}
+
+// wakesSinceTheUser counts the turns the whale began by itself since the user
+// last said something to it.
+func (c *conversation) wakesSinceTheUser() (int, error) {
+	since := int64(0)
+	m, err := c.lastUserMessage("")
+	switch {
+	case err == nil:
+		since = m.CreatedAt.UnixMilli()
+	case !errors.Is(err, whale.ErrMessageNotFound):
+		return 0, err
+	}
+	var n int
+	err = c.e.store.d.QueryRowContext(c.e.ctx, `SELECT count(DISTINCT started_at) FROM engine_wake WHERE whale_id = ? AND started_at > ?`, c.whale, since).Scan(&n)
+	return n, err
+}
+
+// awaitingUser counts what of a whale waits for the user to decide.
+func (e *Engine) awaitingUser(ctx context.Context, whaleID int64) (int, error) {
+	asks, err := e.approvals.Pending(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range asks {
+		if r.WhaleID == whaleID && r.Later.IsZero() {
+			n++
+		}
+	}
+	halted, err := e.tasks.ByWhale(ctx, whaleID, task.Interrupted)
+	return n + len(halted), err
+}
+
+// wakeEnded is for the end of a turn of the chat: what it was woken for and
+// read is done.
+func (c *conversation) wakeEnded() {
+	c.check(c.e.store.endWakes(c.e.ctx, c.whale, c.e.now()))
+}
+
+// wakeLost is for a turn of the inbox that never got to the whale. Its news is
+// still there, for the next message, and the user is told in the chat.
+func (c *conversation) wakeLost(o outgoing) {
+	rows, err := c.e.store.wakes(c.e.ctx, `WHERE whale_id = ? AND status = ? ORDER BY id`, c.whale, wakeStarted)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	if len(rows) == 0 {
+		return
+	}
+	c.check(c.e.store.moveWakes(c.e.ctx, rows, wakeLost, c.e.now()))
+	c.notice(Notice{Kind: NoticeWakeLost}, "wake-lost-"+strings.TrimPrefix(o.request, wakePrefix))
+}
+
+// quietTool is stay_quiet, by its name in dsh.
+var quietTool = toolname.In(toolname.Standing, "stay_quiet")
+
+// StayQuiet is for a turn of the chat that the app began for the inbox.
+func (b backend) StayQuiet(ctx context.Context, c tools.Caller, why Quiet) error {
+	at, err := b.e.locate(ctx, c, "stay_quiet")
+	if err != nil {
+		return err
+	}
+	if at.task != 0 || at.byUser || !at.woke {
+		return refuse("This turn was not begun by the app for what came in: answer the user as always.")
+	}
+	main, err := b.e.conversation(c.WhaleID)
+	if err != nil {
+		return err
+	}
+	return main.call(ctx, func() error { return main.quietNow(why) })
+}
+
+// quietNow is stay_quiet, on the goroutine of the chat.
+func (c *conversation) quietNow(why Quiet) error {
+	if why == QuietHolding {
+		waits, err := c.holdsFor()
+		if err != nil {
+			return err
+		}
+		if !waits {
+			return refuse("No other long task you follow is at work, and nothing waits for the user. There is nothing to hold for: look at it now, and take the next step or say why there is none.")
+		}
+	}
+	if c.turn != nil {
+		c.turn.quiet = true
+	}
+	_, err := c.e.store.d.ExecContext(c.e.ctx, `UPDATE engine_wake SET quiet = ? WHERE whale_id = ? AND status = ?`, why, c.whale, wakeStarted)
+	return err
+}
+
+// holdsFor says whether there is something for a woken whale to hold for: a task
+// it follows that is still at work, or a card that waits for the user.
+func (c *conversation) holdsFor() (bool, error) {
+	ctx := c.e.ctx
+	cards, err := c.e.awaitingUser(ctx, c.whale)
+	if err != nil || cards > 0 {
+		return cards > 0, err
+	}
+	at, err := c.e.tasks.ByWhale(ctx, c.whale, task.Running, task.AwaitingApproval, task.AwaitingAnswer)
+	for _, k := range at {
+		if k.Follow {
+			return true, err
+		}
+	}
+	return false, err
+}
+
+// quietOf gives what the whale kept quiet of a task.
+func (s store) quietOf(ctx context.Context, taskID int64) ([]Quieted, error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT started_at, quiet FROM engine_wake
+		WHERE kind = ? AND ref = ? AND quiet != '' ORDER BY id`, wakeTask, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Quieted
+	for rows.Next() {
+		var q Quieted
+		var at int64
+		if err := rows.Scan(&at, &q.Why); err != nil {
+			return nil, err
+		}
+		q.At = time.UnixMilli(at)
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
+// moveWakes puts rows to another status.
+func (s store) moveWakes(ctx context.Context, rows []wakeRow, to wakeStatus, now time.Time) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		for _, r := range rows {
+			at := `ended_at`
+			if to == wakeStarted {
+				at = `started_at`
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE engine_wake SET status = ?, `+at+` = ? WHERE id = ?`, to, now.UnixMilli(), r.id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// joinWakes closes what waits and was read along with something else.
+func (s store) joinWakes(ctx context.Context, whaleID int64, now time.Time) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_wake SET status = ?, ended_at = ?
+		WHERE whale_id = ? AND status IN (?, ?) AND news NOT IN (SELECT id FROM engine_news)`,
+		wakeJoined, now.UnixMilli(), whaleID, wakeWaiting, wakeHeld)
+	return err
+}
+
+// endWakes closes what a turn was begun for and read.
+func (s store) endWakes(ctx context.Context, whaleID int64, now time.Time) error {
+	_, err := s.d.ExecContext(ctx, `UPDATE engine_wake SET status = ?, ended_at = ?
+		WHERE whale_id = ? AND status = ? AND news NOT IN (SELECT id FROM engine_news)`,
+		wakeDone, now.UnixMilli(), whaleID, wakeStarted)
+	return err
+}
+
+// reconcileWakes puts in order what the last run left in the inbox. A turn that
+// was begun and not read is not begun again: dsh may have it and do nothing,
+// and the user is told instead.
+func (e *Engine) reconcileWakes(ctx context.Context) error {
+	if err := e.store.write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM engine_wake WHERE status IN (?, ?) AND ended_at < ?`,
+			wakeDone, wakeJoined, e.now().Add(-wakesKept).UnixMilli())
+		return err
+	}); err != nil {
+		return err
+	}
+	for _, c := range e.pod() {
+		if err := e.store.endWakes(ctx, c.whale, e.now()); err != nil {
+			return err
+		}
+		begun, err := e.store.wakes(ctx, `WHERE whale_id = ? AND status = ? ORDER BY id`, c.whale, wakeStarted)
+		if err != nil {
+			return err
+		}
+		if len(begun) > 0 {
+			if err := e.store.moveWakes(ctx, begun, wakeLost, e.now()); err != nil {
+				return err
+			}
+			c.notice(Notice{Kind: NoticeWakeLost}, fmt.Sprintf("wake-lost-%d", begun[len(begun)-1].id))
+		}
+		waiting, err := e.store.wakes(ctx, `WHERE whale_id = ? AND status = ?`, c.whale, wakeWaiting)
+		if err != nil {
+			return err
+		}
+		c.rung = len(waiting) > 0
+	}
+	return nil
+}

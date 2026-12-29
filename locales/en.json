@@ -3532,6 +3532,28 @@
       }
     }
   },
+  "stepQuiet": "Decide not to bother you",
+  "@stepQuiet": {
+    "description": "A whale looked at what came in while you were away and keeps it to itself."
+  },
+  "stepQuietNow": "Deciding not to bother you {what}",
+  "@stepQuietNow": {
+    "description": "what is what it says.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepQuietDid": "{count, plural, one {Decided once not to bother you} other {Decided # times not to bother you}}",
+  "@stepQuietDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepRoutineNew": "Set up an automation",
   "@stepRoutineNew": {
     "description": "A routine."
@@ -8564,6 +8586,31 @@
         "type": "String"
       }
     }
+  },
+  "noticeWakeHeldDay": "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with your next message. Used {used} (limit {limit})",
+  "@noticeWakeHeldDay": {
+    "description": "In the chat, after a thread the whale follows ended. used and limit are amounts with their unit.",
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeWakeHeldTurns": "{count, plural, one {It went on by itself once since you last spoke, so it’s waiting for you now.} other {It went on by itself # times since you last spoke, so it’s waiting for you now.}} It’ll pick this up with your next message.",
+  "@noticeWakeHeldTurns": {
+    "description": "In the chat.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noticeWakeLost": "It was going to go on by itself, but that turn never reached it. Say something and it’ll see what came in.",
+  "@noticeWakeLost": {
+    "description": "In the chat: the app was cut off after it set the whale going, and does not do it twice."
   },
   "noticeOverTask": "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverTask": {

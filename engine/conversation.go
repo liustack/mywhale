@@ -83,6 +83,7 @@ type conversation struct {
 	ageTimer     func()
 	toolsTimer   func()
 
+	rung   bool   // something may wait in the inbox, see answerDoor
 	unseen bool   // finished something the user has not looked at
 	status Status // as last published
 }
@@ -108,6 +109,7 @@ type outgoing struct {
 	wake      bool   // to a long task that was woken: what for follows the text, see composeWork
 	news      string // what the whale is to be told in any case, if it cannot go out
 	cause     cause
+	bell      bool // a turn for the inbox, see answerDoor
 }
 
 // unread is a message the whale has not read yet, as far as is known.
@@ -207,6 +209,9 @@ func (c *conversation) next() {
 		return
 	}
 	resting := c.atRest()
+	if resting && c.work == nil {
+		c.answerDoor()
+	}
 	if resting {
 		c.kept = false
 		if c.work != nil {
@@ -657,7 +662,7 @@ func (c *conversation) deliver() {
 	}
 	c.sending, c.quiet, c.residentLate = &o, false, false
 	c.e.sessions.send(p.Session, o.request, coming{
-		message: o.message, outside: len(p.Attachments) > 0 || c.outsideNews || o.cause.outside || c.e.calls(p.Text), cause: o.cause, unwatched: o.unwatched,
+		message: o.message, outside: len(p.Attachments) > 0 || c.outsideNews || o.cause.outside || c.e.calls(p.Text), cause: o.cause, unwatched: o.unwatched, woke: o.bell,
 	})
 	c.harness(c.e.cfg.SendTimeout, func(ctx context.Context) error {
 		return c.e.cfg.Harness.Send(ctx, p)
@@ -732,7 +737,7 @@ func (c *conversation) lost(all ...outgoing) {
 	for _, o := range all {
 		c.undelivered(o)
 		said = said || o.message != 0
-		own = own || o.message == 0 && o.news == "" && o.cause.handoff == 0
+		own = own || o.message == 0 && o.news == "" && o.cause.handoff == 0 && !o.bell
 	}
 	if own {
 		c.cutShort = true
@@ -825,7 +830,7 @@ func (c *conversation) messageDropped(w MessageDropped) {
 		c.e.log(fmt.Errorf("engine: whale %d: %s was not read: %s", c.whale, w.RequestID, w.Detail))
 		if c.work != nil {
 			c.breakOffFor(Failure{Problem: Broken, Detail: w.Detail}, false)
-		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 {
+		} else if u.message == 0 && u.news == "" && u.cause.handoff == 0 && !u.bell {
 			c.cutShort = true
 			c.notice(Notice{Kind: NoticeCutOff}, "")
 		}
@@ -930,6 +935,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	return p, func() {
 		if heard != 0 {
 			c.check(c.e.store.dropNews(c.e.ctx, c.whale, heard))
+			c.check(c.e.store.joinWakes(c.e.ctx, c.whale, c.e.now()))
 		}
 		if last != before.told {
 			c.check(c.e.store.setTold(c.e.ctx, c.whale, last))
@@ -1052,6 +1058,8 @@ func (c *conversation) withdraw() {
 
 func (c *conversation) undelivered(o outgoing) {
 	switch {
+	case o.bell:
+		c.wakeLost(o)
 	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
 	case o.news != "":
