@@ -3479,11 +3479,11 @@
       }
     }
   },
-  "stepWake": "Wake a thread",
+  "stepWake": "Go on with a thread",
   "@stepWake": {
-    "description": "A thread of its own that was done, for more of the same job."
+    "description": "A thread of its own: woken for more of the same job, taken up again after it was cut off, or told what the user wants of it now."
   },
-  "stepWakeNow": "Waking a thread {what}",
+  "stepWakeNow": "Going on with a thread {what}",
   "@stepWakeNow": {
     "description": "what is the number of the thread.",
     "placeholders": {
@@ -3492,8 +3492,30 @@
       }
     }
   },
-  "stepWakeDid": "{count, plural, one {Woke # thread} other {Woke # threads}}",
+  "stepWakeDid": "{count, plural, one {Went on with # thread} other {Went on with # threads}}",
   "@stepWakeDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepStopTask": "Stop a thread",
+  "@stepStopTask": {
+    "description": "A thread of its own, as the user asked in the chat."
+  },
+  "stepStopTaskNow": "Stopping a thread {what}",
+  "@stepStopTaskNow": {
+    "description": "what is the number of the thread.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepStopTaskDid": "{count, plural, one {Stopped # thread} other {Stopped # threads}}",
+  "@stepStopTaskDid": {
     "description": "Sums up.",
     "placeholders": {
       "count": {

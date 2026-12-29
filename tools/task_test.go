@@ -39,20 +39,22 @@ func TestTaskList(t *testing.T) {
 	s := e.session(1)
 	e.fake.tasks = []tools.Task{
 		{ID: 6, Title: "Sort photos", Phase: "running", Tokens: 1200},
-		{ID: 5, Title: "Report", Phase: "claimed", Tokens: 40, Summary: "wrote\nit"},
-		{ID: 4, Title: "Deck", Phase: "awaiting_approval"},
+		{ID: 5, Title: "Report", Phase: "claimed", Tokens: 40, Summary: "wrote\nit", Folder: "/Users/me/Reports", Files: []string{"/Users/me/Reports/march.pdf", "/Users/me/Reports/notes.md"}},
+		{ID: 4, Title: "Deck", Phase: "awaiting_approval", Folder: "/Users/Shared/mywhale/x/whales/1/tasks/4"},
 	}
 	e.ok(s, "task_list", args{}, "ListTasks", tools.Caller{WhaleID: 1}, nil,
 		"#6 running, 1200 tokens: Sort photos\n"+
 			"#5 said done but not checked, 40 tokens: Report. wrote it\n"+
-			"#4 awaiting approval, 0 tokens: Deck")
+			"  worked in /Users/me/Reports, handed in /Users/me/Reports/march.pdf, /Users/me/Reports/notes.md\n"+
+			"#4 awaiting approval, 0 tokens: Deck\n"+
+			"  worked in /Users/Shared/mywhale/x/whales/1/tasks/4")
 	e.fake.tasks = nil
 	e.ok(s, "task_list", args{}, "ListTasks", tools.Caller{WhaleID: 1}, nil, "You have no long tasks.")
 }
 
 func TestTaskProgress(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.task(1)
 	e.ok(s, "task_progress", args{"task_id": 6, "note": "half way"},
 		"ReportProgress", tools.Caller{WhaleID: 1, TaskID: 6}, "half way", "Noted on the card.")
 	e.rejects(s,
@@ -64,7 +66,7 @@ func TestTaskProgress(t *testing.T) {
 
 func TestTaskFinish(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.task(1)
 	c := tools.Caller{WhaleID: 1, TaskID: 6}
 	e.fake.task = tools.Task{ID: 6, Phase: "verified"}
 	e.ok(s, "task_finish", args{"task_id": 6, "summary": "Built it", "evidence": []args{
@@ -119,10 +121,21 @@ func TestTaskContinue(t *testing.T) {
 	)
 }
 
+func TestTaskStop(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	e.ok(s, "task_stop", args{"id": 6}, "StopTask", tools.Caller{WhaleID: 1}, int64(6),
+		"Long task #6 is being stopped. Its line in the chat says so once everything it started has ended.")
+	e.fake.ended = "verified"
+	e.ok(s, "task_stop", args{"id": 6}, "StopTask", tools.Caller{WhaleID: 1}, int64(6),
+		"Long task #6 had already ended, as done and checked, so there was nothing to stop.")
+	e.rejects(s, bad{"task_stop", args{}, "id is required"})
+}
+
 // A task is told what is wrong with the pages it changed, and stays open.
 func TestTaskFinishWithPagesToFix(t *testing.T) {
 	e := newEnv(t)
-	s := e.session(1)
+	s := e.task(1)
 	e.fake.err = tools.PagesFirst{{Path: "/p/菜单.html", Errors: []tools.PageError{{File: "菜单.html", Line: 3, Text: "ReferenceError: x"}}}}
 	got, isErr := invoke(t, s, "task_finish", args{"task_id": 6, "summary": "s"})
 	want := "Task #6 is not closed. The app opened the web pages this task changed, and they have problems. Fix them, then call task_finish again:\n" +

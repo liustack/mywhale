@@ -393,13 +393,13 @@ func (c *conversation) open() {
 		ctx := c.e.ctx
 		seg, err := c.e.whales.OpenSegment(ctx, c.whale, c.who().task, id, 0)
 		if err == nil {
-			err = c.e.store.addSession(ctx, seg.ID, c.whale, c.e.fingerprint(p.preset.Persona))
+			err = c.e.store.addSession(ctx, seg.ID, c.whale, c.e.fingerprint(p.preset))
 		}
 		if err != nil {
 			c.broken(err)
 			return
 		}
-		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
+		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset), renewed: true}
 		c.attached, c.permission, c.model, c.billed = p.gen, p.preset.Permission, &ModelChoice{}, ""
 		c.register(id, false)
 	})
@@ -434,9 +434,9 @@ func (c *conversation) notOpened(err error) {
 // that was resumed counts as having read outside content until the user
 // speaks, as we did not see what it did before.
 func (c *conversation) register(id string, resumed bool) {
-	l := live{who: c.who(), outside: resumed}
+	l := live{who: c.who(), outside: resumed, afar: resumed}
 	if k := c.work; k != nil {
-		l.outside, l.handoff = resumed || k.outside, k.handoff
+		l.outside, l.afar, l.handoff = resumed || k.outside, resumed || k.outside, k.handoff
 	} else {
 		if m, err := c.lastUserMessage(whale.StateSent); err == nil {
 			l.message = m.ID
@@ -516,14 +516,21 @@ func (c *conversation) noToolsTimer() {
 func (c *conversation) giveResident() bool {
 	w, err := c.e.whales.Whale(c.e.ctx, c.whale)
 	var core memory.Core
+	var all []whale.Whale
 	if err == nil {
 		core, err = c.e.memories.Core(c.e.ctx, c.whale)
+	}
+	if err == nil {
+		all, err = c.e.whales.Whales(c.e.ctx, false)
 	}
 	if err != nil {
 		c.broken(err)
 		return true
 	}
-	text := ResidentText(w, core, c.e.cfg.Location)
+	text := ResidentText(w, all, core, c.e.cfg.Location)
+	if c.work != nil {
+		text = TaskResidentText(w, core, c.e.cfg.Location)
+	}
 	if c.residentLate || !c.e.keeper.takeResident(c.who().preset(), text) {
 		return false
 	}

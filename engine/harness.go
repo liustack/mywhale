@@ -156,6 +156,10 @@ type Preset struct {
 	// tools of dsh it has LookTools and no others, and of ours also the one to say
 	// what it would do. Its Permission is to read, and it never has Computer.
 	Look bool
+	// Task is for the long tasks of a whale, next to the Preset of its chat. It has
+	// rules and tools of its own, at ToolsURL and KitURL. One that only looks is a
+	// task too.
+	Task bool
 
 	whale int64
 }
@@ -163,6 +167,9 @@ type Preset struct {
 // LookTools are the tools of dsh that change nothing. web_fetch only gets a page,
 // it has no way to send one.
 var LookTools = []string{"read", "read_image", "glob", "grep", "web_search", "web_fetch", "skill"}
+
+// FileTools are those of the LookTools that read the files on this computer.
+var FileTools = []string{"read", "read_image", "glob", "grep"}
 
 // Mode is how a message joins what is going on.
 type Mode string

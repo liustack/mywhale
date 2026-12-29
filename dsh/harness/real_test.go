@@ -135,6 +135,10 @@ func (r refusing) WakeTask(context.Context, tools.Caller, tools.TaskWake) (tools
 	return tools.Task{}, r.no("WakeTask")
 }
 
+func (r refusing) StopTask(context.Context, tools.Caller, int64) (string, error) {
+	return "", r.no("StopTask")
+}
+
 func (r refusing) ListTasks(context.Context, tools.Caller) ([]tools.Task, error) {
 	return nil, r.no("ListTasks")
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
 )
@@ -93,7 +94,7 @@ func (e *Engine) connectorDir(whaleID int64) string {
 
 // plugIn puts the connectors of a whale into the setup.
 func (e *Engine) plugIn(ctx context.Context, p *Preset) error {
-	at := connector.Address{URL: strings.TrimSuffix(p.ToolsURL, "/mcp"), Token: p.ToolsToken}
+	at := connector.Address{URL: tools.Root(p.ToolsURL), Token: p.ToolsToken}
 	set, err := e.connectors.ForWhale(ctx, p.whale, at)
 	if err != nil {
 		return err

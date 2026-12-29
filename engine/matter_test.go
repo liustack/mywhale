@@ -171,13 +171,14 @@ func TestOnlyTheUserSettlesWhatAWhaleLooksAfter(t *testing.T) {
 		if !refused || !strings.Contains(answer, "another whale") {
 			t.Errorf("asked by another whale: refused %v, %q", refused, answer)
 		}
+		offered := false
 		w.StartTask(id, "后台任务", func(t *enginetest.Turn) {
-			answer, refused = t.Ours("whale_take_on", args{"name": "东京之行", "duty": "去东京", "task_id": 1})
+			offered = t.Offered("whale_take_on")
 			t.Done("好")
 		})
 		w.Sleep(time.Minute)
-		if !refused || !strings.Contains(answer, "long task") || whaleNow(w, id).Name != "你好" {
-			t.Errorf("in a long task: refused %v, %q", refused, answer)
+		if offered || whaleNow(w, id).Name != "你好" {
+			t.Errorf("a long task can change what the whale looks after")
 		}
 	})
 }
