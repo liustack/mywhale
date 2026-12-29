@@ -224,6 +224,10 @@ func TestOnlyWebPagesAreOpened(t *testing.T) {
 		}
 	}
 	x.reached("no such address")
+	// A page of this computer is most often one the whale made.
+	if text, _ := call(t, x.s, "browser_navigate", map[string]any{"url": "file:///Users/me/globe.html"}); !strings.Contains(text, "page_check") {
+		t.Errorf("a file is refused with %q, which does not lead to page_check", text)
+	}
 	for _, url := range []string{"https://a.test/x?y=z:1", "http://localhost:3000/", "about:blank", "a.test/x", "localhost:3000", "HTTPS://A.TEST"} {
 		if text, _ := call(t, x.s, "browser_navigate", map[string]any{"url": url}); strings.Contains(text, "Only pages of the web") {
 			t.Errorf("%q is not opened", url)
