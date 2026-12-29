@@ -84,7 +84,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 				t.Ours("folder_request", map[string]any{"path": "/Users/Shared", "reason": "The invoices are there"})
 			},
 			"whale": func(t *enginetest.Turn) {
-				t.Ours("whale_propose", map[string]any{"name": "Bai", "duty": "Accounts", "message": "Accounts"})
+				t.Ours("whale_propose", map[string]any{"codename": "Bai", "duty": "Accounts", "message": "Accounts"})
 			},
 		}
 		for name, ask := range asks {

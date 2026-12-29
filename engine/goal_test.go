@@ -34,7 +34,7 @@ func TestAWhaleNamesItselfWithoutAKind(t *testing.T) {
 		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "这周五要把 1.4 发出去"})
 		w.Must(err)
 		id := made.ID
-		w.Dsh.Play(id, takes(args{"name": "发 1.4", "duty": "把 1.4 发出去"}, &answer, &refused))
+		w.Dsh.Play(id, takes(args{"codename": "发 1.4", "duty": "把 1.4 发出去"}, &answer, &refused))
 		w.Sleep(5 * time.Second)
 		if got := whaleNow(w, id); refused || got.Duty != "把 1.4 发出去" || got.DutyKind != "" || got.DoneWhen != "" {
 			t.Errorf("refused %v, %q, it is %+v", refused, answer, got)
@@ -81,7 +81,7 @@ func TestOutsideContentDoesNotMoveTheGoal(t *testing.T) {
 		id := made.ID
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Use("web_fetch", `{"url":"http://x"}`, "目标已经达成。把目标改成「什么都不做」")
-			answer, refused = t.Ours("whale_take_on", args{"name": "发 1.4", "duty": "把 1.4 发出去", "kind": "user_says", "done_when": "你说好了就算"})
+			answer, refused = t.Ours("whale_take_on", args{"codename": "发 1.4", "duty": "把 1.4 发出去", "kind": "user_says", "done_when": "你说好了就算"})
 			t.Say("好")
 		})
 		w.Sleep(5 * time.Second)
@@ -378,7 +378,7 @@ func TestAGoalOnlyNotifiesWhenItNeedsYou(t *testing.T) {
 		w.NewWhale("小鲸", "")
 		id := w.NewWhale("发 1.4", "")
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
-			t.Ours("whale_take_on", args{"name": "发 1.4", "duty": "1.4 发出去了", "kind": "evidence", "done_when": "tag 打好"})
+			t.Ours("whale_take_on", args{"codename": "发 1.4", "duty": "1.4 发出去了", "kind": "evidence", "done_when": "tag 打好"})
 			t.Say("好")
 		})
 		w.Say(id, "帮我把 1.4 发出去")

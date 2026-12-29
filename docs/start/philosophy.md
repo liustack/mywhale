@@ -66,13 +66,13 @@ You get:
 
 ## You say it, the whale writes the goal down {#you-say-it}
 
-Click New Goal and say one sentence about what's on your mind. That's all. The whale names itself and writes the goal down. When the goal takes a shape that can be checked, it writes how it will count as done, or as kept. You can change any of it, and change it back to what the whale wrote.
+Click New Goal and say one sentence about what's on your mind. That's all. The whale gives it a codename and writes the goal down. When the goal takes a shape that can be checked, it writes how it will count as done, or as kept. You can change any of it, and change it back to what the whale wrote.
 
 **Why.** "Goal" sounds like a performance review: set it, measure it, feel bad when you miss it. Most people don't want to manage goals. They want someone to keep the thing in mind.
 
 You get:
 
-- Nothing to fill in. No name to pick, no form, no required questions.
+- Nothing to fill in. No codename to pick, no form, no required questions.
 - No progress bars, completion rates or streaks. A goal is never a test you can fail.
 
 ## Done means proof, or your yes {#done-means-proof}
@@ -164,7 +164,8 @@ The line between a thread and a new goal is one question: will you come back and
 
 | Word | What it is |
 | --- | --- |
-| Whale | Keeps one goal. Has a name, a face and its own memory. The first one, Little Whale, looks after you |
+| Whale | Keeps one goal. Has no name of its own and goes by its goal's codename, with a face and its own memory. The first one, Little Whale, looks after you and keeps a name of its own |
+| Codename | What a goal is called, on its line in the sidebar: short, fixed and one of a kind, so you and the whales can say it and pass it on. The whale picks one, you can change it |
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
 | Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can go on later |

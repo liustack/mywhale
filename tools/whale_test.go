@@ -39,15 +39,16 @@ func TestWhaleAsk(t *testing.T) {
 func TestWhalePropose(t *testing.T) {
 	e := newEnv(t)
 	s := e.kit(1)
-	e.ok(s, "whale_propose", args{"name": "Books", "duty": "Keeps the accounts", "message": "Go over March"},
+	e.ok(s, "whale_propose", args{"codename": "Books", "duty": "Keeps the accounts", "message": "Go over March"},
 		"ProposeWhale", tools.Caller{WhaleID: 1}, tools.Proposal{Name: "Books", Duty: "Keeps the accounts", Message: "Go over March"},
 		"The user sees a card. The whale is created only if they agree.")
 	e.rejects(s,
-		bad{"whale_propose", args{"duty": "d"}, "name is required"},
-		bad{"whale_propose", args{"name": "n"}, "duty is required"},
-		bad{"whale_propose", args{"name": "n", "duty": "d"}, "message is required"},
-		bad{"whale_propose", args{"name": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "name is too long"},
-		bad{"whale_propose", args{"name": "n", "duty": strings.Repeat("a", tools.MaxDuty+1)}, "duty is too long"},
+		bad{"whale_propose", args{"duty": "d"}, "codename is required"},
+		bad{"whale_propose", args{"codename": "n"}, "duty is required"},
+		bad{"whale_propose", args{"codename": "n", "duty": "d"}, "message is required"},
+		bad{"whale_propose", args{"codename": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "codename is too long"},
+		bad{"whale_propose", args{"codename": strings.Repeat("东", tools.MaxName/2+1), "duty": "d", "message": "m"}, "codename is too long: 22 columns, the limit is 20"},
+		bad{"whale_propose", args{"codename": "n", "duty": strings.Repeat("a", tools.MaxDuty+1)}, "duty is too long"},
 	)
 }
 
@@ -91,27 +92,28 @@ func TestWhaleTakeOn(t *testing.T) {
 	c := tools.Caller{WhaleID: 1}
 	e.fake.self = tools.Self{Name: "Tokyo Trip"}
 	const seen = " The user sees that in the chat, so go on without mentioning it."
-	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March"},
+	e.ok(s, "whale_take_on", args{"codename": "Tokyo Trip", "duty": "Five days in March"},
 		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March"},
-		"You are called Tokyo Trip now, and what you look after is written down."+seen)
-	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "quote": "call you Tokyo Trip"},
-		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Quote: "call you Tokyo Trip"}, "You are called Tokyo Trip now."+seen)
+		"The codename is Tokyo Trip now, and the goal is written down."+seen)
+	e.ok(s, "whale_take_on", args{"codename": "Tokyo Trip", "quote": "call it Tokyo Trip"},
+		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Quote: "call it Tokyo Trip"}, "The codename is Tokyo Trip now."+seen)
 	e.ok(s, "whale_take_on", args{"duty": "Osaka", "quote": "make it Osaka", "task_id": 3},
-		"TakeOn", tools.Caller{WhaleID: 1, TaskID: 3}, tools.Matter{Duty: "Osaka", Quote: "make it Osaka"}, "What you look after is written down."+seen)
+		"TakeOn", tools.Caller{WhaleID: 1, TaskID: 3}, tools.Matter{Duty: "Osaka", Quote: "make it Osaka"}, "The goal is written down."+seen)
 	e.fake.self = tools.Self{Name: "Blue", NameKept: true}
-	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March"},
+	e.ok(s, "whale_take_on", args{"codename": "Tokyo Trip", "duty": "Five days in March"},
 		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March"},
-		"What you look after is written down. You are still called Blue, as the user chose that name themselves."+seen)
+		"The goal is written down. The codename stays Blue, as the user chose it themselves."+seen)
 	e.fake.self = tools.Self{Name: "Tokyo Trip"}
-	e.ok(s, "whale_take_on", args{"name": "Tokyo Trip", "duty": "Five days in March", "kind": "user_says"},
+	e.ok(s, "whale_take_on", args{"codename": "Tokyo Trip", "duty": "Five days in March", "kind": "user_says"},
 		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March", Kind: "user_says"},
-		"You are called Tokyo Trip now, and what you look after is written down."+seen)
+		"The codename is Tokyo Trip now, and the goal is written down."+seen)
 	e.ok(s, "whale_take_on", args{"kind": "evidence", "done_when": "  v1.4.0 is on the Releases page "},
 		"TakeOn", c, tools.Matter{Kind: "evidence", DoneWhen: "v1.4.0 is on the Releases page"}, "How it counts is written down."+seen)
 	e.rejects(s,
 		bad{"whale_take_on", args{"quote": "q"}, "give what is to change"},
 		bad{"whale_take_on", args{}, "give what is to change"},
-		bad{"whale_take_on", args{"name": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "name is too long"},
+		bad{"whale_take_on", args{"codename": strings.Repeat("a", tools.MaxName+1), "duty": "d"}, "codename is too long"},
+		bad{"whale_take_on", args{"codename": strings.Repeat("东", tools.MaxName/2+1), "duty": "d"}, "codename is too long: 22 columns"},
 		bad{"whale_take_on", args{"kind": "kpi"}, "kind must be one of evidence, user_says, keep"},
 		bad{"whale_take_on", args{"done_when": strings.Repeat("a", tools.MaxDoneWhen+1)}, "done_when is too long"},
 	)

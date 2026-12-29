@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "4190dab0bbf931d29ea636a1b12cc96229687a61310ed544bac28f337dfd8be4",
+    "fingerprint": "5549ec3485eb10140d43277e9e94bdce203641aced373d16337d54efe1de37bb",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -537,10 +537,15 @@
       },
       {
         "name": "whale_take_on",
-        "description": "Write down what you are called and what you look after, and how that counts. The user sees it in the app. Call it once by yourself, with a name and a goal, as soon as you know what this is about. The main whale does not. After that, by yourself only how it counts, and the rest only when the user asks for another name or another goal: then give what is to change and their words in quote.",
+        "description": "Write down the codename of your goal and what the goal is, and how that counts. The user sees it in the app. Call it once by yourself, with a codename and a goal, as soon as you know what this is about. The main whale does not. After that, by yourself only how it counts, and the rest only when the user asks for another codename or another goal: then give what is to change and their words in quote.",
         "input": {
           "additionalProperties": false,
           "properties": {
+            "codename": {
+              "description": "The codename of the goal: what the user and the whales call it, short and fixed, so that it is easy to say and to pass on. In the language the user writes in: in Chinese at most 6 characters, in English at most 3 words, such as 东京之行 or Tokyo Trip. Not a job title, and not a name for a whale.",
+              "maxLength": 20,
+              "type": "string"
+            },
             "done_when": {
               "description": "Only if you can name something concrete: what shows it is done, or for keep that it holds. Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.",
               "maxLength": 300,
@@ -560,13 +565,8 @@
               ],
               "type": "string"
             },
-            "name": {
-              "description": "What this is about in a few words, not a job title and not a name for yourself, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.",
-              "maxLength": 20,
-              "type": "string"
-            },
             "quote": {
-              "description": "Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. The first time, when you choose the name yourself, leave it out.",
+              "description": "Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. The first time, when you choose the codename yourself, leave it out.",
               "maxLength": 500,
               "type": "string"
             },
@@ -1028,10 +1028,15 @@
       },
       {
         "name": "whale_propose",
-        "description": "Use when the user brings something new that they will come back to over days or weeks: offers them a whale of its own for it, with its own chat and memory.\nWhat the user will come back to and go on talking about gets a whale of its own. What is handed over and only waits for a result is a long task: use task_start for that. Nothing is created unless the user agrees on the card.",
+        "description": "Use when the user brings something new that they will come back to over days or weeks: offers them a new goal, with a whale of its own.\nWhat the user will come back to and go on talking about gets a whale of its own. What is handed over and only waits for a result is a long task: use task_start for that. The user sees a card with the codename and the goal, may change both, and nothing is created unless they agree on it.",
         "input": {
           "additionalProperties": false,
           "properties": {
+            "codename": {
+              "description": "The codename of the goal: what the user and the whales call it, short and fixed, so that it is easy to say and to pass on. In the language the user writes in: in Chinese at most 6 characters, in English at most 3 words, such as 东京之行 or Tokyo Trip. Not a job title, and not a name for a whale.",
+              "maxLength": 20,
+              "type": "string"
+            },
             "duty": {
               "description": "One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job. It is the user's goal, read by them under that heading: no I and no you in it, and nothing about the whale.",
               "maxLength": 500,
@@ -1042,18 +1047,13 @@
               "maxLength": 4000,
               "type": "string"
             },
-            "name": {
-              "description": "What it is about, not a job title, in the user's language.",
-              "maxLength": 20,
-              "type": "string"
-            },
             "task_id": {
               "description": "Only inside a long task: the task number you were given. Leave it out in the main chat.",
               "type": "integer"
             }
           },
           "required": [
-            "name",
+            "codename",
             "duty",
             "message"
           ],

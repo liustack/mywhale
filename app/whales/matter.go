@@ -21,6 +21,8 @@ type Matter struct {
 	Kind     Kind
 	DoneWhen string
 	Keep     bool
+	// Main 是小鲸：它有自己的名字，别的鲸鱼写下的是目标的代号。
+	Main bool
 }
 
 // Counts 是那一行底下写怎么算数的几句，这一回没写的没有。
@@ -48,6 +50,8 @@ func (m Matter) Words() (top, under string) {
 		return "", ""
 	case m.Name == "":
 		return locales.OneThingLooksAfter(m.Duty), ""
+	case m.Main:
+		top = locales.OneThingMainRenamed(m.Name)
 	case m.Again:
 		top = locales.OneThingRenamed(m.Name)
 	default:
@@ -77,6 +81,7 @@ func NewAmending() *Amending { return &Amending{on: ui.NewSignal(false)} }
 // back 把这一回改回去，was.Back 是真的才有那个按钮。
 func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amending, still, done, back func()) {
 	current := func() bool { return latest() && !was.Backed }
+	was.Main = r.Peek(id).Main
 	now := func() Matter {
 		if !current() {
 			return was

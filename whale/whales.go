@@ -119,7 +119,7 @@ func (s *Store) CreateWhale(ctx context.Context, n NewWhale) (Whale, error) {
 	if err != nil {
 		return Whale{}, err
 	}
-	if utf8.RuneCountInString(name) > MaxName {
+	if NameWidth(name) > MaxNameWidth {
 		return Whale{}, ErrNameTooLong
 	}
 	if n.Permission == "" {
@@ -363,7 +363,7 @@ func updateWhale(ctx context.Context, tx *sql.Tx, was Whale, w *Whale) error {
 	if err != nil {
 		return err
 	}
-	if name != was.Name && utf8.RuneCountInString(name) > MaxName {
+	if name != was.Name && NameWidth(name) > MaxNameWidth {
 		return ErrNameTooLong
 	}
 	if err := checkNameFree(ctx, tx, key, w.ID); err != nil {

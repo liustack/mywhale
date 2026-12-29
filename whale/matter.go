@@ -14,12 +14,27 @@ import (
 	"golang.org/x/text/width"
 )
 
-// MaxName is how many characters a name may have. It is the one limit for all
-// who give names: the user, a whale, and the application.
-const MaxName = 20
+// MaxNameWidth is how wide a name may be, in columns, see NameWidth: ten
+// Chinese characters or twenty Latin letters, which is one line of the sidebar
+// without cutting it. It is the one limit for all who give names: the user, a
+// whale, and the application.
+const MaxNameWidth = 20
+
+// NameWidth is how many columns a name takes: a Chinese, Japanese or Korean
+// character two, a mark that goes with the character before it none, and any
+// other character one.
+func NameWidth(name string) int {
+	n := 0
+	for _, r := range name {
+		if !joins(r) {
+			n += columns(r)
+		}
+	}
+	return n
+}
 
 var (
-	ErrNameTooLong = fmt.Errorf("whale: a name has at most %d characters", MaxName)
+	ErrNameTooLong = fmt.Errorf("whale: a name is at most %d columns wide", MaxNameWidth)
 	// ErrSettled refuses a whale that writes for a second time what it looks
 	// after, without the user having asked for it.
 	ErrSettled = errors.New("whale: what it looks after is settled")

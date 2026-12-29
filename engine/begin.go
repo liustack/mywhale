@@ -13,8 +13,13 @@ import (
 	"github.com/liustack/mywhale/whale"
 )
 
-// MaxName is how many characters the name of a whale may have.
-const MaxName = whale.MaxName
+// MaxNameWidth is how wide the name of a whale may be, in columns, see
+// NameWidth. The name of a whale is the codename of its goal.
+const MaxNameWidth = whale.MaxNameWidth
+
+// NameWidth is how many columns a name takes: a Chinese, Japanese or Korean
+// character two, any other one.
+func NameWidth(name string) int { return whale.NameWidth(name) }
 
 // MaxDoneWhen is the most characters of what shows a goal is done.
 const MaxDoneWhen = whale.MaxDoneWhen

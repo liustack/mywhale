@@ -300,7 +300,7 @@ func TestAgreeingToANewWhaleSetsItGoing(t *testing.T) {
 			d := open(t, setup{world: fake.Empty(func() time.Time { return noon })})
 			d.world.Propose()
 			d.Advance(time.Second)
-			if !d.HasText("把这件事交给一头新鲸鱼：学做面包") {
+			if !d.HasText("新目标：学做面包") {
 				t.Fatalf("没有提议的卡片：%q", d.Texts())
 			}
 			c.agree(t, d)

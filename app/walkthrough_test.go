@@ -140,7 +140,7 @@ func TestTheEditWindowIsAForm(t *testing.T) {
 	d := calm(t, setup{}, fake.Tokyo)
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	for _, name := range []string{"名字", "目标"} {
+	for _, name := range []string{"代号", "目标"} {
 		field, ok := d.AccessByRole(ui.RoleTextField, name)
 		if !ok {
 			t.Fatalf("没有「%s」这一格", name)
@@ -288,7 +288,7 @@ func TestWhaleFormLabelsFitInEveryLanguage(t *testing.T) {
 	for _, tag := range apptest.Languages {
 		apptest.In(t, tag)
 		ui.NewTester(func() {}, 1, 1).Close() // 上一个画面定过的语言还记着，清掉
-		for _, say := range []func() string{locales.CommonFieldName, locales.WhaleJob, locales.GoalCountsField} {
+		for _, say := range []func() string{locales.CommonFieldName, locales.WhaleFieldCodename, locales.WhaleJob, locales.GoalCountsField} {
 			if w := bodyWidth(say()); w == 0 || w > theme.FormLabel {
 				t.Errorf("%s：「%s」要 %v 宽，那一列只有 %v", tag, say(), w, theme.FormLabel)
 			}

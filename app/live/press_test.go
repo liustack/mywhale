@@ -55,11 +55,11 @@ func TestButtonsSayWhatIsApproved(t *testing.T) {
 		}
 		r.Sleep(time.Hour)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
-			t.Ours("whale_propose", map[string]any{"name": "阿白", "duty": "管账", "message": "记一笔"})
+			t.Ours("whale_propose", map[string]any{"codename": "阿白", "duty": "管账", "message": "记一笔"})
 		})
 		r.Say(id, "加一头")
 		text, titles, all = r.news()
-		if text != "把这件事交给一头新鲸鱼：阿白\n管账" || !slices.Equal(titles, []string{"批准新建鲸鱼「阿白」", "拒绝"}) {
+		if text != "新目标：阿白\n管账" || !slices.Equal(titles, []string{"批准新目标「阿白」", "拒绝"}) {
 			t.Fatalf("正文 %q，按钮 %q", text, titles)
 		}
 		r.must(r.live.Press(all[1].Press))

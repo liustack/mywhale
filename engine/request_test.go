@@ -34,7 +34,7 @@ func TestAWhaleThatIsAgreedToBeginsAtOnce(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小鲸", "")
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			turn.Ours("whale_propose", args{"name": "东京之行", "duty": "三月底去东京五天", "message": "排一下三月底去东京的五天行程"})
+			turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "三月底去东京五天", "message": "排一下三月底去东京的五天行程"})
 		})
 		w.Say(id, "三月底想去东京，之后慢慢聊")
 		a := w.Waits()
@@ -118,11 +118,11 @@ func TestAWhaleIsOnlyMadeWhenTheUserAgrees(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		propose := func(turn *enginetest.Turn) {
-			turn.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "管账"})
-			if answer, refused := turn.Ours("whale_propose", args{"name": "小蓝", "duty": "x", "message": "x"}); !refused {
+			turn.Ours("whale_propose", args{"codename": "阿白", "duty": "管账", "message": "管账"})
+			if answer, refused := turn.Ours("whale_propose", args{"codename": "小蓝", "duty": "x", "message": "x"}); !refused {
 				t.Errorf("a name that is taken: %s", answer)
 			}
-			if answer, refused := turn.Ours("whale_propose", args{"name": "阿白", "duty": "x", "message": "x"}); !refused {
+			if answer, refused := turn.Ours("whale_propose", args{"codename": "阿白", "duty": "x", "message": "x"}); !refused {
 				t.Errorf("proposed twice: %s", answer)
 			}
 		}
@@ -153,7 +153,7 @@ func TestAWhaleIsOnlyMadeWhenTheUserAgrees(t *testing.T) {
 		contains(t, "the whale is told", w.Dsh.Chat(id)[0].Text, "阿白", "agreed")
 
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			turn.Ours("whale_propose", args{"name": "小黑", "duty": "x", "message": "x"})
+			turn.Ours("whale_propose", args{"codename": "小黑", "duty": "x", "message": "x"})
 		})
 		w.Say(id, "再来一头")
 		w.Must(w.Deny(ctx, w.Waits().ID))

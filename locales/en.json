@@ -1259,9 +1259,13 @@
   "@whaleJob": {
     "description": "Over the field for the goal of a whale, in the dialog that changes one."
   },
-  "whaleNameless": "Unnamed whale",
+  "whaleNameless": "Whale without a codename",
   "@whaleNameless": {
     "description": "VoiceOver reads this of the portrait in the dialog."
+  },
+  "whaleFieldCodename": "Codename",
+  "@whaleFieldCodename": {
+    "description": "Label of the field for the codename of a goal: short and fixed, what the user and the whales call it. A whale goes by the codename of its goal and has no name of its own."
   },
   "whaleStateThinking": "Thinking",
   "@whaleStateThinking": {
@@ -1517,9 +1521,9 @@
       }
     }
   },
-  "noticesApproveWhale": "Approve New Whale “{name}”",
+  "noticesApproveWhale": "Approve New Goal “{name}”",
   "@noticesApproveWhale": {
-    "description": "Button on a system notification: approves a whale that was proposed. Next to it is Deny.",
+    "description": "Button on a system notification: approves a goal that was proposed, name is its codename. Next to it is Deny.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -4944,9 +4948,9 @@
   "@approvalFolderNote": {
     "description": "On that card."
   },
-  "approvalNewWhale": "Give this to a new whale: {name}",
+  "approvalNewWhale": "New Goal: {name}",
   "@approvalNewWhale": {
-    "description": "Title of a card.",
+    "description": "Title of a card: a whale proposes a new goal, name is its codename.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -9681,7 +9685,7 @@
   "@errorRunActive": {
     "description": "Running a routine now."
   },
-  "errorWhaleName": "Another whale already has this name.",
+  "errorWhaleName": "Another goal already has this codename.",
   "@errorWhaleName": {
     "description": "Saving a whale."
   },
@@ -10016,9 +10020,9 @@
   "@oneThingHint": {
     "description": "Placeholder of the message field on the empty page where a new whale starts, below oneThingAsk"
   },
-  "oneThingNameTooLong": "That name is too long",
+  "oneThingNameTooLong": "Too long: up to 20 letters, or 10 Chinese characters",
   "@oneThingNameTooLong": {
-    "description": "Shown when a whale cannot be named so."
+    "description": "Shown when a codename is wider than one line of the sidebar: a Chinese, Japanese or Korean character counts twice."
   },
   "oneThingStep": "Update its goal",
   "@oneThingStep": {
@@ -10108,18 +10112,27 @@
       }
     }
   },
-  "oneThingNamed": "Named “{name}”",
+  "oneThingNamed": "Codename “{name}”",
   "@oneThingNamed": {
-    "description": "In the chat, once, when a new whale knows what it looks after.",
+    "description": "In the chat, once, when a new whale knows what its goal is and gives it a codename.",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
-  "oneThingRenamed": "Renamed “{name}”",
+  "oneThingRenamed": "Codename changed to “{name}”",
   "@oneThingRenamed": {
-    "description": "In the chat, when the user asked it for another name.",
+    "description": "In the chat, when the user asked for another codename.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneThingMainRenamed": "Renamed “{name}”",
+  "@oneThingMainRenamed": {
+    "description": "In the chat of the first whale, which has a name of its own, when the user asked it for another name.",
     "placeholders": {
       "name": {
         "type": "String"

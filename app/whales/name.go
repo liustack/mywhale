@@ -12,7 +12,8 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// form 是改一头鲸鱼的两格：名字，目标。小窗口里和对话里那一行都用它。
+// form 是改一个目标的两格：代号，目标那一句。小窗口里和对话里那一行都用它。
+// 鲸鱼没有自己的名字，用的就是它守的目标的代号。只有小鲸有名字，那一格叫「名字」。
 // 小窗口里目标底下还有它怎么才算，挑了哪一种，再底下一格写那一种的样子。小鲸的目标一直守着，没有这两格。
 type form struct {
 	r            *Roster
@@ -30,8 +31,14 @@ func newForm(r *Roster, id int64, done func()) *form {
 		wrong: ui.NewSignal(""), done: done, cancel: done}
 }
 
-// ready 报告能不能存，名字不能空着。
-func (f *form) ready() bool { return strings.TrimSpace(f.name.Get()) != "" }
+// ready 报告能不能存：代号不能空着，也不能宽过左栏的一行。
+func (f *form) ready() bool {
+	name := strings.TrimSpace(f.name.Get())
+	return name != "" && !tooWide(name)
+}
+
+// tooWide 报告一个代号放不放得进左栏的一行，汉字算两格。
+func tooWide(name string) bool { return engine.NameWidth(name) > engine.MaxNameWidth }
 
 // save 只存你改过的那几样，你没动的它这时候自己换了，不会被写回去。
 // 没存成就把原因写在底下，写的字都留着，再按一次接着存剩下的。
@@ -43,7 +50,7 @@ func (f *form) save() {
 
 func (f *form) keep() bool {
 	name, duty := strings.TrimSpace(f.name.Peek()), strings.Join(strings.Fields(f.duty.Peek()), " ")
-	if name == "" {
+	if name == "" || tooWide(name) {
 		return false
 	}
 	var err error
@@ -93,24 +100,39 @@ func (f *form) fields(asked func(what string, fn func()), onDuty bool) {
 	f.goal(asked, onDuty)
 }
 
-// sheet 是小窗口里的格子，分两组：名字是这头鲸鱼的。隔开一段，目标和它怎么才算是一组。
+// sheet 是小窗口里的格子。改的是目标：代号、目标那一句、它怎么才算，是一组。
+// 小鲸守的是你，它的名字是它自己的，和目标隔开一段，分两组。
 func (f *form) sheet(onDuty, main bool) {
 	f.named(beside, onDuty)
+	if !main {
+		f.goal(beside, onDuty)
+		f.howItCounts(beside)
+		return
+	}
 	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.PaddingTop(theme.LG-theme.MD)).Children(func() {
 		f.goal(beside, onDuty)
-		if !main {
-			f.howItCounts(beside)
-		}
 	})
 }
 
-// named 是名字那一格，回车就是存。
+// named 是代号那一格，小鲸的是名字。回车就是存。写得宽过左栏的一行，底下当场说，存不了。
 func (f *form) named(asked func(what string, fn func()), onDuty bool) {
-	asked(locales.CommonFieldName(), func() {
-		in := kit.Field(f.name, "").MaxLength(engine.MaxName).OnSubmit(f.save)
-		in.Label(locales.CommonFieldName()).Style(s.Width(s.Fill))
+	what := locales.WhaleFieldCodename()
+	if f.was.Main {
+		what = locales.CommonFieldName()
+	}
+	asked(what, func() {
+		in := kit.Field(f.name, "").MaxLength(engine.MaxNameWidth).OnSubmit(f.save)
+		in.Label(what).Style(s.Width(s.Fill))
 		if !onDuty {
 			in.AutoFocus()
+		}
+	})
+	ui.Watch(func() bool { return tooWide(strings.TrimSpace(f.name.Get())) }, func(over, _ bool) {
+		switch {
+		case over:
+			f.wrong.Set(locales.OneThingNameTooLong())
+		case f.wrong.Peek() == locales.OneThingNameTooLong():
+			f.wrong.Set("")
 		}
 	})
 }

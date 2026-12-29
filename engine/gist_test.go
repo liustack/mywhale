@@ -19,7 +19,7 @@ func TestANewSessionKnowsWhatWaitsForTheUser(t *testing.T) {
 		ledgerOf(w)
 		dir := real(t)
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			turn.Ours("whale_propose", args{"name": "东京之行", "duty": "三月底去东京五天", "message": "排五天行程"})
+			turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "三月底去东京五天", "message": "排五天行程"})
 			turn.Ours("folder_request", args{"path": dir, "reason": "发票在那里"})
 		})
 		w.Say(id, "三月底想去东京")

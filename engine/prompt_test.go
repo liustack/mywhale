@@ -45,12 +45,17 @@ func at(hour, min int) time.Time { return time.Date(2026, 12, 25, hour, min, 0, 
 
 func TestPersonaIsPinned(t *testing.T) {
 	pinned(t, "persona.txt", engine.PersonaText(false))
-	// The main whale is told something else in place of the second line.
-	one := strings.SplitAfter(engine.PersonaText(false), "\n")
-	main, ok := strings.CutPrefix(engine.PersonaText(true), one[0])
-	main, same := strings.CutSuffix(main, strings.Join(one[2:], ""))
+	// The main whale is told something else in place of what a guardian of a
+	// goal is told, before the rules.
+	first, _, _ := strings.Cut(engine.PersonaText(false), "\n")
+	_, rules, _ := strings.Cut(engine.PersonaText(false), "\n# How you work")
+	main, ok := strings.CutPrefix(engine.PersonaText(true), first+"\n")
+	main, same := strings.CutSuffix(main, "\n# How you work"+rules)
 	if !ok || !same {
-		t.Error("they differ by more than that line")
+		t.Error("they differ by more than that part")
+	}
+	if strings.Contains(main, "Daenerys") || strings.Contains(main, "codename") {
+		t.Errorf("the main whale is told of codenames:\n%s", main)
 	}
 	pinned(t, "persona_main.txt", main)
 	// A long task is no main whale, and has its own rules.

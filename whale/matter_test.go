@@ -167,7 +167,7 @@ func TestAWhaleTakesSomethingOnOnce(t *testing.T) {
 	w := begin(t, s, "k", "排一下行程")
 	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "小鲸", Duty: "y"}, noLine)
 	wantErr(t, err, whale.ErrNameTaken)
-	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: strings.Repeat("长", whale.MaxName+1), Duty: "y"}, noLine)
+	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: strings.Repeat("长", whale.MaxNameWidth/2+1), Duty: "y"}, noLine)
 	wantErr(t, err, whale.ErrNameTooLong)
 	was, now, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "东京之行", Duty: "三月底去东京五天"}, noLine)
 	must(t, err)
@@ -229,9 +229,35 @@ func TestWhoGaveNameAndDuty(t *testing.T) {
 	if main, err = s.Whale(ctx, main.ID); err != nil || main.Unsettled() {
 		t.Errorf("the one that was the main whale looks for something of its own: %+v", main)
 	}
-	_, err = s.CreateWhale(ctx, whale.NewWhale{Name: strings.Repeat("a", whale.MaxName+1)})
+	_, err = s.CreateWhale(ctx, whale.NewWhale{Name: strings.Repeat("a", whale.MaxNameWidth+1)})
 	wantErr(t, err, whale.ErrNameTooLong)
-	wantErr(t, s.UpdateWhale(ctx, mine.ID, whale.WhaleUpdate{Name: ptr(strings.Repeat("a", whale.MaxName+1))}), whale.ErrNameTooLong)
+	wantErr(t, s.UpdateWhale(ctx, mine.ID, whale.WhaleUpdate{Name: ptr(strings.Repeat("a", whale.MaxNameWidth+1))}), whale.ErrNameTooLong)
+}
+
+// TestACodenameFillsOneLine: a codename is as wide as one line of the sidebar
+// holds, a Chinese character taking two columns and a Latin letter one.
+func TestACodenameFillsOneLine(t *testing.T) {
+	for name, fits := range map[string]bool{
+		strings.Repeat("a", 20):       true,
+		strings.Repeat("a", 21):       false,
+		strings.Repeat("东", 10):       true,
+		strings.Repeat("东", 11):       false,
+		"东京之行 Tokyo 2027":             true,
+		"东京之行 Tokyo 2027年":            false,
+		strings.Repeat("🐋", 10):       true,
+		strings.Repeat("e\u0301", 20): true, // an accent goes with its letter
+	} {
+		if got := whale.NameWidth(name) <= whale.MaxNameWidth; got != fits {
+			t.Errorf("%q is %d wide, fits %v", name, whale.NameWidth(name), got)
+		}
+	}
+	s, _ := openStore(t)
+	newWhale(t, s, "小鲸")
+	if _, err := s.CreateWhale(ctx, whale.NewWhale{Name: strings.Repeat("东", 10)}); err != nil {
+		t.Errorf("ten Chinese characters: %v", err)
+	}
+	_, err := s.CreateWhale(ctx, whale.NewWhale{Name: strings.Repeat("西", 11)})
+	wantErr(t, err, whale.ErrNameTooLong)
 }
 
 // TestAChangeIsTakenBack: what a whale changed about itself goes back to what it

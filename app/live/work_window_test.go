@@ -356,7 +356,7 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票都在那"})
 		}
 		whale := func(t *enginetest.Turn) {
-			t.Ours("whale_propose", map[string]any{"name": "每月对账", "duty": "每个月底对一遍账", "message": "每个月底对一遍账"})
+			t.Ours("whale_propose", map[string]any{"codename": "每月对账", "duty": "每个月底对一遍账", "message": "每个月底对一遍账"})
 		}
 		for _, c := range []struct {
 			ask             enginetest.Scene

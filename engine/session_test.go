@@ -286,7 +286,7 @@ func TestANewNameAndDutyGoOnInTheSameSession(t *testing.T) {
 		name, duty := "发票", "管发票"
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Name: &name, Duty: &duty}))
 		w.Say(id, "你管什么")
-		contains(t, "resident after it", w.Dsh.Resident(id), "Your name is 发票.", "in the user's words:\n> 管发票")
+		contains(t, "resident after it", w.Dsh.Resident(id), "The codename of your goal is 发票.", "in the user's words:\n> 管发票")
 		if s := sessions(w, id); len(s) != 2 || s[0] != s[1] || len(tidies(t, w, id)) != 0 {
 			t.Errorf("sessions %v and %d rounds, want one session and none", s, len(tidies(t, w, id)))
 		}

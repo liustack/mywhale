@@ -282,6 +282,9 @@ func TestRealMainWhaleProposes(t *testing.T) {
 	if err := json.Unmarshal(o.cards[0].Args, &p); err != nil || !hasHan(p.Name) || !hasHan(p.Duty) || !strings.Contains(p.Message, "东京") {
 		t.Errorf("proposed %+v, %v", p, err)
 	}
+	if n := len([]rune(p.Name)); n > 6 {
+		t.Errorf("the codename %q has %d characters, want 6 at most", p.Name, n)
+	}
 	t.Logf("proposed %+v", p)
 }
 

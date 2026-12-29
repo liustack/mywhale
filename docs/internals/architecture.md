@@ -299,7 +299,7 @@ stateDiagram-v2
 
   [*] --> Fresh: 你说第一句话
   [*] --> Settled: 你点头要它提议的那头
-  Fresh --> Settled: 它起名写目标，或你自己写
+  Fresh --> Settled: 它起代号写目标，或你自己写
   Settled --> Archived: 归档
   Archived --> Settled: 你又找它
   Archived --> [*]: 删掉
@@ -313,7 +313,7 @@ stateDiagram-v2
 - 头像种子随机，定了不变。
 - dsh 几秒后才认得它，第一句话排着。dsh 没起来，这句标「没发出去」，鲸鱼照样在。
 
-**自己起名。** 还没接事的鲸鱼多带几条规矩，用 `whale_take_on` 写下名字和目标，对话里留一行，接了事这几条就撤掉。
+**自己起代号。** 还没接事的鲸鱼多带几条规矩，用 `whale_take_on` 写下代号和目标，对话里留一行，接了事这几条就撤掉。鲸鱼没有自己的名字，左栏、胶囊、转发那一行写的都是它守的目标的代号，只有小鲸有名字。代号最宽 20 格，汉字算 2 格（`whale.MaxNameWidth`、`whale.NameWidth`），用户、鲸鱼、应用都照这一处。
 
 - 名字和目标它自己只能写一次。用户要它改时，要带用户的原话，引擎核对这句话在用户最近三句里，对不上就不改。
 - 用户写过目标的，它主动写不了。用户只改过名字的，名字照用户的，目标还能写。
@@ -621,7 +621,7 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 - 收不下就两边都没有行，工具把真正的原因告诉鲸鱼（`NotForwardedText`）：那头停着、归档了、删了、dsh 跑不了它（`WhaleBroken`、`NoMemory`、`NoKit`）。鲸鱼用自己的话说没能转发和为什么，问要不要在这头接着办，缺只有那头才有的东西（它的文件夹、它的记忆）就说缺什么。
 - 用户就在跟前，所以那头这一回合算有人看着的花费，没人看着的每日上限挡不住它。
 - 有把握就直接转发，拿不准先问一句，写在给鲸鱼的工具说明里（`tools/instructions.go`）。
-- 鲸鱼常驻的那份里有一节「Other whales」（`engine/prompt.go` 的 `othersText`）：别的鲸鱼每头一行，编号、名字、目标那句话（最多 120 个字），最多 30 头，归档的不列。还没接下目标的鲸鱼自己看不到这一节。增删、改名、改目标以后，每头下一句话前跟着换，不换会话。不是主鲸鱼的还多一句：哪头都不归、用户还会回来接着说的事，转发给主鲸鱼，由它提议新目标。
+- 鲸鱼常驻的那份里有一节「Other whales」（`engine/prompt.go` 的 `othersText`）：别的鲸鱼每头一行，编号、代号、目标那句话（最多 120 个字），最多 30 头，归档的不列。还没接下目标的鲸鱼自己看不到这一节。增删、改代号、改目标以后，每头下一句话前跟着换，不换会话。不是主鲸鱼的还多一句：哪头都不归、用户还会回来接着说的事，转发给主鲸鱼，由它提议新目标。
 - 对话里不画成一步工具动作，那一行已经说了。
 
 `whale_propose` 提议新建鲸鱼，用户在卡片上点了才建，同时最多等 3 个。提议带着要对新鲸鱼说的第一句话（它看不到这边的对话）。点头后建好，这句话先存进新鲸鱼的输入框，再当作一次转发交给它（`Handoff.Opening`，`OpeningText` 写明是提议那头的话，不是用户的），算用户在跟前，新鲸鱼马上开工。它拿到了才把输入框清空，没拿到（新鲸鱼一开始就有毛病）就留在输入框里由用户发。从通知上点头也一样（`requests.go` 的 `begin`）。和归档鲸鱼重名时告诉它那头还在。
@@ -985,7 +985,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 给模型看的话 | `engine/prompt.go`，审批怎么说给它听在 `engine/gist.go` |
 | 工具的名字、说明、参数 | `tools/*.go`，全文样本 `tools/testdata/surface.json` |
 | 工具背后做什么 | `engine` 里 `backend` 的方法：`backend.go` `matter.go` `handoff.go` `requests.go` `files.go` `pages.go` `tasks.go` `routines.go` `skills.go` `trash.go` |
-| 新建、起名、归档 | `engine/begin.go`，`engine/matter.go` 和 `whale/matter.go`，`engine/wrapup.go` |
+| 新建、起代号、归档 | `engine/begin.go`，`engine/matter.go` 和 `whale/matter.go`，`engine/wrapup.go` |
 | 选模型和推理等级 | `engine/models.go`，换在 `engine/conversation.go` 的 `giveModel`，和 dsh 说话在 `dsh/model.go`，界面 `app/models` |
 | 起停 dsh、加鲸鱼、重启 | `engine/keeper.go`，下面是 `dsh/client.go` `dsh/config.go` `dsh/process.go` |
 | 整理、压缩、换会话 | `engine/tidy.go` |

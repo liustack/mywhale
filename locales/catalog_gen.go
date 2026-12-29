@@ -4075,7 +4075,7 @@ func (msgs Messages) WhaleJob() string {
 	return Catalog.Format(msgs.locale, "whaleJob", nil)
 }
 
-// WhaleNameless says "Unnamed whale"
+// WhaleNameless says "Whale without a codename"
 // in the language the app shows.
 //
 // VoiceOver reads this of the portrait in the dialog.
@@ -4083,12 +4083,32 @@ func WhaleNameless() string {
 	return Catalog.Say("whaleNameless", nil)
 }
 
-// WhaleNameless says "Unnamed whale"
+// WhaleNameless says "Whale without a codename"
 // in the language of msgs.
 //
 // VoiceOver reads this of the portrait in the dialog.
 func (msgs Messages) WhaleNameless() string {
 	return Catalog.Format(msgs.locale, "whaleNameless", nil)
+}
+
+// WhaleFieldCodename says "Codename"
+// in the language the app shows.
+//
+// Label of the field for the codename of a goal: short and fixed, what the
+// user and the whales call it. A whale goes by the codename of its goal and
+// has no name of its own.
+func WhaleFieldCodename() string {
+	return Catalog.Say("whaleFieldCodename", nil)
+}
+
+// WhaleFieldCodename says "Codename"
+// in the language of msgs.
+//
+// Label of the field for the codename of a goal: short and fixed, what the
+// user and the whales call it. A whale goes by the codename of its goal and
+// has no name of its own.
+func (msgs Messages) WhaleFieldCodename() string {
+	return Catalog.Format(msgs.locale, "whaleFieldCodename", nil)
 }
 
 // WhaleStateThinking says "Thinking"
@@ -5015,20 +5035,20 @@ func (msgs Messages) NoticesApproveWrite(name string) string {
 	return Catalog.Format(msgs.locale, "noticesApproveWrite", map[string]any{"name": name})
 }
 
-// NoticesApproveWhale says "Approve New Whale “{name}”"
+// NoticesApproveWhale says "Approve New Goal “{name}”"
 // in the language the app shows.
 //
-// Button on a system notification: approves a whale that was proposed. Next
-// to it is Deny.
+// Button on a system notification: approves a goal that was proposed, name
+// is its codename. Next to it is Deny.
 func NoticesApproveWhale(name string) string {
 	return Catalog.Say("noticesApproveWhale", map[string]any{"name": name})
 }
 
-// NoticesApproveWhale says "Approve New Whale “{name}”"
+// NoticesApproveWhale says "Approve New Goal “{name}”"
 // in the language of msgs.
 //
-// Button on a system notification: approves a whale that was proposed. Next
-// to it is Deny.
+// Button on a system notification: approves a goal that was proposed, name
+// is its codename. Next to it is Deny.
 func (msgs Messages) NoticesApproveWhale(name string) string {
 	return Catalog.Format(msgs.locale, "noticesApproveWhale", map[string]any{"name": name})
 }
@@ -14341,18 +14361,18 @@ func (msgs Messages) ApprovalFolderNote() string {
 	return Catalog.Format(msgs.locale, "approvalFolderNote", nil)
 }
 
-// ApprovalNewWhale says "Give this to a new whale: {name}"
+// ApprovalNewWhale says "New Goal: {name}"
 // in the language the app shows.
 //
-// Title of a card.
+// Title of a card: a whale proposes a new goal, name is its codename.
 func ApprovalNewWhale(name string) string {
 	return Catalog.Say("approvalNewWhale", map[string]any{"name": name})
 }
 
-// ApprovalNewWhale says "Give this to a new whale: {name}"
+// ApprovalNewWhale says "New Goal: {name}"
 // in the language of msgs.
 //
-// Title of a card.
+// Title of a card: a whale proposes a new goal, name is its codename.
 func (msgs Messages) ApprovalNewWhale(name string) string {
 	return Catalog.Format(msgs.locale, "approvalNewWhale", map[string]any{"name": name})
 }
@@ -27277,7 +27297,7 @@ func (msgs Messages) ErrorRunActive() string {
 	return Catalog.Format(msgs.locale, "errorRunActive", nil)
 }
 
-// ErrorWhaleName says "Another whale already has this name."
+// ErrorWhaleName says "Another goal already has this codename."
 // in the language the app shows.
 //
 // Saving a whale.
@@ -27285,7 +27305,7 @@ func ErrorWhaleName() string {
 	return Catalog.Say("errorWhaleName", nil)
 }
 
-// ErrorWhaleName says "Another whale already has this name."
+// ErrorWhaleName says "Another goal already has this codename."
 // in the language of msgs.
 //
 // Saving a whale.
@@ -28485,18 +28505,20 @@ func (msgs Messages) OneThingHint() string {
 	return Catalog.Format(msgs.locale, "oneThingHint", nil)
 }
 
-// OneThingNameTooLong says "That name is too long"
+// OneThingNameTooLong says "Too long: up to 20 letters, or 10 Chinese characters"
 // in the language the app shows.
 //
-// Shown when a whale cannot be named so.
+// Shown when a codename is wider than one line of the sidebar: a Chinese,
+// Japanese or Korean character counts twice.
 func OneThingNameTooLong() string {
 	return Catalog.Say("oneThingNameTooLong", nil)
 }
 
-// OneThingNameTooLong says "That name is too long"
+// OneThingNameTooLong says "Too long: up to 20 letters, or 10 Chinese characters"
 // in the language of msgs.
 //
-// Shown when a whale cannot be named so.
+// Shown when a codename is wider than one line of the sidebar: a Chinese,
+// Japanese or Korean character counts twice.
 func (msgs Messages) OneThingNameTooLong() string {
 	return Catalog.Format(msgs.locale, "oneThingNameTooLong", nil)
 }
@@ -28699,36 +28721,56 @@ func (msgs Messages) GoalMissedStepDid(count int) string {
 	return Catalog.Format(msgs.locale, "goalMissedStepDid", map[string]any{"count": count})
 }
 
-// OneThingNamed says "Named “{name}”"
+// OneThingNamed says "Codename “{name}”"
 // in the language the app shows.
 //
-// In the chat, once, when a new whale knows what it looks after.
+// In the chat, once, when a new whale knows what its goal is and gives it a
+// codename.
 func OneThingNamed(name string) string {
 	return Catalog.Say("oneThingNamed", map[string]any{"name": name})
 }
 
-// OneThingNamed says "Named “{name}”"
+// OneThingNamed says "Codename “{name}”"
 // in the language of msgs.
 //
-// In the chat, once, when a new whale knows what it looks after.
+// In the chat, once, when a new whale knows what its goal is and gives it a
+// codename.
 func (msgs Messages) OneThingNamed(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingNamed", map[string]any{"name": name})
 }
 
-// OneThingRenamed says "Renamed “{name}”"
+// OneThingRenamed says "Codename changed to “{name}”"
 // in the language the app shows.
 //
-// In the chat, when the user asked it for another name.
+// In the chat, when the user asked for another codename.
 func OneThingRenamed(name string) string {
 	return Catalog.Say("oneThingRenamed", map[string]any{"name": name})
 }
 
-// OneThingRenamed says "Renamed “{name}”"
+// OneThingRenamed says "Codename changed to “{name}”"
 // in the language of msgs.
 //
-// In the chat, when the user asked it for another name.
+// In the chat, when the user asked for another codename.
 func (msgs Messages) OneThingRenamed(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingRenamed", map[string]any{"name": name})
+}
+
+// OneThingMainRenamed says "Renamed “{name}”"
+// in the language the app shows.
+//
+// In the chat of the first whale, which has a name of its own, when the
+// user asked it for another name.
+func OneThingMainRenamed(name string) string {
+	return Catalog.Say("oneThingMainRenamed", map[string]any{"name": name})
+}
+
+// OneThingMainRenamed says "Renamed “{name}”"
+// in the language of msgs.
+//
+// In the chat of the first whale, which has a name of its own, when the
+// user asked it for another name.
+func (msgs Messages) OneThingMainRenamed(name string) string {
+	return Catalog.Format(msgs.locale, "oneThingMainRenamed", map[string]any{"name": name})
 }
 
 // OneThingLooksAfter says "Goal: {text}"

@@ -416,7 +416,7 @@ func TestPutOffOutlastsTheApplication(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
-			t.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "管账"})
+			t.Ours("whale_propose", args{"codename": "阿白", "duty": "管账", "message": "管账"})
 		})
 		w.Say(id, "账太乱了")
 		until, err := w.Later(ctx, w.Waits().ID)

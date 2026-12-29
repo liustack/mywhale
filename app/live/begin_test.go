@@ -78,8 +78,8 @@ func TestAWhaleSaysThatItNamedItself(t *testing.T) {
 		take := func(a map[string]any) enginetest.Scene {
 			return func(t *enginetest.Turn) { t.Ours("whale_take_on", a) }
 		}
-		r.Dsh.Play(id, take(map[string]any{"name": "东京之行", "duty": "三月底去东京五天"}),
-			take(map[string]any{"name": "去玩", "quote": "叫去玩"}), take(map[string]any{"duty": "去大阪", "quote": "改去大阪"}))
+		r.Dsh.Play(id, take(map[string]any{"codename": "东京之行", "duty": "三月底去东京五天"}),
+			take(map[string]any{"codename": "去玩", "quote": "叫去玩"}), take(map[string]any{"duty": "去大阪", "quote": "改去大阪"}))
 		r.Sleep(5 * time.Second)
 		r.send(id, "叫去玩")
 		r.send(id, "改去大阪")
@@ -92,7 +92,7 @@ func TestAWhaleSaysThatItNamedItself(t *testing.T) {
 				got = append(got, e.Text+"/"+e.Detail)
 			}
 		}
-		if want := []string{"已命名为「东京之行」/目标：三月底去东京五天", "已改名为「去玩」/", "目标：去大阪/"}; !slices.Equal(got, want) {
+		if want := []string{"代号定为「东京之行」/目标：三月底去东京五天", "代号改成「去玩」/", "目标：去大阪/"}; !slices.Equal(got, want) {
 			t.Errorf("对话里写着 %q", got)
 		}
 		if w := r.sv.Whales.Whales()[1]; w.Name != "去玩" || w.Duty != "去大阪" {

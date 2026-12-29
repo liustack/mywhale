@@ -283,7 +283,7 @@ func TestAWhaleIsAgreedToOnItsNotification(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		w.Dsh.Play(id, func(t *enginetest.Turn) {
-			t.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "记一笔"})
+			t.Ours("whale_propose", args{"codename": "阿白", "duty": "管账", "message": "记一笔"})
 		})
 		w.Say(id, "加一头")
 		n := notified(t, w)
@@ -323,7 +323,7 @@ func TestApprovalsTakeNoWordsFromANotification(t *testing.T) {
 		},
 		"a new whale": func(w *enginetest.World, id int64) {
 			w.Dsh.Play(id, func(t *enginetest.Turn) {
-				t.Ours("whale_propose", args{"name": "阿白", "duty": "管账", "message": "记一笔"})
+				t.Ours("whale_propose", args{"codename": "阿白", "duty": "管账", "message": "记一笔"})
 			})
 		},
 		"a command": func(w *enginetest.World, id int64) {
