@@ -1,5 +1,5 @@
 {
-  "fingerprint": "a132b4a000377d22c454ca4217f5daee63320206a8e36d353118fd2f52804b51",
+  "fingerprint": "79651414ef3602379588420e74cfc4ad75a55c8e41eda801e0b7ce9287b430c7",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -548,7 +548,7 @@
             "type": "integer"
           },
           "wake_me": {
-            "description": "True when you take the next step yourself once it ends: you are woken at once with its result, whether or not the user is there. Leave it out when the user is to see the result first, or there is nothing more to do after it.",
+            "description": "True when you are to do something yourself once it ends: check its result, take the next step, or tell the user. You are woken at once with its result, whether or not the user is there. Leave it out when the user is to look at the result first, or nothing at all is left to do after it, not even a check.",
             "type": "boolean"
           }
         },

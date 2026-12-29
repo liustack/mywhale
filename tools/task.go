@@ -24,8 +24,9 @@ func (s *Server) addTaskTools() {
 			"parallel": boolean("Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
 				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
 				"Otherwise, and in a folder without git, the task waits until the other is done."),
-			"wake_me": boolean("True when you take the next step yourself once it ends: you are woken at once with its result, whether or not the user is there. " +
-				"Leave it out when the user is to see the result first, or there is nothing more to do after it."),
+			"wake_me": boolean("True when you are to do something yourself once it ends: check its result, take the next step, or tell the user. " +
+				"You are woken at once with its result, whether or not the user is there. " +
+				"Leave it out when the user is to look at the result first, or nothing at all is left to do after it, not even a check."),
 			"memory_id": memoryArg(),
 			"task_id":   taskArg(),
 		}, "title", "brief"),
