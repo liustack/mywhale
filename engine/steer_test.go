@@ -121,10 +121,10 @@ func TestOnlyTheUserStopsOrSteersATask(t *testing.T) {
 		}
 		contains(t, "a task of another whale", answer, "You have no task")
 		phase(t, w, theirs.ID, engine.TaskRunning)
-		// Nor does a task stop another.
+		// Nor is a task given a way to stop another.
 		w.StartTask(id, "五", func(t *enginetest.Turn) {
-			if answer, refused := t.Ours("task_stop", args{"id": running.ID, "task_id": t.Task()}); !refused || !strings.Contains(answer, "inside a long task") {
-				panic("a task stopped one: " + answer)
+			if t.Offered("task_stop") || t.Offered("task_continue") {
+				panic("a task can stop or steer another")
 			}
 			t.Done("好了")
 		})

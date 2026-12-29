@@ -48,15 +48,18 @@ func add[A any](s *Server, set Set, name, description string, schema map[string]
 func addSeen[A any](s *Server, set Set, name, description string, schema map[string]any,
 	run func(context.Context, Caller, A) (string, []byte, error)) {
 	def := &mcp.Tool{Name: name, Description: description, InputSchema: schema}
-	s.services[set].defs = append(s.services[set].defs, def)
-	serve(s, set, def, run)
+	for _, k := range kindsOf(name) {
+		v := s.services[route{k, set}]
+		v.defs = append(v.defs, def)
+		serve(s, v, def, run)
+	}
 }
 
 // serve answers the calls of a tool. Whoever only looks gets through to run with
 // nothing but what is known to change nothing, see Looks.
-func serve[A any](s *Server, set Set, def *mcp.Tool, run func(context.Context, Caller, A) (string, []byte, error)) {
+func serve[A any](s *Server, v *service, def *mcp.Tool, run func(context.Context, Caller, A) (string, []byte, error)) {
 	name := def.Name
-	s.services[set].mcp.AddTool(def,
+	v.mcp.AddTool(def,
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			from, ok := s.holder(req.Extra.Header)
 			if !ok {

@@ -84,17 +84,19 @@ func TestATrialChangesNothing(t *testing.T) {
 				args map[string]any
 			}{
 				{"trash_put", map[string]any{"paths": []string{file}}},
-				{"memory_write", map[string]any{"kind": "fact", "content": "她喜欢晨跑"}},
 				{"whale_ask", map[string]any{"whale_id": other, "message": "查一下票价"}},
 				{"present", map[string]any{"paths": []string{file}, "note": "早报"}},
 				{"folder_request", map[string]any{"path": dir, "reason": "要写"}},
-				{"whale_propose", map[string]any{"name": "跑步", "duty": "跑完全马", "message": "要一头"}},
-				{"routine_delete", map[string]any{"id": r.ID}},
-				{"task_start", map[string]any{"title": "x", "brief": "x"}},
 				{"would_do", map[string]any{"kind": "command", "what": "git push"}},
 			} {
 				if answer, refused := t.Ours(call.tool, call.args); refused {
 					w.T.Logf("%s is refused: %s", call.tool, answer)
+				}
+			}
+			// A run is a long task, and is not shown what only the chat may do.
+			for _, tool := range []string{"memory_write", "whale_propose", "routine_delete", "task_start"} {
+				if t.Offered(tool) {
+					w.T.Errorf("%s is offered", tool)
 				}
 			}
 			for tool, want := range map[string]string{"find": "find done", "peek": "Not done", "write": "Not done", "send": "Not done"} {
@@ -133,7 +135,7 @@ func TestATrialChangesNothing(t *testing.T) {
 			t.Errorf("trial %+v", x)
 		}
 		held := strings.Join(stepLines(x.Held), "\n")
-		contains(t, "held", held, "trash_put", "whale_ask", "present", "ask folder_request", "ask whale_propose",
+		contains(t, "held", held, "trash_put", "whale_ask", "present", "ask folder_request",
 			`would_do {"kind":"command","what":"git push"}`, "ask peek", "\nwrite", "ask send")
 		for _, not := range []string{"routine_delete", "task_start", "memory_write", "find"} {
 			if strings.Contains(held, not) {

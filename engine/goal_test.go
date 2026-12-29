@@ -225,13 +225,14 @@ func TestAGoalIsReachedOnlyWhenTheUserSaysSo(t *testing.T) {
 			t.Errorf("without a goal: %q", answer)
 		}
 		other := release(w, "发 1.4 第二回")
+		offered := false
 		k := w.StartTask(other, "传安装包", func(turn *enginetest.Turn) {
-			answer, refused = turn.Ours("goal_reached", args{"summary": "传好了"})
+			offered = turn.Offered("goal_reached")
 			turn.Done("传好了")
 		})
 		w.Sleep(10 * time.Second)
-		if !refused || !strings.Contains(answer, "long task") {
-			t.Errorf("from long task %d: refused %v, %q", k.ID, refused, answer)
+		if offered {
+			t.Errorf("long task %d can say the goal is reached", k.ID)
 		}
 		// A long task proves it when the app checked it, and only one of its own.
 		w.Dsh.Play(other, reached(args{"summary": "好了", "evidence": []args{{"kind": "task", "task": k.ID}}}, &answer, &refused))
@@ -353,13 +354,14 @@ func TestAStuckGoalGoesOnOnceYouSpeak(t *testing.T) {
 
 		// Nobody else says it: a goal that ends has no goal_missed, nor a
 		// long task.
+		offered := false
 		k := w.StartTask(one, "传安装包", func(turn *enginetest.Turn) {
-			answer, refused = turn.Ours("goal_stuck", args{"where": "传", "need": "账号"})
+			offered = turn.Offered("goal_stuck") || turn.Offered("goal_missed")
 			turn.Done("传好了")
 		})
 		w.Sleep(10 * time.Second)
-		if !refused || !strings.Contains(answer, "long task") {
-			t.Errorf("from long task %d: refused %v, %q", k.ID, refused, answer)
+		if offered {
+			t.Errorf("long task %d can say the goal is stuck", k.ID)
 		}
 		w.Dsh.Play(one, stuck("goal_missed", args{"what": "没发"}, &answer, &refused))
 		w.Say(one, "怎样")

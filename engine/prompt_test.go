@@ -53,6 +53,17 @@ func TestPersonaIsPinned(t *testing.T) {
 		t.Error("they differ by more than that line")
 	}
 	pinned(t, "persona_main.txt", main)
+	// A long task is no main whale, and has its own rules.
+	task := engine.TaskPersonaText()
+	pinned(t, "persona_task.txt", task)
+	for _, x := range []string{"main whale", "anything new", "task_start", "task_continue", "memory_write", "whale_propose", "In the chat with the user"} {
+		if strings.Contains(task, x) {
+			t.Errorf("a long task is told %q", x)
+		}
+	}
+	if strings.Contains(engine.PersonaText(true), "Inside a long task") {
+		t.Error("the chat is told how a long task works")
+	}
 }
 
 // What the user said and what a whale made of it must not look the same.
@@ -91,6 +102,19 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		{ID: 5, Name: "阿白", Duty: "  ", DutyByUser: true},
 	}
 	pinned(t, "resident_others.txt", engine.ResidentText(others[1], others, memory.Core{}, time.UTC)+"---\n"+engine.ResidentText(others[0], others, memory.Core{}, time.UTC))
+	// A long task is not shown the tools of the chat, so is told nothing about
+	// them, whatever the whale it works for.
+	var tasks strings.Builder
+	for _, w := range []whale.Whale{others[0], others[1], others[3]} {
+		got := engine.TaskResidentText(w, core, time.UTC)
+		tasks.WriteString(got + "---\n")
+		for _, not := range []string{"whale_take_on", "whale_propose", "task_start", "Other whales", "Your folders"} {
+			if strings.Contains(got, not) {
+				t.Errorf("a task of %s is told of %s:\n%s", w.Name, not, got)
+			}
+		}
+	}
+	pinned(t, "resident_task.txt", tasks.String())
 	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, nil, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
 		t.Errorf("with a memory:\n%s", got)
 	}

@@ -14,6 +14,7 @@ import (
 
 	conn "github.com/liustack/mywhale/connector"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -35,7 +36,7 @@ func (h *Harness) checkExtras(s engine.Setup) {
 			if ms := c.Config.StartupTimeoutMs; ms <= 0 || ms > 15_000 {
 				h.t.Errorf("dsh: %s may hold every whale up for %d ms", c.Config.ServerName, ms)
 			}
-			if c.Config.Headers["Authorization"] != "Bearer "+p.ToolsToken || !strings.HasPrefix(c.Config.URL, strings.TrimSuffix(p.ToolsURL, "/mcp")+"/connectors/") {
+			if c.Config.Headers["Authorization"] != "Bearer "+p.ToolsToken || !strings.HasPrefix(c.Config.URL, tools.Root(p.ToolsURL)+"/connectors/") {
 				h.t.Errorf("dsh: %s of %s does not lead to the application", c.Config.ServerName, p.Name)
 			}
 			if len(toolsOf(p, c.Config.ServerName)) == 0 {

@@ -56,17 +56,71 @@ const (
 // Sets are both of them.
 var Sets = []Set{Standing, OnDemand}
 
+// Whom is whom tools are for: the chat of a whale, or one of its long tasks.
+// Each has both sets on addresses of its own, with rules of its own, and none of
+// the tools that only the other one can use.
+type Whom int
+
+const (
+	ForChat Whom = iota
+	ForTask
+)
+
+// Everyone is both of them.
+var Everyone = []Whom{ForChat, ForTask}
+
+// route is one of our services: the tools of a set, for the chat or for a task.
+type route struct {
+	whom Whom
+	set  Set
+}
+
+// paths are where the services are, below the address Start gives.
+var paths = map[route]string{
+	{ForChat, Standing}: "/mcp", {ForChat, OnDemand}: "/kit",
+	{ForTask, Standing}: "/task", {ForTask, OnDemand}: "/task-kit",
+}
+
+// onlyIn are the tools that only the chat or only a task is given. A long task works from its brief
+// and hands its result back: it sets nothing going and changes neither the whale
+// nor what it remembers. The chat has nothing to report on or to close.
+var onlyIn = map[string]Whom{
+	"task_progress": ForTask, "task_finish": ForTask,
+	"memory_write": ForChat, "memory_update": ForChat,
+	"task_start": ForChat, "task_continue": ForChat, "task_stop": ForChat, "task_list": ForChat, "routine_list": ForChat,
+	"whale_take_on": ForChat, "whale_propose": ForChat,
+	"routine_create": ForChat, "routine_propose": ForChat, "routine_update": ForChat, "routine_delete": ForChat, "routine_run_now": ForChat,
+	"goal_reached": ForChat, "goal_stuck": ForChat, "goal_missed": ForChat,
+}
+
+// kindsOf are those a tool is given to.
+func kindsOf(name string) []Whom {
+	if k, ok := onlyIn[name]; ok {
+		return []Whom{k}
+	}
+	return Everyone
+}
+
 // MaxFirstLine is how much of the first line of an OnDemand tool the model sees
 // before it loads it, in characters.
 const MaxFirstLine = 160
 
-const (
-	standingPath = "/mcp"
-	kitPath      = "/kit"
-)
+// URL is the address of the tools of a set for the chat or for a task, next to
+// the one Start gives.
+func URL(standing string, k Whom, set Set) string { return Root(standing) + paths[route{k, set}] }
 
-// KitURL is the address of the OnDemand tools, next to the one Start gives.
-func KitURL(standing string) string { return strings.TrimSuffix(standing, standingPath) + kitPath }
+// KitURL is the address of the OnDemand tools of the chat.
+func KitURL(standing string) string { return URL(standing, ForChat, OnDemand) }
+
+// Root is the address all services are below, of the address of any of them.
+func Root(url string) string {
+	for _, p := range paths {
+		if root, ok := strings.CutSuffix(url, p); ok {
+			return root
+		}
+	}
+	return url
+}
 
 // Config is what a Server is made of.
 type Config struct {
@@ -91,7 +145,7 @@ type Config struct {
 // an http.Handler.
 type Server struct {
 	cfg      Config
-	services map[Set]*service
+	services map[route]*service
 
 	// changing orders changes of state together with their notices, mu only
 	// guards the maps so that OnConnection can ask Connected.
@@ -127,10 +181,11 @@ func New(cfg Config) *Server {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	s := &Server{cfg: cfg, holders: map[string]holder{}, connected: map[link]bool{}, services: map[Set]*service{
+	s := &Server{cfg: cfg, holders: map[string]holder{}, connected: map[link]bool{}, services: map[route]*service{
 		// What is to be known of the OnDemand tools before they are loaded is with
 		// the others, where it is part of the Fingerprint.
-		Standing: newService(Standing, instructions), OnDemand: newService(OnDemand, ""),
+		{ForChat, Standing}: newService(Standing, instructions[ForChat]), {ForChat, OnDemand}: newService(OnDemand, ""),
+		{ForTask, Standing}: newService(Standing, instructions[ForTask]), {ForTask, OnDemand}: newService(OnDemand, ""),
 	}}
 	s.addMemoryTools()
 	s.addHistoryTools()
@@ -143,8 +198,8 @@ func New(cfg Config) *Server {
 	s.addPageTools()
 	s.addConnectTools()
 	s.addLookTool()
-	for set, v := range s.services {
-		v.mcp.AddReceivingMiddleware(s.watchList(set))
+	for r, v := range s.services {
+		v.mcp.AddReceivingMiddleware(s.watchList(r.set))
 	}
 	return s
 }
@@ -167,24 +222,31 @@ func newService(set Set, instructions string) *service {
 	return v
 }
 
-// Names lists the tools of a set, in order.
+// Names lists the tools of a set, whomever they are for, in order.
 func Names(set Set) []string {
+	out := slices.Concat(For(ForChat, set), For(ForTask, set))
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// For lists the tools of a set that the chat or a task is given, in order.
+func For(k Whom, set Set) []string {
 	var out []string
-	for _, d := range New(Config{Backend: struct{ Backend }{}}).services[set].defs {
+	for _, d := range New(Config{Backend: struct{ Backend }{}}).services[route{k, set}].defs {
 		out = append(out, d.Name)
 	}
 	slices.Sort(out)
 	return out
 }
 
-// Fingerprint stands for all the model is told about the Standing tools. It
-// changes when one of them does, also in wording, and is the same on every
-// machine. The OnDemand ones are left out, the list of them included: dsh tells
-// an open session of a new list by itself.
-func (s *Server) Fingerprint() string {
+// Fingerprint stands for all the model is told about the Standing tools, in
+// the chat or in a task. It changes when one of them does, also in wording, and is the same on
+// every machine. The OnDemand ones are left out, the list of them included: dsh
+// tells an open session of a new list by itself.
+func (s *Server) Fingerprint(k Whom) string {
 	h := sha256.New()
 	// Maps are written in the order of their keys.
-	if err := json.NewEncoder(h).Encode([]any{instructions, s.services[Standing].defs}); err != nil {
+	if err := json.NewEncoder(h).Encode([]any{instructions[k], s.services[route{k, Standing}].defs}); err != nil {
 		panic(err) // the schemas are our own
 	}
 	return hex.EncodeToString(h.Sum(nil))
@@ -201,11 +263,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.cfg.Relay(w, r, from.whale, from.look)
 		return
 	}
-	set := Standing
-	if r.URL.Path == kitPath {
-		set = OnDemand
+	at := route{ForChat, Standing}
+	for r2, p := range paths {
+		if r.URL.Path == p {
+			at = r2
+		}
 	}
-	s.services[set].handler.ServeHTTP(w, r)
+	s.services[at].handler.ServeHTTP(w, r)
 }
 
 // Start listens on a free loopback port and returns the URL to give to dsh
@@ -224,7 +288,7 @@ func (s *Server) Start() (string, error) {
 			s.cfg.Log(fmt.Errorf("tools: serve: %w", err))
 		}
 	}()
-	return "http://" + l.Addr().String() + standingPath, nil
+	return "http://" + l.Addr().String() + paths[route{ForChat, Standing}], nil
 }
 
 // Close stops listening and marks every whale as disconnected.

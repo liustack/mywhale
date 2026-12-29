@@ -59,6 +59,8 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 
 除了协议，还查插件连得上、登录共用得了、外部工具没问过不会调。能用假模型 `dshtest.Model` 的测试就用它，不花钱。
 
+用假模型的里，`TestRealEachSessionIsShownItsOwnTools` 看对话和支线各收到哪些工具和规矩，并打出两边头一次问模型时系统提示加工具有多少字节。改了 `tools/server.go` 的 `onlyIn`、给支线的人设或规矩，看一眼这两个数。
+
 模型的行为只能问真模型：
 
 | 测试 | 看什么 |

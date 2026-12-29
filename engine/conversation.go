@@ -393,13 +393,13 @@ func (c *conversation) open() {
 		ctx := c.e.ctx
 		seg, err := c.e.whales.OpenSegment(ctx, c.whale, c.who().task, id, 0)
 		if err == nil {
-			err = c.e.store.addSession(ctx, seg.ID, c.whale, c.e.fingerprint(p.preset.Persona))
+			err = c.e.store.addSession(ctx, seg.ID, c.whale, c.e.fingerprint(p.preset))
 		}
 		if err != nil {
 			c.broken(err)
 			return
 		}
-		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset.Persona), renewed: true}
+		c.session = &session{Segment: seg, persona: c.e.fingerprint(p.preset), renewed: true}
 		c.attached, c.permission, c.model, c.billed = p.gen, p.preset.Permission, &ModelChoice{}, ""
 		c.register(id, false)
 	})
@@ -528,6 +528,9 @@ func (c *conversation) giveResident() bool {
 		return true
 	}
 	text := ResidentText(w, all, core, c.e.cfg.Location)
+	if c.work != nil {
+		text = TaskResidentText(w, core, c.e.cfg.Location)
+	}
 	if c.residentLate || !c.e.keeper.takeResident(c.who().preset(), text) {
 		return false
 	}

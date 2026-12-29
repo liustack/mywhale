@@ -2,7 +2,6 @@ package engine_test
 
 import (
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/liustack/mywhale/engine"
@@ -147,10 +146,10 @@ func TestWhatCannotBeWoken(t *testing.T) {
 			}
 			contains(t, "the answer", answer, want)
 		}
-		// Nor does a task wake another.
+		// Nor is a task given a way to wake another.
 		w.StartTask(id, "五", func(t *enginetest.Turn) {
-			if answer, refused := t.Ours("task_continue", args{"id": theirs.ID, "brief": "b", "task_id": t.Task()}); !refused || !strings.Contains(answer, "inside a long task") {
-				panic("a task woke one: " + answer)
+			if t.Offered("task_continue") {
+				panic("a task can wake one")
 			}
 			t.Done("好了")
 		})

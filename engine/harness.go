@@ -156,6 +156,10 @@ type Preset struct {
 	// tools of dsh it has LookTools and no others, and of ours also the one to say
 	// what it would do. Its Permission is to read, and it never has Computer.
 	Look bool
+	// Task is for the long tasks of a whale, next to the Preset of its chat. It has
+	// rules and tools of its own, at ToolsURL and KitURL. One that only looks is a
+	// task too.
+	Task bool
 
 	whale int64
 }

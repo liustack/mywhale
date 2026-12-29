@@ -236,7 +236,7 @@ func (h *Harness) Heal(whaleID int64) {
 // ill gives the error of every call for a whale that dsh does not run. mu is
 // held.
 func (h *Harness) ill(preset string) error {
-	if why := h.dead[preset]; why != "" {
+	if why := h.dead[whaleOf(preset)]; why != "" {
 		return &engine.WhaleError{Detail: why}
 	}
 	return nil
@@ -253,6 +253,10 @@ func (h *Harness) Upload() {
 var _ engine.Harness = (*Harness)(nil)
 
 func preset(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) }
+
+// whaleOf is the preset of the chat of the whale a preset is of: its long tasks
+// have one of their own, and play what is lined up for the whale.
+func whaleOf(preset string) string { return strings.TrimSuffix(preset, "-task") }
 
 // Play lines up scenes for the next turns of a whale's chat. A turn without
 // one says "ok".
@@ -339,7 +343,7 @@ func (h *Harness) told(whaleID int64, aside bool) []engine.Prompt {
 	defer h.disk.mu.Unlock()
 	return slices.DeleteFunc(all, func(p engine.Prompt) bool {
 		s := h.disk.sessions[p.Session]
-		return p.Text == engine.TidyText || s.preset != preset(whaleID) || h.disk.aside(p.Session) != aside
+		return p.Text == engine.TidyText || whaleOf(s.preset) != preset(whaleID) || h.disk.aside(p.Session) != aside
 	})
 }
 
@@ -415,8 +419,8 @@ func (h *Harness) Start(ctx context.Context, s engine.Setup) error {
 	h.up, h.setup, h.died = true, s, make(chan struct{})
 	for _, p := range s.Presets {
 		h.resident[p.Name] = p.Resident
-		if why, ok := strings.CutPrefix(h.sick[p.Name], atStart); ok {
-			h.dead[p.Name] = why
+		if why, ok := strings.CutPrefix(h.sick[whaleOf(p.Name)], atStart); ok {
+			h.dead[whaleOf(p.Name)] = why
 		}
 	}
 	h.mu.Unlock()
@@ -457,8 +461,8 @@ func (h *Harness) AddPreset(ctx context.Context, p engine.Preset) error {
 	h.setup.Presets = append(slices.Clone(h.setup.Presets), p)
 	h.added = append(h.added, p)
 	h.resident[p.Name] = p.Resident
-	if why, ok := strings.CutPrefix(h.sick[p.Name], atStart); ok {
-		h.dead[p.Name] = why
+	if why, ok := strings.CutPrefix(h.sick[whaleOf(p.Name)], atStart); ok {
+		h.dead[whaleOf(p.Name)] = why
 	}
 	h.mu.Unlock()
 	h.connect(ctx, p, false) // it may be deleted already
@@ -854,8 +858,8 @@ func (h *Harness) scene(s *session, p engine.Prompt) Scene {
 		}
 		return func(t *Turn) { t.Say("note to self") }
 	}
-	if next := lined[s.preset]; len(next) > 0 {
-		lined[s.preset] = next[1:]
+	if next := lined[whaleOf(s.preset)]; len(next) > 0 {
+		lined[whaleOf(s.preset)] = next[1:]
 		return next[0]
 	}
 	if aside {
@@ -878,7 +882,7 @@ type opening struct {
 // begin starts a turn. mu is held.
 func (h *Harness) begin(s *session, o opening) *Turn {
 	scene := o.scene
-	if why := h.sick[s.preset]; why != "" {
+	if why := h.sick[whaleOf(s.preset)]; why != "" {
 		scene = func(t *Turn) { t.Fail(engine.WhaleBroken, why) }
 	}
 	if scene == nil {
@@ -934,7 +938,7 @@ func (h *Harness) begins(whaleID int64, aside bool, scene Scene) {
 		h.disk.mu.Lock()
 		same := h.disk.aside(s.id) == aside
 		h.disk.mu.Unlock()
-		if s.preset == preset(whaleID) && same && s.turn == nil {
+		if whaleOf(s.preset) == preset(whaleID) && same && s.turn == nil {
 			h.begin(s, opening{prompt: engine.Prompt{Session: s.id}, scene: scene})
 			return
 		}
@@ -1160,7 +1164,7 @@ func (h *Harness) Permissions(whaleID int64) map[string]engine.Permission {
 	defer h.mu.Unlock()
 	out := map[string]engine.Permission{}
 	for id, s := range h.open {
-		if s.preset == preset(whaleID) {
+		if whaleOf(s.preset) == preset(whaleID) {
 			out[id] = s.level
 		}
 	}
@@ -1543,6 +1547,35 @@ func (t *Turn) Ours(tool string, args map[string]any) (answer string, refused bo
 	return answer, refused
 }
 
+// unknownTool begins what a session reads that calls a tool it was not shown.
+const unknownTool = "Tool not found: "
+
+// Offered says whether the session is shown a tool of the application, in
+// either of its sets.
+func (t *Turn) Offered(tool string) bool {
+	t.h.mu.Lock()
+	i := slices.IndexFunc(t.h.setup.Presets, func(p engine.Preset) bool { return p.Name == t.s.preset })
+	p := t.h.setup.Presets[i]
+	t.h.mu.Unlock()
+	for _, url := range []string{p.ToolsURL, p.KitURL} {
+		c, err := t.h.dial(url, p.ToolsToken)
+		if err != nil {
+			t.h.t.Errorf("dsh: %v", err)
+			return false
+		}
+		list, err := c.ListTools(context.Background(), nil)
+		c.Close()
+		if err != nil {
+			t.h.t.Errorf("dsh: %v", err)
+			return false
+		}
+		if slices.ContainsFunc(list.Tools, func(x *mcp.Tool) bool { return x.Name == tool }) {
+			return true
+		}
+	}
+	return false
+}
+
 // Task gives the number of the long task the turn is in.
 func (t *Turn) Task() int64 {
 	t.h.disk.mu.Lock()
@@ -1584,6 +1617,10 @@ func (h *Harness) callTool(ctx context.Context, name, tool string, args map[stri
 	res, err := c.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	if ctx.Err() != nil {
 		return "", true
+	}
+	if err != nil && strings.Contains(err.Error(), "unknown tool") {
+		// dsh tells the model as much of a tool it was not shown.
+		return unknownTool + tool, true
 	}
 	if err != nil {
 		h.t.Errorf("dsh: %s: %v", tool, err)
@@ -1782,7 +1819,7 @@ func (t *Turn) Retry(p engine.Problem, detail string, attempt, max int) {
 func (t *Turn) Fail(p engine.Problem, detail string) {
 	if p == engine.WhaleBroken {
 		t.h.mu.Lock()
-		t.h.dead[t.s.preset] = detail
+		t.h.dead[whaleOf(t.s.preset)] = detail
 		t.h.mu.Unlock()
 	}
 	t.failure = &engine.Failure{Problem: p, Detail: detail}

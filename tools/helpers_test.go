@@ -84,6 +84,11 @@ func (e *env) dialAt(url, token, version string) (*mcp.ClientSession, error) {
 
 func (e *env) session(whale int64) *mcp.ClientSession { return e.at(e.url, whale) }
 
+// task is a session of a long task of the whale.
+func (e *env) task(whale int64) *mcp.ClientSession {
+	return e.at(tools.URL(e.url, tools.ForTask, tools.Standing), whale)
+}
+
 // kit is a session with the tools that are loaded on demand.
 func (e *env) kit(whale int64) *mcp.ClientSession { return e.at(tools.KitURL(e.url), whale) }
 
