@@ -231,7 +231,7 @@ func TestAFollowUpIsNotWork(t *testing.T) {
 		sp.Title, sp.Remind, sp.Prompt, sp.FollowUp = "客户回信", "", "看客户回信了没有", true
 		sp.Trigger = routines.Trigger{At: now.Add(48 * time.Hour)}
 	})
-	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "回头看 · ") {
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "回头再看 · ") {
 		t.Errorf("没说是回头看：%q", tt.Texts())
 	}
 	for _, not := range []string{"一次最多", "现在做一次"} {
