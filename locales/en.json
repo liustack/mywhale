@@ -9609,7 +9609,7 @@
   "@oneThingFirstGoal": {
     "description": "The goal of the whale that is there from the start, as the user would write it: what is to stay true, and my is the user. They can change it. Under its name in an empty chat, and in the group Goal in the right column, two lines at most."
   },
-  "oneThingAsk": "What’s on your mind?",
+  "oneThingAsk": "What’s your goal?",
   "@oneThingAsk": {
     "description": "The large question on the empty page where a new whale starts"
   },

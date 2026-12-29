@@ -27347,7 +27347,7 @@ func (msgs Messages) OneThingFirstGoal() string {
 	return Catalog.Format(msgs.locale, "oneThingFirstGoal", nil)
 }
 
-// OneThingAsk says "What’s on your mind?"
+// OneThingAsk says "What’s your goal?"
 // in the language the app shows.
 //
 // The large question on the empty page where a new whale starts
@@ -27355,7 +27355,7 @@ func OneThingAsk() string {
 	return Catalog.Say("oneThingAsk", nil)
 }
 
-// OneThingAsk says "What’s on your mind?"
+// OneThingAsk says "What’s your goal?"
 // in the language of msgs.
 //
 // The large question on the empty page where a new whale starts

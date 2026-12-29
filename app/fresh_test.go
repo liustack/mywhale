@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	asks = "心里在想什么事？"
+	asks = "你的目标是什么？"
 	hint = "说说是什么事"
 )
 

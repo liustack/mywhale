@@ -123,7 +123,7 @@ func (d *desk) begin(text string) int64 {
 	d.T.Helper()
 	d.ui.Key(ui.Cmd, ui.KeyN)
 	d.pass(time.Second)
-	d.shows("心里在想什么事？")
+	d.shows("你的目标是什么？")
 	was := len(d.sv.Whales.Whales())
 	d.say(text)
 	all := d.sv.Whales.Whales()
