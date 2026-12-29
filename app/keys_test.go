@@ -224,7 +224,7 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 		"输入框": func(d *desk) {},
 		"查找":  func(d *desk) { d.press(ui.Cmd, ui.KeyF) },
 		"跳转":  func(d *desk) { d.press(ui.Cmd, ui.KeyK) },
-		"空白页": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
+		"新目标": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
 		"编辑":  func(d *desk) { d.command(t, "rename"); d.Advance(time.Second) },
 	} {
 		d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
@@ -869,7 +869,7 @@ func TestInspectorButtonOpensTheInspector(t *testing.T) {
 		where string
 		mods  ui.Modifiers
 		key   ui.Key
-	}{{"需要你的", ui.Cmd | ui.Shift, ui.KeyI}, {"空白页", ui.Cmd, ui.KeyN}} {
+	}{{"需要你的", ui.Cmd | ui.Shift, ui.KeyI}} {
 		d.press(k.mods, k.key)
 		for _, a := range d.AccessAll() {
 			if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏") {

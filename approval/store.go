@@ -209,6 +209,34 @@ func (s *Store) decideIn(ctx context.Context, tx *sql.Tx, id int64, kind Kind, s
 	return get(ctx, tx, id)
 }
 
+// Amend writes what a pending request of the application itself is about
+// anew, see New.Standing: what the user sees on its card and what is done once
+// it is allowed. One a process waits for is ErrKind, one that is decided
+// ErrDecided.
+func (s *Store) Amend(ctx context.Context, id int64, summary string, detail json.RawMessage) (Request, error) {
+	if len(detail) > 0 && !json.Valid(detail) {
+		return Request{}, ErrBadJSON
+	}
+	var out Request
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		r, err := get(ctx, tx, id)
+		switch {
+		case err != nil:
+			return err
+		case !r.Standing:
+			return ErrKind
+		case r.Status != Pending:
+			return ErrDecided
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE approval SET summary = ?, detail = ? WHERE id = ?`, summary, string(detail), id); err != nil {
+			return err
+		}
+		out, err = get(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
 // Reapprove records that the user approves an expired request again. The next
 // request for the same action passes; see Open.
 func (s *Store) Reapprove(ctx context.Context, id int64) error {

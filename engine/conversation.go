@@ -906,6 +906,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		n.Spots, n.Keeps = d.Spots, d.Keeps
+		if d.NewGoal {
+			p.Text = NewGoalText(m.Body)
+		}
 		if d.Card != 0 {
 			h, err := c.e.store.handoff(ctx, d.Card)
 			if err != nil {
@@ -1212,6 +1215,10 @@ type Outgoing struct {
 	// SpotsError. Rewrite keeps those of the message it rewrites, as they were,
 	// in front of these.
 	Spots []Spot
+	// NewGoal says that the user wrote it for a new goal of its own, which only
+	// the main whale opens: its card is there at once, with nothing on it yet,
+	// and what the whale proposes fills it in. ErrNewGoalNotHere to another.
+	NewGoal bool
 	// keeps is for KeepWay. Rewrite keeps it.
 	keeps int64
 	// card is for ReplyOnCard.
@@ -1224,6 +1231,9 @@ var (
 	ErrEmpty = errors.New("engine: nothing to send")
 	// ErrNotLast refuses to rewrite anything but the user's last message.
 	ErrNotLast = errors.New("engine: only the last message can be rewritten")
+	// ErrNewGoalNotHere refuses a message for a new goal to any whale but the
+	// main one.
+	ErrNewGoalNotHere = errors.New("engine: new goals are opened by the main whale")
 )
 
 func (o Outgoing) check() error {
@@ -1258,7 +1268,16 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 	}
 	var out Message
 	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps, o.card}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
+		if o.NewGoal {
+			w, err := e.whales.Whale(e.ctx, c.whale)
+			if err != nil {
+				return err
+			}
+			if !w.Primary {
+				return ErrNewGoalNotHere
+			}
+		}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps, o.card, o.NewGoal}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {
@@ -1299,6 +1318,11 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		}
 		c.unseen, c.pointed = false, nil
 		c.emitMessage(MessageAdded, m)
+		if o.NewGoal && amends == 0 {
+			if err := c.draftGoal(o.Text); err != nil {
+				return err
+			}
+		}
 		if o.card != 0 {
 			c.cardAsked(o.card, m.ID)
 		}

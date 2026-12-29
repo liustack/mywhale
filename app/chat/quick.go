@@ -23,7 +23,7 @@ type Quick struct {
 func NewQuick(src Conversations, whale int64, text string) *Quick {
 	q := &Quick{Thread: &Thread{
 		Whale: whale, src: quick{src}, byID: map[int64]*line{}, whole: true,
-		Text: ui.NewSignal(text), Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil), Pace: ui.NewSignal(Resting),
+		Text: ui.NewSignal(text), NewGoal: ui.NewSignal(false), Goals: func() bool { return false }, Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil), Pace: ui.NewSignal(Resting),
 		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), lines: ui.NewSignalFunc([]*line(nil), nil),
 	}}
 	q.submit = func() { q.Send(q.Text.Peek(), false) }

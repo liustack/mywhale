@@ -31,12 +31,14 @@ type Roster struct {
 	Leaving *ui.Signal[map[int64]bool]
 	// Amending 报告键盘是不是在对话里就地改名字和目标的那张卡片里。
 	Amending *ui.Signal[bool]
+	// Lit 是刚建好的那一行，亮一下让你看见它在哪，0 是没有。
+	Lit *ui.Signal[int64]
 }
 
 // NewRoster 读一遍 pod。别的那几个函数由窗口填。
 func NewRoster(p Pod, now func() time.Time) *Roster {
 	all := p.Whales()
-	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false), Amending: ui.NewSignal(false)}
+	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false), Amending: ui.NewSignal(false), Lit: ui.NewSignal[int64](0)}
 }
 
 // Refresh 重读一遍，自己刚改了什么时用。别处变的 Watch 会说。
@@ -54,6 +56,16 @@ func (r *Roster) Everyone() []Whale { return slices.Concat(r.All.Get(), r.Archiv
 
 // Find 找一头鲸鱼，归档了的也算，绑定里读会跟着变。没有就是零值。
 func (r *Roster) Find(id int64) Whale { return find(id, r.All.Get(), r.Archived.Get()) }
+
+// Main 是小鲸的号，还没建好是 0。
+func (r *Roster) Main() int64 {
+	for _, k := range r.All.Peek() {
+		if k.Main {
+			return k.ID
+		}
+	}
+	return 0
+}
 
 // Peek 同 Find，事件里用。
 func (r *Roster) Peek(id int64) Whale { return find(id, r.All.Peek(), r.Archived.Peek()) }
@@ -288,13 +300,21 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over, keys func() bool) {
 		}
 	}
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
-	body := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
+	body := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Position(s.Relative), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
 		if leaving() {
 			return theme.Dimmed
 		}
 		return 1
 	}))
 	body.Children(func() {
+		// 刚建好的那一行亮一下，再慢慢退回去。选中的那行本来就看得见，不再亮。
+		ui.Box().AccessHidden(true).IgnoreInput(func() bool { return true }).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Radius(theme.RadiusRow), s.Background(theme.Held),
+			ui.Animate(&ui.Transition{Animation: theme.Dawn, Opacity: true}), s.Opacity(func() float32 {
+				if r.Lit.Get() == k.Get().ID && !chosen() {
+					return 1
+				}
+				return 0
+			}))
 		kit.KeyRing(at, keys, lit)
 		name := func() string { return k.Get().Name }
 		Still(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)

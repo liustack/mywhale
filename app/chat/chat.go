@@ -220,6 +220,8 @@ type Draft struct {
 	Attachments []Attachment
 	// Points 是话里指着的几处。只指不说的不算有话。
 	Points []kit.Pointed
+	// NewGoal 是说的是一个新目标：卡片当场就在，鲸鱼接着写上代号和目标。只有小鲸收。
+	NewGoal bool
 }
 
 // Empty 报告有没有东西可发。

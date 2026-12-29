@@ -57,8 +57,9 @@ type World struct {
 	forgot   map[int64]forgotten
 	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
 	learned  map[int64]int64  // 对话里「记住了」那一行记下的是哪一条记忆，按那一行的号
-	// proposals 是小鲸提议新开的，按卡片的号。
+	// proposals 是小鲸提议新开的，按卡片的号。goals 是按了「新目标」说的那一句，到哪张卡片。
 	proposals map[int64]*proposal
+	goals     map[int64]int64
 	missed    map[int64]whales.Missed // 你不在时出了什么，下次去看就给你
 	routines  map[int64][]routines.Routine
 	runs      map[int64][]routines.Run // 新的在前
@@ -134,7 +135,7 @@ func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{}, cards: map[int64]spot{},
-		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{},
+		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{}, goals: map[int64]int64{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
 			connectors.Calendar: {Usable: true, Leave: connectors.LeaveUnasked}, connectors.Reminders: {Usable: true, Leave: connectors.LeaveUnasked}}},
@@ -600,6 +601,10 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	w := t.w
 	w.mu.Lock()
 	e := w.add(whale, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Points: points, Delivery: chat.Sending})
+	var card chat.Entry
+	if d.NewGoal {
+		card = w.blankGoal(e.ID, d.Text)
+	}
 	w.last(whale, d.Text)
 	w.whale(whale).Archived = false
 	refuse := w.refuse || w.problem == health.Offline
@@ -610,6 +615,9 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 		w.emit(whale, chat.Event{What: chat.Changed, Entry: c})
 	}
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	if card.ID != 0 {
+		w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	}
 	w.changed()
 	w.after(15, func() { t.settle(whale, e.ID, !refuse) })
 	return nil
@@ -669,7 +677,13 @@ func (t talks) settle(whale, id int64, ok bool) {
 	ch := *e
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
+	w.mu.Lock()
+	card := w.goals[id]
+	w.mu.Unlock()
 	switch {
+	case ok && card != 0:
+		w.fillGoal(card, ch.Text)
+		w.Reply(whale, "卡片在上面，代号和目标都能改，好了按创建。")
 	case ok && writes(ch.Text):
 		w.Write(whale)
 	case ok:
@@ -852,6 +866,12 @@ func (d desk) decide(id int64, v approvals.Verdict) error {
 }
 
 func (d desk) Approve(id int64) error {
+	d.w.mu.Lock()
+	p := d.w.proposals[id]
+	d.w.mu.Unlock()
+	if p != nil && (p.name == "" || p.duty == "") {
+		return errors.New("fake: a new goal needs a codename and a goal")
+	}
 	d.w.accept(id)
 	d.w.reached(id)
 	d.w.mu.Lock()

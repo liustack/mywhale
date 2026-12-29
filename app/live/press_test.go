@@ -59,7 +59,7 @@ func TestButtonsSayWhatIsApproved(t *testing.T) {
 		})
 		r.Say(id, "加一头")
 		text, titles, all = r.news()
-		if text != "新目标：阿白\n管账" || !slices.Equal(titles, []string{"批准新目标「阿白」", "拒绝"}) {
+		if text != "新目标：阿白\n管账" || !slices.Equal(titles, []string{"批准新目标「阿白」", "不建了"}) {
 			t.Fatalf("正文 %q，按钮 %q", text, titles)
 		}
 		r.must(r.live.Press(all[1].Press))

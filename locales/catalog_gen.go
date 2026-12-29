@@ -9789,6 +9789,44 @@ func (msgs Messages) ChatSend() string {
 	return Catalog.Format(msgs.locale, "chatSend", nil)
 }
 
+// ChatNewGoal says "New Goal"
+// in the language the app shows.
+//
+// Token in the message field: what you send is a new goal, and a card for
+// it appears.
+func ChatNewGoal() string {
+	return Catalog.Say("chatNewGoal", nil)
+}
+
+// ChatNewGoal says "New Goal"
+// in the language of msgs.
+//
+// Token in the message field: what you send is a new goal, and a card for
+// it appears.
+func (msgs Messages) ChatNewGoal() string {
+	return Catalog.Format(msgs.locale, "chatNewGoal", nil)
+}
+
+// ChatNewGoalCommand says "new-goal"
+// in the language the app shows.
+//
+// Slash command typed at the start of a message to the first whale, without
+// the slash, to send it as a new goal. Experienced users only. One word, no
+// spaces.
+func ChatNewGoalCommand() string {
+	return Catalog.Say("chatNewGoalCommand", nil)
+}
+
+// ChatNewGoalCommand says "new-goal"
+// in the language of msgs.
+//
+// Slash command typed at the start of a message to the first whale, without
+// the slash, to send it as a new goal. Experienced users only. One word, no
+// spaces.
+func (msgs Messages) ChatNewGoalCommand() string {
+	return Catalog.Format(msgs.locale, "chatNewGoalCommand", nil)
+}
+
 // ChatStop says "Stop"
 // in the language the app shows.
 //
@@ -14393,6 +14431,74 @@ func ApprovalNewWhale(name string) string {
 // Title of a card: a whale proposes a new goal, name is its codename.
 func (msgs Messages) ApprovalNewWhale(name string) string {
 	return Catalog.Format(msgs.locale, "approvalNewWhale", map[string]any{"name": name})
+}
+
+// ApprovalGoal says "New Goal"
+// in the language the app shows.
+//
+// Heading of the card where the user writes down a new goal: its codename
+// and one sentence.
+func ApprovalGoal() string {
+	return Catalog.Say("approvalGoal", nil)
+}
+
+// ApprovalGoal says "New Goal"
+// in the language of msgs.
+//
+// Heading of the card where the user writes down a new goal: its codename
+// and one sentence.
+func (msgs Messages) ApprovalGoal() string {
+	return Catalog.Format(msgs.locale, "approvalGoal", nil)
+}
+
+// ApprovalGoalWriting says "Writing…"
+// in the language the app shows.
+//
+// Placeholder of the codename and goal fields of a new goal card while the
+// whale fills them in.
+func ApprovalGoalWriting() string {
+	return Catalog.Say("approvalGoalWriting", nil)
+}
+
+// ApprovalGoalWriting says "Writing…"
+// in the language of msgs.
+//
+// Placeholder of the codename and goal fields of a new goal card while the
+// whale fills them in.
+func (msgs Messages) ApprovalGoalWriting() string {
+	return Catalog.Format(msgs.locale, "approvalGoalWriting", nil)
+}
+
+// ApprovalGoalDrop says "Discard"
+// in the language the app shows.
+//
+// Button on a new goal card: create nothing.
+func ApprovalGoalDrop() string {
+	return Catalog.Say("approvalGoalDrop", nil)
+}
+
+// ApprovalGoalDrop says "Discard"
+// in the language of msgs.
+//
+// Button on a new goal card: create nothing.
+func (msgs Messages) ApprovalGoalDrop() string {
+	return Catalog.Format(msgs.locale, "approvalGoalDrop", nil)
+}
+
+// ApprovalGoalCreate says "Create"
+// in the language the app shows.
+//
+// Button on a new goal card: create the goal with its own whale.
+func ApprovalGoalCreate() string {
+	return Catalog.Say("approvalGoalCreate", nil)
+}
+
+// ApprovalGoalCreate says "Create"
+// in the language of msgs.
+//
+// Button on a new goal card: create the goal with its own whale.
+func (msgs Messages) ApprovalGoalCreate() string {
+	return Catalog.Format(msgs.locale, "approvalGoalCreate", nil)
 }
 
 // ApprovalBrowser says "In the browser: {action}"
@@ -27331,6 +27437,22 @@ func (msgs Messages) ErrorWhaleName() string {
 	return Catalog.Format(msgs.locale, "errorWhaleName", nil)
 }
 
+// ErrorGoalEmpty says "A new goal needs a codename and a goal."
+// in the language the app shows.
+//
+// Error: Create was pressed on a new goal card with a field left empty.
+func ErrorGoalEmpty() string {
+	return Catalog.Say("errorGoalEmpty", nil)
+}
+
+// ErrorGoalEmpty says "A new goal needs a codename and a goal."
+// in the language of msgs.
+//
+// Error: Create was pressed on a new goal card with a field left empty.
+func (msgs Messages) ErrorGoalEmpty() string {
+	return Catalog.Format(msgs.locale, "errorGoalEmpty", nil)
+}
+
 // ErrorWhaleNameless says "Give it a name first."
 // in the language the app shows.
 //
@@ -28503,24 +28625,6 @@ func OneThingAsk() string {
 // The large question on the empty page where a new whale starts
 func (msgs Messages) OneThingAsk() string {
 	return Catalog.Format(msgs.locale, "oneThingAsk", nil)
-}
-
-// OneThingHint says "Say what it’s about"
-// in the language the app shows.
-//
-// Placeholder of the message field on the empty page where a new whale
-// starts, below oneThingAsk
-func OneThingHint() string {
-	return Catalog.Say("oneThingHint", nil)
-}
-
-// OneThingHint says "Say what it’s about"
-// in the language of msgs.
-//
-// Placeholder of the message field on the empty page where a new whale
-// starts, below oneThingAsk
-func (msgs Messages) OneThingHint() string {
-	return Catalog.Format(msgs.locale, "oneThingHint", nil)
 }
 
 // OneThingNameTooLong says "Too long: up to 20 letters, or 10 Chinese characters"

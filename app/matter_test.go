@@ -18,11 +18,7 @@ import (
 // taken 是一头刚用一句话建好、已经给自己起了名字的鲸鱼。
 func taken(t testing.TB, o setup) (d *desk, id int64) {
 	d = calm(t, o, fake.Main)
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("想学会做天然酵种面包")
-	d.press(0, ui.KeyEnter)
-	all := d.pod()
-	id = all[len(all)-1].ID
+	id = d.unsettled("想学会做天然酵种面包")
 	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
 	d.Advance(time.Second)
 	return d, id
@@ -33,11 +29,7 @@ func (d *desk) whale(id int64) whales.Whale { return d.win.Roster.Peek(id) }
 // 鲸鱼给自己起了名字，左栏、胶囊、右栏、输入框一起跟着变，对话里多安静的一行。你正打着的字和光标都不动。
 func TestAWhaleNamesItself(t *testing.T) {
 	d := calm(t, setup{}, fake.Main)
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("想学会做天然酵种面包")
-	d.press(0, ui.KeyEnter)
-	all := d.pod()
-	id := all[len(all)-1].ID
+	id := d.unsettled("想学会做天然酵种面包")
 	d.Type("家里只有一个")
 	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
 	for range 30 {

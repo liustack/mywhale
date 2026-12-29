@@ -15,7 +15,7 @@ import (
 func (t *Thread) About(path string, sent func(after int64)) *Thread {
 	return &Thread{
 		Whale: t.Whale, src: about{t.src, t, path, sent}, byID: map[int64]*line{}, whole: true, beside: true,
-		Text: ui.NewSignal(""), Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil), Pace: t.Pace,
+		Text: ui.NewSignal(""), NewGoal: ui.NewSignal(false), Goals: func() bool { return false }, Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil), Pace: t.Pace,
 		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), lines: ui.NewSignalFunc([]*line(nil), nil),
 	}
 }

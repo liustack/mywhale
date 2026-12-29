@@ -294,6 +294,11 @@ var (
 	Fade = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 )
 
+// Lit 是左栏里刚建好的那一行亮着多久，Dawn 是它暗下去的样子：慢慢退，不晃。
+const Lit = 1200 * time.Millisecond
+
+var Dawn = spring(900, 0)
+
 // SheetAway 是小窗口收回去要多久。收走时没人等它，匀着走，不像弹簧那样一下就没了大半。
 const SheetAway = 260 * time.Millisecond
 

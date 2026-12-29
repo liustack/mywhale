@@ -31,6 +31,16 @@ func (w *World) Hatch() {
 // joining 是刚建的一头要几步才接得上。
 const joining = 60
 
+// Unsettled 是引擎里那种还没有代号的一头：头一句是你说的，名字先用这句话的开头。
+// 界面上已经没有这样建的入口，引擎还会有这样的鲸鱼，演示和测试从这里拿。
+func (w *World) Unsettled(text string) int64 {
+	id, err := talks{w}.Begin(chat.Draft{Text: text})
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // Begin 用第一句建一头，名字先用这句话的开头。
 func (t talks) Begin(d chat.Draft) (int64, error) {
 	w := t.w
@@ -97,11 +107,76 @@ type proposal struct {
 	whale               int64
 }
 
+// request 是这个提议的卡片。blank 是你按了「新目标」，小鲸还没写上。
+func (p *proposal) request(id int64, at time.Time, blank bool) approvals.Request {
+	title := locales.ApprovalNewWhale(p.name)
+	if blank {
+		title = locales.ApprovalGoal()
+	}
+	return approvals.Request{ID: id, Whale: Main, Title: title, Goal: &approvals.Goal{Codename: p.name, Goal: p.duty, Blank: blank}, Verdict: approvals.Pending, At: at}
+}
+
+// blankGoal 是按了「新目标」说的那一句底下当场就有的卡片，空着等小鲸写。拿着锁叫。
+func (w *World) blankGoal(said int64, text string) chat.Entry {
+	p := &proposal{message: text}
+	r := p.request(w.id(), w.now(), true)
+	w.proposals[r.ID] = p
+	e := w.add(Main, chat.Entry{Kind: chat.Approval, Request: &r})
+	w.goals[said] = e.ID
+	return e
+}
+
+// fillGoal 是小鲸写上代号和目标，照它听得懂的那件事写。你已经改过的不动。
+func (w *World) fillGoal(card int64, text string) {
+	m := about(text)
+	if m.name == "" {
+		m.name, m.duty = kit.Fold(strings.TrimSpace(text), 6), strings.TrimSpace(text)
+	}
+	w.mu.Lock()
+	e := w.entry(Main, card)
+	if e == nil || e.Request == nil || e.Request.Verdict != approvals.Pending {
+		w.mu.Unlock()
+		return
+	}
+	p := w.proposals[e.Request.ID]
+	if p.name == "" {
+		p.name, p.duty = m.name, m.duty
+	}
+	r := p.request(e.Request.ID, e.Request.At, false)
+	e.Request = &r
+	ch := *e
+	w.mu.Unlock()
+	w.emit(Main, chat.Event{What: chat.Changed, Entry: ch})
+	w.changed()
+}
+
+func (d desk) AmendProposal(id int64, codename, goal string) error {
+	w := d.w
+	w.mu.Lock()
+	p := w.proposals[id]
+	if p == nil {
+		w.mu.Unlock()
+		return errNotFound
+	}
+	for _, k := range w.whales {
+		if strings.EqualFold(k.Name, codename) {
+			w.mu.Unlock()
+			return errors.New(locales.ErrorWhaleName())
+		}
+	}
+	p.name, p.duty = codename, goal
+	w.mu.Unlock()
+	return d.touch(func(e *chat.Entry) bool { return e.Request != nil && e.Request.ID == id }, func(e *chat.Entry) {
+		r := p.request(id, e.Request.At, false)
+		e.Request = &r
+	})
+}
+
 // Propose 演示小鲸提议把一件事交给一头新鲸鱼。
 func (w *World) Propose() {
 	w.mu.Lock()
 	p := &proposal{name: "学做面包", duty: "教会我做天然酵种面包", message: "想学会做天然酵种面包，从养酵种开始，家里只有一个小烤箱"}
-	r := approvals.Request{ID: w.id(), Whale: Main, Title: locales.ApprovalNewWhale(p.name), Why: p.duty, NewWhale: true, Verdict: approvals.Pending, At: w.now()}
+	r := p.request(w.id(), w.now(), false)
 	w.proposals[r.ID] = p
 	said := w.add(Main, chat.Entry{Kind: chat.Whale, Text: "这件事要一阵子，你会常回来问，单开一头更合适。"})
 	card := w.add(Main, chat.Entry{Kind: chat.Approval, Request: &r})

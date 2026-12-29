@@ -585,3 +585,31 @@ func TestPutOffExpiresWithTheProcess(t *testing.T) {
 		t.Errorf("after the process went: %+v", got)
 	}
 }
+
+// A request the application carries out itself can be written anew while it
+// waits, as when the user changes a proposal on its card. Once it is decided,
+// or when it is one a process waits for, it cannot.
+func TestAStandingRequestIsAmendedWhileItWaits(t *testing.T) {
+	s, _, _ := open(t)
+	r, err := s.Open(ctx, approval.New{WhaleID: 1, Kind: approval.KindApproval, Tool: "new_whale", Summary: "", Detail: json.RawMessage(`{"name":""}`), Standing: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Amend(ctx, r.ID, "去东京", json.RawMessage(`{"name":"东京之行"}`))
+	if err != nil || got.Summary != "去东京" || string(got.Detail) != `{"name":"东京之行"}` || got.Status != approval.Pending {
+		t.Fatalf("amended %+v, %v", got, err)
+	}
+	if _, err := s.Amend(ctx, r.ID, "x", json.RawMessage(`{`)); !errors.Is(err, approval.ErrBadJSON) {
+		t.Errorf("bad detail: %v", err)
+	}
+	if _, err := s.Allow(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Amend(ctx, r.ID, "x", nil); !errors.Is(err, approval.ErrDecided) {
+		t.Errorf("after it was decided: %v", err)
+	}
+	other := ask(t, s, 1, 0, `{}`)
+	if _, err := s.Amend(ctx, other.ID, "x", nil); !errors.Is(err, approval.ErrKind) {
+		t.Errorf("one a process waits for: %v", err)
+	}
+}

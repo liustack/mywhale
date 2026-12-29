@@ -189,14 +189,10 @@ func TestWaitingToRestartIsSaidOnce(t *testing.T) {
 // 鲸鱼还没给自己起名字，拿来顶替的是你那句话的开头，写进「跟谁说」里读不通。
 func TestANamelessWhaleIsNotAddressed(t *testing.T) {
 	d := calm(t, setup{}, fake.Main)
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("想学会做天然酵种面包")
-	d.press(0, ui.KeyEnter)
+	id := d.unsettled("想学会做天然酵种面包")
 	if d.holds() != "接着说" {
 		t.Errorf("还没起名，输入框写着 %q", d.holds())
 	}
-	all := d.pod()
-	id := all[len(all)-1].ID
 	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
 	d.Advance(time.Second)
 	if d.holds() != "跟学做面包说" {

@@ -63,9 +63,8 @@ type Window struct {
 	Pane *ui.Signal[Pane]
 
 	sv Services
-	// at 是左栏选中的那头鲸鱼，或者 inbox、fresh、nobody。whale 是最近看的那头鲸鱼。
+	// at 是左栏选中的那头鲸鱼，或者 inbox、nobody。whale 是最近看的那头鲸鱼。
 	at         *ui.Signal[int64]
-	came       int64 // 翻到空白页之前在哪
 	whale      *ui.Signal[int64]
 	items      *ui.Signal[[]pending.Item]
 	unsearched *ui.Signal[bool]             // 说过这个账号没有联网搜索了
@@ -409,9 +408,6 @@ func (w *Window) Go(id int64) {
 		if was > 0 {
 			w.leaf.kept[was] = w.leaf.want.Peek()
 		}
-		if id == fresh {
-			w.came = was
-		}
 	}
 	w.at.Set(id)
 	if was != id {
@@ -463,11 +459,15 @@ func (d deciding) Approve(id int64) error {
 	if err != nil {
 		return err
 	}
-	if made := d.Proposed(id); made != 0 {
+	if made := d.Proposed(id); made != 0 { // 人留在原处，左栏里新的那一行亮一下
 		d.w.Roster.Refresh()
-		if d.w.at.Peek() != inbox {
-			d.w.Go(made)
-		}
+		d.w.Roster.Lit.Set(made)
+		d.w.c.After(theme.Lit, func() {
+			if d.w.Roster.Lit.Peek() == made {
+				d.w.Roster.Lit.Set(0)
+			}
+		})
+		d.w.home()
 		return nil
 	}
 	d.w.home()
@@ -505,9 +505,6 @@ func (d deciding) Later(id int64) (time.Time, error) {
 
 // talking 是眼前的那条对话，跟着它换。thread 只是这会儿的那一条。
 func (w *Window) talking() *chat.Thread {
-	if w.at.Get() == fresh {
-		return w.threadOf(fresh)
-	}
 	return w.threadOf(w.whale.Get())
 }
 
@@ -517,11 +514,8 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 	if t := w.threads[id]; t != nil {
 		return t
 	}
-	src := w.sv.Conversations
-	if id == fresh {
-		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun, Hang: w.hangAll}
-	}
-	t, _ := chat.NewThread(src, id, w.c.Post) // 对话和窗口一样长命，不用停
+	t, _ := chat.NewThread(w.sv.Conversations, id, w.c.Post) // 对话和窗口一样长命，不用停
+	t.Goals = func() bool { return w.Roster.Peek(id).Main }
 	w.threads[id] = t
 	t.Restore(w.saved.Places[id])
 	return t
@@ -578,9 +572,6 @@ func (w *Window) View() {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if w.Pages.Escape() || w.shutWork() || w.unwrite() || w.shut() {
 			return
-		}
-		if w.at.Peek() == fresh {
-			w.leave()
 		}
 	})
 	// 提示条出来的时候，对话往上让出它那么高，不压住正在做的那一行。
@@ -921,9 +912,6 @@ func (w *Window) dropSays() string {
 	if t := w.aside(); t != nil {
 		return kit.Named(locales.WindowDrop, w.Roster.Find(t.Whale).Name)
 	}
-	if w.at.Get() == fresh {
-		return locales.WindowDropNew()
-	}
 	return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 }
 
@@ -976,9 +964,6 @@ func (w *Window) talk(t *chat.Thread) {
 		return kit.Named(locales.ChatHint, k.Name)
 	}
 	empty := w.hello
-	if t.Whale == fresh {
-		hint, empty = locales.OneThingHint, w.ask
-	}
 	ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Show(t.Empty, func() { empty(t) }, func() { chat.Timeline(t, w.stage, w.searching) })
@@ -1061,10 +1046,6 @@ func (w *Window) attachFolder(t *chat.Thread) {
 
 // dropped 收下拖到输入区上的：文件进输入区，文件夹挂到这个目标上。
 func (w *Window) dropped(t *chat.Thread, paths []string) {
-	if t.Whale == fresh { // 目标还没有，文件夹先在输入区里等着，发出第一句时挂上
-		w.attach(t, paths)
-		return
-	}
 	var files []string
 	for _, p := range paths {
 		// 应用自己的文件夹交给 attach，它和拖进来的别的文件一起说「加不进来」
@@ -1092,13 +1073,6 @@ func (w *Window) hang(whale int64, dir string) {
 	w.c.ToastAction(locales.ChatFolderHung(name), locales.CommonUndo(), func() {
 		kit.Tell(locales.FoldersNotRemoved(), w.sv.Folders.Drop(whale, dir))
 	})
-}
-
-// hangAll 把空白页上放进来的文件夹挂到刚建好的目标上。
-func (w *Window) hangAll(whale int64, dirs []string) {
-	for _, d := range dirs {
-		kit.Tell(locales.FoldersNotAdded(filepath.Base(d)), w.sv.Folders.Add(whale, d))
-	}
 }
 
 func (w *Window) attach(t *chat.Thread, files []string) {

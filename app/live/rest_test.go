@@ -305,7 +305,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "批准以后，这头鲸鱼就能改里面的东西，不再逐个问你。" || folder.Raw != "" {
 			t.Errorf("要文件夹的卡片是 %+v", folder)
 		}
-		if whale.Title != "新目标：发票" || whale.Why != "管发票" || whale.Raw != "" {
+		if whale.Title != "新目标：发票" || whale.Goal == nil || whale.Goal.Codename != "发票" || whale.Goal.Goal != "管发票" || whale.Raw != "" {
 			t.Errorf("要新鲸鱼的卡片是 %+v", whale)
 		}
 		if got := r.sv.Desk.Proposed(whale.ID); got != 0 {

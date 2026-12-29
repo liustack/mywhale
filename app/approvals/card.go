@@ -36,6 +36,10 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		YoursCard(r, desk)
 		return
 	}
+	if r.Goal != nil {
+		GoalCard(r, desk)
+		return
+	}
 	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(r.Label())
 }
 
@@ -188,7 +192,7 @@ func sign(r Request) string {
 	switch {
 	case r.Icon != "":
 		return r.Icon
-	case r.NewWhale:
+	case r.Goal != nil:
 		return kit.SymCompose
 	case r.Opaque:
 		return kit.SymHidden

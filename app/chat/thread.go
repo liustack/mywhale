@@ -89,7 +89,10 @@ type Thread struct {
 	Text   *ui.Signal[string]
 	Files  *ui.Signal[[]Attachment]
 	Points *ui.Signal[[]kit.Pointed]
-	Pace   *ui.Signal[Pace]
+	// NewGoal 是输入框前面挂着「新目标」，发出去的是一个新目标。Goals 报告这条对话收不收新目标，只有小鲸的收。
+	NewGoal *ui.Signal[bool]
+	Goals   func() bool
+	Pace    *ui.Signal[Pace]
 	// drafting 是它正写着、写完才动手的那一步，见 Event。
 	drafting *ui.Signal[Step]
 	// tail 是末尾说还在干的那一行，跟在 room 这一条后面占着地方，0 是没有。hushed 是安静得够久，它有话说。
@@ -135,7 +138,7 @@ type Thread struct {
 func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, stop func()) {
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
-		Text: ui.NewSignal(src.Draft(whale)), Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil),
+		Text: ui.NewSignal(src.Draft(whale)), NewGoal: ui.NewSignal(false), Goals: func() bool { return false }, Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil),
 		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), drafting: ui.NewSignalFunc(Step{}, nil), room: ui.NewSignal[int64](0), hushed: ui.NewSignal(false), missed: ui.NewSignalFunc(whales.Missed{}, nil),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })
@@ -266,7 +269,13 @@ func spoken(text string) string {
 
 // Send 把草稿发出去，并回到最新。没交出去就说一声，草稿留在原处，返回 false。
 func (t *Thread) Send(text string) bool {
-	d := Draft{Text: trim(text), Attachments: t.Files.Peek(), Points: t.clean()}
+	if rest, ok := t.command(text); ok {
+		t.NewGoal.Set(true)
+		if text = rest; trim(text) == "" {
+			return true // 只打了命令：「新目标」挂上，接着说
+		}
+	}
+	d := Draft{Text: trim(text), Attachments: t.Files.Peek(), Points: t.clean(), NewGoal: t.NewGoal.Peek() && t.amending == 0}
 	if d.Empty() {
 		return false
 	}
@@ -295,8 +304,31 @@ func (t *Thread) Give(d Draft) error {
 	t.Text.Set("")
 	t.Files.Set(nil)
 	t.Points.Set(nil)
+	t.NewGoal.Set(false)
 	t.ToLatest()
 	return nil
+}
+
+// OpenGoal 在输入框前面挂上「新目标」，光标放进去。
+func (t *Thread) OpenGoal() {
+	t.NewGoal.Set(true)
+	t.Focus()
+}
+
+// command 认出开头的 /新目标：熟手不用按钮也能开一个新目标。英文的 /new-goal 哪种语言都认。
+// 认出来就给回后面那半句。
+func (t *Thread) command(text string) (rest string, ok bool) {
+	if t.amending != 0 || !t.Goals() {
+		return text, false
+	}
+	head := strings.TrimLeft(text, " \t\n")
+	for _, word := range []string{locales.ChatNewGoalCommand(), "new-goal"} {
+		after, found := strings.CutPrefix(head, "/"+word)
+		if found && (after == "" || strings.ContainsRune(" \t\n", rune(after[0]))) {
+			return after, true
+		}
+	}
+	return text, false
 }
 
 // Focus 把光标放回输入框。

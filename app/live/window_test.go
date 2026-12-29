@@ -118,19 +118,28 @@ func (d *desk) main() int64 {
 	return d.sv.Whales.Whales()[0].ID
 }
 
-// begin 翻到空白页，用一句话建一头，返回它的号。名字先用这句话的开头。
+// begin 按「新目标」跟小鲸说一句，小鲸写上卡片，按「创建」，再去新的那头那里，返回它的号。代号就是这句话。
 func (d *desk) begin(text string) int64 {
 	d.T.Helper()
+	main := d.sv.Whales.Whales()[0].ID
+	d.Dsh.Play(main, func(t *enginetest.Turn) {
+		t.Ours("whale_propose", map[string]any{"codename": text, "duty": text, "message": text})
+		t.Say("卡片在上面")
+	})
 	d.ui.Key(ui.Cmd, ui.KeyN)
 	d.pass(time.Second)
 	d.shows("你的目标是什么？")
 	was := len(d.sv.Whales.Whales())
 	d.say(text)
+	d.pass(5 * time.Second)
+	d.press("创建")
+	d.pass(time.Minute) // 它从小鲸写的开头开工，答完这一回
 	all := d.sv.Whales.Whales()
 	if len(all) != was+1 {
-		d.T.Fatalf("发出去以后有 %d 头，原来 %d 头：%q", len(all), was, d.ui.Texts())
+		d.T.Fatalf("创建以后有 %d 头，原来 %d 头：%q", len(all), was, d.ui.Texts())
 	}
-	d.pass(5 * time.Second) // dsh 认识它
+	d.win.Go(all[was].ID)
+	d.pass(time.Second)
 	return all[was].ID
 }
 
@@ -347,6 +356,9 @@ func TestWindowComesBack(t *testing.T) {
 func TestWindowKeepsWhalesApart(t *testing.T) {
 	window(t, func(d *desk) {
 		one := d.main()
+		two := d.begin("乙的事")
+		d.win.Go(one)
+		d.pass(time.Second)
 		d.Dsh.Play(one, func(t *enginetest.Turn) {
 			t.Say("甲在说")
 			t.Pause(time.Minute)
@@ -355,15 +367,14 @@ func TestWindowKeepsWhalesApart(t *testing.T) {
 		d.say("给甲的话")
 		d.ui.Type("甲的草稿")
 
-		d.ui.Key(ui.Cmd, ui.KeyN)
+		d.win.Go(two)
 		d.pass(time.Second)
 		d.hides("给甲的话")
 		d.hides("甲的草稿")
-		two := one + 1
 		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Say("乙在说") })
 		d.say("给乙的话")
 		d.hides("给甲的话")
-		d.must(d.sv.Whales.Rename(two, "乙")) // 名字先用第一句顶着，换掉才看得出串没串
+		d.must(d.sv.Whales.Rename(two, "乙")) // 换个代号，才看得出串没串
 		d.pass(time.Minute)
 		d.shows("乙在说")
 		d.hides("给甲的话")
@@ -373,39 +384,45 @@ func TestWindowKeepsWhalesApart(t *testing.T) {
 		d.shows("甲在说，甲说完了")
 		d.shows("甲的草稿")
 		d.hides("给乙的话")
-		if a, b := d.mine(one), d.mine(two); !slices.Equal(a, []string{"user sent: 给甲的话"}) || !slices.Equal(b, []string{"user sent: 给乙的话"}) {
+		if a, b := d.mine(one), d.mine(two); !slices.Equal(a, []string{"user sent: 乙的事", "user sent: 给甲的话"}) || !slices.Equal(b, []string{"user sent: 给乙的话"}) {
 			t.Errorf("存串了：%q %q", a, b)
 		}
 	})
 }
 
-// 用一句话建一头：等它接上的那几秒写着在等什么，接上就答，第二句接着说。
-func TestWindowBeginsAWhaleWithASentence(t *testing.T) {
+// 按「新目标」说一句：卡片当场就在小鲸那里，小鲸写上，你改了代号再建。新的那头从小鲸写的开头开工，人还在小鲸这里。
+func TestWindowOpensANewGoal(t *testing.T) {
 	window(t, func(d *desk) {
+		main := d.main()
+		d.Dsh.Play(main, func(t *enginetest.Turn) {
+			t.Ours("whale_propose", map[string]any{"codename": "东京之行", "duty": "三月底去东京五天", "message": "排一下三月底去东京的五天行程"})
+			t.Say("卡片在上面")
+		})
 		d.ui.Key(ui.Cmd, ui.KeyN)
 		d.pass(time.Second)
-		d.say("排一下行程")
-		d.shows("接着说")
-		n := 0
-		for _, s := range d.ui.Texts() {
-			if s == "正在安顿它，几秒就好" {
-				n++
-			}
+		d.say("我想三月底去东京")
+		d.shows("新目标")
+		d.pass(5 * time.Second)
+		d.shows("卡片在上面")
+		field, ok := d.ui.AccessByRole(ui.RoleTextField, "代号")
+		if !ok {
+			t.Fatalf("没有代号那一格：%q", d.ui.Texts())
 		}
-		if n != 3 { // 左栏、胶囊、那句话底下
-			t.Errorf("在等什么写了 %d 处：%q", n, d.ui.Texts())
-		}
+		d.ui.ClickAt(ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2})
+		d.ui.Key(ui.Cmd, ui.KeyA)
+		d.ui.Type("去东京")
+		d.press("创建")
 		d.pass(10 * time.Second)
-		d.hides("正在安顿它，几秒就好")
-		d.shows("ok")
-		d.say("从大阪走")
-		d.pass(time.Second)
-		id := d.sv.Whales.Whales()[1].ID
-		if got := d.mine(id); !slices.Equal(got, []string{"user sent: 排一下行程", "user sent: 从大阪走"}) {
-			t.Errorf("存着 %q", got)
+		d.shows("跟小鲸说")
+		all := d.sv.Whales.Whales()
+		if len(all) != 2 || all[1].Name != "去东京" || all[1].Duty != "三月底去东京五天" {
+			t.Fatalf("建出来的是 %+v", all)
 		}
-		if n := len(d.sv.Whales.Whales()); n != 2 {
-			t.Errorf("有 %d 头", n)
+		if got := d.mine(all[1].ID); len(got) != 0 {
+			t.Errorf("小鲸写的开头成了你说的话：%q", got)
+		}
+		if got := d.mine(main); !slices.Equal(got, []string{"user sent: 我想三月底去东京"}) {
+			t.Errorf("小鲸那里存着 %q", got)
 		}
 	})
 }

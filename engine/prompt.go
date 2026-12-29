@@ -1139,13 +1139,21 @@ func putBackUndoneText(id int64, title string, files int) string {
 // says whether the new one has what it wrote and is at work on it.
 func WhaleMadeText(id int64, name string, begun bool) string {
 	if begun {
-		return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d, and has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.", oneLine(name), id)
+		return fmt.Sprintf("The user agreed to the goal you proposed: %s is there now, with whale #%d to keep it, which has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.", oneLine(name), id)
 	}
-	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.", oneLine(name), id)
+	return fmt.Sprintf("The user agreed to the goal you proposed: %s is there now, with whale #%d to keep it. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.", oneLine(name), id)
+}
+
+// NewGoalText is what the user said as they pressed New Goal. The card for the
+// goal is in the chat already, with nothing on it: whale_propose writes on it.
+func NewGoalText(said string) string {
+	return noteOpen + "\nThe user pressed New Goal and said what is on their mind, below. A card for the new goal is open in this chat already, empty. " +
+		"Before you write a word, call whale_propose: a codename, the goal in one sentence, and what its whale begins with, which you write from what they said. That fills the card in. " +
+		"Then say in one short sentence that the card is there for them to change and agree to. Do not start on the goal here: its whale does that in its own chat.\n" + noteClose + "\n" + said
 }
 
 func WhaleTurnedDownText(name string) string {
-	return fmt.Sprintf("The user did not agree to the whale you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
+	return fmt.Sprintf("The user did not agree to the goal you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
 }
 
 // ContinueText asks the whale to pick up after an error, when the user presses

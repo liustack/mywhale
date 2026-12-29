@@ -38,12 +38,10 @@ func calm(t testing.TB, o setup, whale int64) *desk {
 	return open(t, o)
 }
 
-// started 是空白页上发出了第一句。
+// started 是一头还没有代号的鲸鱼，刚收到第一句。
 func started(t testing.TB, o setup) *desk {
 	d := calm(t, o, fake.Main)
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("想学会做天然酵种面包，从养酵种开始")
-	d.press(0, ui.KeyEnter)
+	d.unsettled("想学会做天然酵种面包，从养酵种开始")
 	return d
 }
 
@@ -68,15 +66,24 @@ func wayPage(t testing.TB, o setup) *desk {
 func things() []thing {
 	return []thing{
 		{name: "头一次打开", file: "first", show: bare},
-		{name: "空白页", file: "blank", show: func(t testing.TB, o setup) *desk {
+		{name: "新目标", file: "new-goal", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.press(ui.Cmd, ui.KeyN)
 			return d
 		}},
-		{name: "空白页，写了字", file: "blank-typed", show: func(t testing.TB, o setup) *desk {
+		{name: "新目标，写了字", file: "new-goal-typed", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.press(ui.Cmd, ui.KeyN)
 			d.Type("想学会做天然酵种面包，从养酵种开始")
+			return d
+		}},
+		{name: "新目标的卡片", file: "new-goal-card", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.press(ui.Cmd, ui.KeyN)
+			d.Type("想学会做天然酵种面包，从养酵种开始")
+			d.press(0, ui.KeyEnter)
+			d.step(60)
+			d.Advance(settle)
 			return d
 		}},
 		{name: "发出第一句在等", file: "joining", show: started},

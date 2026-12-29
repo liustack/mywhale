@@ -200,6 +200,7 @@ func TestDecisionsArePinned(t *testing.T) {
 	pinned(t, "decisions.txt", strings.Join([]string{
 		engine.FolderText("/a/发票", true, false), engine.FolderText("/a/发票", true, true), engine.FolderText("/a/发票", false, false),
 		engine.WhaleMadeText(2, "阿白", true), engine.WhaleMadeText(2, "阿白", false), engine.WhaleTurnedDownText("阿白"),
+		engine.NewGoalText("我想三月底去东京"),
 	}, "\n")+"\n")
 }
 

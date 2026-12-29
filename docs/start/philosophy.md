@@ -66,7 +66,7 @@ You get:
 
 ## You say it, the whale writes the goal down {#you-say-it}
 
-Click New Goal and say one sentence about what's on your mind. That's all. The whale gives it a codename and writes the goal down. When the goal takes a shape that can be checked, it writes how it will count as done, or as kept. You can change any of it, and change it back to what the whale wrote.
+Click New Goal and tell Little Whale, in one sentence, what's on your mind. That's all. A card comes up with a codename and the goal written down. Change either if you like, click Create, and the goal's own whale gets to work. You can also just tell Little Whale "I want to go to Tokyo in March" and get the same card. When the goal takes a shape that can be checked, it writes how it will count as done, or as kept. You can change any of it, and change it back to what the whale wrote.
 
 **Why.** "Goal" sounds like a performance review: set it, measure it, feel bad when you miss it. Most people don't want to manage goals. They want someone to keep the thing in mind.
 

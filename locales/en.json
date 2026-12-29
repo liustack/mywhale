@@ -3004,6 +3004,14 @@
   "@chatSend": {
     "description": "The round button beside the message field."
   },
+  "chatNewGoal": "New Goal",
+  "@chatNewGoal": {
+    "description": "Token in the message field: what you send is a new goal, and a card for it appears."
+  },
+  "chatNewGoalCommand": "new-goal",
+  "@chatNewGoalCommand": {
+    "description": "Slash command typed at the start of a message to the first whale, without the slash, to send it as a new goal. Experienced users only. One word, no spaces."
+  },
   "chatStop": "Stop",
   "@chatStop": {
     "description": "The same button while the whale is at work."
@@ -4960,6 +4968,22 @@
         "type": "String"
       }
     }
+  },
+  "approvalGoal": "New Goal",
+  "@approvalGoal": {
+    "description": "Heading of the card where the user writes down a new goal: its codename and one sentence."
+  },
+  "approvalGoalWriting": "Writing…",
+  "@approvalGoalWriting": {
+    "description": "Placeholder of the codename and goal fields of a new goal card while the whale fills them in."
+  },
+  "approvalGoalDrop": "Discard",
+  "@approvalGoalDrop": {
+    "description": "Button on a new goal card: create nothing."
+  },
+  "approvalGoalCreate": "Create",
+  "@approvalGoalCreate": {
+    "description": "Button on a new goal card: create the goal with its own whale."
   },
   "approvalBrowser": "In the browser: {action}",
   "@approvalBrowser": {
@@ -9693,6 +9717,10 @@
   "@errorWhaleName": {
     "description": "Saving a whale."
   },
+  "errorGoalEmpty": "A new goal needs a codename and a goal.",
+  "@errorGoalEmpty": {
+    "description": "Error: Create was pressed on a new goal card with a field left empty."
+  },
   "errorWhaleNameless": "Give it a name first.",
   "@errorWhaleNameless": {
     "description": "Saving a whale, a skill or a connector."
@@ -10019,10 +10047,6 @@
   "oneThingAsk": "What’s your goal?",
   "@oneThingAsk": {
     "description": "The large question on the empty page where a new whale starts"
-  },
-  "oneThingHint": "Say what it’s about",
-  "@oneThingHint": {
-    "description": "Placeholder of the message field on the empty page where a new whale starts, below oneThingAsk"
   },
   "oneThingNameTooLong": "Too long: up to 20 letters, or 10 Chinese characters",
   "@oneThingNameTooLong": {

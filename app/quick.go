@@ -57,14 +57,6 @@ func (m minding) Send(whale int64, d chat.Draft) error {
 	return err
 }
 
-func (m minding) Begin(d chat.Draft) (int64, error) {
-	whale, err := m.Conversations.Begin(d)
-	if err == nil {
-		m.said(whale)
-	}
-	return whale, err
-}
-
 func newQuick(w *Window, saved Saved) *Quick {
 	q := &Quick{
 		Away: func() {}, Open: func(int64) {}, Fit: func(float32) {}, Stay: func() {},

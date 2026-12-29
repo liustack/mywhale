@@ -131,7 +131,7 @@ func (l *Live) sendIn(slot, whaleID int64, d chat.Draft, give func(engine.Outgoi
 		return err
 	}
 	defer done()
-	o := engine.Outgoing{Key: l.keys.of(slot, d), Text: d.Text}
+	o := engine.Outgoing{Key: l.keys.of(slot, d), Text: d.Text, NewGoal: d.NewGoal}
 	if o.Attachments, err = l.keep(whaleID, d.Attachments); err != nil {
 		return plain(err)
 	}

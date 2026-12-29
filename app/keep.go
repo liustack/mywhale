@@ -23,8 +23,6 @@ type Saved struct {
 	Sidebar       float32             `json:",omitempty"` // 两边的栏拖成多宽，没拖过是 0
 	Inspector     float32             `json:",omitempty"`
 	Places        map[int64]chat.Spot `json:",omitempty"` // 每条对话滚到哪
-	// Fresh 是空白页上写了还没发的。
-	Fresh string `json:",omitempty"`
 	// Talked 是你最近跟谁说过话，小面板默认发给它。
 	Talked int64 `json:",omitempty"`
 	// Quick 是小面板里写了还没发的，QuickTo 是要发给谁。
@@ -74,7 +72,7 @@ func (v Saved) Save(path string) error {
 
 // Now 是窗口此刻的样子。只在界面的协程里调用。
 func (w *Window) Now() Saved {
-	v := Saved{Whale: w.whale.Peek(), Fresh: w.written(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), AwaitSecond: w.saved.AwaitSecond, Summon: w.saved.Summon, Talked: w.talked, Quick: w.quick.draft.Text.Peek(), TextSize: w.Text.Peek(), Pane: w.Pane.Peek(), NoSearch: w.unsearched.Peek(),
+	v := Saved{Whale: w.whale.Peek(), HideSidebar: !w.left.Peek(), HideInspector: !w.right.Peek(), AwaitSecond: w.saved.AwaitSecond, Summon: w.saved.Summon, Talked: w.talked, Quick: w.quick.draft.Text.Peek(), TextSize: w.Text.Peek(), Pane: w.Pane.Peek(), NoSearch: w.unsearched.Peek(),
 		Sidebar: w.drags[0].Peek(), Inspector: w.drags[1].Peek(), Places: map[int64]chat.Spot{}}
 	if v.Quick != "" {
 		v.QuickTo = w.quick.to.Peek()

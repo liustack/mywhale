@@ -3,11 +3,15 @@
 package harness_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/liustack/mywhale/engine"
 )
 
 // A whale that keeps a goal has no name of its own. Asked for one, it gives a
@@ -51,4 +55,51 @@ func titled(text string) (out []string) {
 		}
 	}
 	return out
+}
+
+// New Goal: the card is there before the main whale writes a word, and the
+// whale fills it in, short, without starting on the goal itself.
+func TestRealNewGoalFillsItsCard(t *testing.T) {
+	p := realPod(t, 5*time.Minute)
+	w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: "小鲸"})
+	p.must(err)
+	_, err = p.Send(p.ctx, w.ID, engine.Outgoing{Key: "1", Text: "我想三月底去东京玩五天，路线和住哪都还没想好", NewGoal: true})
+	p.must(err)
+	var card engine.Ask
+	var name, duty, message string
+	var o opening
+	for end := time.Now().Add(3 * time.Minute); ; time.Sleep(200 * time.Millisecond) {
+		all, err := p.Waiting(p.ctx)
+		p.must(err)
+		if len(all) != 1 {
+			t.Fatalf("%d cards waiting, want the one of the new goal", len(all))
+		}
+		card = all[0]
+		var d struct{ Name, Duty, Message string }
+		p.must(json.Unmarshal(card.Args, &d))
+		name, duty, message = d.Name, d.Duty, d.Message
+		ws, err := p.Whales(p.ctx, false)
+		p.must(err)
+		st := ws[slices.IndexFunc(ws, func(k engine.Whale) bool { return k.ID == w.ID })].Status.State
+		if name != "" && st != engine.Thinking && st != engine.Working || time.Now().After(end) {
+			break
+		}
+	}
+	p.must(p.Stop(p.ctx, w.ID))
+	o = p.opening(w.ID, false)
+	t.Logf("%d tokens, tools %v, card %q / %q / %q, says:\n%s", o.tokens, o.tools, name, duty, message, o.text)
+	switch {
+	case card.Tool != engine.AskNewWhale:
+		t.Fatalf("the card is %+v", card)
+	case !hasHan(name) || len([]rune(name)) > 6:
+		t.Errorf("the codename is %q, want Chinese, 6 characters at most", name)
+	case !strings.Contains(duty+message, "东京"):
+		t.Errorf("the goal %q and its beginning %q say nothing of Tokyo", duty, message)
+	}
+	if slices.ContainsFunc(o.tools, func(tool string) bool { return tool != "load_tools" && !strings.HasPrefix(tool, "whale_") }) || len(o.tasks) > 0 {
+		t.Errorf("it started on the goal here: tools %v, %d tasks", o.tools, len(o.tasks))
+	}
+	if n := len([]rune(strings.TrimSpace(o.text))); n == 0 || n > 120 {
+		t.Errorf("it said %d characters, want one short sentence:\n%s", n, o.text)
+	}
 }

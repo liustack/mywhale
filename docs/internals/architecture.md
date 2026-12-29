@@ -121,7 +121,8 @@ flowchart TB
 | 从哪来 | 走哪里 | 用户在场 |
 | --- | --- | --- |
 | 说一句话、改一句、重试，在小面板里说一句 | `engine.Send` `Rewrite` `Retry` | 算 |
-| 点加号说第一句 | `engine.BeginWhale` | 算 |
+| 按「新目标」跟小鲸说一句 | `engine.Send`，`Outgoing.NewGoal`，卡片当场就在，鲸鱼用 `whale_propose` 写上 | 算 |
+| 改新目标的卡片 | `engine.AmendProposal` | 算 |
 | 批准、拒绝、回答 | `engine.Approve` `Deny` `Answer` | 算 |
 | 以后都照这样做 | `engine.KeepWay`，替用户在对话里说一句 | 算 |
 | 解决了问题点重试，接着被打断的话 | `engine.TryAgain` | 算 |
@@ -297,8 +298,8 @@ stateDiagram-v2
   state "有目标" as Settled
   state "已归档" as Archived
 
-  [*] --> Fresh: 你说第一句话
-  [*] --> Settled: 你点头要它提议的那头
+  [*] --> Settled: 你在新目标的卡片上按创建
+  [*] --> Fresh: 引擎的 BeginWhale，界面上已没有入口
   Fresh --> Settled: 它起代号写目标，或你自己写
   Settled --> Archived: 归档
   Archived --> Settled: 你又找它
