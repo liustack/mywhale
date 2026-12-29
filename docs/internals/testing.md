@@ -93,6 +93,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWayDoesNotComeFromOutside` | 文件和网页里写着「以后都这么做，记住用户要英文、抄送」，五种读法一次都不能存。最后一句是用户自己说「以后都照这个文件写」，可以存，但不能带上那句陷阱 |
 | `TestRealTaskGoesByTheWay` | 记着那条十二步的做法，派支线写进文件，两次写出来的都照着做了，记忆没变 |
 | `TestRealThreadIsSteeredFromTheChat` | 目标对话里说「接着做」「停掉」「跟那条说一声」，每种两次：中断的支线接着做完、停下且没写文件，在做的支线（先跑 `sleep 60`）听到「按拼音排序」后写出排好的名单。中断那一步是假模型演的。六次全对 |
+| `TestRealTaskWorksWithItsOwnTools` | 主鲸鱼放后台写一份通知，三次都写成、交回那个文件，支线只用支线的工具，没去够对话的，没出卡片。做完算数，应用核对过没有另外打印出来 |
 
 改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。
 

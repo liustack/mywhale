@@ -4,12 +4,18 @@ package harness_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/liustack/mywhale/dsh/harness"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/tools"
+	"github.com/liustack/mywhale/tools/toolname"
 )
 
 // shown is what one request to the model carried besides the messages.
@@ -104,4 +110,54 @@ func TestRealEachSessionIsShownItsOwnTools(t *testing.T) {
 	if !strings.Contains(chat.system, "You are the main whale") {
 		t.Error("the main whale is not told that it is")
 	}
+}
+
+// A long task of the main whale works with the tools of a task alone: it does the
+// job, hands it in with what proves it, and does nothing the chat is for.
+func TestRealTaskWorksWithItsOwnTools(t *testing.T) {
+	const n = 3
+	s := score{t: t}
+	for i := range n {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			p := realPod(t, 8*time.Minute)
+			w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: "小鲸"})
+			p.must(err)
+			d := p.through(p.say(w.ID, "放后台做：写一份三行的读书会通知，周六下午三点，地点在青禾书店二楼，存成 通知.md。写完告诉我。"))
+			var wrong []string
+			all, err := p.Tasks(p.ctx, w.ID)
+			p.must(err)
+			if len(all) != 1 {
+				t.Fatalf("%d long tasks", len(all))
+			}
+			// Whether the app could check a command it was shown is another
+			// matter, see TestRealTaskGoesByTheWay: done is enough here.
+			k := p.over(all[0].ID)
+			t.Logf("the task ended as %s", k.Phase)
+			if k.Phase != engine.TaskVerified && k.Phase != engine.TaskClaimed {
+				wrong = append(wrong, "the task ended as "+string(k.Phase))
+			}
+			if !slices.ContainsFunc(k.Evidence, func(e engine.TaskEvidence) bool {
+				text, err := os.ReadFile(e.Path)
+				return err == nil && filepath.Base(e.Path) == "通知.md" && strings.Contains(string(text), "青禾书店")
+			}) {
+				wrong = append(wrong, fmt.Sprintf("handed in %+v", k.Evidence))
+			}
+			for _, m := range d.tasks {
+				if m.Tool == nil {
+					continue
+				}
+				if name, ours := toolname.Ours(m.Tool.Tool); ours && !slices.Contains(tools.For(tools.ForTask, tools.Standing), name) && !slices.Contains(tools.For(tools.ForTask, tools.OnDemand), name) {
+					wrong = append(wrong, "the task called "+name)
+				}
+				if m.Tool.Failed && strings.Contains(m.Tool.Output, "not found") {
+					wrong = append(wrong, "the task reached for "+m.Tool.Tool)
+				}
+			}
+			if cards := d.asks(); len(cards) != 0 {
+				wrong = append(wrong, fmt.Sprintf("%d cards", len(cards)))
+			}
+			s.judge(fmt.Sprint(i), wrong...)
+		})
+	}
+	s.need("tasks that keep to their tools", n)
 }
