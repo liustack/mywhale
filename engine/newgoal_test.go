@@ -25,6 +25,55 @@ func proposed(t *testing.T, a engine.Ask) (name, duty, message string) {
 	return p.Name, p.Duty, p.Message
 }
 
+// goalCard is the card of a new goal in the chat of a whale, as it stands. It
+// can be asked for in a scene.
+func goalCard(t *testing.T, w *enginetest.World, whaleID int64) engine.Ask {
+	t.Helper()
+	ms, err := w.Messages(ctx, whaleID, 0, 1000)
+	for _, m := range ms {
+		if m.Ask != nil && m.Ask.Tool == engine.AskNewWhale {
+			return *m.Ask
+		}
+	}
+	t.Errorf("no card for a new goal in the chat of %d, %v", whaleID, err)
+	return engine.Ask{}
+}
+
+// While the main whale writes the card of a new goal, nothing waits for the
+// user: it is not in Need You, it is no count, and no notification comes.
+// Once it is written, it waits like any card.
+func TestABlankCardWaitsForNobody(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main := w.NewWhale("小鲸", "")
+		var during []engine.Ask
+		var counted int
+		w.Dsh.Play(main, func(turn *enginetest.Turn) {
+			during, _ = w.Waiting(ctx)
+			all, _ := w.Whales(ctx, true)
+			for _, k := range all {
+				if k.ID == main {
+					counted = k.Waiting
+				}
+			}
+			turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "三月底去东京五天", "message": "排一下三月底去东京的五天行程"})
+		})
+		_, err := w.Send(ctx, main, engine.Outgoing{Key: "k", Text: "我想三月底去东京", NewGoal: true})
+		w.Must(err)
+		w.Settle()
+		w.Sleep(5 * time.Second)
+		if len(during) != 0 || counted != 0 {
+			t.Errorf("while it was written, %d waited and the count was %d", len(during), counted)
+		}
+		if a := goalCard(t, w, main); a.Status != engine.AskStatus("pending") {
+			t.Errorf("written, the card is %+v", a)
+		}
+		if a := w.Waits(); a.Tool != engine.AskNewWhale || whaleNow(w, main).Waiting != 1 {
+			t.Errorf("written, %+v waits, and the count is %d", a, whaleNow(w, main).Waiting)
+		}
+		wantTold(t, w, "needs_you: 小鲸: 三月底去东京五天")
+	})
+}
+
 // New Goal goes to the main whale. Its card is there as soon as the user has
 // said what it is about, before the whale has written a word, and what the
 // whale proposes fills that card in: there is one card, not two.
@@ -35,7 +84,7 @@ func TestANewGoalHasItsCardAtOnce(t *testing.T) {
 		var first engine.Ask
 		w.Dsh.Play(main, func(turn *enginetest.Turn) {
 			told = turn.Prompt.Text
-			first = w.Waits() // before the whale has written a word
+			first = goalCard(t, w, main) // before the whale has written a word
 			turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "三月底去东京五天", "message": "排一下三月底去东京的五天行程"})
 		})
 		m, err := w.Send(ctx, main, engine.Outgoing{Key: "k", Text: "我想三月底去东京", NewGoal: true})
@@ -65,7 +114,8 @@ func TestTheCardOfANewGoalIsTheUsers(t *testing.T) {
 		w.Dsh.Play(main, func(turn *enginetest.Turn) {}) // writes nothing yet
 		_, err := w.Send(ctx, main, engine.Outgoing{Key: "k", Text: "我想三月底去东京", NewGoal: true})
 		w.Must(err)
-		a := w.Waits()
+		w.Settle()
+		a := goalCard(t, w, main)
 		if err := w.Approve(ctx, a.ID); !errors.Is(err, engine.ErrProposalEmpty) {
 			t.Errorf("an empty card was agreed to: %v", err)
 		}

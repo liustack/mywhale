@@ -311,6 +311,8 @@ func brief(it pending.Item) (short, what string) {
 		return locales.StuckBrief(), it.Request.Stuck.What
 	case it.Request != nil && it.Request.Yours != nil:
 		return locales.BrowserBrief(), it.Request.Title
+	case it.Request != nil && it.Request.Goal != nil:
+		return locales.ApprovalGoalBrief(), it.Request.Goal.Codename
 	case it.Request != nil:
 		return locales.TaskNeedsApproval(), it.Request.Title
 	}

@@ -111,6 +111,9 @@ func (r Request) Label() string {
 	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil || r.Yours != nil || r.Lost {
 		return r.Title // 标题已经说清是什么事，没有谁在等你批准
 	}
+	if r.Goal != nil {
+		return locales.ApprovalGoalLabel(r.Goal.Codename) // 按钮是「创建」，等的也是你创建
+	}
 	return locales.ApprovalLabel(r.Title)
 }
 

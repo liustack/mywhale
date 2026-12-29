@@ -14483,6 +14483,78 @@ func (msgs Messages) ApprovalGoalCreate() string {
 	return Catalog.Format(msgs.locale, "approvalGoalCreate", nil)
 }
 
+// ApprovalGoalLabel says "Ready to create: {name}"
+// in the language the app shows.
+//
+// Outside the card of a new goal that Little Whale has written: in the
+// sidebar, the pill and for screen readers. name is the codename
+func ApprovalGoalLabel(name string) string {
+	return Catalog.Say("approvalGoalLabel", map[string]any{"name": name})
+}
+
+// ApprovalGoalLabel says "Ready to create: {name}"
+// in the language of msgs.
+//
+// Outside the card of a new goal that Little Whale has written: in the
+// sidebar, the pill and for screen readers. name is the codename
+func (msgs Messages) ApprovalGoalLabel(name string) string {
+	return Catalog.Format(msgs.locale, "approvalGoalLabel", map[string]any{"name": name})
+}
+
+// ApprovalGoalBrief says "Ready to create"
+// in the language the app shows.
+//
+// Where there is room for only a few words: a new goal waits for you to
+// press Create
+func ApprovalGoalBrief() string {
+	return Catalog.Say("approvalGoalBrief", nil)
+}
+
+// ApprovalGoalBrief says "Ready to create"
+// in the language of msgs.
+//
+// Where there is room for only a few words: a new goal waits for you to
+// press Create
+func (msgs Messages) ApprovalGoalBrief() string {
+	return Catalog.Format(msgs.locale, "approvalGoalBrief", nil)
+}
+
+// ApprovalGoalMade says "Created"
+// in the language the app shows.
+//
+// The line left in the chat once the user pressed Create on the card of a
+// new goal, before the codename
+func ApprovalGoalMade() string {
+	return Catalog.Say("approvalGoalMade", nil)
+}
+
+// ApprovalGoalMade says "Created"
+// in the language of msgs.
+//
+// The line left in the chat once the user pressed Create on the card of a
+// new goal, before the codename
+func (msgs Messages) ApprovalGoalMade() string {
+	return Catalog.Format(msgs.locale, "approvalGoalMade", nil)
+}
+
+// ApprovalGoalDropped says "Discarded"
+// in the language the app shows.
+//
+// The line left in the chat once the user pressed Discard on the card of a
+// new goal, before the codename
+func ApprovalGoalDropped() string {
+	return Catalog.Say("approvalGoalDropped", nil)
+}
+
+// ApprovalGoalDropped says "Discarded"
+// in the language of msgs.
+//
+// The line left in the chat once the user pressed Discard on the card of a
+// new goal, before the codename
+func (msgs Messages) ApprovalGoalDropped() string {
+	return Catalog.Format(msgs.locale, "approvalGoalDropped", nil)
+}
+
 // ApprovalBrowser says "In the browser: {action}"
 // in the language the app shows.
 //

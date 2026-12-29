@@ -48,15 +48,15 @@ var ErrProposalEmpty = errors.New("engine: a new goal needs a codename and a goa
 
 // draftGoal puts the card of a new goal into the chat of the main whale as the
 // user asks for one, with nothing on it yet: what the whale proposes fills it
-// in, see ProposeWhale. Until then the new whale would begin with what the user
-// said. It runs on the goroutine of the conversation.
+// in, see ProposeWhale. Until then it waits for nobody, and the new whale would
+// begin with what the user said. It runs on the goroutine of the conversation.
 func (c *conversation) draftGoal(said string) error {
 	e := c.e
 	detail, err := json.Marshal(proposal{Message: said, Blank: true})
 	if err != nil {
 		return err
 	}
-	r, err := e.approvals.Open(e.ctx, approval.New{WhaleID: c.whale, Kind: askApproval, Tool: AskNewWhale, Detail: detail, Standing: true})
+	r, err := e.approvals.Open(e.ctx, approval.New{WhaleID: c.whale, Kind: askApproval, Tool: AskNewWhale, Detail: detail, Standing: true, Drafting: true})
 	if err != nil {
 		return err
 	}
@@ -65,9 +65,9 @@ func (c *conversation) draftGoal(said string) error {
 }
 
 // draft is the card of a new goal of a whale that it has not written on yet,
-// if there is one.
-func draft(pending []approval.Request, whaleID int64) (approval.Request, proposal, bool) {
-	for _, r := range pending {
+// if there is one. The user may have written on it already.
+func draft(undecided []approval.Request, whaleID int64) (approval.Request, proposal, bool) {
+	for _, r := range undecided {
 		var p proposal
 		if r.Tool == AskNewWhale && r.WhaleID == whaleID && r.TaskID == 0 && json.Unmarshal(r.Detail, &p) == nil && p.Blank {
 			return r, p, true
@@ -195,11 +195,15 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		}
 		files = append(files, m.Attachments...)
 	}
+	drafts, err := b.e.approvals.Drafts(ctx, at.whale)
+	if err != nil {
+		return err
+	}
 	pending, err := b.e.approvals.Pending(ctx)
 	if err != nil {
 		return err
 	}
-	if r, had, ok := draft(pending, at.whale); ok && at.task == 0 {
+	if r, had, ok := draft(append(drafts, pending...), at.whale); ok && at.task == 0 {
 		if !had.ByUser { // what the user wrote on it stays
 			had.Name, had.Duty = oneLine(p.Name), p.Duty
 		}
@@ -400,7 +404,7 @@ func (c *conversation) closeRequest(id int64) {
 // allowed: should the application go away in between, the user sees the card
 // again, and not a yes that led to nothing.
 func (c *conversation) grant(r approval.Request) error {
-	if r.Status != approval.Pending {
+	if !r.Status.Undecided() {
 		return approval.ErrDecided
 	}
 	e := c.e

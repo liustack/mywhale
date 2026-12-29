@@ -4981,6 +4981,27 @@
   "@approvalGoalCreate": {
     "description": "Button on a new goal card: create the goal with its own whale."
   },
+  "approvalGoalLabel": "Ready to create: {name}",
+  "@approvalGoalLabel": {
+    "description": "Outside the card of a new goal that Little Whale has written: in the sidebar, the pill and for screen readers. name is the codename",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalGoalBrief": "Ready to create",
+  "@approvalGoalBrief": {
+    "description": "Where there is room for only a few words: a new goal waits for you to press Create"
+  },
+  "approvalGoalMade": "Created",
+  "@approvalGoalMade": {
+    "description": "The line left in the chat once the user pressed Create on the card of a new goal, before the codename"
+  },
+  "approvalGoalDropped": "Discarded",
+  "@approvalGoalDropped": {
+    "description": "The line left in the chat once the user pressed Discard on the card of a new goal, before the codename"
+  },
   "approvalBrowser": "In the browser: {action}",
   "@approvalBrowser": {
     "description": "Title of a card. action is the name of a tool, such as “Open a page”.",

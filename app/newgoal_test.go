@@ -91,6 +91,31 @@ func TestANewGoalOpensAtLittleWhale(t *testing.T) {
 	}
 }
 
+// 小鲸还在写卡片时，没有什么在等你：左栏、胶囊、「需要你的」都不说。写好了才算等你，说的是「等你创建」。
+// 建好以后对话里那一行说「已创建」和代号，和按钮对得上。
+func TestABlankCardIsNotWaitingForYou(t *testing.T) {
+	d := open(t, setup{world: fake.Empty(func() time.Time { return noon })})
+	was := len(d.world.Services().Pending.Items())
+	d.press(ui.Cmd, ui.KeyN)
+	d.Type("想学会做天然酵种面包")
+	d.press(0, ui.KeyEnter)
+	d.Advance(100 * time.Millisecond)
+	row := func() string { return d.win.Roster.Describe(d.whale(fake.Main)) }
+	if got := row(); strings.Contains(got, "等你") || len(d.world.Services().Pending.Items()) != was || strings.Contains(d.title(t), "等你") {
+		t.Errorf("还在写，左栏写着 %q，胶囊是 %q，「需要你的」有 %d 件", row(), d.title(t), len(d.world.Services().Pending.Items()))
+	}
+	d.step(60)
+	d.Advance(time.Second)
+	if got := row(); !strings.Contains(got, "等你创建：学做面包") || len(d.world.Services().Pending.Items()) != was+1 {
+		t.Errorf("写好了，左栏写着 %q，「需要你的」有 %d 件", got, len(d.world.Services().Pending.Items()))
+	}
+	d.tap(t, "创建")
+	d.Advance(time.Second)
+	if !d.HasText("已创建") || !d.HasText("学做面包") || d.HasText("已批准") {
+		t.Errorf("建好以后对话里是 %q", d.Texts())
+	}
+}
+
 // 卡片上的代号和目标你都能改，建出来的是你写的。代号宽过左栏的一行，当场说，建不了。
 func TestTheNewGoalIsWhatYouWrite(t *testing.T) {
 	d := open(t, setup{})

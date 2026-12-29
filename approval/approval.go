@@ -28,7 +28,10 @@ const (
 type Status string
 
 const (
-	Pending   Status = "pending"
+	Pending Status = "pending"
+	// Drafting is a request of the application itself that is still being
+	// written: nothing waits for the user yet. Amend makes it Pending.
+	Drafting  Status = "drafting"
 	Allowed   Status = "allowed" // for a question: answered
 	Denied    Status = "denied"
 	Cancelled Status = "cancelled"
@@ -62,7 +65,14 @@ type New struct {
 	// Standing is for a request the application carries out itself. No process
 	// waits for it, so it does not expire with one.
 	Standing bool
+	// Drafting opens a standing request that is still being written, see
+	// Drafting.
+	Drafting bool
 }
+
+// Undecided says that nobody has decided it yet: it is pending, or still being
+// written.
+func (s Status) Undecided() bool { return s == Pending || s == Drafting }
 
 // Request is an approval or question as stored.
 type Request struct {

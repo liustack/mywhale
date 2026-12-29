@@ -267,6 +267,12 @@ func settled(r Request, desk Desk, fresh bool) {
 	if r.Stuck != nil {
 		what, icon, word = r.Stuck.What, kit.SymMovedOn, locales.StuckOver()
 	}
+	if g := r.Goal; g != nil && r.Verdict != Lapsed {
+		what, word = cmp.Or(g.Codename, locales.ApprovalGoal()), locales.ApprovalGoalMade()
+		if r.Verdict == Denied {
+			word = locales.ApprovalGoalDropped()
+		}
+	}
 	if r.Yours != nil && r.Verdict != Lapsed {
 		word = locales.BrowserYouDid()
 		switch {

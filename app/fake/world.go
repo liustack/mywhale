@@ -1003,14 +1003,14 @@ func putOff(it pending.Item) bool {
 	return it.Request != nil && it.Request.PutOff() || it.Question != nil && it.Question.PutOff() || it.Task != nil && it.Task.PutOff()
 }
 
-// undecided 是没定的全部，推迟了的也在。拿着锁叫。
+// undecided 是没定的全部，推迟了的也在。小鲸还在写的新目标卡片不在：还没轮到你。拿着锁叫。
 func (w *World) undecided() []pending.Item {
 	var out []pending.Item
 	for _, k := range w.whales {
 		for i := range w.talks[k.ID] {
 			e := &w.talks[k.ID][i]
 			switch {
-			case e.Request != nil && e.Request.Verdict == approvals.Pending:
+			case e.Request != nil && e.Request.Verdict == approvals.Pending && (e.Request.Goal == nil || !e.Request.Goal.Blank):
 				out = append(out, pending.Item{ID: e.Request.ID, Whale: k.ID, Entry: e.ID, At: e.At, Request: e.Request})
 			case e.Question != nil && !e.Question.Answered():
 				out = append(out, pending.Item{ID: e.Question.ID, Whale: k.ID, Entry: e.ID, At: e.At, Question: e.Question})

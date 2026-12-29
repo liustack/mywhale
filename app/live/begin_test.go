@@ -39,8 +39,8 @@ func TestAWhaleSaysThatItChangedItsGoal(t *testing.T) {
 	})
 }
 
-// 按「新目标」说的一句，卡片当场就在，空着。鲸鱼写上以后，「需要你的」和对话里的都是写上的样子，
-// 你再改，两处都跟着改。
+// 按「新目标」说的一句，卡片当场就在对话里，空着，还没轮到你，「需要你的」里没有它。鲸鱼写上以后，
+// 「需要你的」和对话里的都是写上的样子，你再改，两处都跟着改。
 func TestTheCardOfANewGoalFillsIn(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -62,8 +62,14 @@ func TestTheCardOfANewGoalFillsIn(t *testing.T) {
 			}
 			return *items[0].Request.Goal, *said.Goal
 		}
-		if tray, chat := goal(); !tray.Blank || !chat.Blank {
-			t.Errorf("一开始卡片是 %+v 和 %+v", tray, chat)
+		var first *approvals.Request
+		for _, e := range r.sv.Conversations.Entries(id, 0, 20) {
+			if e.Request != nil {
+				first = e.Request
+			}
+		}
+		if items := r.sv.Pending.Items(); first == nil || first.Goal == nil || !first.Goal.Blank || first.Verdict != approvals.Pending || len(items) != 0 {
+			t.Errorf("一开始对话里的卡片是 %+v，「需要你的」里是 %+v", first, items)
 		}
 		r.Sleep(5 * time.Second)
 		if tray, chat := goal(); tray != chat || tray.Codename != "东京" || tray.Goal != "去东京" || tray.Blank {

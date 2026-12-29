@@ -121,7 +121,7 @@ flowchart TB
 | 从哪来 | 走哪里 | 用户在场 |
 | --- | --- | --- |
 | 说一句话、改一句、重试，在小面板里说一句 | `engine.Send` `Rewrite` `Retry` | 算 |
-| 按「新目标」跟小鲸说一句 | `engine.Send`，`Outgoing.NewGoal`，卡片当场就在，鲸鱼用 `whale_propose` 写上 | 算 |
+| 按「新目标」跟小鲸说一句 | `engine.Send`，`Outgoing.NewGoal`，卡片当场就在，鲸鱼用 `whale_propose` 写上。写上之前审批是 `approval.Drafting`，不进「需要你的」，不计数，不发通知 | 算 |
 | 改新目标的卡片 | `engine.AmendProposal` | 算 |
 | 批准、拒绝、回答 | `engine.Approve` `Deny` `Answer` | 算 |
 | 以后都照这样做 | `engine.KeepWay`，替用户在对话里说一句 | 算 |

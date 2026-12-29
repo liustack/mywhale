@@ -88,7 +88,7 @@ func (d desk) Answer(id int64, picked []int, reply string) error {
 }
 
 var verdicts = map[engine.AskStatus]approvals.Verdict{
-	approval.Pending: approvals.Pending, approval.Allowed: approvals.Approved, approval.Denied: approvals.Denied,
+	approval.Pending: approvals.Pending, approval.Drafting: approvals.Pending, approval.Allowed: approvals.Approved, approval.Denied: approvals.Denied,
 	approval.Cancelled: approvals.Lapsed, approval.Expired: approvals.Lapsed,
 }
 
@@ -119,7 +119,7 @@ func (l *Live) stillOf(a engine.Ask) *still {
 		return s
 	}
 	s := &still{files: map[string]content{}}
-	if a.Status == approval.Pending {
+	if a.Status.Undecided() {
 		l.stills[a.ID] = s
 	}
 	return s
@@ -134,7 +134,7 @@ type laid struct {
 }
 
 func (l *Live) request(a engine.Ask) *approvals.Request {
-	if a.Status == approval.Pending {
+	if a.Status.Undecided() {
 		if was, ok := l.asks[a.ID]; ok && was.text == a.Text && was.args == string(a.Args) {
 			if !was.r.Later.Equal(a.Later) { // 推迟、回来都换一份，画着的那张才看得出变了
 				now := *was.r
