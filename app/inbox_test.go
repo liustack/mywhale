@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/pending"
@@ -235,4 +236,57 @@ func haltPractice(t *testing.T, p health.Problem) *desk {
 	}
 	d.Advance(time.Second)
 	return d
+}
+
+// 「卡住了」在「需要你的」里就能回一句：写在卡片上那一格交出去，等于在它的对话里说了这句，
+// 卡片收走，还在这一页。空着交不出去。对话里那张照旧用输入框，没有这一格。
+func TestNeedYouAnswersAStuckGoal(t *testing.T) {
+	d := open(t, setup{})
+	id := d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, false)
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	all := d.world.Services().Pending.Items()
+	at := slices.IndexFunc(all, func(it pending.Item) bool { return it.ID == id })
+	if at < 0 {
+		t.Fatal("「需要你的」里没有「卡住了：订酒店」")
+	}
+	for range at {
+		d.press(0, ui.KeyDown)
+	}
+	d.Advance(time.Second)
+	if d.HasText("回一句或把文件拖进来，它就接着做。") {
+		t.Error("这一页拖不进文件，卡片却叫你拖进来")
+	}
+	field, ok := d.AccessByRole(ui.RoleTextField, "回一句，它就接着做")
+	if !ok {
+		t.Fatalf("卡片上没有回一句的那一格：%q", d.Texts())
+	}
+	d.ClickAt(center(field.Bounds))
+	d.Key(0, ui.KeyEnter)
+	d.Advance(time.Second)
+	if r := d.verdict(fake.Tokyo, id); !r.Open() {
+		t.Fatalf("空着交出去了：%+v", r)
+	}
+	d.Type("护照号是 E12345678")
+	d.Key(0, ui.KeyEnter)
+	d.Advance(time.Second)
+	said := false
+	for _, e := range d.world.Services().Conversations.Entries(fake.Tokyo, 0, 200) {
+		said = said || e.Kind == chat.User && e.Text == "护照号是 E12345678"
+	}
+	if !said {
+		t.Error("那句话没进东京之行的对话")
+	}
+	if r := d.verdict(fake.Tokyo, id); r.Open() {
+		t.Errorf("回了一句，卡片还开着：%+v", r)
+	}
+	if !d.onInbox() {
+		t.Error("回了一句，离开了「需要你的」")
+	}
+
+	d = calm(t, setup{}, fake.Tokyo)
+	d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, false)
+	d.Advance(time.Second)
+	if _, ok := d.AccessByRole(ui.RoleTextField, "回一句，它就接着做"); ok {
+		t.Error("对话里那张也多了一格，该用输入框")
+	}
 }

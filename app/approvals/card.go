@@ -25,7 +25,7 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		return
 	}
 	if r.Stuck != nil {
-		StuckCard(r, desk)
+		StuckCard(r, desk, nil)
 		return
 	}
 	if r.Reached != nil {

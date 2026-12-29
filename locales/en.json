@@ -4395,6 +4395,10 @@
   "@stuckHow": {
     "description": "Line on the card where a whale is stuck or something slipped: the card has no buttons, the user's next message is the answer."
   },
+  "stuckReply": "Reply, and it’ll keep going",
+  "@stuckReply": {
+    "description": "Placeholder of the field on a card in Need You where a whale is stuck or something slipped. What is written there is sent to that whale's chat, as if typed in its input box."
+  },
   "stuckOver": "Kept going",
   "@stuckOver": {
     "description": "What the card where a whale was stuck says once the user answered in the chat."

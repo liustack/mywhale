@@ -187,6 +187,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Work, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.halted, w.Peek
 	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
+	w.inbox.Say = func(whale int64, text string) bool { return w.threadOf(whale).Tell(text) }
 	w.leaf = newSheaf()
 	w.work = work{id: ui.NewSignal[int64](0)}
 	at := saved.Whale
