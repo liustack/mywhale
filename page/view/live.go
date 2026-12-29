@@ -2,6 +2,8 @@ package view
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -43,6 +45,7 @@ type Hear struct {
 
 // Live is a page the user has open.
 type Live struct {
+	ctx context.Context
 	end context.CancelFunc
 
 	mu    sync.Mutex
@@ -55,7 +58,7 @@ type Live struct {
 // look, and keeps it until Close.
 func (v *Viewer) Run(win *mygo.Window, path string, hear Hear) *Live {
 	ctx, end := context.WithCancel(v.quit)
-	l := &Live{end: end}
+	l := &Live{ctx: ctx, end: end}
 	go l.run(ctx, v, win, path, hear)
 	return l
 }
@@ -192,6 +195,25 @@ func (l *Live) sound() {
 		s.in.Page().SetAudioMuted(muted)
 	}
 }
+
+// Picture is what the page shows now, a JPEG with as many pixels as it has in the
+// window. It waits for the main thread, shotTime at most, and is not called on it.
+func (l *Live) Picture() ([]byte, error) {
+	l.mu.Lock()
+	s, over := l.s, l.ended
+	l.mu.Unlock()
+	if s == nil || over {
+		return nil, errNotShown
+	}
+	data, why := s.shot(l.ctx, mygo.CaptureOptions{Quality: 90})
+	if why != "" {
+		return nil, fmt.Errorf("view: no picture of the page: %s", why)
+	}
+	return data, nil
+}
+
+// errNotShown is a page that does not show, or not yet.
+var errNotShown = errors.New("view: the page does not show")
 
 // Close ends the page and its process at once. What is left to clear away is done
 // behind, before another page gets to run.
