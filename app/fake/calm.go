@@ -41,7 +41,7 @@ func CalmIn(dir string, now func() time.Time, history int) *World {
 	w.seedOthers(ago)
 	w.seedTasks(ago)
 	w.seedShelves(ago)
-	w.seedRoutines(at, ago)
+	w.seedRoutines(at, ago, false)
 	w.settle(ago)
 	w.seedExtras(ago)
 	w.connect()

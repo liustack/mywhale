@@ -7393,6 +7393,22 @@
   "@runLookedAgain": {
     "description": "How a follow-up the whale set for itself went, when it came due."
   },
+  "runQuietNothing": "The whale looked again and stayed quiet: nothing to add",
+  "@runQuietNothing": {
+    "description": "How a follow-up the whale set for itself went: it looked and chose to tell the user nothing, with its reason."
+  },
+  "runQuietTold": "The whale looked again and stayed quiet: you’ve heard about it already",
+  "@runQuietTold": {
+    "description": "As runQuietNothing."
+  },
+  "runQuietAsked": "The whale looked again and stayed quiet: you asked not to hear about this",
+  "@runQuietAsked": {
+    "description": "As runQuietNothing."
+  },
+  "runQuietHolding": "The whale looked again and stayed quiet: it’s waiting on something else first",
+  "@runQuietHolding": {
+    "description": "As runQuietNothing: a thread it follows is still at work, or a card waits for you."
+  },
   "runNothingCame": "No file came in time",
   "@runNothingCame": {
     "description": "State of a run, when a routine waited for a file until a time."

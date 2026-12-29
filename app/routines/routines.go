@@ -93,6 +93,7 @@ type Run struct {
 	Task           int64  // 做它的那个后台任务，没做成就是 0
 	Spent          int64  // token
 	Line           string // 怎么样，一句话。错过、补跑、没补都说清
+	Said           string // 回头看那一次它没出声，后来又写下的话，没有就空着
 }
 
 // Trial 是试过的一次：鲸鱼照着从头走一遍，只看不动。它不算做过的一次。

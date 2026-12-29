@@ -20831,6 +20831,74 @@ func (msgs Messages) RunLookedAgain() string {
 	return Catalog.Format(msgs.locale, "runLookedAgain", nil)
 }
 
+// RunQuietNothing says "The whale looked again and stayed quiet: nothing to add"
+// in the language the app shows.
+//
+// How a follow-up the whale set for itself went: it looked and chose to
+// tell the user nothing, with its reason.
+func RunQuietNothing() string {
+	return Catalog.Say("runQuietNothing", nil)
+}
+
+// RunQuietNothing says "The whale looked again and stayed quiet: nothing to add"
+// in the language of msgs.
+//
+// How a follow-up the whale set for itself went: it looked and chose to
+// tell the user nothing, with its reason.
+func (msgs Messages) RunQuietNothing() string {
+	return Catalog.Format(msgs.locale, "runQuietNothing", nil)
+}
+
+// RunQuietTold says "The whale looked again and stayed quiet: you’ve heard about it already"
+// in the language the app shows.
+//
+// As runQuietNothing.
+func RunQuietTold() string {
+	return Catalog.Say("runQuietTold", nil)
+}
+
+// RunQuietTold says "The whale looked again and stayed quiet: you’ve heard about it already"
+// in the language of msgs.
+//
+// As runQuietNothing.
+func (msgs Messages) RunQuietTold() string {
+	return Catalog.Format(msgs.locale, "runQuietTold", nil)
+}
+
+// RunQuietAsked says "The whale looked again and stayed quiet: you asked not to hear about this"
+// in the language the app shows.
+//
+// As runQuietNothing.
+func RunQuietAsked() string {
+	return Catalog.Say("runQuietAsked", nil)
+}
+
+// RunQuietAsked says "The whale looked again and stayed quiet: you asked not to hear about this"
+// in the language of msgs.
+//
+// As runQuietNothing.
+func (msgs Messages) RunQuietAsked() string {
+	return Catalog.Format(msgs.locale, "runQuietAsked", nil)
+}
+
+// RunQuietHolding says "The whale looked again and stayed quiet: it’s waiting on something else first"
+// in the language the app shows.
+//
+// As runQuietNothing: a thread it follows is still at work, or a card waits
+// for you.
+func RunQuietHolding() string {
+	return Catalog.Say("runQuietHolding", nil)
+}
+
+// RunQuietHolding says "The whale looked again and stayed quiet: it’s waiting on something else first"
+// in the language of msgs.
+//
+// As runQuietNothing: a thread it follows is still at work, or a card waits
+// for you.
+func (msgs Messages) RunQuietHolding() string {
+	return Catalog.Format(msgs.locale, "runQuietHolding", nil)
+}
+
 // RunNothingCame says "No file came in time"
 // in the language the app shows.
 //

@@ -205,7 +205,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 	if out.Rounds, err = e.originals.Rounds(ctx, k.ID); err != nil {
 		return out, err
 	}
-	if out.Quiet, err = e.store.quietOf(ctx, k.ID); err != nil {
+	if out.Quiet, err = e.store.quietOf(ctx, wakeTask, k.ID); err != nil {
 		return out, err
 	}
 	out.Rounds = slices.DeleteFunc(out.Rounds, func(r KeptRound) bool {

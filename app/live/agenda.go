@@ -286,10 +286,14 @@ func triedLine(x engine.Trial) string {
 }
 
 func ran(r engine.Run) routines.Run {
-	return routines.Run{
+	out := routines.Run{
 		ID: r.ID, Due: r.DueAt, Started: r.StartedAt, Ended: r.EndedAt, Status: routines.Status(r.Status), Cause: routines.Cause(r.Cause),
 		Missed: r.Missed, Task: r.TaskID, Spent: r.Tokens, Line: ranLine(r),
 	}
+	if r.Quiet != nil {
+		out.Said = r.Quiet.Said
+	}
+	return out
 }
 
 // ranLine 说一次做得怎么样。错过的和补的都说出来。
@@ -306,6 +310,8 @@ func ranLine(r engine.Run) string {
 		return locales.RunNothingCame()
 	case r.Remind != "":
 		out = locales.RunReminded()
+	case r.FollowUp && r.Quiet != nil:
+		out = lookedQuietly(r.Quiet.Why)
 	case r.FollowUp:
 		out = locales.RunLookedAgain()
 	case r.Outcome != nil:
@@ -320,6 +326,21 @@ func ranLine(r engine.Run) string {
 		return locales.RunLate(out)
 	}
 	return out
+}
+
+// lookedQuietly 是回头看那一次鲸鱼看过、没出声，带着它给的理由。
+func lookedQuietly(why engine.Quiet) string {
+	switch why {
+	case engine.QuietAlreadyTold:
+		return locales.RunQuietTold()
+	case engine.QuietAskedTo:
+		return locales.RunQuietAsked()
+	case engine.QuietHolding:
+		return locales.RunQuietHolding()
+	case engine.QuietNothingToAdd:
+		return locales.RunQuietNothing()
+	}
+	return locales.NoticeUnknown(string(why))
 }
 
 // stages 是一次做到了哪一步，还没有结果可说时用。

@@ -165,3 +165,49 @@ func TestAFollowUpIsNotForATask(t *testing.T) {
 		w.Sleep(time.Minute)
 	})
 }
+
+// A follow-up has no task page: what the whale kept quiet about goes with the
+// run of the follow-up instead.
+func TestAQuietFollowUpShowsWithItsRun(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		setFollowUp(w, id, "2000-01-03 09:00")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			if answer, refused := t.Ours("stay_quiet", args{"reason": "nothing_to_add"}); refused {
+				w.T.Errorf("refused: %s", answer)
+			}
+			t.Say("客户还没回，没什么要说的。")
+		})
+		was := len(w.Lines(id))
+		w.Sleep(3 * 24 * time.Hour)
+		if lines := w.Lines(id); len(lines) != was {
+			t.Errorf("the chat got:\n%s", strings.Join(lines[was:], "\n"))
+		}
+		all, err := w.Routines(ctx, id)
+		w.Must(err)
+		runs, err := w.RoutineRuns(ctx, all[0].ID)
+		w.Must(err)
+		if len(runs) != 1 || runs[0].Quiet == nil {
+			t.Fatalf("runs: %+v", runs)
+		}
+		if q := runs[0].Quiet; q.Why != engine.QuietNothingToAdd || q.Said != "客户还没回，没什么要说的。" || q.At.IsZero() {
+			t.Errorf("the run shows %+v", q)
+		}
+	})
+}
+
+func TestAFollowUpTheWhaleSpokeOfHasNoQuiet(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		setFollowUp(w, id, "2000-01-03 09:00")
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("客户回了，我改好了报价") })
+		w.Sleep(3 * 24 * time.Hour)
+		all, err := w.Routines(ctx, id)
+		w.Must(err)
+		runs, err := w.RoutineRuns(ctx, all[0].ID)
+		w.Must(err)
+		if len(runs) != 1 || runs[0].Quiet != nil {
+			t.Errorf("runs: %+v", runs)
+		}
+	})
+}

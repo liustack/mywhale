@@ -316,10 +316,11 @@ func (c *conversation) holdsFor() (bool, error) {
 	return false, err
 }
 
-// quietOf gives what the whale kept quiet of a task.
-func (s store) quietOf(ctx context.Context, taskID int64) ([]Quieted, error) {
+// quietOf gives what the whale kept quiet of what rang: of a task, or of a run
+// of a follow-up.
+func (s store) quietOf(ctx context.Context, kind string, ref int64) ([]Quieted, error) {
 	rows, err := s.d.QueryContext(ctx, `SELECT started_at, quiet, said FROM engine_wake
-		WHERE kind = ? AND ref = ? AND quiet != '' ORDER BY id`, wakeTask, taskID)
+		WHERE kind = ? AND ref = ? AND quiet != '' ORDER BY id`, kind, ref)
 	if err != nil {
 		return nil, err
 	}
