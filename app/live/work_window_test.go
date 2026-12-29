@@ -377,8 +377,7 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 				t.Errorf("点了%s，文件夹 %d 个，鲸鱼 %d 头，应当是 %d 和 %d", c.press, f, w, c.folders, c.whales)
 			}
 		}
-		d.shows("接着说")
-		d.hides("跟小鲸说") // 点头以后人就在它那里
+		d.shows("跟每月对账说") // 点头以后人就在它那里
 	})
 }
 
