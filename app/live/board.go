@@ -236,6 +236,9 @@ func (l *Live) task(k engine.Task) tasks.Task {
 	for _, s := range k.Trail {
 		out.Trail = append(out.Trail, tasks.Step{Entry: s.MessageID, At: s.At, Text: s.Text})
 	}
+	if n := len(k.Quiet); n > 0 && out.Phase.Over() && !k.Quiet[n-1].At.Before(k.EndedAt) {
+		out.Quiet = &tasks.Quiet{At: k.Quiet[n-1].At, Text: hushedFor(k.Quiet[n-1].Why)}
+	}
 	for _, a := range k.Asks {
 		if a.Kind == approval.KindApproval {
 			out.Requests = append(out.Requests, *l.request(a))
@@ -511,4 +514,19 @@ func (l *Live) daily() {
 			l.turn.Unlock()
 		}
 	}
+}
+
+// hushedFor 是鲸鱼看过一轮的结果、没出声的那一句，带着它给的理由。
+func hushedFor(why engine.Quiet) string {
+	switch why {
+	case engine.QuietAlreadyTold:
+		return locales.TaskQuietTold()
+	case engine.QuietAskedTo:
+		return locales.TaskQuietAsked()
+	case engine.QuietHolding:
+		return locales.TaskQuietHolding()
+	case engine.QuietNothingToAdd:
+		return locales.TaskQuietNothing()
+	}
+	return locales.NoticeUnknown(string(why))
 }

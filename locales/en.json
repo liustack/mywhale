@@ -5875,6 +5875,22 @@
       }
     }
   },
+  "taskQuietNothing": "The whale looked at the result and stayed quiet: it checks out, nothing to add",
+  "@taskQuietNothing": {
+    "description": "At the top of a thread, after a round ended and the whale decided not to bother you."
+  },
+  "taskQuietTold": "The whale looked at the result and stayed quiet: you’ve heard about it already",
+  "@taskQuietTold": {
+    "description": "As taskQuietNothing."
+  },
+  "taskQuietAsked": "The whale looked at the result and stayed quiet: you asked not to hear about this",
+  "@taskQuietAsked": {
+    "description": "As taskQuietNothing."
+  },
+  "taskQuietHolding": "The whale looked at the result and stayed quiet: it’s waiting on something else first",
+  "@taskQuietHolding": {
+    "description": "As taskQuietNothing: another thread it follows is still at work, or a card waits for you."
+  },
   "taskPull": "PR #{number}",
   "@taskPull": {
     "description": "A pull request that a thread opened, on its card when it is done.",

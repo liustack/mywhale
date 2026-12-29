@@ -16863,6 +16863,74 @@ func (msgs Messages) TaskEarlier(count int) string {
 	return Catalog.Format(msgs.locale, "taskEarlier", map[string]any{"count": count})
 }
 
+// TaskQuietNothing says "The whale looked at the result and stayed quiet: it checks out, nothing to add"
+// in the language the app shows.
+//
+// At the top of a thread, after a round ended and the whale decided not to
+// bother you.
+func TaskQuietNothing() string {
+	return Catalog.Say("taskQuietNothing", nil)
+}
+
+// TaskQuietNothing says "The whale looked at the result and stayed quiet: it checks out, nothing to add"
+// in the language of msgs.
+//
+// At the top of a thread, after a round ended and the whale decided not to
+// bother you.
+func (msgs Messages) TaskQuietNothing() string {
+	return Catalog.Format(msgs.locale, "taskQuietNothing", nil)
+}
+
+// TaskQuietTold says "The whale looked at the result and stayed quiet: you’ve heard about it already"
+// in the language the app shows.
+//
+// As taskQuietNothing.
+func TaskQuietTold() string {
+	return Catalog.Say("taskQuietTold", nil)
+}
+
+// TaskQuietTold says "The whale looked at the result and stayed quiet: you’ve heard about it already"
+// in the language of msgs.
+//
+// As taskQuietNothing.
+func (msgs Messages) TaskQuietTold() string {
+	return Catalog.Format(msgs.locale, "taskQuietTold", nil)
+}
+
+// TaskQuietAsked says "The whale looked at the result and stayed quiet: you asked not to hear about this"
+// in the language the app shows.
+//
+// As taskQuietNothing.
+func TaskQuietAsked() string {
+	return Catalog.Say("taskQuietAsked", nil)
+}
+
+// TaskQuietAsked says "The whale looked at the result and stayed quiet: you asked not to hear about this"
+// in the language of msgs.
+//
+// As taskQuietNothing.
+func (msgs Messages) TaskQuietAsked() string {
+	return Catalog.Format(msgs.locale, "taskQuietAsked", nil)
+}
+
+// TaskQuietHolding says "The whale looked at the result and stayed quiet: it’s waiting on something else first"
+// in the language the app shows.
+//
+// As taskQuietNothing: another thread it follows is still at work, or a
+// card waits for you.
+func TaskQuietHolding() string {
+	return Catalog.Say("taskQuietHolding", nil)
+}
+
+// TaskQuietHolding says "The whale looked at the result and stayed quiet: it’s waiting on something else first"
+// in the language of msgs.
+//
+// As taskQuietNothing: another thread it follows is still at work, or a
+// card waits for you.
+func (msgs Messages) TaskQuietHolding() string {
+	return Catalog.Format(msgs.locale, "taskQuietHolding", nil)
+}
+
 // TaskPull says "PR #{number}"
 // in the language the app shows.
 //
