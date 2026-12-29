@@ -16,6 +16,7 @@ import (
 
 	"github.com/liustack/mywhale/db"
 	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -218,7 +219,7 @@ func TestMemoryBank(t *testing.T) {
 	}
 	defer d.Close()
 	b := &bank{t: t, ctx: ctx, d: d, h: &counting{Harness: h}, filling: rand.New(rand.NewPCG(1, 2))}
-	b.e, err = engine.New(engine.Config{DB: d, Harness: b.h, Dir: root, ContextTokens: bankContext, DayTokens: bankTokens, Log: func(err error) { t.Logf("engine: %v", err) }})
+	b.e, err = engine.New(engine.Config{DB: d, Harness: b.h, Dir: root, ContextTokens: bankContext, DayTokens: bankTokens, Log: func(err error) { t.Logf("engine: %v", err) }, Secrets: &enginetest.Keys{}})
 	if err != nil {
 		t.Fatal(err)
 	}
