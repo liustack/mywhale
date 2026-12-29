@@ -60,7 +60,7 @@ func busyDays(r *rig) (blue, bai int64, heard string) {
 		t.Do("bash", `{"command":"rm -r build"}`, "Clean up")
 	})
 	r.send(blue, "Remember this and clean up")
-	r.must(r.sv.Desk.Deny(r.sv.Pending.Items()[0].ID))
+	r.must(r.sv.Desk.Deny(firstAsk(r).ID))
 	_, err := r.sv.Routines.Create(blue, routines.Spec{Title: "Morning", Prompt: "Look", Timezone: "UTC", Trigger: routines.Trigger{Cron: "0 9 * * *"}})
 	r.must(err)
 	r.must(r.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000_000, Task: 100, Run: 100}))
@@ -198,7 +198,7 @@ func TestAnotherLanguageIsSpokenAtOnce(t *testing.T) {
 			t.Do("write", `{"file_path":"`+file+`","content":"新的"}`, "照你说的改")
 		})
 		r.send(id, "改一下")
-		before := r.sv.Pending.Items()[0].Request
+		before := firstAsk(r).Request
 		if err := os.WriteFile(file, []byte("后来又变了"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -213,7 +213,7 @@ func TestAnotherLanguageIsSpokenAtOnce(t *testing.T) {
 		if got, _ := r.sv.Tasks.Task(k.ID); got.Summary != "You stopped it" {
 			t.Errorf("支线说的是 %q", got.Summary)
 		}
-		after := r.sv.Pending.Items()[0].Request
+		after := firstAsk(r).Request
 		if before.Title != "写 a.md" || after.Title != "Write a.md" || after.Why != "照你说的改" {
 			t.Errorf("卡片从 %q 换成了 %q，理由是 %q", before.Title, after.Title, after.Why)
 		}
@@ -257,11 +257,11 @@ func TestBannersInBothLanguages(t *testing.T) {
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"rm -r build"}`, "") })
 		r.send(id, "Clean")
 		both("没说理由的删除", later(), "Blue｜删掉 build：rm -r build", "Blue｜Delete build: rm -r build")
-		r.must(r.sv.Desk.Deny(r.sv.Pending.Items()[0].ID))
+		r.must(r.sv.Desk.Deny(firstAsk(r).ID))
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"rm -r build"}`, "占地方") })
 		r.send(id, "Clean")
 		both("说了理由的删除", later(), "Blue｜删掉 build：占地方", "Blue｜Delete build: 占地方")
-		r.must(r.sv.Desk.Deny(r.sv.Pending.Items()[0].ID))
+		r.must(r.sv.Desk.Deny(firstAsk(r).ID))
 		r.Dsh.Play(id, func(t *enginetest.Turn) { t.Do("bash", `{"command":"make"}`, "") })
 		r.send(id, "Build")
 		both("没说理由的审批", later(), "Blue｜运行一条命令：make", "Blue｜Run a command: make")

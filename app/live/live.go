@@ -278,6 +278,10 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		// 事件里是它那一刻的样子，手上的可能已经更新，照着改就倒退了，所以重读。
 		d.spent = true
 		d.tasks[ev.TaskID] = true
+		// 停在半路等你定的，进出「需要你的」，左栏的数跟着变。
+		if l.halts(ev.TaskID) || ev.Task != nil && (ev.Task.Phase == engine.TaskInterrupted || len(ev.Task.Left) > 0) {
+			d.pod, d.tray = true, true
+		}
 	case engine.RoutinesChanged:
 		d.routines[ev.WhaleID] = true
 	case engine.ArtifactsChanged:

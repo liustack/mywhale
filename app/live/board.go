@@ -13,6 +13,7 @@ import (
 
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
@@ -188,6 +189,13 @@ func (l *Live) putTask(k engine.Task) {
 	if !had || !reflect.DeepEqual(was, now) {
 		l.boardW.tell()
 	}
+}
+
+// halts 报告一条支线这会儿是不是在「需要你的」里，等你说接不接着做、要不要再停一次。
+func (l *Live) halts(id int64) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.ContainsFunc(l.items, func(it pending.Item) bool { return it.Task != nil && it.Task.ID == id })
 }
 
 func (l *Live) cardOf(id int64) (int64, error) {

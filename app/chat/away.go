@@ -8,14 +8,24 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// waiting 是你不在时来要你定的那些里还在等的。定了的、推迟了的不再说。
-func (v *Stage) waiting(t *Thread) (still []int64) {
-	for _, ask := range t.missed.Get().Waiting {
+// still 是你不在时来的、这会儿还等你定的：要你批准、回答的，和停在半路的支线。定了的、推迟了的不再说。
+type still struct{ asks, halted []int64 }
+
+func (l still) count() int { return len(l.asks) + len(l.halted) }
+
+func (v *Stage) waiting(t *Thread) (out still) {
+	m := t.missed.Get()
+	for _, ask := range m.Waiting {
 		if v.Due(ask) {
-			still = append(still, ask)
+			out.asks = append(out.asks, ask)
 		}
 	}
-	return still
+	for _, task := range m.Halted {
+		if v.Halts(task) {
+			out.halted = append(out.halted, task)
+		}
+	}
+	return out
 }
 
 // leftAt 报告「你不在时」那一行是不是在 l 上面：它是你离开以后的头一条，而且还有事可说。
@@ -27,7 +37,7 @@ func (v *Stage) leftAt(t *Thread, l *line) bool {
 	if prev := l.prev.Get(); prev != nil && prev.id > m.After {
 		return false
 	}
-	return m.Threads.Count+m.Runs.Count+m.Failed.Count > 0 || len(v.waiting(t)) > 0
+	return m.Threads.Count+m.Runs.Count+m.Failed.Count > 0 || v.waiting(t).count() > 0
 }
 
 // whileAway 是你离开的那一处的一行：几条支线有结果了，自动化跑了几次，几件没做成，几件等你定。
@@ -50,10 +60,13 @@ func (v *Stage) whileAway(t *Thread, l *line) {
 				kit.Button(c.words(c.came), kit.Quiet, func() { t.Reveal(c.first) })
 			}
 		}
-		ui.Show(func() bool { return len(v.waiting(t)) > 0 }, func() {
-			kit.Button(func() string { return locales.AwayWaiting(len(v.waiting(t))) }, kit.Quiet, func() {
-				if still := ui.Untrack(func() []int64 { return v.waiting(t) }); len(still) > 0 {
-					v.Settle(still[0])
+		ui.Show(func() bool { return v.waiting(t).count() > 0 }, func() {
+			kit.Button(func() string { return locales.AwayWaiting(v.waiting(t).count()) }, kit.Quiet, func() {
+				switch l := ui.Untrack(func() still { return v.waiting(t) }); {
+				case len(l.asks) > 0:
+					v.Settle(l.asks[0])
+				case len(l.halted) > 0:
+					v.SettleTask(l.halted[0])
 				}
 			})
 		})

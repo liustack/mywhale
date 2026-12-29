@@ -143,8 +143,9 @@ type notifications struct {
 // heads is one thing the user should know of. Its About has that one.
 type heads struct {
 	Notification
-	ask int64 // the request it is about, 0 for none
-	day bool  // nothing began or went on as the day's limit is reached, which is told once a day
+	ask  int64 // the request it is about, 0 for none
+	halt int64 // the task that was interrupted, which it is about, 0 for none
+	day  bool  // nothing began or went on as the day's limit is reached, which is told once a day
 }
 
 func newNotifications(e *Engine) *notifications {
@@ -221,6 +222,12 @@ func (n *notifications) show(kind NotificationKind) {
 			}
 			offer, reply = n.e.offer(r), takesWords(r)
 		}
+		if h.halt != 0 {
+			k, err := n.e.tasks.Get(n.e.ctx, h.halt)
+			if err != nil || k.Phase != task.Interrupted {
+				continue // it went on, or was given up
+			}
+		}
 		whales[w.ID] = true
 		h.Whale = w.Name
 		left = append(left, h)
@@ -275,7 +282,8 @@ func (c *conversation) needsUser(r approval.Request, message int64) {
 }
 
 // parting tells how a long task ended, unless the user ended it, or closed
-// the application on it.
+// the application on it. One that was interrupted waits for them to say
+// whether it goes on, as a question does.
 func parting(k task.Task, why *Notice) (NotificationKind, bool) {
 	done := k.Phase == task.Verified || k.Phase == task.Claimed
 	switch {
@@ -283,6 +291,8 @@ func parting(k task.Task, why *Notice) (NotificationKind, bool) {
 		return NotifyOverLimit, true
 	case k.Phase == task.Stopped, why != nil && why.Kind == NoticeQuit:
 		return "", false
+	case k.Phase == task.Interrupted:
+		return NotifyNeedsYou, true
 	case !done:
 		return NotifyTaskFailed, true
 	case k.Origin.RoutineRunID != 0:

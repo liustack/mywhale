@@ -16,6 +16,7 @@ import (
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -313,6 +314,17 @@ func TestInboxByKeyboard(t *testing.T) {
 	if waits() {
 		t.Error("焦点在「批准」上，空格应当批准它，那条支线还在等")
 	}
+	for _, it := range sv.Pending.Items() { // 停在半路的支线没有快捷键，替它定了
+		if it.Task == nil {
+			continue
+		}
+		if len(it.Task.Left) > 0 {
+			d.world.Work(it.Task.ID, func(k *tasks.Task) { k.Left, k.Stopping, k.Phase = nil, false, tasks.Stopped })
+		} else if err := sv.Tasks.Stop(it.Task.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Advance(time.Second)
 	for range len(sv.Pending.Items()) {
 		d.press(0, ui.Key1)
 		d.press(ui.Cmd, ui.KeyBackspace)

@@ -5529,6 +5529,24 @@
   "@taskForgot": {
     "description": "On a thread that was cut off."
   },
+  "taskCutOffWaiting": "Cut off: {title}",
+  "@taskCutOffWaiting": {
+    "description": "A line in the list of whales, and what is read out, for a thread that was cut off and waits for you to say whether it goes on.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "taskWontStopWaiting": "Won’t stop: {title}",
+  "@taskWontStopWaiting": {
+    "description": "The same for a thread that could not be stopped and waits for you to stop it again.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "taskGiveUp": "Give Up",
   "@taskGiveUp": {
     "description": "Button."

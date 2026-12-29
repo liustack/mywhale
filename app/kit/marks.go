@@ -76,6 +76,9 @@ const (
 // Stuck 是被卡住、要你给它一样东西。
 const Stuck = "hourglass"
 
+// Halted 是一条支线停在半路，等你说接不接着做、要不要再停一次。
+const Halted = "pause"
+
 // Yours 是浏览器里要你亲手做的一步。
 const Yours = "hand.raised"
 
@@ -97,6 +100,7 @@ var solid = map[string]string{
 	Web:         "link.circle.fill",
 	Skill:       "book.closed.circle.fill",
 	Stuck:       "hourglass.circle.fill",
+	Halted:      "pause.circle.fill",
 	Routine:     "repeat.circle.fill",
 	Calendar:    "calendar.circle.fill",
 	Reminders:   "list.bullet.circle.fill",
@@ -125,11 +129,16 @@ func Head[V ui.StringValue](icon string, title V, right func()) ui.Element {
 
 // Ask 是在等你定的那张卡片的标题行，图标换成橙底的实心样子。of 是哪件事。
 func Ask[V ui.StringValue](icon, of string, title V, right func()) ui.Element {
+	return head(func() { AskMark(icon, of) }, title, right)
+}
+
+// AskMark 是 Ask 标题行前的那个橙底图标，单独给一行的行首用：这一行就是那件在等你的事。
+func AskMark(icon, of string) ui.Element {
 	sign, ok := solid[icon]
 	if !ok {
 		panic("kit: " + icon + " has no solid form")
 	}
-	return head(func() { flagged(Icon(sign, theme.IconHead, theme.Waiting), of, always(Asks)) }, title, right)
+	return flagged(Icon(sign, theme.IconHead, theme.Waiting), of, always(Asks))
 }
 
 func head[V ui.StringValue](lead func(), title V, right func()) ui.Element {

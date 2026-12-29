@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/tasks"
 )
 
 const askAbout = "跟东京之行说说这个文件"
@@ -41,7 +42,10 @@ func (v *viewing) write(t *testing.T, field, text string) {
 func TestTalkingAboutThePageYouLookAt(t *testing.T) {
 	for name, inGallery := range map[string]bool{"单独一页": false, "画廊": true} {
 		t.Run(name, func(t *testing.T) {
-			v := atLantern(t, setup{gallery: inGallery}, nil)
+			world, _ := owned(t)
+			// 东京之行那条停不掉的支线也在等你，等你的先说。这里看的是它回没回你，先让那条停下来。
+			world.Work(fake.TaskStuck, func(k *tasks.Task) { k.Left = nil })
+			v := atLantern(t, setup{gallery: inGallery, world: world}, nil)
 			draft := "先别发出去"
 			v.Type(draft)
 			v.press1(t)

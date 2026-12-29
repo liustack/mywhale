@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,8 +40,8 @@ func TestEveryTaskSaysHowItStands(t *testing.T) {
 	}
 }
 
-// 对话里一条支线只占一行：在哪个文件夹做什么，后面是此刻怎么样了。要你定的事也不在这一行上定，
-// 点它推进来它自己的那一页。
+// 对话里一条支线只占一行：在哪个文件夹做什么，后面是此刻怎么样了。点它推进来它自己的那一页。
+// 它要批准、回答的卡片由对话摆在这一行底下，这一行自己不画。
 func TestATaskInTheChatIsOneLine(t *testing.T) {
 	looked := int64(0)
 	k := tasks.Task{ID: 7, Title: "修登录", Phase: tasks.AwaitingApproval, Folder: "/Users/me/项目/航海图", Changed: -1, Started: noon,
@@ -75,18 +76,74 @@ func TestATaskInTheChatIsOneLine(t *testing.T) {
 func lined(t *testing.T, k tasks.Task) *ui.Tester { return lineWith(t, k, func(int64) {}) }
 
 func lineWith(t *testing.T, k tasks.Task, look func(int64)) *ui.Tester {
+	return lineOn(t, k, &hands{}, look)
+}
+
+func lineOn(t *testing.T, k tasks.Task, b tasks.Board, look func(int64)) *ui.Tester {
 	t.Helper()
 	tt := ui.NewTesterWith(func() {
 		c := ui.Current()
 		theme.Apply(c)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Background(theme.Canvas)).Children(func() {
-			tasks.Line(func() tasks.Task { return k }, look)
+			tasks.Line(func() tasks.Task { return k }, b, look)
 		})
-	}, 680, 200, ui.TesterOptions{Now: noon})
+		ui.ToastViewportBase(func(ui.Element) {}, func(p ui.ToastParts) { p.Root.Children(func() { ui.Text(p.Title + p.Description) }) })
+	}, 680, 320, ui.TesterOptions{Now: noon})
 	tt.SetLocale("zh-CN")
 	tt.Advance(time.Second)
 	t.Cleanup(tt.Close)
 	return tt
+}
+
+// 停在半路的支线，就在对话里这一行上定：中断了的接着做或不做了，到了上限的先放宽，停不掉的再停一次。
+// 叫的和它那一页是同一个 Board。不停在半路的没有这几颗按钮。
+func TestAHaltedTaskIsSettledOnItsLine(t *testing.T) {
+	cut := tasks.Task{ID: 7, Title: "补齐发票", Phase: tasks.Interrupted, Summary: "应用关过一次，做到一半断了", Changed: -1, Started: noon}
+	h := &hands{}
+	tt := lineOn(t, cut, h, func(int64) {})
+	if !tt.HasText("应用关过一次，做到一半断了") || !tt.HasText("它不记得做到哪了，接着做会从头看起") {
+		t.Errorf("没说为什么停在这里，写的是 %q", tt.Texts())
+	}
+	press(t, tt, "接着做")
+	press(t, tt, "不做了")
+	if !slices.Equal(h.did, []string{"接着做", "停"}) || !slices.Equal(h.limits, []int64{0}) {
+		t.Errorf("叫的是 %q，上限 %v", h.did, h.limits)
+	}
+
+	over := cut
+	over.Resumes, over.Spent, over.Limit = true, 1_020_000, 1_000_000
+	h = &hands{}
+	tt = lineOn(t, over, h, func(int64) {})
+	if _, ok := tt.AccessNamed("接着做"); ok {
+		t.Error("到了上限的不能照原来接着做")
+	}
+	press(t, tt, "放宽上限")
+	if err := tt.ChooseMenuItem("放宽到 160 万 token，多一半"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(h.limits, []int64{1_600_000}) {
+		t.Errorf("放宽到 %v", h.limits)
+	}
+
+	stuck := tasks.Task{ID: 8, Title: "下载时刻表", Phase: tasks.Running, Stopping: true, Left: []string{"wget --mirror"}, Changed: -1, Started: noon}
+	h = &hands{}
+	tt = lineOn(t, stuck, h, func(int64) {})
+	if !tt.HasText("wget --mirror") {
+		t.Errorf("没写还在跑的命令：%q", tt.Texts())
+	}
+	press(t, tt, "再停一次")
+	if !slices.Equal(h.did, []string{"停"}) {
+		t.Errorf("叫的是 %q", h.did)
+	}
+
+	for _, k := range []tasks.Task{{ID: 9, Title: "在做", Phase: tasks.Running, Changed: -1}, {ID: 10, Title: "做完", Phase: tasks.Verified, Changed: -1}, {ID: 11, Title: "停了", Phase: tasks.Stopped, Changed: -1}} {
+		tt := lined(t, k)
+		for _, b := range []string{"接着做", "不做了", "再停一次", "放宽上限"} {
+			if _, ok := tt.AccessNamed(b); ok {
+				t.Errorf("%s：不该有「%s」", k.Phase, b)
+			}
+		}
+	}
 }
 
 // TestTourLines 把对话里那一行的每一种样子排在一起拍一张，浅色深色各一张。设了 MYWHALE_SHOTS 才跑。
@@ -105,6 +162,8 @@ func TestTourLines(t *testing.T) {
 		{ID: 7, Title: "把一年的构建日志按失败原因归类", Phase: tasks.Interrupted, Folder: at, Changed: -1},
 		{ID: 8, Title: "给旧截图统一裁边", Phase: tasks.Stopped, Changed: -1},
 		{ID: 9, Title: "看 20 家酒店，挑出 3 家", Phase: tasks.Running, Stopping: true, Changed: -1},
+		{ID: 10, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Summary: "应用关过一次，做到一半断了", Changed: -1},
+		{ID: 11, Title: "整站下载时刻表", Phase: tasks.Running, Stopping: true, Left: []string{"wget --mirror"}, Changed: -1},
 	}
 	for _, dark := range []bool{false, true} {
 		tt := ui.NewTesterWith(func() {
@@ -112,10 +171,10 @@ func TestTourLines(t *testing.T) {
 			theme.Apply(c)
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(theme.LG), s.Gap(theme.SM), s.Background(theme.Canvas)).Children(func() {
 				for _, k := range all {
-					tasks.Line(func() tasks.Task { return k }, func(int64) {})
+					tasks.Line(func() tasks.Task { return k }, &hands{}, func(int64) {})
 				}
 			})
-		}, 600, 600, ui.TesterOptions{Dark: dark, Now: noon})
+		}, 600, 1000, ui.TesterOptions{Dark: dark, Now: noon})
 		tt.SetLocale("zh-CN")
 		tt.SetScale(2)
 		tt.Advance(time.Second)

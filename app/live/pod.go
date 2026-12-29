@@ -211,7 +211,7 @@ func (p pod) seen(id int64, missed func(whales.Missed), late bool) {
 	case err == nil:
 		l.now(dirt{pod: true})
 		if missed != nil && !a.None() {
-			missed(whales.Missed{After: a.After, Threads: whales.Came(a.Threads), Runs: whales.Came(a.Runs), Failed: whales.Came(a.Failed), Waiting: a.Waiting})
+			missed(whales.Missed{After: a.After, Threads: whales.Came(a.Threads), Runs: whales.Came(a.Runs), Failed: whales.Came(a.Failed), Waiting: a.Waiting, Halted: a.Halted})
 		}
 	case errors.Is(err, engine.ErrClosed) && !late:
 		l.mu.Lock()

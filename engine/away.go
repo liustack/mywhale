@@ -8,6 +8,7 @@ import (
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/routine"
+	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
 )
 
@@ -22,10 +23,15 @@ type Away struct {
 	// Waiting are the requests that came and still wait for the user, the
 	// oldest first. Those they put off are not among them.
 	Waiting []int64
+	// Halted are the long tasks that were interrupted meanwhile and still are,
+	// the oldest first: they wait for the user too, see Engine.Halted.
+	Halted []int64
 }
 
 // None says that nothing came.
-func (a Away) None() bool { return a.Threads.Count+a.Runs.Count+a.Failed.Count+len(a.Waiting) == 0 }
+func (a Away) None() bool {
+	return a.Threads.Count+a.Runs.Count+a.Failed.Count+len(a.Waiting)+len(a.Halted) == 0
+}
 
 // Came is how many things of a sort came, and the message of the first.
 type Came struct {
@@ -98,6 +104,13 @@ func (e *Engine) cameAway(ctx context.Context, u whale.Unseen) (Away, error) {
 			var d outcomeData
 			if err := json.Unmarshal(m.Data, &d); err != nil {
 				return Away{}, err
+			}
+			if k.Phase == task.Interrupted {
+				out.Halted = append(out.Halted, k.ID)
+				if since.IsZero() || m.CreatedAt.Before(since) {
+					since = m.CreatedAt
+				}
+				continue
 			}
 			k.Phase = cmp.Or(d.Phase, k.Phase) // as the task may have gone on since
 			switch kind, tells := parting(k, d.Notice); {

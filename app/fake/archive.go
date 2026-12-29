@@ -19,7 +19,7 @@ func (p pod) Archive(id int64, done bool) error {
 	k := w.whale(id)
 	busy := k.State.Busy() || slices.ContainsFunc(w.tasks, func(t tasks.Task) bool { return t.Whale == id && t.Phase == tasks.Running })
 	for _, it := range w.undecided() {
-		busy = busy || it.Whale == id && (it.Request == nil || it.Request.Reached == nil && it.Request.Stuck == nil)
+		busy = busy || it.Whale == id && it.Task == nil && (it.Request == nil || it.Request.Reached == nil && it.Request.Stuck == nil) // 停在半路的支线不碍事，同引擎
 	}
 	switch {
 	case k.Main:

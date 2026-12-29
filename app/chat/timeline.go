@@ -2,6 +2,7 @@ package chat
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,8 +55,11 @@ type Stage struct {
 	Way    func(whale int64, o memories.Offer, fresh bool, still func())
 	Recall func(whale, memory int64)
 	// Due 报告一件要你定的事是不是还在等，Settle 带你去定它。对话里「你不在时」那一行用。
-	Due    func(ask int64) bool
-	Settle func(ask int64)
+	// Halts 和 SettleTask 是同样的两样，给停在半路等你定的支线。
+	Due        func(ask int64) bool
+	Settle     func(ask int64)
+	Halts      func(task int64) bool
+	SettleTask func(task int64)
 	// CanPoint 报告底下有没有输入框，能引一段鲸鱼的话接着说。nil 就没有。
 	CanPoint func() bool
 	// Inset 是内容离两边多远，0 是平常的。
@@ -70,7 +74,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle, Halts: v.Halts, SettleTask: v.SettleTask,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -245,7 +249,8 @@ func (v *Stage) entry(t *Thread, l *line) {
 		task := kit.Follow(v.Board.Watch, func() tasks.Task { k, _ := v.Board.Task(id); return k })
 		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
 			ui.Show(func() bool { return l.text.Get() != "" }, func() { ui.Text(l.text).Style(theme.Note) })
-			tasks.Line(task.Get, v.Look)
+			tasks.Line(task.Get, v.Board, v.Look)
+			v.asksOf(t, task.Get)
 		})
 	default:
 		box := ui.Column().Style(s.Width(s.Fill))
@@ -692,4 +697,63 @@ func (t *Thread) alarming(id int64) bool {
 		}
 	}
 	return false
+}
+
+// asksOf 是一条支线在等你批准、回答的事，摆在对话里它那一行底下，和「需要你的」里是同样的卡片，在这里就能定，
+// 不用进它那一页。定了就收走，经过里留着那一张。推迟了的收成一行，写什么时候再提醒你。
+func (v *Stage) asksOf(t *Thread, task func() tasks.Task) {
+	type ask struct {
+		id       int64
+		question bool
+	}
+	all := ui.NewMemoFunc(func() []ask {
+		var out []ask
+		k := task()
+		for _, r := range k.Requests {
+			if r.Verdict == approvals.Pending {
+				out = append(out, ask{r.ID, false})
+			}
+		}
+		for _, q := range k.Questions {
+			if !q.Answered() && !q.Lapsed {
+				out = append(out, ask{q.ID, true})
+			}
+		}
+		return out
+	}, slices.Equal)
+	ui.For(all, func(a ask) ask { return a }, func(a ask) {
+		if a.question {
+			ui.DynamicOnFunc(func() approvals.Question {
+				k := task()
+				if i := slices.IndexFunc(k.Questions, func(q approvals.Question) bool { return q.ID == a.id }); i >= 0 {
+					return k.Questions[i]
+				}
+				return approvals.Question{}
+			}, func(q approvals.Question) {
+				switch {
+				case q.ID == 0:
+				case q.PutOff():
+					approvals.AwayCard(q.ID, q.Ask, q.Later, v.Now(), v.Desk)
+				default:
+					approvals.QuestionCard(q, v.Replies, false)
+				}
+			}, func(a, b approvals.Question) bool { return reflect.DeepEqual(a, b) })
+			return
+		}
+		ui.DynamicOnFunc(func() approvals.Request {
+			k := task()
+			if i := slices.IndexFunc(k.Requests, func(r approvals.Request) bool { return r.ID == a.id }); i >= 0 {
+				return k.Requests[i]
+			}
+			return approvals.Request{}
+		}, func(r approvals.Request) {
+			switch {
+			case r.ID == 0:
+			case r.PutOff():
+				approvals.AwayCard(r.ID, r.Title, r.Later, v.Now(), v.Desk)
+			default:
+				approvals.RequestCard(r, v.Desk, v.Peek, false, t.still)
+			}
+		}, func(a, b approvals.Request) bool { return reflect.DeepEqual(a, b) })
+	})
 }

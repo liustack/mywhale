@@ -968,6 +968,8 @@
   "taskDidBefore": "停之前做了",
   "taskNotResumed": "没接上",
   "taskForgot": "它不记得做到哪了，接着做会从头看起",
+  "taskCutOffWaiting": "中断了：{title}",
+  "taskWontStopWaiting": "停不掉：{title}",
   "taskGiveUp": "不做了",
   "taskContinue": "接着做",
   "taskRaise": "放宽上限",

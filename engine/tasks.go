@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -103,6 +104,9 @@ type Task struct {
 	CreatedAt  time.Time
 	StartedAt  time.Time // the last time
 	EndedAt    time.Time
+	// UpdatedAt is the last change on record. Of one that waits for the user,
+	// it is about when it began to.
+	UpdatedAt time.Time
 }
 
 // Outcome is how a long task ended, or how it was left. The interface puts it
@@ -176,7 +180,7 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		Origin: Origin{MessageID: k.Origin.MessageID, MemoryID: k.Origin.MemoryID, RunID: k.Origin.RoutineRunID, HandoffID: k.Origin.HandoffID},
 		Note:   k.Note, Summary: k.Summary, Evidence: k.Evidence, WorkDir: k.WorkDir, TokenLimit: k.TokenLimit,
 		Copy: k.Copy, Branch: k.Branch, Asleep: task.Asleep(k.Phase), Round: k.Round, Changed: k.Changed,
-		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt,
+		CreatedAt: k.CreatedAt, StartedAt: k.StartedAt, EndedAt: k.EndedAt, UpdatedAt: k.UpdatedAt,
 	}
 	if k.WorkDir != e.taskDir(k) {
 		out.Folder = k.WorkDir
@@ -234,6 +238,53 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		}
 	}
 	return out, nil
+}
+
+// Halted lists, across all whales, the long tasks that wait for the user
+// without asking anything: those that were interrupted, to go on or be given
+// up, and those that would not stop, to be stopped once more. The one that
+// waits longest comes first. See ContinueTask and StopTask.
+func (e *Engine) Halted(ctx context.Context) ([]Task, error) {
+	all, err := e.halted(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Task, len(all))
+	for i, k := range all {
+		if out[i], err = e.viewTask(ctx, k); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (e *Engine) halted(ctx context.Context) ([]task.Task, error) {
+	all, err := e.tasks.Interrupted(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var left []int64
+	e.workStates.Range(func(_, v any) bool {
+		s := v.(workState)
+		if s.left != "" && !s.look && !slices.ContainsFunc(all, func(k task.Task) bool { return k.ID == s.task }) {
+			left = append(left, s.task)
+		}
+		return true
+	})
+	for _, id := range left {
+		k, err := e.tasks.Get(ctx, id)
+		if errors.Is(err, task.ErrNotFound) {
+			continue // its whale was deleted at this moment
+		}
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, k)
+	}
+	slices.SortStableFunc(all, func(a, b task.Task) int {
+		return cmp.Or(a.UpdatedAt.Compare(b.UpdatedAt), cmp.Compare(a.ID, b.ID))
+	})
+	return all, nil
 }
 
 // whyLeft reads from the chat how a task was left the last time. The line may

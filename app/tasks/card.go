@@ -169,7 +169,7 @@ func ended(task func() Task, h Hands) {
 	case Claimed:
 		recheck(t, h)
 	case Interrupted:
-		resume(t, h)
+		resume(t, h.Board)
 	}
 }
 
@@ -205,10 +205,11 @@ func done(t Task) {
 }
 
 // resume 是断了的那种底下的一排：左边不做了，右边接着做。花到上限的先放宽才走得下去。
-func resume(t Task, h Hands) {
+// 它自己那一页、对话里那一行、「需要你的」那张卡片上都是这一排，叫的是同一个 Board。
+func resume(t Task, b Board) {
 	spent := ui.NewSignal(t.Limit > 0 && t.Spent >= t.Limit)
 	go1 := func(limit int64) {
-		err := h.Board.Continue(t.ID, limit)
+		err := b.Continue(t.ID, limit)
 		if err != nil && limit == 0 && t.Limit > 0 {
 			spent.Set(true) // 照原来的上限走不下去，换成放宽
 		}
@@ -220,7 +221,7 @@ func resume(t Task, h Hands) {
 		})
 	}
 	kit.Foot(func() {
-		kit.Button(locales.TaskGiveUp(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), h.Board.Stop(t.ID)) })
+		kit.Button(locales.TaskGiveUp(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), b.Stop(t.ID)) })
 		ui.DynamicOn(spent.Get, func(over bool) {
 			if !over {
 				kit.Button(locales.TaskContinue(), kit.Prominent, func() { go1(0) })
