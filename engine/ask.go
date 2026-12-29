@@ -116,14 +116,18 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 		c.appAsked(t, w)
 		return
 	}
-	c.openQuestions(w, subject{})
+	if c.work != nil && c.askWhale(w) {
+		return
+	}
+	c.openQuestions(w, subject{}, nil)
 }
 
-// openQuestions opens a card for each.
-func (c *conversation) openQuestions(w QuestionAsked, about subject) {
+// openQuestions opens a card for each. unsure is what the whale of a task said
+// of them, nil for nothing.
+func (c *conversation) openQuestions(w QuestionAsked, about subject, unsure *Unsure) {
 	g := &questions{askID: w.AskID, left: len(w.Questions), about: about}
 	for i, q := range w.Questions {
-		detail, err := json.Marshal(askDetail{Header: q.Header, Choices: q.Choices, Multi: q.Multi, App: q.App, Pointer: q.Pointer, Why: about.why})
+		detail, err := json.Marshal(askDetail{Unsure: unsure, Header: q.Header, Choices: q.Choices, Multi: q.Multi, App: q.App, Pointer: q.Pointer, Why: about.why})
 		if err != nil {
 			panic(err) // only strings
 		}
@@ -192,6 +196,7 @@ func (c *conversation) reply(call func(context.Context) error) {
 
 // askWithdrawn takes back the cards of a request nobody waits for any more.
 func (c *conversation) askWithdrawn(askID string) {
+	c.letAsidesGo(askID)
 	if t := c.turn; t != nil {
 		t.lookups = slices.DeleteFunc(t.lookups, func(id string) bool { return id == askID })
 		t.hands.waits = slices.DeleteFunc(t.hands.waits, func(w ComputerAsked) bool { return w.AskID == askID })
@@ -242,6 +247,7 @@ func (c *conversation) settle(id int64) {
 // cancelAsks withdraws everything pending. dsh is not told: the call it was
 // about is over.
 func (c *conversation) cancelAsks() {
+	c.letAsidesGo("")
 	for _, id := range c.pendingAsks() {
 		_, err := c.e.approvals.Cancel(c.e.ctx, id)
 		c.check(err)
@@ -260,6 +266,7 @@ func (c *conversation) pendingAsks() []int64 {
 
 // expireAsks is for when dsh is gone and with it whoever waited for an answer.
 func (c *conversation) expireAsks() {
+	c.letAsidesGo("")
 	expired, err := c.e.approvals.ExpireTask(c.e.ctx, c.whale, c.who().task)
 	c.check(err)
 	ids := c.pendingAsks()

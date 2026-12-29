@@ -226,6 +226,10 @@ func (r refusing) StayQuiet(context.Context, tools.Caller, tools.Quiet) error {
 	return r.no("StayQuiet")
 }
 
+func (r refusing) AnswerTask(context.Context, tools.Caller, tools.TaskAnswer) error {
+	return r.no("AnswerTask")
+}
+
 func (r refusing) Hold(_ context.Context, _ tools.Caller, h tools.Held) error {
 	return r.no(h.Tool)
 }

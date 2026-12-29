@@ -38,6 +38,7 @@ const (
 	MaxDoneWhen = whale.MaxDoneWhen
 	MaxStuck    = 200
 	MaxAsk      = 4000
+	MaxAnswer   = 1000
 	MaxFiles    = 20
 	MaxNote     = 200
 	MaxReason   = 300

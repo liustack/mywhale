@@ -548,6 +548,13 @@ func question(a engine.Ask) *approvals.Question {
 			q.Options[i] = appChoice(c.Label)
 		}
 	}
+	if u := a.Unsure; u != nil { // 支线先问了鲸鱼，它也说不上
+		if u.Known != "" {
+			q.Notes = append(q.Notes, locales.QuestionWhaleUnsure(u.Whale, u.Known))
+		} else {
+			q.Notes = append(q.Notes, locales.QuestionWhaleUnsureBare(u.Whale))
+		}
+	}
 	switch a.Status {
 	case approval.Pending:
 	case approval.Allowed:

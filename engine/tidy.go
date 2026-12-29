@@ -28,8 +28,10 @@ const (
 )
 
 // round is a turn of tidying up: the whale saves what matters and writes a
-// note to itself. The user sees it in Tidies and not in the conversation.
+// note to itself. The user sees it in Tidies and not in the conversation. The
+// turn in which it answers a question of a task goes the same way, see aside.
 type round struct {
+	ask     *aside // the question of a task it answers in place of tidying up
 	id      int64
 	cause   string
 	request string
@@ -152,6 +154,10 @@ func (c *conversation) endRound(ok bool) {
 
 func (c *conversation) closeRound(outcome string) {
 	r := c.round
+	if r.ask != nil {
+		c.closeAside(r)
+		return
+	}
 	c.round = nil
 	r.noTimer()
 	c.e.batches.Delete(c.whale)

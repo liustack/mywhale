@@ -522,7 +522,7 @@ func (c *conversation) appAsked(t *turn, w QuestionAsked) {
 		if len(ids) > 0 {
 			w.Questions[0].Choices = []Choice{{Label: AppOnce}, {Label: AppAlways}, {Label: AppDeny}}
 		}
-		c.openQuestions(w, subject{app: &a})
+		c.openQuestions(w, subject{app: &a}, nil)
 	}
 	if q.AppID != "" {
 		found([]string{q.AppID}, nil)
@@ -575,7 +575,7 @@ func (c *conversation) pointerAsked(t *turn, w QuestionAsked) {
 	q := w.Questions[0]
 	q.Choices = []Choice{{Label: AppOnce}, {Label: AppDeny}}
 	w.Questions = []Question{q}
-	c.openQuestions(w, subject{pointer: true, why: t.purpose(w.CallID)})
+	c.openQuestions(w, subject{pointer: true, why: t.purpose(w.CallID)}, nil)
 }
 
 // purpose is what the whale wrote about a call that controls the computer.

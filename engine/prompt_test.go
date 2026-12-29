@@ -172,6 +172,14 @@ func TestTrialPromptIsPinned(t *testing.T) {
 	pinned(t, "trial.txt", got+"---\n"+engine.TrialText(b, zone))
 }
 
+func TestAsidesArePinned(t *testing.T) {
+	got := engine.AsideText(3, "报销", []engine.Question{
+		{ID: "a", Text: "用新模板还是旧模板", Choices: []engine.Choice{{Label: "新模板", Detail: "今年的"}, {Label: "旧模板"}}},
+		{ID: "b", Text: "抄送谁"},
+	})
+	pinned(t, "aside.txt", got+"\n"+engine.WhaleAnswerText("小蓝", "新模板，今年起都用新的")+"\n")
+}
+
 func TestHandoffsArePinned(t *testing.T) {
 	h := engine.Handoff{To: engine.HandoffSide{ID: 2, Name: "阿白"}, Text: "上月花了多少", Status: engine.HandoffDone, Answer: "三百"}
 	got := engine.HandoffText("小蓝", h.Text) + "\n" + engine.AnswerText(h)

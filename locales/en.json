@@ -3809,6 +3809,50 @@
       }
     }
   },
+  "stepAskOwn": "Ask",
+  "@stepAskOwn": {
+    "description": "A thread asks its own whale what it would otherwise have asked the user. The whale's name follows."
+  },
+  "stepAskOwnNow": "Asking {what}",
+  "@stepAskOwnNow": {
+    "description": "what is the name of the whale.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepAskOwnDid": "{count, plural, one {Asked its whale once} other {Asked its whale # times}}",
+  "@stepAskOwnDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepAnswerTask": "Answer a thread",
+  "@stepAnswerTask": {
+    "description": "The whale answers what one of its threads asked it, in place of the user."
+  },
+  "stepAnswerTaskNow": "Answering a thread {what}",
+  "@stepAnswerTaskNow": {
+    "description": "what is empty.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepAnswerTaskDid": "{count, plural, one {Answered a thread once} other {Answered threads # times}}",
+  "@stepAnswerTaskDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepPropose": "Suggest a new whale",
   "@stepPropose": {
     "description": "A new whale."
@@ -5555,6 +5599,27 @@
     "description": "Line under a question: the choices the whale said it would take itself.",
     "placeholders": {
       "what": {
+        "type": "String"
+      }
+    }
+  },
+  "questionWhaleUnsure": "{whale} isn’t sure either. What it knows: {known}",
+  "@questionWhaleUnsure": {
+    "description": "Line under a question of a thread that its whale was asked first and left to the user. whale is the whale's name, known one line of what it knows about it.",
+    "placeholders": {
+      "whale": {
+        "type": "String"
+      },
+      "known": {
+        "type": "String"
+      }
+    }
+  },
+  "questionWhaleUnsureBare": "{whale} isn’t sure either.",
+  "@questionWhaleUnsureBare": {
+    "description": "The same, when the whale wrote nothing of what it knows.",
+    "placeholders": {
+      "whale": {
         "type": "String"
       }
     }

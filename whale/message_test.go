@@ -471,6 +471,22 @@ func TestFinishToolKeepsWhatItGaveBack(t *testing.T) {
 	wantErr(t, s.FinishTool(ctx, r.ID, nil, whale.StateDone), whale.ErrBadKind)
 }
 
+func TestARunningToolLineCanSayMore(t *testing.T) {
+	s, _ := openStore(t)
+	w := newWhale(t, s, "a")
+	m := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindTool, State: whale.StateStreaming, Data: json.RawMessage(`{"tool":"ask"}`)})
+	wantErr(t, s.SaveTool(ctx, m.ID, json.RawMessage(`nope`)), whale.ErrBadData)
+	must(t, s.SaveTool(ctx, m.ID, json.RawMessage(`{"tool":"ask","whale":"b"}`)))
+	if got := get(t, s, m.ID); string(got.Data) != `{"tool":"ask","whale":"b"}` || got.State != whale.StateStreaming {
+		t.Fatalf("got %+v", got)
+	}
+	// Once it has ended it stays as it ended.
+	must(t, s.FinishTool(ctx, m.ID, json.RawMessage(`{"tool":"ask"}`), whale.StateDone))
+	wantErr(t, s.SaveTool(ctx, m.ID, json.RawMessage(`{"tool":"x"}`)), whale.ErrBadState)
+	r := add(t, s, whale.NewMessage{WhaleID: w.ID, Kind: whale.KindWhale, State: whale.StateStreaming})
+	wantErr(t, s.SaveTool(ctx, r.ID, json.RawMessage(`{}`)), whale.ErrBadKind)
+}
+
 func TestARewrittenMessagePointsAtTheNewOne(t *testing.T) {
 	s, _ := openStore(t)
 	w, other := newWhale(t, s, "a"), newWhale(t, s, "b")

@@ -315,8 +315,8 @@ func (t *talk) project() []chat.Entry {
 			}
 			e.Kind, e.Text, e.Writing = chat.Whale, m.Text, writing
 		case whale.KindTool:
-			if m.Tool.Tool == askTool {
-				continue // 提问自己有一张卡片
+			if m.Tool.Tool == askTool && m.Tool.Whale == "" {
+				continue // 提问自己有一张卡片，问了自己鲸鱼的才是一步
 			}
 			if toolname.Loads(m.Tool.Tool) || forwards(m.Tool.Tool, m.Tool.Args) {
 				run = was // 载入工具是鲸鱼自己的准备，转发自己有一行，前后的动作照样连成一条
@@ -447,6 +447,9 @@ var deliveries = map[engine.State]chat.Delivery{
 // step 是工具的一步。没批准的不能写成做了，停掉的不能写成做完了。
 func (t *talk) step(m engine.Message, asked engine.AskStatus) chat.Step {
 	do, object := deedOf(m.Tool.Tool, m.Tool.Summary, m.Tool.Args)
+	if m.Tool.Whale != "" { // 支线要问的，先问了自己的鲸鱼
+		do, object = chat.DeedAskOwn, m.Tool.Whale
+	}
 	s := chat.Step{Do: do, Object: object, Files: touched(m.Tool.Tool, m.Tool.Args, t.l.dirOf(t.whale)), Output: m.Tool.Output, Failed: m.Tool.Failed, Took: m.Tool.Took}
 	if m.State == whale.StateDone && !m.Tool.Succeeded && slices.Contains([]chat.Deed{chat.DeedReady, chat.DeedPageGuide, chat.DeedPageBuild}, do) {
 		s.Failed = true // 我们自己的命令说没成，就不能写成做了

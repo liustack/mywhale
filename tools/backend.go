@@ -64,6 +64,9 @@ type Backend interface {
 	// StayQuiet is for a turn the app began by itself: the whale says nothing in
 	// it, and why.
 	StayQuiet(ctx context.Context, c Caller, why Quiet) error
+	// AnswerTask is for a turn the app began by itself, in which one of the
+	// whale's long tasks asks it something: what it answers goes to that task.
+	AnswerTask(ctx context.Context, c Caller, a TaskAnswer) error
 	FinishTask(ctx context.Context, c Caller, f TaskFinish) (Task, error)
 
 	CreateRoutine(ctx context.Context, c Caller, r RoutineSpec) (Routine, error)
@@ -265,6 +268,16 @@ const (
 
 // QuietReasons are those of stay_quiet.
 var QuietReasons = []string{string(QuietNothingToAdd), string(QuietAlreadyTold), string(QuietAskedTo), string(QuietHolding)}
+
+// TaskAnswer is what a whale says to the question of one of its long tasks.
+type TaskAnswer struct {
+	// Answer is what the task goes on with, empty with ForUser.
+	Answer string
+	// ForUser says that only the user can say. Known is then what the whale
+	// knows that would help them, for their card, and may be empty.
+	ForUser bool
+	Known   string
+}
 
 // TaskWake is more for a long task to do.
 type TaskWake struct {

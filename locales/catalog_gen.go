@@ -11563,6 +11563,104 @@ func (msgs Messages) StepAskWhaleDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepAskWhaleDid", map[string]any{"count": count})
 }
 
+// StepAskOwn says "Ask"
+// in the language the app shows.
+//
+// A thread asks its own whale what it would otherwise have asked the user.
+// The whale's name follows.
+func StepAskOwn() string {
+	return Catalog.Say("stepAskOwn", nil)
+}
+
+// StepAskOwn says "Ask"
+// in the language of msgs.
+//
+// A thread asks its own whale what it would otherwise have asked the user.
+// The whale's name follows.
+func (msgs Messages) StepAskOwn() string {
+	return Catalog.Format(msgs.locale, "stepAskOwn", nil)
+}
+
+// StepAskOwnNow says "Asking {what}"
+// in the language the app shows.
+//
+// what is the name of the whale.
+func StepAskOwnNow(what string) string {
+	return Catalog.Say("stepAskOwnNow", map[string]any{"what": what})
+}
+
+// StepAskOwnNow says "Asking {what}"
+// in the language of msgs.
+//
+// what is the name of the whale.
+func (msgs Messages) StepAskOwnNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepAskOwnNow", map[string]any{"what": what})
+}
+
+// StepAskOwnDid says "{count, plural, one {Asked its whale once} other {Asked its whale # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepAskOwnDid(count int) string {
+	return Catalog.Say("stepAskOwnDid", map[string]any{"count": count})
+}
+
+// StepAskOwnDid says "{count, plural, one {Asked its whale once} other {Asked its whale # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepAskOwnDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepAskOwnDid", map[string]any{"count": count})
+}
+
+// StepAnswerTask says "Answer a thread"
+// in the language the app shows.
+//
+// The whale answers what one of its threads asked it, in place of the user.
+func StepAnswerTask() string {
+	return Catalog.Say("stepAnswerTask", nil)
+}
+
+// StepAnswerTask says "Answer a thread"
+// in the language of msgs.
+//
+// The whale answers what one of its threads asked it, in place of the user.
+func (msgs Messages) StepAnswerTask() string {
+	return Catalog.Format(msgs.locale, "stepAnswerTask", nil)
+}
+
+// StepAnswerTaskNow says "Answering a thread {what}"
+// in the language the app shows.
+//
+// what is empty.
+func StepAnswerTaskNow(what string) string {
+	return Catalog.Say("stepAnswerTaskNow", map[string]any{"what": what})
+}
+
+// StepAnswerTaskNow says "Answering a thread {what}"
+// in the language of msgs.
+//
+// what is empty.
+func (msgs Messages) StepAnswerTaskNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepAnswerTaskNow", map[string]any{"what": what})
+}
+
+// StepAnswerTaskDid says "{count, plural, one {Answered a thread once} other {Answered threads # times}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepAnswerTaskDid(count int) string {
+	return Catalog.Say("stepAnswerTaskDid", map[string]any{"count": count})
+}
+
+// StepAnswerTaskDid says "{count, plural, one {Answered a thread once} other {Answered threads # times}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepAnswerTaskDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepAnswerTaskDid", map[string]any{"count": count})
+}
+
 // StepPropose says "Suggest a new whale"
 // in the language the app shows.
 //
@@ -15909,6 +16007,42 @@ func QuestionSuggests(what string) string {
 // Line under a question: the choices the whale said it would take itself.
 func (msgs Messages) QuestionSuggests(what string) string {
 	return Catalog.Format(msgs.locale, "questionSuggests", map[string]any{"what": what})
+}
+
+// QuestionWhaleUnsure says "{whale} isn’t sure either. What it knows: {known}"
+// in the language the app shows.
+//
+// Line under a question of a thread that its whale was asked first and left
+// to the user. whale is the whale's name, known one line of what it knows
+// about it.
+func QuestionWhaleUnsure(whale string, known string) string {
+	return Catalog.Say("questionWhaleUnsure", map[string]any{"whale": whale, "known": known})
+}
+
+// QuestionWhaleUnsure says "{whale} isn’t sure either. What it knows: {known}"
+// in the language of msgs.
+//
+// Line under a question of a thread that its whale was asked first and left
+// to the user. whale is the whale's name, known one line of what it knows
+// about it.
+func (msgs Messages) QuestionWhaleUnsure(whale string, known string) string {
+	return Catalog.Format(msgs.locale, "questionWhaleUnsure", map[string]any{"whale": whale, "known": known})
+}
+
+// QuestionWhaleUnsureBare says "{whale} isn’t sure either."
+// in the language the app shows.
+//
+// The same, when the whale wrote nothing of what it knows.
+func QuestionWhaleUnsureBare(whale string) string {
+	return Catalog.Say("questionWhaleUnsureBare", map[string]any{"whale": whale})
+}
+
+// QuestionWhaleUnsureBare says "{whale} isn’t sure either."
+// in the language of msgs.
+//
+// The same, when the whale wrote nothing of what it knows.
+func (msgs Messages) QuestionWhaleUnsureBare(whale string) string {
+	return Catalog.Format(msgs.locale, "questionWhaleUnsureBare", map[string]any{"whale": whale})
 }
 
 // QuestionGone says "No longer needed"

@@ -78,6 +78,9 @@ type ToolUse struct {
 	// Took is how long it ran, from the approval on if it needed one. 0 until it
 	// has ended, and when nobody saw the end.
 	Took time.Duration
+	// Whale is the whale that a question of a long task went to in place of the
+	// user, by its name at the time. Empty for any other.
+	Whale string
 }
 
 // Ask is a request for approval or a question.
@@ -134,6 +137,9 @@ type Ask struct {
 	Reached *Reaching
 	// Stuck is what a card of AskStuck or AskMissed is about, nil for any other.
 	Stuck *Stuck
+	// Unsure is for a question of a long task that its whale was asked first
+	// and left to the user, nil for any other.
+	Unsure *Unsure
 	// Later is when a pending one the user put off comes back, zero for one that
 	// is not put off. See Engine.Later.
 	Later time.Time
@@ -217,6 +223,7 @@ type toolData struct {
 	Succeeded bool   `json:"succeeded,omitempty"`
 	TookMS    int64  `json:"took_ms,omitempty"`
 	EndedMS   int64  `json:"ended_ms,omitempty"` // the time, as it may have waited to be approved
+	Whale     string `json:"whale,omitempty"`    // see ToolUse.Whale
 }
 
 // view turns a stored message into what the interface shows.
@@ -241,7 +248,7 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		out.Tool = &ToolUse{Tool: d.Tool, Args: rawArgs(d.Args), Summary: summary(json.RawMessage(d.Args)), Output: cut(d.Output, maxOutput), Failed: d.Failed, Succeeded: d.Succeeded,
-			Took: time.Duration(d.TookMS) * time.Millisecond}
+			Took: time.Duration(d.TookMS) * time.Millisecond, Whale: d.Whale}
 	case whale.KindApproval, whale.KindQuestion:
 		r, err := e.approvals.Get(ctx, m.Ref)
 		if err != nil {
@@ -345,7 +352,16 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 
 // askDetail is what approval keeps to show: the arguments of the tool, or the
 // question with its choices.
+// Unsure is what the whale of a long task said of a question it left to the
+// user: who it is, by its name at the time, and what it knows. Known may be
+// empty.
+type Unsure struct {
+	Whale string `json:"whale"`
+	Known string `json:"known,omitempty"`
+}
+
 type askDetail struct {
+	Unsure  *Unsure  `json:"unsure,omitempty"`
 	Header  string   `json:"header,omitempty"`
 	Choices []Choice `json:"choices,omitempty"`
 	Multi   bool     `json:"multi,omitempty"`
@@ -396,7 +412,7 @@ func viewAsk(r approval.Request) (Ask, error) {
 	if err := json.Unmarshal(r.Detail, &d); err != nil {
 		return a, err
 	}
-	a.Choices, a.Multi, a.App, a.Pointer = d.Choices, d.Multi, d.App, d.Pointer
+	a.Choices, a.Multi, a.App, a.Pointer, a.Unsure = d.Choices, d.Multi, d.App, d.Pointer, d.Unsure
 	if a.App != "" || a.Pointer {
 		a.Text = d.Why
 	}

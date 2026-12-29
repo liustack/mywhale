@@ -38,6 +38,7 @@ func (e *Engine) Stop(ctx context.Context, whaleID int64) error {
 func (c *conversation) stop() {
 	c.withdraw()
 	c.quiet = true
+	c.leaveAsides()
 	if c.atRest() && c.waking == nil && c.sending == nil && len(c.jobs) == 0 {
 		return
 	}

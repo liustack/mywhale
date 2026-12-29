@@ -64,11 +64,16 @@ type conversation struct {
 	waking   func()            // stops the wait for a turn dsh begins over the end of a command, nil for none
 	jobs     map[string]string // background commands and what they are
 	asks     map[int64]*ask    // pending ones by number
-	sites    map[string]bool   // of a task, see agreedTo
-	stopping *stopping
-	quiet    bool // stopped, and the user has not spoken since
-	alone    bool // the last turn was not set off by the user, as on record
-	cutShort bool // the last turn did not get to its end
+	asking   map[string]*aside // of a task, questions its whale has, by the ask of dsh
+	// asides are questions of its long tasks the chat is to answer, the oldest
+	// first. asideTimer stops the wait for the user to be done typing.
+	asides     []*aside
+	asideTimer func()
+	sites      map[string]bool // of a task, see agreedTo
+	stopping   *stopping
+	quiet      bool // stopped, and the user has not spoken since
+	alone      bool // the last turn was not set off by the user, as on record
+	cutShort   bool // the last turn did not get to its end
 
 	round      *round // tidying up, nobody sees it
 	compacting bool
@@ -141,7 +146,7 @@ func userMessage(id int64) outgoing {
 
 func newConversation(e *Engine, whaleID int64) *conversation {
 	return &conversation{
-		actor: newActor(), e: e, whale: whaleID, jobs: map[string]string{}, asks: map[int64]*ask{},
+		actor: newActor(), e: e, whale: whaleID, jobs: map[string]string{}, asks: map[int64]*ask{}, asking: map[string]*aside{},
 		ageTimer: func() {}, status: Status{State: Idle},
 	}
 }
@@ -232,7 +237,7 @@ func (c *conversation) next() {
 			if !c.keepWithin() || !c.atDesk() {
 				return
 			}
-		} else if len(c.outbox) == 0 && c.session == nil {
+		} else if len(c.outbox) == 0 && len(c.asides) == 0 && c.session == nil {
 			c.rest()
 			return
 		}
@@ -257,7 +262,7 @@ func (c *conversation) next() {
 		return
 	}
 	if c.session == nil || c.attached != c.pass.gen {
-		if len(c.outbox) == 0 && c.shut == c.pass.gen {
+		if len(c.outbox) == 0 && len(c.asides) == 0 && c.shut == c.pass.gen {
 			c.rest() // once is enough while nobody wants anything of it
 			return
 		}
@@ -268,10 +273,17 @@ func (c *conversation) next() {
 		return
 	}
 	cause := ""
+	var a *aside
 	if resting && c.work == nil && c.waking == nil {
-		cause = c.roundDue()
+		// A question of a task comes before tidying up, which can wait, but
+		// not before a new session.
+		if cause = c.roundDue(); len(c.outbox) == 0 && cause != tidyRenew {
+			if a = c.asideDue(); a != nil {
+				cause = ""
+			}
+		}
 	}
-	if len(c.outbox) == 0 && cause == "" {
+	if len(c.outbox) == 0 && cause == "" && a == nil {
 		c.rest()
 		return
 	}
@@ -284,7 +296,10 @@ func (c *conversation) next() {
 	switch {
 	case cause != "":
 		c.startRound(cause)
-	case !c.giveResident():
+	case c.giveResident():
+	case a != nil:
+		c.startAside(a)
+	default:
 		c.deliver()
 	}
 }

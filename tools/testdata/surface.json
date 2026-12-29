@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "9caa66b7a1e2d2cf0e24db7e0cd3f4437f90a3f024de2cee386b3e817a653c52",
+    "fingerprint": "4190dab0bbf931d29ea636a1b12cc96229687a61310ed544bac28f337dfd8be4",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -379,6 +379,30 @@
           "required": [
             "reason"
           ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "task_answer",
+        "description": "Only in a turn the app began because one of your long tasks asks you something: answer it, once, and end the turn. The user does not see this turn, and the task goes on with what you give here.",
+        "input": {
+          "additionalProperties": false,
+          "properties": {
+            "answer": {
+              "description": "What the task is to go on with, in a sentence or two. Leave it out with for_user.",
+              "maxLength": 1000,
+              "type": "string"
+            },
+            "for_user": {
+              "description": "true when only the user can say: their own choice or taste, whether to go ahead with something they have not asked for or agreed to, or what you do not know. The user is asked then, and the task goes on with their answer.",
+              "type": "boolean"
+            },
+            "known": {
+              "description": "Only with for_user: one line for the user's card, of something you know that would help them decide, such as what they chose last time. Not what the task should do, and not that only the user can say: the card says that already. Leave it out when you know nothing of use.",
+              "maxLength": 1000,
+              "type": "string"
+            }
+          },
           "type": "object"
         }
       },
