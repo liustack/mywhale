@@ -82,8 +82,16 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		Whale:   []memory.Memory{{ID: 12, Kind: memory.Agreement, Content: "周报用中文", UpdatedAt: at(9, 30)}, {ID: 13, Kind: memory.Agreement, Content: "周报怎么写：先结论", Job: "周报", Full: "1. 结论", UpdatedAt: at(9, 30)}},
 	}
 	pinned(t, "resident.txt", memory.RenderCore(core, zone))
-	pinned(t, "resident_folders.txt", engine.ResidentText(whale.Whale{Name: "发票", Duty: "今年的发票都归好", Folders: []string{"/Users/me/发票", "/Volumes/盘/2026 报表"}}, memory.Core{}, time.UTC))
-	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
+	pinned(t, "resident_folders.txt", engine.ResidentText(whale.Whale{Name: "发票", Duty: "今年的发票都归好", Folders: []string{"/Users/me/发票", "/Volumes/盘/2026 报表"}}, nil, memory.Core{}, time.UTC))
+	others := []whale.Whale{
+		{ID: 1, Name: "小鲸", Primary: true, Duty: "日常的事不漏，没想好放哪的事也有着落"},
+		{ID: 2, Name: "发票", Duty: "今年的发票都归好"},
+		{ID: 3, Name: "东京之行", Duty: "三月底和朋友去东京五天，机票酒店都定下来，酒店要能洗衣服、离地铁站走路 8 分钟以内，每天的行程排好，预算一人一万五以内，回来前把伴手礼买齐"},
+		{ID: 4, Name: "排一下三月底…"},
+		{ID: 5, Name: "阿白", Duty: "  ", DutyByUser: true},
+	}
+	pinned(t, "resident_others.txt", engine.ResidentText(others[1], others, memory.Core{}, time.UTC)+"---\n"+engine.ResidentText(others[0], others, memory.Core{}, time.UTC))
+	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, nil, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
 		t.Errorf("with a memory:\n%s", got)
 	}
 }

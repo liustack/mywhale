@@ -611,6 +611,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		return Setup{}, err
 	}
 	usable := e.canOperate()
+	shown := slices.DeleteFunc(slices.Clone(all), func(w whale.Whale) bool { return w.Hidden })
 	var s Setup
 	for _, w := range all {
 		dir := e.whaleDir(w.ID)
@@ -626,7 +627,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, KitURL: tools.KitURL(e.toolsURL), ToolsToken: e.token(w.ID),
-			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core, e.cfg.Location), whale: w.ID,
+			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, shown, core, e.cfg.Location), whale: w.ID,
 			SkillDirs: []string{e.installedDir()}, Computer: usable && operates(w.ID),
 		}
 		if err := e.plugIn(ctx, &p); err != nil {

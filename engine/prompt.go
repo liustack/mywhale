@@ -42,10 +42,11 @@ const mainRules = `You are the main whale: you look after the user themself, so 
 - What the user will come back to and go on talking about over days or weeks: propose a whale for it with whale_propose, in this same turn. Your own chat is no place to keep it.
 `
 
-// ResidentText is what a whale always has in front of it: who it is, and the
-// memories that are resident. It can change at any time.
-func ResidentText(w whale.Whale, core memory.Core, loc *time.Location) string {
-	text := YouText(w) + foldersText(w.Folders)
+// ResidentText is what a whale always has in front of it: who it is, its
+// folders, the other whales, and the memories that are resident. It can change
+// at any time. all are the whales that are not archived, w among them or not.
+func ResidentText(w whale.Whale, all []whale.Whale, core memory.Core, loc *time.Location) string {
+	text := YouText(w) + foldersText(w.Folders) + othersText(w, all)
 	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
@@ -64,6 +65,54 @@ func foldersText(folders []string) string {
 		fmt.Fprintf(&b, "- %s\n", pathText(f))
 	}
 	return b.String()
+}
+
+// maxOthers is how many other whales are named, and otherDuty how many
+// characters of the goal of each.
+const (
+	maxOthers = 30
+	otherDuty = 120
+)
+
+// othersText names the other whales and their goals, so that a whale can tell
+// where something belongs. Nothing when there are none.
+func othersText(w whale.Whale, all []whale.Whale) string {
+	var b strings.Builder
+	var main *whale.Whale
+	n := 0
+	for i, o := range all {
+		if o.ID == w.ID {
+			continue
+		}
+		if o.Primary {
+			main = &all[i]
+		}
+		if n++; n > maxOthers {
+			continue
+		}
+		duty := cut(oneLine(o.Duty), otherDuty)
+		if o.Unsettled() {
+			duty = "has not taken anything on yet"
+		} else if duty == "" {
+			duty = "helps with whatever the user brings"
+		}
+		who := oneLine(o.Name)
+		if o.Primary {
+			who += ", the main whale"
+		}
+		fmt.Fprintf(&b, "- #%d %s: %s\n", o.ID, who, duty)
+	}
+	if n == 0 {
+		return ""
+	}
+	if n > maxOthers {
+		fmt.Fprintf(&b, "- %d more, which whale_list gives\n", n-maxOthers)
+	}
+	text := "\n## Other whales\n\nEach looks after one goal of the user. When the user says something here that belongs to one of them and not to you, forward it there with whale_ask and forward, by its number:\n" + b.String()
+	if main != nil && !w.Primary {
+		text += fmt.Sprintf("When something belongs to none of you, and the user will come back to it over days or weeks, forward it to %s (#%d): it proposes a whale of its own for it. Something quick, do here.\n", oneLine(main.Name), main.ID)
+	}
+	return text
 }
 
 // YouText says who a whale is. Words of the user and words of a whale are told

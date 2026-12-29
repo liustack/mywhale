@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -210,5 +211,31 @@ func TestAForwardIsSpentWithTheUserThere(t *testing.T) {
 		if after.Used != before.Used {
 			t.Errorf("%d tokens counted as unwatched, want %d", after.Used, before.Used)
 		}
+	})
+}
+
+// Each whale has the others in view, one line each, so that it can tell where
+// something belongs without being asked to look. One that is archived is left
+// out, and the line follows a new name.
+func TestAWhaleHasTheOtherGoalsInView(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main := w.NewWhale("小鲸", "")
+		books, tokyo := w.NewWhale("每月对账", "每个月 5 号前把账对上"), w.NewWhale("东京之行", "三月底去东京五天")
+		w.Say(books, "在吗")
+		got := w.Dsh.Resident(books)
+		contains(t, "the whale of the books", got, "## Other whales", fmt.Sprintf("- #%d 东京之行: 三月底去东京五天\n", tokyo),
+			fmt.Sprintf("- #%d 小鲸, the main whale", main), fmt.Sprintf("forward it to 小鲸 (#%d)", main))
+		lacks(t, "the whale of the books", got, "- #"+fmt.Sprint(books)+" ")
+		w.Say(main, "在吗")
+		contains(t, "the main whale", w.Dsh.Resident(main), fmt.Sprintf("- #%d 每月对账: 每个月 5 号前把账对上\n", books))
+		lacks(t, "the main whale", w.Dsh.Resident(main), "forward it to 小鲸")
+
+		name := "大阪出差"
+		w.Must(w.UpdateWhale(ctx, tokyo, engine.WhaleUpdate{Name: &name}))
+		w.Say(books, "改名了")
+		contains(t, "after a new name", w.Dsh.Resident(books), fmt.Sprintf("- #%d 大阪出差: ", tokyo))
+		w.Must(w.WrapUp(ctx, tokyo, false))
+		w.Say(books, "归档了")
+		lacks(t, "after it is archived", w.Dsh.Resident(books), "大阪出差", "东京")
 	})
 }

@@ -516,14 +516,18 @@ func (c *conversation) noToolsTimer() {
 func (c *conversation) giveResident() bool {
 	w, err := c.e.whales.Whale(c.e.ctx, c.whale)
 	var core memory.Core
+	var all []whale.Whale
 	if err == nil {
 		core, err = c.e.memories.Core(c.e.ctx, c.whale)
+	}
+	if err == nil {
+		all, err = c.e.whales.Whales(c.e.ctx, false)
 	}
 	if err != nil {
 		c.broken(err)
 		return true
 	}
-	text := ResidentText(w, core, c.e.cfg.Location)
+	text := ResidentText(w, all, core, c.e.cfg.Location)
 	if c.residentLate || !c.e.keeper.takeResident(c.who().preset(), text) {
 		return false
 	}
