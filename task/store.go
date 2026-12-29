@@ -504,6 +504,12 @@ func (s *Store) Waiting(ctx context.Context) ([]Task, error) {
 		AwaitingApproval, AwaitingAnswer, AwaitingReview)
 }
 
+// Interrupted lists, across all whales, the tasks that were interrupted, the one
+// that waits longest first. A trial is not among them: it never goes on.
+func (s *Store) Interrupted(ctx context.Context) ([]Task, error) {
+	return s.query(ctx, `WHERE phase = ? AND trial_id = 0 ORDER BY updated_at, id`, Interrupted)
+}
+
 // DeleteWhale removes everything this package holds for a whale.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
 	for _, stmt := range []string{

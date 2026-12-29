@@ -868,9 +868,13 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 		id, _ := main.add(outcomeLine(k, why))
 		main.check(main.e.tellTask(k.ID)) // Task.Why is known from here on
 		if kind, ok := parting(k, why); ok && tell {
-			main.e.notices.tell(heads{Notification: Notification{
+			h := heads{Notification: Notification{
 				Kind: kind, About: []About{{Outcome: &o}}, WhaleID: k.WhaleID, TaskID: k.ID, MessageID: id,
-			}})
+			}}
+			if k.Phase == task.Interrupted {
+				h.halt = k.ID
+			}
+			main.e.notices.tell(h)
 		}
 		if handoff != 0 {
 			main.taskServed(handoff, o)

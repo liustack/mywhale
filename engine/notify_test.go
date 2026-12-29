@@ -70,7 +70,8 @@ func TestWhatIsNotified(t *testing.T) {
 		}
 		w.Sleep(time.Hour)
 		w.StartTask(id, "下载", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
-		wantTold(t, w, "task_failed: 小蓝: 下载")
+		wantTold(t, w, "needs_you: 小蓝: 下载") // it was cut off, and waits to go on
+		w.Sleep(time.Hour)
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Question(engine.Question{ID: "q", Text: "哪个"}) })
 		w.Say(id, "选")
 		wantTold(t, w, "needs_you: 小蓝: 哪个")
@@ -133,7 +134,7 @@ func TestASortThatIsMutedStaysMuted(t *testing.T) {
 			t.Errorf("muted: %v", got)
 		}
 		w.StartTask(id, "二", func(t *enginetest.Turn) { t.Done("好") })
-		w.StartTask(id, "三", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		w.StartTask(id, "三", failed)
 		wantTold(t, w, "task_failed: 小蓝: 三")
 		w.Must(w.Mute(ctx, engine.NotifyTaskDone, false))
 		w.StartTask(id, "四", func(t *enginetest.Turn) { t.Done("好") })
@@ -151,9 +152,7 @@ func TestWhatOneSwitchMutes(t *testing.T) {
 				t.Errorf("%s has a switch of its own: %v", k, err)
 			}
 		}
-		fail := func(title string) {
-			w.StartTask(id, title, func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
-		}
+		fail := func(title string) { w.StartTask(id, title, failed) }
 		over := func(title string) {
 			w.StartTask(id, title, func(t *enginetest.Turn) { t.Spend(6_000_000, 0, 1, window); t.Pause(time.Hour) })
 		}
@@ -191,7 +190,7 @@ func TestWhatCanBeTurnedOffOnTheNotification(t *testing.T) {
 		w.Say(id, "选")
 		check(engine.NotifyNeedsYou, "")
 		w.Must(w.Stop(ctx, id))
-		w.StartTask(id, "一", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		w.StartTask(id, "一", failed)
 		check(engine.NotifyTaskFailed, "")
 		w.StartTask(id, "二", func(t *enginetest.Turn) { t.Spend(6_000_000, 0, 1, window); t.Pause(time.Hour) })
 		check(engine.NotifyOverLimit, "")

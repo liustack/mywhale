@@ -224,7 +224,7 @@ type Whale struct {
 	Last     *Message
 	LastAt   time.Time
 	Unread   int
-	Waiting  int // things that wait for the user, without those they put off
+	Waiting  int // things that wait for the user, without those they put off, Halted among them
 	PutOff   int // things the user put off, which hold up the work all the same
 	// StoppedRoutines are those that stopped when it was wrapped up. Ask whether
 	// they go on once it is no longer Hidden, see Engine.SettleRoutines.
@@ -244,6 +244,13 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 	waiting, later, err := e.approvals.PendingCounts(ctx)
 	if err != nil {
 		return nil, err
+	}
+	halted, err := e.halted(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range halted {
+		waiting[k.WhaleID]++
 	}
 	operates, err := e.operates(ctx)
 	if err != nil {
