@@ -48,22 +48,28 @@ func (v *Stage) handoff(t *Thread, entry int64, h Handover) {
 	})
 }
 
-// named 是对话里写着另一头鲸鱼的一行。整行是一颗按钮，点了去那头。头像和名字是并排的另一颗，
-// 点了弹出那头的概览：它不套在整行那颗里面，只是盖在整行留给它的那一块上，读屏分开念。
+// named 是对话里写着另一头鲸鱼的一行。整行是一颗按钮，点了去那头，悬停时整行一层淡底。头像和名字是并排的另一颗，
+// 画成一小块（见 whales.Peeks.Face），点了弹出那头的概览：它不套在整行那颗里面，只是盖在整行留给它的那一块上，
+// 读屏分开念。指针在小块上时只有小块变亮，整行不亮，看得出是两样东西。这一行上右键也能看一眼。
 // lead 是头像前面的，rest 是后面的，末尾是去别处的箭头。
 func (v *Stage) named(label string, other whales.Whale, lead, rest func()) {
-	ui.Box().Style(s.AlignSelf(s.Start), s.MaxWidth(s.Fill), s.Margin(0, 0, 0, -theme.SM)).Children(func() {
+	var peek func()
+	line := ui.Box().Style(s.AlignSelf(s.Start), s.MaxWidth(s.Fill), s.Margin(0, 0, 0, -theme.SM))
+	line.Children(func() {
 		ui.ButtonBase().Label(label).OnClick(func() { v.Visit(other.ID) }).
 			Style(s.Position(s.Absolute), s.Insets(0), s.Radius(theme.RadiusControl), s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 		ui.Row().PassThrough(true).Style(s.Gap(theme.SM), s.Height(theme.Pt(theme.HeightRegular)), s.Padding(0, theme.SM), s.Align(s.Center), s.MaxWidth(s.Fill)).Children(func() {
 			ui.Row().IgnoreInput(true).Style(s.Gap(theme.SM), s.Align(s.Center), s.Shrink(0)).Children(lead)
-			v.Peeks.Face(other.ID, other.Look, other.Name, theme.FaceText, quiet)
+			peek = v.Peeks.Face(other.ID, other.Look, other.Name, theme.FaceText, quiet)
 			ui.Row().IgnoreInput(true).Style(s.Gap(theme.SM), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 				rest()
 				kit.Arrow()
 			})
 		})
 	})
+	if v.Peeks != nil {
+		line.ContextMenu(v.Peeks.Menu(func() { peek() }))
+	}
 }
 
 // forwarded 是转发。转去的那头一行写从哪头转发来，底下是你的原话，和你在这里说的一样。
@@ -136,9 +142,14 @@ func (v *Stage) replyCard(t *Thread, entry int64, h Handover, to whales.Whale) {
 	}
 	kit.Card(func() {
 		kit.Entry(theme.RowHead, func() { kit.Icon(kit.HandOut, theme.IconHead, theme.Secondary) }, func() {
-			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Grow(1), s.MinWidth(0)).Children(func() {
+			var peek func()
+			head := ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Grow(1), s.MinWidth(0))
+			if v.Peeks != nil {
+				head.ContextMenu(v.Peeks.Menu(func() { peek() }))
+			}
+			head.Children(func() {
 				ui.Text(before).Style(theme.Headline, s.Shrink(0))
-				v.Peeks.Face(h.To, to.Look, name, theme.FaceText, theme.Headline)
+				peek = v.Peeks.Face(h.To, to.Look, name, theme.FaceText, theme.Headline)
 			})
 			ui.Show(func() bool { return !gone() }, func() {
 				kit.Button(locales.ReplyGoThere(), kit.Plain, func() { v.Visit(h.To) }).Label(kit.Named(locales.ReplyGoThereLabel, name))

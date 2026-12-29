@@ -47,6 +47,7 @@ const (
 	SymNext   = "chevron.right"           // 下一个
 	SymAbove  = "chevron.up"              // 上一处
 	SymBelow  = "chevron.down"            // 下一处
+	SymToken  = "chevron.down"            // 鲸鱼名字那一小块上，指针在上面时：点了有东西弹出来
 	SymPick   = "chevron.up.chevron.down" // 几样里挑一样
 	SymUp     = "arrow.up"                // 发送，上移
 	SymDown   = "arrow.down"              // 下移，往下还有

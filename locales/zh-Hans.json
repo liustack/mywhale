@@ -1736,6 +1736,7 @@
   "replyMore": "展开",
   "replyLabel": "{name}的回答：{text}",
   "peekLabel": "{name}，看一眼",
+  "peekMenu": "看一眼",
   "peekOpen": "打开",
   "peekThreads": "支线"
 }

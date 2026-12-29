@@ -326,8 +326,13 @@ func (p *Page) source(it Item) {
 			name = locales.InboxToTask(from)
 		}
 	}
-	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		p.Peeks.Face(it.Whale, k.Look, k.Name, theme.FaceSmall, theme.Headline)
+	var peek func()
+	row := ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center))
+	if p.Peeks != nil {
+		row.ContextMenu(p.Peeks.Menu(func() { peek() }))
+	}
+	row.Children(func() {
+		peek = p.Peeks.Face(it.Whale, k.Look, k.Name, theme.FaceSmall, theme.Headline)
 		jump := ui.ButtonBase().Label(name).OnClick(func() {
 			p.Visit(it.Whale, it.Entry)
 			if it.In != 0 && p.Work != nil {

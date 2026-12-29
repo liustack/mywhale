@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
@@ -154,6 +155,88 @@ func TestAReplyOnTheCardGoesOver(t *testing.T) {
 	d.step(600)
 	if r := d.card(t); r.State != chat.ReplyGiven || r.Text == "" || strings.Contains(r.Text, "4 家") {
 		t.Errorf("东京之行回完，卡片是 %+v", r)
+	}
+}
+
+// tokyoLine 停在东京之行转发来的那一行上，给那一行的读屏名字。
+func tokyoLine(t *testing.T) (*desk, string) {
+	t.Helper()
+	d := calmAt(t)
+	d.win.Visit(fake.Tokyo, forwardIn(t, d, fake.Tokyo), 0)
+	d.Advance(time.Second)
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && strings.HasPrefix(a.Name, locales.ForwardFromLabel(d.whale(fake.Main).Name, "")) {
+			return d, a.Name
+		}
+	}
+	t.Fatalf("东京之行里没有转发来的那一行：%q", d.Texts())
+	return nil, ""
+}
+
+// 转发来的那一行，名字那一小块点了看一眼，指针还是箭头。这一行别处点一下就回小鲸，不用点两下。
+func TestATokenPeeksAndTheLineJumps(t *testing.T) {
+	d, line := tokyoLine(t)
+	token := peekLabel(d.whale(fake.Main).Name)
+	if err := d.Hover(token); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if c := d.Cursor(); c == s.CursorPointer {
+		t.Error("指针停在名字上变成了手形，「邮件」里是箭头")
+	}
+	d.tap(t, token)
+	if d.peeking() != 1 || d.win.Now().Whale != fake.Tokyo {
+		t.Fatalf("点了名字那一小块，概览 %d 张，在 %d", d.peeking(), d.win.Now().Whale)
+	}
+	d.Key(0, ui.KeyEscape)
+	d.Advance(time.Second)
+	a, _ := d.AccessByRole(ui.RoleButton, line)
+	d.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.H/2, Y: a.Bounds.Y + a.Bounds.H/2})
+	d.Advance(time.Second)
+	if d.win.Now().Whale != fake.Main || d.peeking() != 0 {
+		t.Errorf("点了这一行别处，在 %d，概览 %d 张", d.win.Now().Whale, d.peeking())
+	}
+}
+
+// 在那一行上右键，菜单里有「看一眼」，挑了弹出概览。
+func TestPeekFromTheMenuOfALine(t *testing.T) {
+	d, line := tokyoLine(t)
+	for _, at := range []string{line, peekLabel(d.whale(fake.Main).Name)} {
+		a, ok := d.AccessByRole(ui.RoleButton, at)
+		if !ok {
+			t.Fatalf("没有「%s」", at)
+		}
+		d.RightClickAt(ui.Point{X: a.Bounds.X + a.Bounds.H/2, Y: a.Bounds.Y + a.Bounds.H/2}) // 那一行中间是名字，点靠左头的地方
+		if err := d.ChooseMenuItem(locales.PeekMenu()); err != nil {
+			t.Fatalf("在「%s」上右键没有「%s」：%v，菜单是 %q", at, locales.PeekMenu(), err, d.Menu())
+		}
+		d.Advance(time.Second)
+		if d.peeking() != 1 || d.win.Now().Whale != fake.Tokyo {
+			t.Errorf("从菜单看一眼，概览 %d 张，在 %d", d.peeking(), d.win.Now().Whale)
+		}
+		d.Key(0, ui.KeyEscape)
+		d.Advance(time.Second)
+	}
+}
+
+// 点概览外面，概览关掉，点的那一处照常收到。
+func TestAPeekClosesOnAClickOutside(t *testing.T) {
+	d, _ := tokyoLine(t)
+	d.tap(t, peekLabel(d.whale(fake.Main).Name))
+	if d.peeking() != 1 {
+		t.Fatalf("点了名字，概览 %d 张", d.peeking())
+	}
+	r, ok := d.Find(kit.Named(locales.ChatHint, d.whale(fake.Tokyo).Name))
+	if !ok {
+		t.Fatalf("找不到输入框：%q", d.Texts())
+	}
+	d.ClickAt(center(r))
+	d.Advance(time.Second)
+	if n := d.peeking(); n != 0 {
+		t.Errorf("点了外面，还开着 %d 张概览", n)
+	}
+	if d.win.Now().Whale != fake.Tokyo {
+		t.Errorf("点了外面，跑到了 %d", d.win.Now().Whale)
 	}
 }
 

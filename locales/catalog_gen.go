@@ -28521,7 +28521,7 @@ func (msgs Messages) ReplyField(name string) string {
 	return Catalog.Format(msgs.locale, "replyField", map[string]any{"name": name})
 }
 
-// ReplyGoThere says "Go There"
+// ReplyGoThere says "Open Chat"
 // in the language the app shows.
 //
 // Button on the card of a forward: to the chat of the whale it went to.
@@ -28529,7 +28529,7 @@ func ReplyGoThere() string {
 	return Catalog.Say("replyGoThere", nil)
 }
 
-// ReplyGoThere says "Go There"
+// ReplyGoThere says "Open Chat"
 // in the language of msgs.
 //
 // Button on the card of a forward: to the chat of the whale it went to.
@@ -28537,18 +28537,18 @@ func (msgs Messages) ReplyGoThere() string {
 	return Catalog.Format(msgs.locale, "replyGoThere", nil)
 }
 
-// ReplyGoThereLabel says "Go to {name}"
+// ReplyGoThereLabel says "Open Chat with {name}"
 // in the language the app shows.
 //
-// VoiceOver reads this for the Go There button.
+// VoiceOver reads this for the Open Chat button on the card of a forward.
 func ReplyGoThereLabel(name string) string {
 	return Catalog.Say("replyGoThereLabel", map[string]any{"name": name})
 }
 
-// ReplyGoThereLabel says "Go to {name}"
+// ReplyGoThereLabel says "Open Chat with {name}"
 // in the language of msgs.
 //
-// VoiceOver reads this for the Go There button.
+// VoiceOver reads this for the Open Chat button on the card of a forward.
 func (msgs Messages) ReplyGoThereLabel(name string) string {
 	return Catalog.Format(msgs.locale, "replyGoThereLabel", map[string]any{"name": name})
 }
@@ -28589,7 +28589,7 @@ func (msgs Messages) ReplyLabel(name string, text string) string {
 	return Catalog.Format(msgs.locale, "replyLabel", map[string]any{"name": name, "text": text})
 }
 
-// PeekLabel says "{name}, Peek"
+// PeekLabel says "Peek at {name}"
 // in the language the app shows.
 //
 // VoiceOver reads this for the picture and name of another whale in a chat
@@ -28598,13 +28598,31 @@ func PeekLabel(name string) string {
 	return Catalog.Say("peekLabel", map[string]any{"name": name})
 }
 
-// PeekLabel says "{name}, Peek"
+// PeekLabel says "Peek at {name}"
 // in the language of msgs.
 //
 // VoiceOver reads this for the picture and name of another whale in a chat
 // or in Need You: pressing it shows what that whale is up to.
 func (msgs Messages) PeekLabel(name string) string {
 	return Catalog.Format(msgs.locale, "peekLabel", map[string]any{"name": name})
+}
+
+// PeekMenu says "Peek"
+// in the language the app shows.
+//
+// Item of the context menu of a line in a chat that names another whale:
+// shows what that whale is up to, as pressing its picture and name does.
+func PeekMenu() string {
+	return Catalog.Say("peekMenu", nil)
+}
+
+// PeekMenu says "Peek"
+// in the language of msgs.
+//
+// Item of the context menu of a line in a chat that names another whale:
+// shows what that whale is up to, as pressing its picture and name does.
+func (msgs Messages) PeekMenu() string {
+	return Catalog.Format(msgs.locale, "peekMenu", nil)
 }
 
 // PeekOpen says "Open"

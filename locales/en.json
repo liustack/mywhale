@@ -10071,13 +10071,13 @@
       }
     }
   },
-  "replyGoThere": "Go There",
+  "replyGoThere": "Open Chat",
   "@replyGoThere": {
     "description": "Button on the card of a forward: to the chat of the whale it went to."
   },
-  "replyGoThereLabel": "Go to {name}",
+  "replyGoThereLabel": "Open Chat with {name}",
   "@replyGoThereLabel": {
-    "description": "VoiceOver reads this for the Go There button.",
+    "description": "VoiceOver reads this for the Open Chat button on the card of a forward.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -10100,7 +10100,7 @@
       }
     }
   },
-  "peekLabel": "{name}, Peek",
+  "peekLabel": "Peek at {name}",
   "@peekLabel": {
     "description": "VoiceOver reads this for the picture and name of another whale in a chat or in Need You: pressing it shows what that whale is up to.",
     "placeholders": {
@@ -10108,6 +10108,10 @@
         "type": "String"
       }
     }
+  },
+  "peekMenu": "Peek",
+  "@peekMenu": {
+    "description": "Item of the context menu of a line in a chat that names another whale: shows what that whale is up to, as pressing its picture and name does."
   },
   "peekOpen": "Open",
   "@peekOpen": {

@@ -25,17 +25,44 @@ type Peeks struct {
 	open *ui.Signal[bool] // 开着的那一张，没有就是 nil
 }
 
-// Face 画别的鲸鱼的头像和名字，是一颗按钮，点一下或按空格弹出它的概览。眼前就是这头的、它删了的、
-// 没有 Peeks 的，只画不点。look 和 name 是那一行当时写的，鲸鱼删了也画得出。
-func (p *Peeks) Face(id int64, look Look, name string, size float32, words s.Attr) {
+// Face 画别的鲸鱼的头像和名字，照「邮件」里发件人的名字画成一小块（token）：指针移上去只有它自己变亮，
+// 名字后面出一个朝下的小箭头，点它、聚焦时按空格、右键挑「看一眼」，弹出它的概览。指针还是箭头。
+// 眼前就是这头的、它删了的、没有 Peeks 的，只画不点。look 和 name 是那一行当时写的，鲸鱼删了也画得出。
+// peek 弹出这一块的概览，给它所在那一行的右键菜单用。这一块此刻点不了时什么都不做。
+func (p *Peeks) Face(id int64, look Look, name string, size float32, words s.Attr) (peek func()) {
 	plain := func() {
 		ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0)).Children(func() { p.face(look, name, size, words) })
 	}
 	if p == nil {
 		plain()
+		return func() {}
+	}
+	open := ui.NewSignal(false)
+	can := func() bool { return id != p.Here() && p.Roster.Find(id).ID != 0 }
+	ui.Show(can, func() { p.button(id, look, name, size, words, open) }, plain)
+	return func() {
+		if ui.Untrack(can) && !open.Peek() {
+			p.toggle(open)
+		}
+	}
+}
+
+// Menu 是写着这头鲸鱼的那一行的右键菜单：只有「看一眼」，和菜单只写动作的规矩一样，不写是哪一头。
+func (p *Peeks) Menu(peek func()) func(m *ui.Menu) {
+	return func(m *ui.Menu) { m.Item(locales.PeekMenu()).OnClick(peek) }
+}
+
+// toggle 开或关一张概览。一次只开一张，开另一张时先关上开着的那张。
+func (p *Peeks) toggle(open *ui.Signal[bool]) {
+	if open.Peek() {
+		open.Set(false)
 		return
 	}
-	ui.Show(func() bool { return id != p.Here() && p.Roster.Find(id).ID != 0 }, func() { p.button(id, look, name, size, words) }, plain)
+	if was := p.open; was != nil && was != open {
+		was.Set(false)
+	}
+	p.open = open
+	open.Set(true)
 }
 
 func (p *Peeks) face(look Look, name string, size float32, words s.Attr) {
@@ -43,25 +70,24 @@ func (p *Peeks) face(look Look, name string, size float32, words s.Attr) {
 	ui.Text(name).Style(words, theme.OneLine, s.MinWidth(0))
 }
 
-func (p *Peeks) button(id int64, look Look, name string, size float32, words s.Attr) {
-	open := ui.NewSignal(false)
+func (p *Peeks) button(id int64, look Look, name string, size float32, words s.Attr, open *ui.Signal[bool]) {
 	k := func() Whale { return p.Roster.Find(id) }
 	b := ui.ButtonBase().Label(kit.Named(locales.PeekLabel, name)).Expanded(open).
 		Tooltip(func() string { return kit.Say(k().Name, p.Roster.Under(k())) }).
-		OnClick(func() {
-			if open.Peek() {
-				open.Set(false)
-				return
-			}
-			if was := p.open; was != nil && was != open {
-				was.Set(false) // 一次只开一张
-			}
-			p.open = open
-			open.Set(true)
-		}).
-		Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0), s.Shrink(1), s.Padding(theme.Hair, theme.XS), s.Margin(-theme.Hair, -theme.XS),
-			s.Radius(theme.RadiusControl), s.Cursor(s.CursorPointer), s.Pressed(s.Opacity(theme.Dimmed)))
-	b.Children(func() { p.face(look, name, size, words) })
+		OnClick(func() { p.toggle(open) }).
+		Style(s.Gap(theme.XS), s.Align(s.Center), s.MinWidth(0), s.Shrink(1), s.Padding(theme.TokenPadY, theme.TokenPadX), s.Margin(-theme.TokenPadY, -theme.TokenPadX),
+			s.Radius(theme.TokenRadius), s.Hover(s.Background(theme.Token)), s.When(open, s.Background(theme.Token)), s.Pressed(s.Background(theme.TokenHeld)))
+	b.Group().ContextMenu(p.Menu(func() {
+		if !open.Peek() {
+			p.toggle(open)
+		}
+	}))
+	b.Children(func() {
+		p.face(look, name, size, words)
+		ui.Box().Style(s.Width(theme.TokenChevron), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(func() {
+			kit.Icon(kit.SymToken, theme.IconTick, theme.Secondary).Style(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.When(open, s.Opacity(1)))
+		})
+	})
 	ui.PopoverBase(b, open, func(panel ui.Element) { p.card(id, b, panel, func() { open.Set(false) }) }, ui.Placement{Side: ui.SideBottom, Offset: theme.XS})
 }
 
