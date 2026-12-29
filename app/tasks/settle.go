@@ -2,23 +2,29 @@ package tasks
 
 import (
 	"slices"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
 // Halted 报告它停在半路等你定一件事，又不是审批或提问：中断了的接不接着做，停不掉的要不要再停一次。
-func (t Task) Halted() bool { return t.Phase == Interrupted || len(t.Left) > 0 }
+// 中断了的你说了以后再说，就不算，见 PutOff。
+func (t Task) Halted() bool { return t.Phase == Interrupted && t.Later.IsZero() || len(t.Left) > 0 }
+
+// PutOff 报告它中断了，你说了以后再说，还没到时候。
+func (t Task) PutOff() bool { return t.Phase == Interrupted && !t.Later.IsZero() && len(t.Left) == 0 }
 
 // Wants 是它在等你定的那件事，一句话，左栏、胶囊和读屏说的都是它。没在等就是空的。
 func (t Task) Wants() string {
 	switch {
 	case len(t.Left) > 0:
 		return locales.TaskWontStopWaiting(t.Title)
-	case t.Phase == Interrupted:
+	case t.Halted():
 		return locales.TaskCutOffWaiting(t.Title)
 	}
 	return ""
@@ -30,12 +36,15 @@ func settle(task func() Task, b Board, why bool) {
 	type shape struct {
 		phase Phase
 		left  bool
+		later time.Time
 	}
-	ui.DynamicOn(func() shape { t := task(); return shape{t.Phase, len(t.Left) > 0} }, func(sh shape) {
+	ui.DynamicOn(func() shape { t := task(); return shape{t.Phase, len(t.Left) > 0, t.Later} }, func(sh shape) {
 		t := ui.Untrack(task)
 		switch {
 		case sh.left:
 			restop(task, b)
+		case t.PutOff():
+			putOff(t, b)
 		case sh.phase == Interrupted:
 			if why && t.Summary != "" {
 				kit.Entry(theme.Row, func() {}, func() {
@@ -45,6 +54,15 @@ func settle(task func() Task, b Board, why bool) {
 			resume(t, b)
 		}
 	})
+}
+
+// putOff 是你说了以后再说的那一行：什么时候再提醒你，行尾「现在处理」叫它回来。和推迟了的审批收成的那一行一样。
+func putOff(t Task, b Board) {
+	back := approvals.Back(t.Later, ui.Current().Now())
+	kit.Entry(theme.Row, func() { kit.Icon(kit.SymLater, theme.IconRow, theme.Secondary) }, func() {
+		ui.Text(back).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+		kit.Button(locales.ApprovalTakeUp(), kit.Quiet, func() { kit.Tell(locales.CommonFailed(), b.TakeUp(t.ID)) })
+	}).Label(locales.ApprovalPutOffLabel(t.Title, back))
 }
 
 // restop 是停不掉的：还在跑的命令一行一个，底下能再停一次。

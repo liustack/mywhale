@@ -218,24 +218,33 @@ func pluck(label string, do func()) {
 func (t *Thread) Attach(paths ...string) (skipped int) {
 	add := slices.Clone(t.Files.Peek())
 	for _, p := range paths {
-		info, err := os.Stat(p)
-		if err != nil || t.src.Private(p) {
+		a, ok := t.attachment(p)
+		if !ok {
 			skipped++
 			continue
 		}
-		if slices.ContainsFunc(add, func(a Attachment) bool { return a.Path == p }) {
+		if slices.ContainsFunc(add, func(x Attachment) bool { return x.Path == p }) {
 			continue // 已经在上面了
-		}
-		a := Attachment{Name: filepath.Base(p), Path: p, Size: info.Size(), Folder: info.IsDir()}
-		if a.Folder {
-			a.Size = 0
-		} else {
-			a.Shape = files.Measure(p)
 		}
 		add = append(add, a)
 	}
 	t.Files.Set(add)
 	return skipped
+}
+
+// attachment 是一个文件或文件夹当附件的样子。读不了的、应用自己的不行。
+func (t *Thread) attachment(p string) (Attachment, bool) {
+	info, err := os.Stat(p)
+	if err != nil || t.src.Private(p) {
+		return Attachment{}, false
+	}
+	a := Attachment{Name: filepath.Base(p), Path: p, Size: info.Size(), Folder: info.IsDir()}
+	if a.Folder {
+		a.Size = 0
+	} else {
+		a.Shape = files.Measure(p)
+	}
+	return a, true
 }
 
 // shaped notes how large what is in an attachment is.

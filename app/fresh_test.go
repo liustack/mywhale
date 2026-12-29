@@ -283,6 +283,21 @@ func TestTheBlankPageByKeyboard(t *testing.T) {
 	t.Error("示例用键盘走不到")
 }
 
+// 提议的那一回合你给了小鲸文件的，同意以后跟着开头一起到新鲸鱼那里，它对话里那一行底下就是它们。
+func TestFilesGoAlongToANewWhale(t *testing.T) {
+	d := open(t, setup{world: fake.Empty(func() time.Time { return noon })})
+	d.world.Propose(chat.Attachment{Name: "配方.pdf", Path: "/Users/me/文稿/配方.pdf", Size: 2048})
+	d.Advance(time.Second)
+	d.tap(t, "批准")
+	d.Advance(time.Second)
+	if got := d.title(t); !strings.HasPrefix(got, "学做面包") {
+		t.Fatalf("应当在新鲸鱼那里，在 %q", got)
+	}
+	if !d.HasText("配方.pdf") {
+		t.Errorf("跟过去的文件没画出来：%q", d.Texts())
+	}
+}
+
 // 小鲸提议把一件事交给一头新鲸鱼。同意了它就开工：小鲸写的开头交到它的对话里，写明是小鲸写的，
 // 不算你说的，输入框里什么都没留。在对话里同意的，人跟过去看它开工。在「需要你的」里同意的，人还在这一页。
 // 在对话里点、按快捷键、在「需要你的」里点，都一样开工。

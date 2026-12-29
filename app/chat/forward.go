@@ -106,6 +106,9 @@ func (v *Stage) forwarded(t *Thread, entry int64, h Handover, from, to whales.Wh
 		switch {
 		case h.To == here && h.Opening:
 			ui.Text(h.What).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill)).Selectable()
+			if len(h.Files) > 0 { // 你给提议的那头的，跟过来了
+				ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() { v.attached(t, h.Files) })
+			}
 		case h.To == here:
 			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() {
 				ui.Text(h.What).Style(bubble).Selectable()

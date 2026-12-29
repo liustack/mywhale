@@ -184,7 +184,9 @@ func (v *Viewer) Open(o files.Opening) {
 	}
 	it := v.visit(opened{Opening: o})
 	it.swift = was != nil
-	v.start(it)
+	if it.swift {
+		v.start(it)
+	}
 	v.now.Set(it)
 }
 

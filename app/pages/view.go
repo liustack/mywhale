@@ -15,12 +15,15 @@ import (
 func (v *Viewer) View() {
 	v.c, v.quit = ui.Current(), false // another language draws the window anew
 	ui.OnCleanup(v.Drop)
-	// The box is always there, so that how large it is is known as a page opens.
+	// The box is always there, and how large it is asked for with it, so that it
+	// is known as a page opens: asked for first then, it is nothing until the
+	// frame after, which comes late on a page's way out of its picture.
 	room := ui.Box().PassThrough(func() bool { return v.now.Get() == nil }).Style(s.Position(s.Absolute), s.Insets(0), s.Overflow(s.Clip))
+	size := room.Size()
 	room.Children(func() {
 		ui.DynamicOn(v.now.Get, func(it *visit) {
 			if it != nil {
-				v.draw(it, room)
+				v.draw(it, room, size)
 			}
 		})
 	})
@@ -28,8 +31,7 @@ func (v *Viewer) View() {
 
 // draw is one page: the paper that hides the conversation, the page itself on its
 // way from its picture to the whole of the room, and the bar.
-func (v *Viewer) draw(it *visit, room ui.Element) {
-	size := room.Size()
+func (v *Viewer) draw(it *visit, room ui.Element, size ui.Reader[ui.Size]) {
 	whole := func() ui.Rect {
 		foot := v.foot.Get()
 		if it.fill.Get() {
@@ -53,19 +55,54 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 	}
 
 	grown, shown, cover := ui.NewAnimated(1, theme.Slide), ui.NewAnimated(1, theme.Fade), v.cover(it, it.leaving.Get, v.end)
+	// The way in starts once the page was drawn where it starts: its first frame
+	// takes long, and as much of a way that started before would be gone.
+	var way *ui.Animated
 	switch {
 	case it.swift:
 	case find():
-		grown.Jump(0)
-		grown.Set(1)
+		way = grown
 	default:
-		shown.Jump(0)
-		shown.Set(1)
+		way = shown
 	}
+	if way != nil {
+		way.Jump(0)
+		ui.AfterFrame(func() {
+			if way != nil && !it.leaving.Peek() {
+				way.Set(1)
+			}
+			way = nil
+		})
+	}
+	// It runs once it came in: starting it holds up the window a while, the first
+	// time most, which would stop it on its way and have it jump to its end.
+	ui.Watch(func() bool {
+		return !it.leaving.Get() && grown.Settled() && shown.Settled() && grown.Get() == 1 && shown.Get() == 1
+	}, func(in, _ bool) {
+		if in && it.turn == 0 {
+			v.start(it)
+		}
+	})
+	// The picture on the card lies over the page on its way only: grown, the page
+	// lies where it draws, laid out at another size than that picture. It fades
+	// once the page is made, which holds up the window, so that its fading does
+	// not stop on the way.
+	card := ui.NewAnimated(0, theme.Fade)
+	if way == grown {
+		card.Jump(1)
+	}
+	ui.Watch(func() bool {
+		return !it.leaving.Get() && grown.Settled() && grown.Get() == 1 && (it.web.Get() != nil || it.state.Get() == failed)
+	}, func(in, _ bool) {
+		if in {
+			card.Set(0)
+		}
+	})
 	ui.Watch(it.leaving.Get, func(leaving, was bool) {
 		switch {
 		case leaving && (grown.Peek() < 1 || find()): // on its way it goes back to where it came from
 			grown.Set(0)
+			card.Set(1)
 		case leaving:
 			shown.Set(0)
 		case was:
@@ -106,7 +143,7 @@ func (v *Viewer) draw(it *visit, room ui.Element) {
 				r, w := at(), whole()
 				k := max(r.W/w.W, r.H/w.H)
 				return s.Transform{X: (r.W - w.W*k) / 2, Scale: k, OriginX: s.Frac(0), OriginY: s.Frac(0)}
-			})
+			}, card)
 		})
 		v.head(it).Style(ui.LiveOpacity(grown))
 		if v.Talk.Foot != nil {
@@ -142,23 +179,28 @@ func (v *Viewer) cover(it *visit, away func() bool, end func(*visit)) *ui.Animat
 // picture and what it is written in.
 //
 // The picture is the shot of it laid out as large, where there is one. Where there
-// is none, the card's stands in for it over the conversation, where the page grows
-// out of it (pose), and nothing does in the gallery: the card's is of a window of
-// its own, so it lies elsewhere than the page draws. With nothing over it, a
-// spinner comes once the page kept one waiting a while.
-func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose func() s.Transform) {
+// is none, the card's stands in for it over the conversation as much as card says,
+// while the page grows out of it (pose) and back, and nothing does in the gallery,
+// where card is nil: the card's is of a window of its own, so it lies elsewhere
+// than the page draws. With nothing over it, a spinner comes once the page kept one
+// waiting a while.
+func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose func() s.Transform, card *ui.Animated) {
 	it.room = size
 	over := s.Of(s.Position(s.Absolute), s.Insets(0))
 	late := ui.NewSignal(false)
 	ui.OnCleanup(v.c.After(theme.SpinnerWait, func() { late.Set(true) }))
-	picture := func() *ui.Bitmap {
+	type picture struct {
+		*ui.Bitmap
+		card bool // the card's
+	}
+	pictured := func() picture {
 		if sh := it.shot.Get(); sh.fits(size()) {
-			return sh.picture
+			return picture{Bitmap: sh.picture}
 		}
-		if pose != nil {
-			return it.picture.Get()
+		if card != nil && it.picture.Get() != nil {
+			return picture{Bitmap: it.picture.Get(), card: true}
 		}
-		return nil
+		return picture{}
 	}
 	ui.DynamicOn(it.web.Get, func(web ui.NativeWebView) {
 		if web == nil {
@@ -173,9 +215,11 @@ func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose
 	})
 	still := ui.Box().PassThrough(true).AccessHidden(true).Style(over, s.Background(theme.Canvas), ui.LiveOpacity(cover))
 	still.Children(func() {
-		ui.DynamicOn(picture, func(pic *ui.Bitmap) {
-			if pic != nil {
-				ui.Image(pic).Fit(ui.Cover).ObjectPosition(0.5, 0).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
+		ui.DynamicOn(pictured, func(pic picture) {
+			if pic.card {
+				ui.Image(pic.Bitmap).Fit(ui.Cover).ObjectPosition(0.5, 0).AccessHidden(true).Style(over, ui.LiveOpacity(card))
+			} else if pic.Bitmap != nil {
+				ui.Image(pic.Bitmap).Fit(ui.Cover).ObjectPosition(0.5, 0).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
 				return
 			}
 			middle := s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
@@ -184,7 +228,7 @@ func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose
 					kit.Icon(kit.SymBrowser, theme.IconHero, theme.Tertiary)
 				})
 			})
-			ui.Show(func() bool { return it.state.Get() == coming && late.Get() }, func() {
+			ui.Show(func() bool { return it.state.Get() == coming && late.Get() && (!pic.card || card.Get() == 0) }, func() {
 				ui.Column().Style(middle).Role(ui.RoleStatus).Label(locales.GalleryLoading()).Children(func() { kit.Busy(theme.Spinner) })
 			})
 		})

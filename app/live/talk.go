@@ -364,6 +364,7 @@ func (t *talk) project() []chat.Entry {
 			e.Kind, e.Text, e.Trial = chat.Trial, triedLine(*m.Trial), &chat.Tried{Routine: m.Trial.RoutineID, Now: m.Trial.Status == routine.StatusRunning}
 		case whale.KindHandoff:
 			e.Kind, e.Handover = chat.Handoff, handover(*m.Handoff)
+			e.Handover.Files = t.attachments(m)
 			if m.Reply != nil {
 				e.Handover.Reply = replied(*m.Reply)
 			}

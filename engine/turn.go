@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -770,12 +771,30 @@ func (c *conversation) within(err error) {
 		t.why = noAnswer{HandoffOverLimit, ""}
 		c.halt(&stopping{silent: true})
 		if !t.hidden {
+			c.check(c.cutByTheDay())
 			today, err := c.e.SpentToday(c.e.ctx)
 			c.check(err)
 			c.notice(Notice{Kind: NoticeOverLimit, Over: &today}, "")
 			c.e.notices.tell(heads{day: true, Notification: Notification{Kind: NotifyOverLimit, About: []About{{Over: &today}}, WhaleID: c.whale}})
 		}
 	}
+}
+
+// cutByTheDay leaves a turn the limit of the day cut off for the whale to go on
+// with once the user raises that limit, as what waits in its inbox does.
+func (c *conversation) cutByTheDay() error {
+	ctx, e := c.e.ctx, c.e
+	err := e.store.write(ctx, func(tx *sql.Tx) error {
+		news, err := newsIn(ctx, tx, c.whale, CutText, false)
+		if err != nil {
+			return err
+		}
+		return e.ring(ctx, tx, doorbell{Whale: c.whale, Kind: wakeCut, News: news}, fmt.Sprintf("wake-cut-%d", news))
+	})
+	if err == nil {
+		e.kickInbox()
+	}
+	return err
 }
 
 // wentDown puts everything in order after dsh ended by itself.

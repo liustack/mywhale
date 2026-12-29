@@ -847,6 +847,10 @@ func remindedText(def routine.Routine, r routine.Run, loc *time.Location) string
 	return fmt.Sprintf("- %s: the app reminded the user of the words below.%s That was %s. %s\n%s", at, late, from, often, quoted(def.Remind))
 }
 
+// CutText tells the whale that its turn before was cut off by the limit of the
+// day, which the user has raised since, or is there to say what comes next.
+const CutText = "- Your last turn was cut off in the middle, as the limit of the day for what you do while the user is not watching ran out. Take up what you were doing then where you left off, unless what you are told now says otherwise."
+
 // laterText tells the whale that a follow-up it set came due.
 func laterText(def routine.Routine, r routine.Run, loc *time.Location) string {
 	late := ""

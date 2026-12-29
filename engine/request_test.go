@@ -431,3 +431,60 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 		}
 	})
 }
+
+// What the user gave with what a proposal came of goes along to the new whale:
+// a copy of what was kept for the one that proposed, into the new one's own
+// folder, and the rest where it is. It is on the line it begins with, and with
+// what it is first told.
+func TestAProposedWhaleGetsTheFilesItCameOf(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小鲸", "")
+		kept := inbox(w, id)
+		w.Must(os.MkdirAll(kept, 0o700))
+		passport := filepath.Join(kept, "护照.jpg")
+		w.Must(os.WriteFile(passport, []byte("jpg"), 0o600))
+		folder := t.TempDir()
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"name": "东京之行", "duty": "三月底去东京五天", "message": "照护照订三月底去东京的机票"})
+		})
+		_, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "三月底想去东京，护照在这", Attachments: []engine.Attachment{
+			{Path: passport, Name: "护照.jpg", MIME: "image/jpeg", Size: 3},
+			{Path: folder, Name: filepath.Base(folder), MIME: engine.FolderMIME},
+		}})
+		w.Must(err)
+		a := w.Waits()
+		w.Must(w.Approve(ctx, a.ID))
+		w.Sleep(5 * time.Second)
+		var made int64
+		all, err := w.Whales(ctx, true)
+		w.Must(err)
+		for _, x := range all {
+			if x.Name == "东京之行" {
+				made = x.ID
+			}
+		}
+		chat := w.Dsh.Chat(made)
+		if len(chat) != 1 {
+			t.Fatalf("the new whale was told %d things", len(chat))
+		}
+		copied := filepath.Join(inbox(w, made), "护照.jpg")
+		if len(chat[0].Attachments) != 1 || chat[0].Attachments[0].Path != copied {
+			t.Errorf("the new whale was given %+v", chat[0].Attachments)
+		}
+		if b, err := os.ReadFile(copied); err != nil || string(b) != "jpg" {
+			t.Errorf("the copy: %q, %v", b, err)
+		}
+		contains(t, "what the new whale begins with", chat[0].Text, "照护照订三月底去东京的机票", folder)
+		ms, err := w.Messages(ctx, made, 0, 50)
+		w.Must(err)
+		var on []engine.Attachment
+		for _, m := range ms {
+			if m.Handoff != nil && m.Handoff.Opening {
+				on = m.Attachments
+			}
+		}
+		if len(on) != 2 || on[0].Path != copied || on[1].Path != folder {
+			t.Errorf("the line it begins with has %+v", on)
+		}
+	})
+}
