@@ -33,6 +33,32 @@ func (k Kind) Name() string {
 	return locales.GoalKindNone()
 }
 
+// Detail 是这一种在菜单里的第二行：有没有终点，怎么才算做成。没定的没有。
+func (k Kind) Detail() string {
+	switch k {
+	case Proven:
+		return locales.GoalKindEvidenceDetail()
+	case YouSay:
+		return locales.GoalKindUserSaysDetail()
+	case Kept:
+		return locales.GoalKindKeepDetail()
+	}
+	return ""
+}
+
+// looks 是这一种底下那一格空着时写的、读屏念的：要填的是什么样。没定的没有那一格。
+func (k Kind) looks() string {
+	switch k {
+	case Proven:
+		return locales.GoalDoneProof()
+	case YouSay:
+		return locales.GoalDoneLooks()
+	case Kept:
+		return locales.GoalKeptLooks()
+	}
+	return ""
+}
+
 // doneWhen 是「怎么算成」那一句，一直守着的叫「怎么算守住」。
 func doneWhen(k Kind, text string) string {
 	if k == Kept {

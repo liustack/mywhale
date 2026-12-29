@@ -97,7 +97,7 @@ func (d *Desk) menu(m *ui.Menu, r Routine) {
 	m.Item(turn).Icon(kit.MenuIcon(kit.SymPower)).OnClick(func() { kit.Tell(locales.CommonNotChanged(), d.Book.SetPaused(r.ID, !r.Paused)) })
 	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { d.Edit(r) })
 	m.Separator()
-	m.Item(locales.RoutineDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { d.Remove(r) })
+	m.Item(locales.MenuDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { d.Remove(r) })
 }
 
 func (d *Desk) run(id int64) { kit.Tell(locales.CommonFailed(), d.Book.RunNow(id)) }

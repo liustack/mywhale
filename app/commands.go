@@ -127,7 +127,7 @@ func (w *Window) Commands() []Group {
 		{id: menuWhale, Title: locales.MenuWhale, Commands: []Command{
 			{ID: "new", Icon: kit.SymCompose, Title: locales.MenuNewWhale, Key: key(ui.Cmd, ui.KeyN), Do: w.begin},
 			{},
-			{ID: "rename", Icon: kit.SymEdit, Title: locales.MenuEditWhale, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "rename", Icon: kit.SymEdit, Title: locales.CommonEdit, Ready: w.hasTalk, Do: func() { w.editing.Edit(w.Roster.Peek(w.whale.Peek())) }},
 			{ID: "pin", Icon: kit.SymPin, Title: locales.MenuPin, Ready: func() bool { return w.hasTalk() && !current().Main && !current().Archived }, On: func() bool { return current().Pinned }, Do: func() {
 				k := w.Roster.Peek(w.whale.Peek())
 				kit.Tell(locales.CommonNotChanged(), w.sv.Whales.SetPinned(k.ID, !k.Pinned))
@@ -153,7 +153,7 @@ func (w *Window) Commands() []Group {
 					w.archive(k, false)
 				}
 			}},
-			{ID: "delete", Icon: kit.SymDelete, Title: locales.MenuDeleteWhale, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
+			{ID: "delete", Icon: kit.SymDelete, Title: locales.MenuDelete, Ready: func() bool { return w.hasTalk() && !current().Main }, Do: func() { w.askDelete(w.Roster.Peek(w.whale.Peek())) }},
 		}},
 		{id: menuChat, Title: locales.MenuChat, Commands: []Command{
 			{ID: "stop", Icon: kit.SymStop, Title: locales.MenuStop, Key: key(ui.Cmd, ui.KeyPeriod), Ready: func() bool { return w.hasTalk() && t().Pace.Get().CanStop() }, Do: func() { ui.Untrack(t).Stop() }},

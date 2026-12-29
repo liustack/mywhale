@@ -684,7 +684,7 @@ func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 		if err := d.RightClick("它说做完了，文件没核对上"); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.ChooseMenuItem("删掉练口语…"); err != nil {
+		if err := d.ChooseMenuItem("删除…"); err != nil {
 			t.Fatal(err)
 		}
 		d.Advance(time.Second)
@@ -699,7 +699,7 @@ func TestDeletingAWhaleAsksAndHasNoDefault(t *testing.T) {
 		t.Fatal("Esc 应当是取消")
 	}
 	ask()
-	if err := d.Click("删掉"); err != nil {
+	if err := d.Click("删除"); err != nil {
 		t.Fatal(err)
 	}
 	d.until(t, "从列表里走掉", func() bool { return !d.HasText("练口语") })

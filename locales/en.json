@@ -443,10 +443,6 @@
   "@menuNewWhale": {
     "description": "Menu item and command."
   },
-  "menuEditWhale": "Edit Whale…",
-  "@menuEditWhale": {
-    "description": "Menu item, opens the dialog that changes a whale."
-  },
   "menuPin": "Pin",
   "@menuPin": {
     "description": "Menu item that keeps a whale at the top of the list."
@@ -483,9 +479,9 @@
   "@menuAllFiles": {
     "description": "Menu item that shows every file this whale made."
   },
-  "menuDeleteWhale": "Delete…",
-  "@menuDeleteWhale": {
-    "description": "Menu item, asks before it deletes the whale."
+  "menuDelete": "Delete…",
+  "@menuDelete": {
+    "description": "Menu item and item of the shortcut menu of a whale, an automation or a connector. Asks first. Names no one: the row clicked or the whale in view says which, the question names it."
   },
   "menuStop": "Stop",
   "@menuStop": {
@@ -922,7 +918,7 @@
   },
   "goalReachedOn": "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}",
   "@goalReachedOn": {
-    "description": "In the inspector, under How You’ll Know, once the user agreed that the goal is done. when picks the case, day is a weekday or a date.",
+    "description": "In the inspector, under Finish Line, once the user agreed that the goal is done. when picks the case, day is a weekday or a date.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -932,33 +928,49 @@
       }
     }
   },
-  "goalCounts": "How You’ll Know",
+  "goalCounts": "Finish Line",
   "@goalCounts": {
     "description": "Folded part of the Goal group in the inspector: what kind of goal it is and what shows it is done."
   },
-  "goalKind": "Kind",
-  "@goalKind": {
-    "description": "Label of the pop-up in the whale editor, under More: what kind of goal it is."
+  "goalCountsField": "Finish line",
+  "@goalCountsField": {
+    "description": "Label of the pop-up in the whale editor, right under the goal: which of the three kinds of goal it is. Same words as Finish Line in the inspector, in sentence case for a row. Short, it fits the label column."
   },
-  "goalDoneWhen": "Done when",
-  "@goalDoneWhen": {
-    "description": "Label of the field in the whale editor, under More: what shows the goal is done."
+  "goalDoneProof": "What proof shows it’s done",
+  "@goalDoneProof": {
+    "description": "Hint in the empty field under Finish line, and its VoiceOver name, for a goal that ends once there is proof."
   },
-  "goalKeptWhen": "Kept when",
-  "@goalKeptWhen": {
-    "description": "Label of the same field for a goal that is kept: what shows it holds."
+  "goalDoneLooks": "What done looks like",
+  "@goalDoneLooks": {
+    "description": "Hint in the same field, and its VoiceOver name, for a goal that ends once the user says so."
+  },
+  "goalKeptLooks": "What keeping it looks like",
+  "@goalKeptLooks": {
+    "description": "Hint in the same field, and its VoiceOver name, for a goal with no end that is to hold."
   },
   "goalKindEvidence": "When there’s proof",
   "@goalKindEvidence": {
     "description": "Kind of goal: it ends once there is proof the app can check."
   },
+  "goalKindEvidenceDetail": "It ends once there’s proof that checks out",
+  "@goalKindEvidenceDetail": {
+    "description": "Second line of that kind in the pop-up menu."
+  },
   "goalKindUserSays": "When you say so",
   "@goalKindUserSays": {
     "description": "Kind of goal: it ends once the user says it is done."
   },
+  "goalKindUserSaysDetail": "It ends once you say it’s done",
+  "@goalKindUserSaysDetail": {
+    "description": "Second line of that kind in the pop-up menu."
+  },
   "goalKindKeep": "Ongoing",
   "@goalKindKeep": {
     "description": "Kind of goal: it has no end, something is to stay true."
+  },
+  "goalKindKeepDetail": "It has no end, it just has to hold",
+  "@goalKindKeepDetail": {
+    "description": "Second line of that kind in the pop-up menu."
   },
   "goalKindNone": "Not set",
   "@goalKindNone": {
@@ -1170,15 +1182,6 @@
         "type": "String"
       },
       "line": {
-        "type": "String"
-      }
-    }
-  },
-  "whaleDeleteNamed": "Delete {name}…",
-  "@whaleDeleteNamed": {
-    "description": "Item of the shortcut menu of a whale.",
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -1776,7 +1779,7 @@
   },
   "connectorsDelete": "Delete Connector…",
   "@connectorsDelete": {
-    "description": "Button and menu item. Asks first."
+    "description": "Button at the bottom of its page. Asks first."
   },
   "connectorsTryFailed": "Couldn’t test it",
   "@connectorsTryFailed": {
@@ -6543,7 +6546,7 @@
   },
   "routineDelete": "Delete Automation…",
   "@routineDelete": {
-    "description": "Button and menu item. Asks first."
+    "description": "Button at the bottom of its page. Asks first."
   },
   "routineDeleteDetail": "Its past runs are deleted too, and you can’t get them back. A run that has already started will finish.",
   "@routineDeleteDetail": {
@@ -9766,7 +9769,7 @@
       }
     }
   },
-  "oneThingCounts": "How you’ll know: {kind}",
+  "oneThingCounts": "Finish line: {kind}",
   "@oneThingCounts": {
     "description": "In the chat, below the line where a whale wrote down its goal: the kind of goal. kind is one of goalKind….",
     "placeholders": {

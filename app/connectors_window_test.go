@@ -677,7 +677,7 @@ func TestConnectorsCallTheSameThingTheSame(t *testing.T) {
 	has("创建并连接")
 	d.do(t, "取消")
 	d.pick(t, "待办清单")
-	has("删掉连接器…")
+	has("删除连接器…")
 	d.do(t, "编辑…")
 	has("存储并连接")
 	if !d.HasText("编辑「待办清单」") {
@@ -864,13 +864,13 @@ func TestATierThatFailsGoesBack(t *testing.T) {
 func TestDeletingAConnectorAsksFirst(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	d.pick(t, "账本")
-	d.do(t, "删掉连接器…")
+	d.do(t, "删除连接器…")
 	if !d.HasText("它的密钥也从钥匙串里删掉，收不回来。") {
 		t.Error("没说密钥也会删掉")
 	}
 	d.do(t, "取消")
 	d.connector(t, "账本")
-	d.do(t, "删掉连接器…", "删掉")
+	d.do(t, "删除连接器…", "删除")
 	if d.HasText("账本") {
 		t.Error("删了还在")
 	}
@@ -972,7 +972,7 @@ func TestTourConnectors(t *testing.T) {
 		d = at("账本", 0, nil)
 		d.do(t, "看原话")
 		d.shoot(t, "connector-broken"+tag)
-		d.do(t, "删掉连接器…")
+		d.do(t, "删除连接器…")
 		d.shoot(t, "connector-delete"+tag)
 		at("笔记", 0, nil).shoot(t, "connector-trying"+tag)
 		d = at("待办清单", 0, nil)

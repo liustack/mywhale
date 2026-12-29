@@ -3,6 +3,7 @@ package app_test
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/apptest"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/gallery"
@@ -262,6 +264,51 @@ func TestTheMenuKeepsTheDecidingKeysOnlyWhileTheyDecide(t *testing.T) {
 				if it := menu.ItemByID(id); (it.Accelerator != "") != keeps || it.Disabled == keeps {
 					t.Errorf("%s 的键是 %q，置灰 %v，应当做得了是 %v", id, it.Accelerator, it.Disabled, keeps)
 				}
+			}
+		})
+	}
+}
+
+// 菜单里只写动作，不写是哪一个：右键点在哪一行、菜单栏停在哪头鲸鱼，已经说清了。
+// 是哪一个只在「真的要删吗」那一问的标题里说。删除照系统自带应用的叫法。
+func TestMenusSayTheActionNotTheThing(t *testing.T) {
+	for _, c := range []struct{ lang, edit, del, title string }{
+		{"zh-Hans", "编辑…", "删除…", "删除「%s」？"},
+		{"en", "Edit…", "Delete…", "Delete “%s”?"},
+	} {
+		t.Run(c.lang, func(t *testing.T) {
+			apptest.In(t, c.lang)
+			d := open(t, setup{lang: c.lang, still: true, saved: app.Saved{Whale: fake.Builds}})
+			whale := d.whale(fake.Builds).Name
+			chore := d.world.Services().Routines.Routines(fake.Builds)[0].Title
+			for _, row := range []string{whale, chore} {
+				if err := d.RightClick(row); err != nil {
+					t.Fatal(err)
+				}
+				got := d.Menu()
+				d.CloseMenu()
+				if !slices.Contains(got, c.edit) || !slices.Contains(got, c.del) {
+					t.Errorf("「%s」的右键菜单是 %q，要有 %s 和 %s", row, got, c.edit, c.del)
+				}
+				for _, item := range got {
+					if strings.Contains(item, row) {
+						t.Errorf("「%s」的右键菜单里写着它的名字：%s", row, item)
+					}
+				}
+			}
+			for id, want := range map[string]string{"rename": c.edit, "delete": c.del} {
+				for _, g := range d.win.Commands() {
+					for _, cmd := range g.Commands {
+						if cmd.ID == id && cmd.Title() != want {
+							t.Errorf("菜单栏里的 %s 写成 %q，应当是 %q", id, cmd.Title(), want)
+						}
+					}
+				}
+			}
+			d.command(t, "delete")
+			d.Advance(time.Second)
+			if title := fmt.Sprintf(c.title, whale); !d.HasText(title) {
+				t.Errorf("要删的那一问没写「%s」：%q", title, d.Texts())
 			}
 		})
 	}

@@ -372,40 +372,83 @@ func TestAStuckCardWaitsForYourWords(t *testing.T) {
 	d.tidy(t)
 }
 
-// 编辑窗口的「更多」里改目标怎么才算：哪一种，怎么算成。一直守着的那一格叫「怎么算守住」。
+// 编辑窗口分两组：上面是这头鲸鱼的名字，隔开一段，下面是目标那一句和它怎么才算。怎么才算不再收进「更多」，
+// 挑了哪一种，底下才多一格写那一种的样子，空着时框里写着要填什么。小鲸的目标一直守着，没有怎么才算。
 func TestHowAGoalCountsIsEdited(t *testing.T) {
 	d := calm(t, setup{}, fake.Release)
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	if _, ok := d.starts("哪一种"); ok {
-		t.Fatal("没人说过怎么才算，「更多」也开着")
+	if _, ok := d.AccessByRole(ui.RoleButton, "更多"); ok {
+		t.Error("怎么才算还收在「更多」里")
 	}
-	d.tap(t, "更多")
-	d.Advance(time.Second)
-	if _, ok := d.starts("哪一种，没定"); !ok {
-		t.Fatalf("「更多」里没有哪一种：%q", d.Texts())
+	name, _ := d.AccessByRole(ui.RoleTextField, "名字")
+	goal, _ := d.AccessByRole(ui.RoleTextField, "目标")
+	counts, ok := d.starts("怎么才算，没定")
+	if !ok {
+		t.Fatalf("目标底下没有怎么才算：%q", d.Texts())
 	}
-	d.tap(t, "哪一种")
-	if err := d.ChooseMenuItem("你说成了才算"); err != nil {
-		t.Fatal(err)
+	if apart, close := goal.Bounds.Y-(name.Bounds.Y+name.Bounds.H), counts.Bounds.Y-(goal.Bounds.Y+goal.Bounds.H); !(counts.Bounds.Y > goal.Bounds.Y && apart > close) {
+		t.Errorf("名字和目标之间 %v，目标和怎么才算之间 %v：目标那一组没和名字分开", apart, close)
 	}
-	d.Advance(time.Second)
-	var area ui.AccessInfo
-	for _, a := range d.AccessAll() {
-		if a.Name == "怎么算成" {
-			area = a
+	for _, no := range []string{"做成是什么样", "什么证据算做成", "守住是什么样"} {
+		if _, ok := d.AccessByRole(ui.RoleTextField, no); ok {
+			t.Errorf("还没定是哪一种，就有了「%s」那一格", no)
 		}
 	}
-	if area.Name == "" {
-		t.Fatalf("没有「怎么算成」那一格")
+	for _, c := range []struct{ pick, field string }{{"一直守着", "守住是什么样"}, {"有证据才算", "什么证据算做成"}, {"你说成了才算", "做成是什么样"}} {
+		d.tap(t, "怎么才算")
+		if err := d.ChooseMenuItem(c.pick); err != nil {
+			t.Fatal(err)
+		}
+		d.Advance(time.Second)
+		area, ok := d.AccessByRole(ui.RoleTextField, c.field)
+		if !ok {
+			t.Fatalf("挑了「%s」，底下没有「%s」那一格：%q", c.pick, c.field, d.Texts())
+		}
+		if !d.HasText(c.field) {
+			t.Errorf("「%s」空着，框里没写要填什么", c.field)
+		}
+		if area.Bounds.X < goal.Bounds.X-1 || area.Bounds.Y < counts.Bounds.Y {
+			t.Errorf("「%s」不在怎么才算底下、和目标那一格对齐", c.field)
+		}
 	}
+	area, _ := d.AccessByRole(ui.RoleTextField, "做成是什么样")
 	d.ClickAt(center(area.Bounds))
-	d.Key(ui.Cmd, ui.KeyA)
 	d.Type("安装包传上去，你看过发版页")
 	d.tap(t, "存储")
 	d.Advance(time.Second)
 	if k := d.whale(fake.Release); k.Kind != whales.YouSay || k.DoneWhen != "安装包传上去，你看过发版页" {
 		t.Errorf("存好以后：%+v", k)
 	}
+	d.press(ui.Cmd, ui.Key1)
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	if _, ok := d.starts("怎么才算"); ok {
+		t.Error("小鲸的编辑窗口里有怎么才算")
+	}
 	d.tidy(t)
+}
+
+// 编辑窗口不碰鼠标走得完：Tab 从名字走到目标、怎么才算、底下那一格，再到取消和存储。Esc 关掉不存。
+func TestTheEditWindowByKeyboard(t *testing.T) {
+	d := calm(t, setup{}, fake.Accounts)
+	d.world.Counts(fake.Accounts, whales.Kept, "")
+	d.Advance(time.Second)
+	d.UseScreenReader()
+	d.command(t, "rename")
+	d.Advance(time.Second)
+	var got []string
+	for range 6 {
+		got = append(got, d.holds())
+		d.press(0, ui.KeyTab)
+	}
+	want := []string{"名字", "目标", "怎么才算，一直守着", "守住是什么样", "取消", "存储"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Tab 走过 %q，应当是 %q", got, want)
+	}
+	d.press(0, ui.KeyEscape)
+	d.Advance(time.Second)
+	if d.HasText("编辑「每月对账」") {
+		t.Error("Esc 没关掉")
+	}
 }
