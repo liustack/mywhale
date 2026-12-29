@@ -44,7 +44,7 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 			v.want("你 sent: 发版", "在做: 等批准 运行 git push --tags", "审批 pending: 运行一条命令")
 			items := r.sv.Pending.Items()
 			if len(items) != 1 || items[0].Whale != id || items[0].Entry != v.all()[2].ID || told.Load() < 2 {
-				t.Fatalf("待处理是 %+v，变化说了 %d 次", items, told.Load())
+				t.Fatalf("「需要你的」是 %+v，变化说了 %d 次", items, told.Load())
 			}
 			q := *items[0].Request
 			if !reflect.DeepEqual(q, *v.all()[2].Request) {
@@ -76,7 +76,7 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 	}
 }
 
-// 推迟了的不在「待处理」里，左栏也不亮橙的，对话里的那张还能定。什么都没批准，它还停着。
+// 推迟了的不在「需要你的」里，左栏也不亮橙的，对话里的那张还能定。什么都没批准，它还停着。
 func TestLaterIsNotADecision(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -93,14 +93,14 @@ func TestLaterIsNotADecision(t *testing.T) {
 		until, err := r.sv.Desk.Later(card().ID)
 		r.must(err)
 		if len(r.sv.Pending.Items()) != 0 || !card().PutOff() || !card().Later.Equal(until) {
-			t.Errorf("推迟以后待处理还有 %d 件，卡片是 %+v", len(r.sv.Pending.Items()), card())
+			t.Errorf("推迟以后「需要你的」还有 %d 件，卡片是 %+v", len(r.sv.Pending.Items()), card())
 		}
 		if k := r.sv.Whales.Whales()[0]; k.Waiting != 0 || k.PutOff != 1 || k.State != whales.Idle {
 			t.Errorf("列表里是 %+v", k)
 		}
 		r.must(r.sv.Desk.TakeUp(card().ID))
 		if len(r.sv.Pending.Items()) != 1 || !card().Open() || ran {
-			t.Errorf("叫回来以后待处理有 %d 件，卡片是 %+v，做了 %v", len(r.sv.Pending.Items()), card(), ran)
+			t.Errorf("叫回来以后「需要你的」有 %d 件，卡片是 %+v，做了 %v", len(r.sv.Pending.Items()), card(), ran)
 		}
 		_, err = r.sv.Desk.Later(card().ID)
 		r.must(err)
@@ -125,7 +125,7 @@ func TestLaterIsNotADecision(t *testing.T) {
 	})
 }
 
-// 鲸鱼建议设成自动化的，是对话里的一张卡，不进「待处理」。收下照你改过的存，不用了就收成一行。
+// 鲸鱼建议设成自动化的，是对话里的一张卡，不进「需要你的」。收下照你改过的存，不用了就收成一行。
 func TestASuggestedAutomationIsACard(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -159,7 +159,7 @@ func TestASuggestedAutomationIsACard(t *testing.T) {
 			t.Fatalf("卡片是 %+v", o)
 		}
 		if n := len(r.sv.Pending.Items()); n != 0 {
-			t.Errorf("待处理有 %d 件", n)
+			t.Errorf("「需要你的」有 %d 件", n)
 		}
 		if k := r.sv.Whales.Whales()[0]; k.Waiting != 0 || k.State == whales.Waiting {
 			t.Errorf("列表里是 %+v", k)
@@ -299,7 +299,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.send(id, "整理发票")
 		items := r.sv.Pending.Items()
 		if len(items) != 2 {
-			t.Fatalf("待处理的有 %d 件", len(items))
+			t.Fatalf("「需要你的」里有 %d 件", len(items))
 		}
 		folder, whale := items[0].Request, items[1].Request
 		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "批准以后，这头鲸鱼就能改里面的东西，不再逐个问你。" || folder.Raw != "" {
@@ -335,7 +335,7 @@ func TestTheCardAboutTheTrashNamesEveryThing(t *testing.T) {
 		r.send(id, "这两样不要了")
 		items := r.sv.Pending.Items()
 		if len(items) != 1 {
-			t.Fatalf("待处理的有 %d 件", len(items))
+			t.Fatalf("「需要你的」里有 %d 件", len(items))
 		}
 		q := items[0].Request
 		if q.Title != "把 旧的、旧.png 移到废纸篓" || q.Why != "" || q.Raw != "" || q.Opaque || q.Loses || q.Icon != kit.SymDelete {
@@ -837,7 +837,7 @@ func TestHoldWaitsForWhatTheEngineStarted(t *testing.T) {
 	})
 }
 
-// 支线有自己的一段对话，不混进主对话里。它要批准的事照样进「待处理」。
+// 支线有自己的一段对话，不混进主对话里。它要批准的事照样进「需要你的」。
 func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -850,7 +850,7 @@ func TestATaskDoesNotTalkIntoTheChat(t *testing.T) {
 			t.Done("好了")
 		})
 		if n := len(r.sv.Pending.Items()); n != 1 {
-			t.Errorf("待处理的有 %d 件", n)
+			t.Errorf("「需要你的」里有 %d 件", n)
 		}
 		r.must(r.sv.Desk.Approve(r.sv.Pending.Items()[0].Request.ID))
 		r.Sleep(time.Second)

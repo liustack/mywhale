@@ -40,7 +40,7 @@ type Whale struct {
 	Last    string // 最新一句
 	LastAt  time.Time
 	Unread  int
-	Waiting int // 待处理的有几件，推迟了的不算
+	Waiting int // 要你处理的有几件，推迟了的不算
 	PutOff  int // 你说了以后再说的有几件。它为这几件停着，但这会儿不用你
 	Pinned  bool
 	// Archived 是收起来了：对话、记忆、文件都在，例行任务停着，对它说一句话就回来。
@@ -59,7 +59,7 @@ type Missed struct {
 	Threads Came    // 有了结果的支线，核对过的和它说做完了的都算
 	Runs    Came    // 跑完的自动化，到点的提醒也算
 	Failed  Came    // 这两样里没做成的
-	Waiting []int64 // 来要你定、那时还没定的，和待处理里的是同一个号
+	Waiting []int64 // 来要你定、那时还没定的，和「需要你的」里的是同一个号
 }
 
 // Came 是一种事出了几件，First 是头一件在哪一条。

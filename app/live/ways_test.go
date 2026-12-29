@@ -95,7 +95,7 @@ func TestAWayHasItsVersions(t *testing.T) {
 	})
 }
 
-// 它自己提的只是一句问话，不算待处理。点了才记，能撤销。
+// 它自己提的只是一句问话，不算「需要你的」。点了才记，能撤销。
 func TestAskingToAlwaysDoItLikeThis(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")

@@ -17,7 +17,7 @@ import (
 // Regret 是点了选项以后多久能反悔，过了才真的交出去。
 const Regret = 5 * time.Second
 
-// Replies 收你的回答，先留一会儿，能反悔。对话里和「待处理」里的同一个问题共用一份，
+// Replies 收你的回答，先留一会儿，能反悔。对话里和「需要你的」里的同一个问题共用一份，
 // 所以它跟着窗口活，不跟着卡片：卡片滚出去了，勾到一半的还在，答案照样交得出去。
 type Replies struct {
 	desk   Desk

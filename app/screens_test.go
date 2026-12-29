@@ -69,7 +69,7 @@ func screens(tall bool) []screen {
 			}
 		}
 	}
-	out = append(out, screen{name: "待处理", show: func(t testing.TB, w *fake.World) *ui.Tester {
+	out = append(out, screen{name: "需要你的", show: func(t testing.TB, w *fake.World) *ui.Tester {
 		return window(w, 0, t, func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) })
 	}})
 	add("支线那一页", fake.Tokyo, func(d *desk, t testing.TB) {

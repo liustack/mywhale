@@ -21,7 +21,7 @@ func TestDescribeSaysEachThingOnce(t *testing.T) {
 	}{
 		{Whale{Name: "1.4 发版"}, "1.4 发版"},
 		{Whale{Name: "1.4 发版", State: Thinking}, "1.4 发版，在想"},
-		{Whale{Name: "1.4 发版", State: Working, Doing: "在改公告", Waiting: 1}, "1.4 发版，在干活，1 件待处理。在改公告"},
+		{Whale{Name: "1.4 发版", State: Working, Doing: "在改公告", Waiting: 1}, "1.4 发版，在干活，1 件事需要你。在改公告"},
 		{Whale{Name: "1.4 发版", Last: "改好了", Unread: 2}, "1.4 发版，2 条没看。改好了"},
 	} {
 		if got := r.Describe(c.k); got != c.want {

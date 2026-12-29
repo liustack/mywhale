@@ -94,7 +94,7 @@ func TestMissedCountsLeadThere(t *testing.T) {
 	d.tidy(t)
 }
 
-// 从通知、「待处理」点过来的，停在那一件上，不被那一行带走。
+// 从通知、「需要你的」点过来的，停在那一件上，不被那一行带走。
 func TestMissedDoesNotTakeYouElsewhere(t *testing.T) {
 	d, m := missed(t, setup{w: 1280, h: 480})
 	d.win.Visit(fake.Tokyo, m.Failed.First, 0)

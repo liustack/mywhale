@@ -23,7 +23,7 @@ func nightly(t *testing.T, d *desk) routines.Routine {
 	return all[i]
 }
 
-// 停用了的自动化在「待处理」里只有一张卡：最后一次怎么了，从什么时候起、几次。
+// 停用了的自动化在「需要你的」里只有一张卡：最后一次怎么了，从什么时候起、几次。
 func TestAStoppedRoutineWaitsInTheInbox(t *testing.T) {
 	d := calm(t, setup{}, fake.Main)
 	d.world.GiveUp()

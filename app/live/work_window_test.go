@@ -53,7 +53,7 @@ func (d *desk) grouped(name string) {
 	}
 }
 
-// inbox 去「待处理」，back 回到第一头鲸鱼。
+// inbox 去「需要你的」，back 回到第一头鲸鱼。
 func (d *desk) inbox() { d.ui.Key(ui.Cmd|ui.Shift, ui.KeyI); d.pass(time.Second) }
 func (d *desk) back()  { d.ui.Key(ui.Cmd, ui.Key1); d.pass(time.Second) }
 
@@ -89,7 +89,7 @@ func TestWindowTaskNeedsYouAndIsDone(t *testing.T) {
 		d.shows("make 汇总")
 		d.press("批准")
 		d.pass(time.Second)
-		d.shows("没有待处理的事")
+		d.shows("没有需要你的事")
 
 		d.back()
 		k, _ := d.sv.Tasks.Task(d.sv.Tasks.Tasks(id)[0].ID)
@@ -351,7 +351,7 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.ui.SetWindowActive(true)
 		d.inbox()
 		if n := unseen(d, id); len(n) != 1 {
-			t.Errorf("在看「待处理」，弹了 %+v", n)
+			t.Errorf("在看「需要你的」，弹了 %+v", n)
 		}
 		d.must(d.sv.Notices.Mute(notices.TaskDone, true))
 		if n := unseen(d, id); len(n) != 0 {
@@ -367,7 +367,7 @@ func TestWindowAndNotifications(t *testing.T) {
 		d.grouped("支线：整理发票，它说做完了")
 		d.win.Visit(id+99, 0, 0) // 那头鲸鱼不在了
 		d.pass(time.Second)
-		d.shows("没有待处理的事")
+		d.shows("没有需要你的事")
 	})
 }
 

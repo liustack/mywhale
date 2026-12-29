@@ -152,8 +152,8 @@ func TestDshTalksAndAsks(t *testing.T) {
 	win.say("发版")
 	win.shows("我来看看。")
 	win.shows("git push --tags")
-	// 对话里先看到命令，待处理的那份随后才重读，读屏说的也从那里来。
-	until(t, "待处理里有这一件", func() bool { return len(sv.Pending.Items()) == 1 })
+	// 对话里先看到命令，「需要你的」那份随后才重读，读屏说的也从那里来。
+	until(t, "「需要你的」里有这一件", func() bool { return len(sv.Pending.Items()) == 1 })
 	var heard string
 	until(t, "读屏说完", func() bool {
 		win.Advance(50 * time.Millisecond)

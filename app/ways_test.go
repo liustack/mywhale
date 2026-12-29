@@ -103,12 +103,12 @@ func wondering(t *testing.T, o memories.Offer) (d *desk, status func() memories.
 	}
 }
 
-// 它问的那一句不耽误谁：不算待处理，全文收着，点开能看。点了才记，收成一行，能看能撤销。
+// 它问的那一句不耽误谁：不算「需要你的」，全文收着，点开能看。点了才记，收成一行，能看能撤销。
 func TestSayingFromNowOn(t *testing.T) {
 	waiting := len(calm(t, setup{}, fake.Tokyo).world.Services().Pending.Items())
 	d, status := wondering(t, reports)
 	if n := len(d.world.Services().Pending.Items()); n != waiting {
-		t.Errorf("待处理从 %d 件变成 %d 件", waiting, n)
+		t.Errorf("「需要你的」从 %d 件变成 %d 件", waiting, n)
 	}
 	if !d.HasText(reports.Text) || d.HasText(firstWay) {
 		t.Fatalf("应当有那一行，全文收着：%q", d.Texts())

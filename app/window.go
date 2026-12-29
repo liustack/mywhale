@@ -356,7 +356,7 @@ func (w *Window) Shut(keys bool) bool {
 	return false
 }
 
-// Go 切到一头鲸鱼的对话，0 是「待处理」。那边右栏里开着的一页也跟着回来。
+// Go 切到一头鲸鱼的对话，0 是「需要你的」。那边右栏里开着的一页也跟着回来。
 func (w *Window) Go(id int64) {
 	was := w.at.Peek()
 	if was != id {
@@ -406,7 +406,7 @@ func (w *Window) home() {
 	}
 }
 
-// deciding 是窗口里定事情用的 Desk，对话、「待处理」、快捷键都走它。定完了把人放到接下来该在的地方：
+// deciding 是窗口里定事情用的 Desk，对话、「需要你的」、快捷键都走它。定完了把人放到接下来该在的地方：
 // 同意了一头新鲸鱼就去它那里，该说的话已经在它的输入框里，别的回到输入框。
 type deciding struct {
 	approvals.Desk
@@ -435,7 +435,7 @@ func (d deciding) Deny(id int64) error {
 	return err
 }
 
-// Later 推迟一张。对话里它收成一行，写着什么时候回来。「待处理」里它整张不见了，所以说一声，还能反悔。
+// Later 推迟一张。对话里它收成一行，写着什么时候回来。「需要你的」里它整张不见了，所以说一声，还能反悔。
 func (d deciding) Later(id int64) (time.Time, error) {
 	until, err := d.Desk.Later(id)
 	if err != nil {
@@ -652,7 +652,7 @@ func (w *Window) reveal(i int) {
 	}
 }
 
-// hasTalk 报告眼前是不是一条对话：不是「待处理」，没被整页的毛病挡住，这头鲸鱼也没在删。
+// hasTalk 报告眼前是不是一条对话：不是「需要你的」，没被整页的毛病挡住，这头鲸鱼也没在删。
 func (w *Window) hasTalk() bool {
 	return w.at.Get() > 0 && !w.gone.Get()[w.at.Get()] && !w.sick.Get().Blocking()
 }
@@ -768,7 +768,7 @@ func (w *Window) depart(id int64) {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行，搜索框，新目标、待处理两行，一行小标题「最近」，鲸鱼。
+// sidebar 是左栏：红绿灯那一行，搜索框，新目标、「需要你的」两行，一行小标题「最近」，鲸鱼。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
@@ -821,7 +821,7 @@ func sideGlyph(fn func()) {
 	ui.Box().Style(s.Width(theme.SideGlyph), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).Children(fn)
 }
 
-// tray 是「待处理」的入口，数是全部鲸鱼加起来的，被卡住的也算。
+// tray 是「需要你的」的入口，数是全部鲸鱼加起来的，被卡住的也算。
 func (w *Window) tray() {
 	n := ui.NewMemo(w.inbox.Count)
 	plain := func() bool { return false }
@@ -852,7 +852,7 @@ func (w *Window) dropSays() string {
 	return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 }
 
-// center 是对话或「待处理」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。
+// center 是对话或「需要你的」，在两边栏之间那块地方的正中。顶上淡出去一截，工具栏盖在那里。
 func (w *Window) center() {
 	box := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
 	w.catches(box, w.dropTo, w.dropSays, func() {
@@ -929,7 +929,7 @@ func (w *Window) talk(t *chat.Thread) {
 	})
 }
 
-// trouble 是出了事的那一行，好了就收走。对话和「待处理」底下都有，一头鲸鱼都没有时也看得到。
+// trouble 是出了事的那一行，好了就收走。对话和「需要你的」底下都有，一头鲸鱼都没有时也看得到。
 func (w *Window) trouble(whale int64) {
 	ui.DynamicOn(func() health.Problem { return w.ailing(whale) }, func(p health.Problem) {
 		if p != health.None {
@@ -938,7 +938,7 @@ func (w *Window) trouble(whale int64) {
 	})
 }
 
-// ailing 是在一头鲸鱼的对话里要说的问题，「待处理」是 0。只关一头鲸鱼的，只在它那里说。
+// ailing 是在一头鲸鱼的对话里要说的问题，「需要你的」是 0。只关一头鲸鱼的，只在它那里说。
 func (w *Window) ailing(whale int64) health.Problem {
 	p := w.sick.Get()
 	switch {
@@ -1082,7 +1082,7 @@ func (w *Window) folder(left *panel) {
 }
 
 // corner 是钉在窗口右上角的一排：有新版时的「更新」，和开关右栏的按钮，跟左边的 folder 对称。
-// 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（待处理、空白页）只剩「更新」。
+// 栏滑进滑出它都不动，连点两下点的是同一处。没有右栏的地方（「需要你的」、空白页）只剩「更新」。
 // 推进来的一页盖着右栏时整排让开，那一页的右上角是它自己的按钮。
 func (w *Window) corner(left, right *panel) {
 	verb := func() string {
@@ -1281,7 +1281,7 @@ func (w *Window) Tell(title, detail string) {
 	w.c.AddToast(ui.Toast{Title: title, Description: detail, Timeout: 5 * time.Second})
 }
 
-// Take 收下从 Dock、「打开方式」和访达右键菜单送来的文件，放进眼前的输入区，等你说话。停在「待处理」时，回到上次那头鲸鱼那里再放。
+// Take 收下从 Dock、「打开方式」和访达右键菜单送来的文件，放进眼前的输入区，等你说话。停在「需要你的」时，回到上次那头鲸鱼那里再放。
 func (w *Window) Take(files []string) {
 	if len(files) == 0 {
 		return

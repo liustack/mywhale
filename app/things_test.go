@@ -225,7 +225,7 @@ func things() []thing {
 			return d
 		}},
 		// 平常的一天里本来就等着一件，加上停用的这件。
-		{name: "自动化停用了，放进待处理", file: "given-up-tray", own: 2, show: func(t testing.TB, o setup) *desk {
+		{name: "自动化停用了，放进「需要你的」", file: "given-up-tray", own: 2, show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Builds)
 			d.world.GiveUp()
 			d.press(ui.Cmd|ui.Shift, ui.KeyI)

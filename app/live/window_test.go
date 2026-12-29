@@ -123,7 +123,7 @@ func (d *desk) begin(text string) int64 {
 	d.T.Helper()
 	d.ui.Key(ui.Cmd, ui.KeyN)
 	d.pass(time.Second)
-	d.shows("心里在想什么事？")
+	d.shows("你的目标是什么？")
 	was := len(d.sv.Whales.Whales())
 	d.say(text)
 	all := d.sv.Whales.Whales()
@@ -251,7 +251,7 @@ func TestWindowApprovesAndDenies(t *testing.T) {
 				d.shows("git push --tags")
 				d.hides("说完了")
 				if n := len(d.sv.Pending.Items()); n != 1 {
-					t.Errorf("待处理里有 %d 件，应当有 1 件", n)
+					t.Errorf("「需要你的」里有 %d 件，应当有 1 件", n)
 				}
 				d.press(c.button)
 				d.shows(c.after)
@@ -260,7 +260,7 @@ func TestWindowApprovesAndDenies(t *testing.T) {
 					t.Errorf("点了%s，dsh 那边做没做：%v", c.button, done)
 				}
 				if n := len(d.sv.Pending.Items()); n != 0 {
-					t.Errorf("定完了，待处理里还有 %d 件", n)
+					t.Errorf("定完了，「需要你的」里还有 %d 件", n)
 				}
 			})
 		})

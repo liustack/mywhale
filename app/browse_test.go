@@ -76,7 +76,7 @@ func TestTheCardOfAButtonShowsThePage(t *testing.T) {
 	}
 }
 
-// 待处理里说得清这件事要去浏览器里做，不写成等你批准。
+// 「需要你的」里说得清这件事要去浏览器里做，不写成等你批准。
 func TestPendingSaysItIsInTheBrowser(t *testing.T) {
 	d := calm(t, setup{still: true}, fake.Tokyo)
 	d.world.Yours(fake.Tokyo, "booking.example 要你付款", approvals.Yours{})

@@ -581,7 +581,7 @@ func answered(a engine.Ask) (picked []int, own string) {
 	return picked, own
 }
 
-// 待处理。
+// 「需要你的」。
 
 type tray struct{ l *Live }
 

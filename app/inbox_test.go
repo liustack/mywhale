@@ -10,7 +10,7 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// asker 是「待处理」里一件事上面「谁、什么时候」那一行，和它是不是整个露在外面。
+// asker 是「需要你的」里一件事上面「谁、什么时候」那一行，和它是不是整个露在外面。
 func (d *desk) asker(t *testing.T, it pending.Item, h float32) (who ui.AccessInfo, whole bool) {
 	t.Helper()
 	card := float32(-1)

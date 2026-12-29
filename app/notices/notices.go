@@ -21,7 +21,7 @@ var Words = map[Kind]func() string{
 }
 
 // Off 是一类通知上那颗按钮的字，按了就关掉这一类。IsOff 是关掉以后窗口里说的那句，后面跟着「撤销」。
-// 「有待处理的事」没有：批准、没做成、到上限、提醒都归它，手一滑全听不见，等你的事就没人告诉你了。
+// 「有事需要你」没有：批准、没做成、到上限、提醒都归它，手一滑全听不见，等你的事就没人告诉你了。
 // 它只在设置里关。哪几类有由引擎定（engine.Notification 的 Off），这里只管字。
 var (
 	Off   = map[Kind]func() string{TaskDone: locales.NoticesOffTaskDone, RoutineDone: locales.NoticesOffRoutineDone}
