@@ -92,8 +92,13 @@ const (
 )
 
 // othersText names the other whales and their goals, so that a whale can tell
-// where something belongs. Nothing when there are none.
+// where something belongs. Nothing when there are none, and nothing for a whale
+// that has taken nothing on: what the user brings it is its own, and with no
+// goal of its own all of it would seem to belong elsewhere.
 func othersText(w whale.Whale, all []whale.Whale) string {
+	if w.Unsettled() {
+		return ""
+	}
 	var b strings.Builder
 	var main *whale.Whale
 	n := 0

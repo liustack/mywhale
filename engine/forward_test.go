@@ -229,6 +229,11 @@ func TestAWhaleHasTheOtherGoalsInView(t *testing.T) {
 		w.Say(main, "在吗")
 		contains(t, "the main whale", w.Dsh.Resident(main), fmt.Sprintf("- #%d 每月对账: 每个月 5 号前把账对上\n", books))
 		lacks(t, "the main whale", w.Dsh.Resident(main), "forward it to 小鲸")
+		// What the user brings a whale that has taken nothing on is its own, even
+		// when another looks after something like it.
+		fresh := w.NewWhale("排一下三月底…", "")
+		w.Say(fresh, "排一下三月底去东京的行程")
+		lacks(t, "a whale that has taken nothing on", w.Dsh.Resident(fresh), "## Other whales", "forward")
 
 		name := "大阪出差"
 		w.Must(w.UpdateWhale(ctx, tokyo, engine.WhaleUpdate{Name: &name}))
