@@ -24395,22 +24395,118 @@ func (msgs Messages) NoticeWakeHeldTurns(count int) string {
 	return Catalog.Format(msgs.locale, "noticeWakeHeldTurns", map[string]any{"count": count})
 }
 
-// NoticeWakeLost says "It was going to go on by itself, but that turn never reached it. Say something and it’ll see what came in."
+// WakeLostTitle says "Didn’t get to go on with {title}"
 // in the language the app shows.
 //
-// In the chat: the app was cut off after it set the whale going, and does
-// not do it twice.
-func NoticeWakeLost() string {
-	return Catalog.Say("noticeWakeLost", nil)
+// A card: a thread the whale follows ended, and the app could not have the
+// whale go on by itself. title is the thread.
+func WakeLostTitle(title string) string {
+	return Catalog.Say("wakeLostTitle", map[string]any{"title": title})
 }
 
-// NoticeWakeLost says "It was going to go on by itself, but that turn never reached it. Say something and it’ll see what came in."
+// WakeLostTitle says "Didn’t get to go on with {title}"
 // in the language of msgs.
 //
-// In the chat: the app was cut off after it set the whale going, and does
-// not do it twice.
-func (msgs Messages) NoticeWakeLost() string {
-	return Catalog.Format(msgs.locale, "noticeWakeLost", nil)
+// A card: a thread the whale follows ended, and the app could not have the
+// whale go on by itself. title is the thread.
+func (msgs Messages) WakeLostTitle(title string) string {
+	return Catalog.Format(msgs.locale, "wakeLostTitle", map[string]any{"title": title})
+}
+
+// WakeLostTitleNone says "Didn’t get to go on by itself"
+// in the language the app shows.
+//
+// As wakeLostTitle, when it is not about a thread.
+func WakeLostTitleNone() string {
+	return Catalog.Say("wakeLostTitleNone", nil)
+}
+
+// WakeLostTitleNone says "Didn’t get to go on by itself"
+// in the language of msgs.
+//
+// As wakeLostTitle, when it is not about a thread.
+func (msgs Messages) WakeLostTitleNone() string {
+	return Catalog.Format(msgs.locale, "wakeLostTitleNone", nil)
+}
+
+// WakeLostWhy says "The result is there, but the whale never got to it. It’ll see it with your next message anyway."
+// in the language the app shows.
+//
+// On the card of wakeLostTitle.
+func WakeLostWhy() string {
+	return Catalog.Say("wakeLostWhy", nil)
+}
+
+// WakeLostWhy says "The result is there, but the whale never got to it. It’ll see it with your next message anyway."
+// in the language of msgs.
+//
+// On the card of wakeLostTitle.
+func (msgs Messages) WakeLostWhy() string {
+	return Catalog.Format(msgs.locale, "wakeLostWhy", nil)
+}
+
+// WakeLostGoOn says "Let It Go On"
+// in the language the app shows.
+//
+// Button on the card of wakeLostTitle: the whale goes on by itself now.
+func WakeLostGoOn() string {
+	return Catalog.Say("wakeLostGoOn", nil)
+}
+
+// WakeLostGoOn says "Let It Go On"
+// in the language of msgs.
+//
+// Button on the card of wakeLostTitle: the whale goes on by itself now.
+func (msgs Messages) WakeLostGoOn() string {
+	return Catalog.Format(msgs.locale, "wakeLostGoOn", nil)
+}
+
+// WakeLostLeave says "Not Now"
+// in the language the app shows.
+//
+// Button on the card of wakeLostTitle.
+func WakeLostLeave() string {
+	return Catalog.Say("wakeLostLeave", nil)
+}
+
+// WakeLostLeave says "Not Now"
+// in the language of msgs.
+//
+// Button on the card of wakeLostTitle.
+func (msgs Messages) WakeLostLeave() string {
+	return Catalog.Format(msgs.locale, "wakeLostLeave", nil)
+}
+
+// WakeLostWentOn says "Went on"
+// in the language the app shows.
+//
+// What came of the card of wakeLostTitle, in front of the title.
+func WakeLostWentOn() string {
+	return Catalog.Say("wakeLostWentOn", nil)
+}
+
+// WakeLostWentOn says "Went on"
+// in the language of msgs.
+//
+// What came of the card of wakeLostTitle, in front of the title.
+func (msgs Messages) WakeLostWentOn() string {
+	return Catalog.Format(msgs.locale, "wakeLostWentOn", nil)
+}
+
+// WakeLostLeft says "Left for your next message"
+// in the language the app shows.
+//
+// As wakeLostWentOn.
+func WakeLostLeft() string {
+	return Catalog.Say("wakeLostLeft", nil)
+}
+
+// WakeLostLeft says "Left for your next message"
+// in the language of msgs.
+//
+// As wakeLostWentOn.
+func (msgs Messages) WakeLostLeft() string {
+	return Catalog.Format(msgs.locale, "wakeLostLeft", nil)
 }
 
 // NoticeOverTask says "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"

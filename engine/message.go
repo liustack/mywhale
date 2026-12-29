@@ -121,6 +121,8 @@ type Ask struct {
 	Made int64
 	// Routine is what a card of AskRoutine is about, nil for any other.
 	Routine *StoppedRoutine
+	// Wake is what a card of AskWake is about, nil for any other.
+	Wake *LostWake
 	// Reached is what a card of AskReached is about, nil for any other.
 	Reached *Reaching
 	// Stuck is what a card of AskStuck or AskMissed is about, nil for any other.
@@ -155,7 +157,6 @@ const (
 	NoticeConnect     NoticeKind = "connect"      // the whale needs what is not connected or not allowed: Detail is a CalendarKind, ConnectBrowser or ConnectComputer
 	NoticeReachedKept NoticeKind = "reached_kept" // the goal is reached, and the whale was not archived: Detail is a BusyWith
 	NoticeWakeHeld    NoticeKind = "wake_held"    // what came in waits for the user: at the limit of the day, see Over, or after Woken turns
-	NoticeWakeLost    NoticeKind = "wake_lost"    // a turn begun for what came in never got to the whale
 	// About controlling the computer. Detail is the name of the application.
 	NoticeNoPermission NoticeKind = "no_permission" // macOS does not let it go on, see Needs, and it was stopped
 	NoticeAppLeftOut   NoticeKind = "app_left_out"  // the user picked applications, and not this one
@@ -354,6 +355,9 @@ func viewAsk(r approval.Request) (Ask, error) {
 		}
 		if s, ok := stoppedRoutine(r); ok {
 			a.Routine = &s
+		}
+		if l, ok := lostWake(r); ok {
+			a.Wake = &l
 		}
 		if r.Tool == AskReached {
 			var g Reaching

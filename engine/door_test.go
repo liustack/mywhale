@@ -201,7 +201,9 @@ func TestAWakeThatWasNotReadIsNotSentAgain(t *testing.T) {
 		}
 		w.Restart()
 		wakesAre(t, w, fmt.Sprintf("task %d lost unread", k.ID))
-		contains(t, "the chat", chat(w, id), "notice wake_lost")
+		if all := lostWakes(w); len(all) != 1 || all[0].Wake == nil || all[0].Wake.TaskID != k.ID {
+			t.Errorf("cards: %+v", all)
+		}
 		w.Logged()
 	})
 }

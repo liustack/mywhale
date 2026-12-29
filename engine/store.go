@@ -122,6 +122,8 @@ var own = []db.Migration{{ID: "engine/1-tables", Stmts: []string{
 	// set for itself came due). ref is the task, or the run of the routine.
 	// news is the row of engine_news it is about: once that is gone, the whale
 	// has read it. quiet is why the whale said nothing of it, see stay_quiet.
+	// held is why one waits for the user: day (the limit of the day), turns
+	// (the whale went on by itself often enough) or stopped.
 	`CREATE TABLE engine_wake (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		message INTEGER NOT NULL UNIQUE,
@@ -131,6 +133,7 @@ var own = []db.Migration{{ID: "engine/1-tables", Stmts: []string{
 		news INTEGER NOT NULL,
 		status TEXT NOT NULL,
 		quiet TEXT NOT NULL DEFAULT '',
+		held TEXT NOT NULL DEFAULT '',
 		at INTEGER NOT NULL,
 		started_at INTEGER NOT NULL DEFAULT 0,
 		ended_at INTEGER NOT NULL DEFAULT 0

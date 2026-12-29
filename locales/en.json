@@ -8624,9 +8624,38 @@
       }
     }
   },
-  "noticeWakeLost": "It was going to go on by itself, but that turn never reached it. Say something and it’ll see what came in.",
-  "@noticeWakeLost": {
-    "description": "In the chat: the app was cut off after it set the whale going, and does not do it twice."
+  "wakeLostTitle": "Didn’t get to go on with {title}",
+  "@wakeLostTitle": {
+    "description": "A card: a thread the whale follows ended, and the app could not have the whale go on by itself. title is the thread.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeLostTitleNone": "Didn’t get to go on by itself",
+  "@wakeLostTitleNone": {
+    "description": "As wakeLostTitle, when it is not about a thread."
+  },
+  "wakeLostWhy": "The result is there, but the whale never got to it. It’ll see it with your next message anyway.",
+  "@wakeLostWhy": {
+    "description": "On the card of wakeLostTitle."
+  },
+  "wakeLostGoOn": "Let It Go On",
+  "@wakeLostGoOn": {
+    "description": "Button on the card of wakeLostTitle: the whale goes on by itself now."
+  },
+  "wakeLostLeave": "Not Now",
+  "@wakeLostLeave": {
+    "description": "Button on the card of wakeLostTitle."
+  },
+  "wakeLostWentOn": "Went on",
+  "@wakeLostWentOn": {
+    "description": "What came of the card of wakeLostTitle, in front of the title."
+  },
+  "wakeLostLeft": "Left for your next message",
+  "@wakeLostLeft": {
+    "description": "As wakeLostWentOn."
   },
   "noticeOverTask": "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}",
   "@noticeOverTask": {

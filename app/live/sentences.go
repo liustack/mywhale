@@ -107,8 +107,6 @@ func sentence(n engine.Notice) string {
 			return locales.NoticeWakeHeldDay(kit.Tokens(n.Over.Used), kit.Tokens(n.Over.Cap))
 		}
 		return locales.NoticeWakeHeldTurns(n.Woken)
-	case engine.NoticeWakeLost:
-		return locales.NoticeWakeLost()
 	case engine.NoticeReachedKept:
 		return locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeMemory:

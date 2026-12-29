@@ -110,8 +110,14 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。收不回来的写成红字。
 		approve := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
+		deny := func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) }
 		Later(r.ID, desk)
-		kit.Button(locales.ApprovalDeny(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
+		if r.Lost {
+			kit.Button(locales.WakeLostLeave(), kit.Plain, deny)
+			kit.Button(locales.WakeLostGoOn(), kit.Prominent, approve)
+			return
+		}
+		kit.Button(locales.ApprovalDeny(), kit.Plain, deny)
 		switch {
 		case r.Loses:
 			kit.Delete(locales.ApprovalApprove(), about(r), approve)
@@ -247,6 +253,14 @@ func settled(r Request, desk Desk, fresh bool) {
 			word = locales.BrowserYouDidNot()
 		case r.Yours.Taken:
 			word = locales.BrowserGaveBack()
+		}
+	}
+	if r.Lost {
+		switch r.Verdict {
+		case Approved:
+			word = locales.WakeLostWentOn()
+		case Denied:
+			icon, word = kit.SymMovedOn, locales.WakeLostLeft()
 		}
 	}
 	if r.Stopped != nil {

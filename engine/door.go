@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/task"
@@ -75,7 +74,7 @@ func (c *conversation) answerDoor() {
 	}
 	if c.quiet {
 		// It was stopped: only the user sets it going again.
-		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
+		c.check(c.e.store.holdWakes(ctx, rows, heldStopped, c.e.now()))
 		return
 	}
 	left, err := c.e.dayLeft(ctx)
@@ -84,7 +83,7 @@ func (c *conversation) answerDoor() {
 		return
 	}
 	if !left {
-		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
+		c.check(c.e.store.holdWakes(ctx, rows, heldDay, c.e.now()))
 		today, err := c.e.SpentToday(ctx)
 		c.check(err)
 		c.notice(Notice{Kind: NoticeWakeHeld, Over: &today}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
@@ -97,7 +96,7 @@ func (c *conversation) answerDoor() {
 		return
 	}
 	if n >= maxWakes {
-		c.check(c.e.store.moveWakes(ctx, rows, wakeHeld, c.e.now()))
+		c.check(c.e.store.holdWakes(ctx, rows, heldTurns, c.e.now()))
 		c.notice(Notice{Kind: NoticeWakeHeld, Woken: n}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
 		return
 	}
@@ -164,8 +163,9 @@ func (c *conversation) wakeEnded() {
 }
 
 // wakeLost is for a turn of the inbox that never got to the whale. Its news is
-// still there, for the next message, and the user is told in the chat.
-func (c *conversation) wakeLost(o outgoing) {
+// still there, for the next message, and a card asks the user whether it is to
+// go on by itself.
+func (c *conversation) wakeLost() {
 	rows, err := c.e.store.wakes(c.e.ctx, `WHERE whale_id = ? AND status = ? ORDER BY id`, c.whale, wakeStarted)
 	if err != nil {
 		c.check(err)
@@ -174,8 +174,11 @@ func (c *conversation) wakeLost(o outgoing) {
 	if len(rows) == 0 {
 		return
 	}
+	if err := c.e.lostCard(c.e.ctx, c, rows, true); err != nil {
+		c.check(err)
+		return
+	}
 	c.check(c.e.store.moveWakes(c.e.ctx, rows, wakeLost, c.e.now()))
-	c.notice(Notice{Kind: NoticeWakeLost}, "wake-lost-"+strings.TrimPrefix(o.request, wakePrefix))
 }
 
 // quietTool is stay_quiet, by its name in dsh.
@@ -253,6 +256,55 @@ func (s store) quietOf(ctx context.Context, taskID int64) ([]Quieted, error) {
 	return out, rows.Err()
 }
 
+// Why a row is held, see engine_wake.
+const (
+	heldDay     = "day"
+	heldTurns   = "turns"
+	heldStopped = "stopped"
+)
+
+// holdWakes has rows wait for the user.
+func (s store) holdWakes(ctx context.Context, rows []wakeRow, why string, now time.Time) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		for _, r := range rows {
+			if _, err := tx.ExecContext(ctx, `UPDATE engine_wake SET status = ?, held = ?, ended_at = ? WHERE id = ?`, wakeHeld, why, now.UnixMilli(), r.id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// dayRaised has what waits for a higher limit of the day go on, once there is
+// some left.
+func (e *Engine) dayRaised(ctx context.Context) error {
+	if left, err := e.dayLeft(ctx); err != nil || !left {
+		return err
+	}
+	var whales []int64
+	err := e.store.write(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `UPDATE engine_wake SET status = ?, held = '', ended_at = 0 WHERE status = ? AND held = ? RETURNING whale_id`, wakeWaiting, wakeHeld, heldDay)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			whales = append(whales, id)
+		}
+		return rows.Err()
+	})
+	for _, id := range whales {
+		if c := e.of(who{whale: id}); c != nil {
+			c.post(c.rang)
+		}
+	}
+	return err
+}
+
 // moveWakes puts rows to another status.
 func (s store) moveWakes(ctx context.Context, rows []wakeRow, to wakeStatus, now time.Time) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
@@ -305,10 +357,13 @@ func (e *Engine) reconcileWakes(ctx context.Context) error {
 			return err
 		}
 		if len(begun) > 0 {
+			// Not told by a notification, as with all the app was cut off in.
+			if err := e.lostCard(ctx, c, begun, false); err != nil {
+				return err
+			}
 			if err := e.store.moveWakes(ctx, begun, wakeLost, e.now()); err != nil {
 				return err
 			}
-			c.notice(Notice{Kind: NoticeWakeLost}, fmt.Sprintf("wake-lost-%d", begun[len(begun)-1].id))
 		}
 		waiting, err := e.store.wakes(ctx, `WHERE whale_id = ? AND status = ?`, c.whale, wakeWaiting)
 		if err != nil {

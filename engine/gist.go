@@ -27,6 +27,12 @@ func AskText(a Ask) string {
 	if r := a.Routine; r != nil {
 		return fmt.Sprintf("turning on your routine %q again, which was turned off after %d runs in a row failed", cut(oneLine(r.Title), gistValue), r.Times)
 	}
+	if l := a.Wake; l != nil && l.TaskID == 0 {
+		return "letting you go on by yourself with what came in, which the app could not get you to"
+	}
+	if l := a.Wake; l != nil {
+		return fmt.Sprintf("letting you go on by yourself from your long task #%d, %q, which the app could not get you to", l.TaskID, cut(oneLine(l.Title), gistValue))
+	}
 	why := cut(noSecrets(a.Text), gistLine)
 	if a.Kind == askQuestion {
 		return why

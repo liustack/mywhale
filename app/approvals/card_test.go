@@ -340,3 +340,28 @@ func TestAFileToChangeCanBeLookedAt(t *testing.T) {
 		t.Errorf("还没有的文件，右键里是 %q", tt.Menu())
 	}
 }
+
+// 没能叫它接着往下的那张：按钮说的是让它接着和先不用，定了以后说接着了，不说批准。
+func TestALostWakeSaysWhatItsButtonsDo(t *testing.T) {
+	d := &table{}
+	r := approvals.Request{ID: 3, Title: "没能接着往下：初稿", Why: "结果已经有了", Lost: true, Verdict: approvals.Pending}
+	tt := show(t, func() { approvals.RequestCard(r, d, nil, false, func() {}) })
+	tt.SetLocale("zh-CN")
+	tt.Advance(time.Second)
+	if tt.HasText("批准") || tt.HasText("拒绝") || !tt.HasText("先不用") {
+		t.Errorf("写着 %q", tt.Texts())
+	}
+	if err := tt.Click("让它接着"); err != nil {
+		t.Fatal(err)
+	}
+	if d.approved != 3 || r.Label() != r.Title {
+		t.Errorf("批准的是 %d，说成 %q", d.approved, r.Label())
+	}
+	r.Verdict = approvals.Approved
+	done := show(t, func() { approvals.RequestCard(r, d, nil, false, func() {}) })
+	done.SetLocale("zh-CN")
+	done.Advance(time.Second)
+	if !done.HasText("接着了") || done.HasText("已批准") {
+		t.Errorf("定了以后写着 %q", done.Texts())
+	}
+}

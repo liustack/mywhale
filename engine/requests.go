@@ -235,6 +235,10 @@ func (c *conversation) grant(r approval.Request) error {
 		}
 	case AskStuck, AskMissed:
 		return ErrTellsOnly
+	case AskWake:
+		if err := c.ringAgain(r); err != nil {
+			return err
+		}
 	case AskRoutine:
 		s, _ := stoppedRoutine(r)
 		def, err := e.routines.Get(e.ctx, s.ID)
@@ -260,7 +264,7 @@ func (c *conversation) turnDown(r approval.Request) error {
 	switch {
 	case tellsOnly(r.Tool):
 		return ErrTellsOnly
-	case !slices.Contains([]string{AskRoutine, AskReached, AskNewWhale, AskFolder}, r.Tool):
+	case !slices.Contains([]string{AskRoutine, AskReached, AskNewWhale, AskFolder, AskWake}, r.Tool):
 		return fmt.Errorf("engine: no way to turn down a request of %s", r.Tool)
 	}
 	if _, err := c.e.approvals.Deny(c.e.ctx, r.ID); err != nil {
@@ -268,8 +272,8 @@ func (c *conversation) turnDown(r approval.Request) error {
 	}
 	c.closeRequest(r.ID)
 	switch r.Tool {
-	case AskRoutine:
-		return nil // no whale asked
+	case AskRoutine, AskWake:
+		return nil // no whale asked: what came in goes with the next message
 	case AskReached:
 		c.tellAsker(r, ReachedText(false), false)
 	case AskNewWhale:

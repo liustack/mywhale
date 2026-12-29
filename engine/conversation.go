@@ -1061,7 +1061,7 @@ func (c *conversation) withdraw() {
 func (c *conversation) undelivered(o outgoing) {
 	switch {
 	case o.bell:
-		c.wakeLost(o)
+		c.wakeLost()
 	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
 	case o.news != "":

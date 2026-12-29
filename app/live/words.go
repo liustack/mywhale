@@ -269,7 +269,7 @@ func notice(e *chat.Entry, n engine.Notice) {
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
 	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
-		engine.NoticeNoPermission, engine.NoticeAppLeftOut, engine.NoticeWakeLost:
+		engine.NoticeNoPermission, engine.NoticeAppLeftOut:
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:
 		e.Text = locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))

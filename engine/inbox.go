@@ -136,6 +136,11 @@ func (e *Engine) drainInbox() {
 			}
 			continue
 		}
+		if all[0].Dead > 0 {
+			if err := e.buryDoorbells(ctx); err != nil && ctx.Err() == nil {
+				e.log(fmt.Errorf("engine: inbox: %w", err))
+			}
+		}
 		if s := all[0]; s.Waiting+s.Delayed+s.Held == 0 {
 			cancel()
 			<-done
