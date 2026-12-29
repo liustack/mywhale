@@ -189,7 +189,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Work, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.halted, w.Peek
 	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
-	w.inbox.Say = func(whale int64, text string) bool { return w.threadOf(whale).Tell(text) }
+	w.inbox.Say = func(whale int64, text string, files []string) bool { return w.threadOf(whale).Tell(text, files...) }
+	w.inbox.Take = w.take
 	w.inbox.Purse = sv.Spending
 	w.peeks = &whales.Peeks{Roster: w.Roster, Here: func() int64 { return w.at.Get() }, Threads: w.running, Open: w.Go, Need: w.needYou}
 	w.inbox.Peeks = w.peeks
@@ -1072,6 +1073,26 @@ func (w *Window) dropped(t *chat.Thread, paths []string) {
 		files = append(files, p)
 	}
 	w.attach(t, files)
+}
+
+// take 是拖到「需要你的」里一张卡片上、要交给 whale 的，和拖到它的对话上一样分：文件夹挂到目标上，
+// 应用自己的、读不了的说一声，给回剩下的文件。
+func (w *Window) take(whale int64, paths []string) (files []string) {
+	refused := 0
+	for _, p := range paths {
+		switch info, err := os.Stat(p); {
+		case err != nil || w.sv.Conversations.Private(p):
+			refused++
+		case info.IsDir():
+			w.hang(whale, p)
+		default:
+			files = append(files, p)
+		}
+	}
+	if refused > 0 {
+		w.Tell(locales.WindowDropRefused(refused), locales.WindowDropRefusedDetail())
+	}
+	return files
 }
 
 // hang 把一个文件夹挂到一头鲸鱼的目标上，说一声，能撤销。早就挂着的什么都不做。

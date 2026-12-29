@@ -13405,22 +13405,22 @@ func (msgs Messages) StuckHow() string {
 	return Catalog.Format(msgs.locale, "stuckHow", nil)
 }
 
-// StuckReply says "Reply, and it’ll keep going"
+// StuckReply says "Reply or drop a file here, and it’ll keep going"
 // in the language the app shows.
 //
 // Placeholder of the field on a card in Need You where a whale is stuck or
-// something slipped. What is written there is sent to that whale's chat, as
-// if typed in its input box.
+// something slipped. What is written there, and files dropped on the card,
+// are sent to that whale's chat, as if typed in its input box.
 func StuckReply() string {
 	return Catalog.Say("stuckReply", nil)
 }
 
-// StuckReply says "Reply, and it’ll keep going"
+// StuckReply says "Reply or drop a file here, and it’ll keep going"
 // in the language of msgs.
 //
 // Placeholder of the field on a card in Need You where a whale is stuck or
-// something slipped. What is written there is sent to that whale's chat, as
-// if typed in its input box.
+// something slipped. What is written there, and files dropped on the card,
+// are sent to that whale's chat, as if typed in its input box.
 func (msgs Messages) StuckReply() string {
 	return Catalog.Format(msgs.locale, "stuckReply", nil)
 }

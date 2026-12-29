@@ -38,8 +38,11 @@ type Page struct {
 	// Purse 和 Day 是花费：今天的上限到了、停下了几件时，这里多一张就地放宽的卡片。Day 是 nil 就没有它。
 	Purse spending.Purse
 	Day   func() spending.Today
-	// Say 替你在一头鲸鱼的对话里说一句，和在它的输入框里发出去是同一条路。没交出去就说一声，返回 false。
-	Say func(whale int64, text string) bool
+	// Say 替你在一头鲸鱼的对话里说一句，带上 files，和在它的输入框里发出去是同一条路。没交出去就说一声，返回 false。
+	Say func(whale int64, text string, files []string) bool
+	// Take 收下拖到一张卡片上、要交给一头鲸鱼的，和拖到它的对话上一样：文件夹挂到它的目标上，
+	// 应用自己的、读不了的说一声。给回要跟着话交出去的那些文件。
+	Take func(whale int64, paths []string) []string
 	// Halts 是挡住一头停住了的鲸鱼的那个毛病，它自己说了被什么卡住的是 None。
 	// Fix 做它的下一步，和对话里那一行的按钮是同一件事。
 	Halts func(whale int64) health.Problem
@@ -287,7 +290,11 @@ func (p *Page) errand(key spot) {
 				case e.Request != nil && e.Request.Stopped != nil && p.Stopped != nil:
 					p.Stopped(*e.Request, p.Desk)
 				case e.Request != nil && e.Request.Stuck != nil && e.Request.Verdict == approvals.Pending:
-					approvals.StuckCard(*e.Request, p.Desk, func(text string) bool { return p.Say(e.Whale, text) })
+					approvals.StuckCard(*e.Request, p.Desk, &approvals.Reply{
+						Say:  func(text string, files []string) bool { return p.Say(e.Whale, text, files) },
+						Take: func(paths []string) []string { return p.Take(e.Whale, paths) },
+						Drop: func() string { return kit.Named(locales.WindowDrop, p.Roster.Find(e.Whale).Name) },
+					})
 				case e.Request != nil:
 					approvals.RequestCard(*e.Request, p.Desk, p.Peek, false, func() {})
 				case e.Question != nil:
