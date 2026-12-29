@@ -32,7 +32,7 @@ func CalmIn(dir string, now func() time.Time, history int) *World {
 		{ID: Tokyo, Name: "东京之行", Duty: "三月底去东京五天", State: whales.Working, Doing: "在看第 14 家酒店", Last: "已经看完 13 家，有两家拿不准", LastAt: ago(12 * time.Minute)},
 		{ID: Accounts, Name: "每月对账", Duty: "每个月底把账对一遍", State: whales.Idle, Last: "12 月的账对完了，差 3 笔，都列在表里", LastAt: ago(50 * time.Minute)},
 		{ID: Practice, Name: "练口语", Duty: "每天陪我练二十分钟英语", State: whales.Done, Last: "错句本整理好了，41 句分成 5 类", LastAt: ago(2 * time.Hour), Unread: 1},
-		{ID: Builds, Name: "夜里的构建", Duty: "每晚跑一遍构建，坏了第二天早上告诉我", State: whales.Idle, Last: "夜里那次没过，重跑两遍都过了", LastAt: ago(26 * time.Hour)},
+		{ID: Builds, Name: "夜里的构建", Duty: "每晚跑一遍构建，坏了第二天早上告诉我", State: whales.Idle, Door: locales.WhaleDoorDay(), Last: "夜里那次没过，重跑两遍都过了", LastAt: ago(26 * time.Hour)},
 	})
 
 	w.history(history, ago(20*time.Hour))

@@ -85,7 +85,8 @@ func (k Whale) Line() string {
 	return k.Duty
 }
 
-// Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，在用电脑或浏览器，你推迟了几件，近况。
+// Under 是一头鲸鱼此刻的一句话，从上往下取第一个成立的：正在删，在等你什么，被什么卡住，在用电脑或浏览器，
+// 有结果等它接着做时在等什么，你推迟了几件，近况。
 // 左栏、胶囊、搜索说的都是它，不点进去就知道轻重。
 func (r *Roster) Under(k Whale) string {
 	switch {
@@ -97,6 +98,8 @@ func (r *Roster) Under(k Whale) string {
 		return r.Stuck(k)
 	case k.Hands != "":
 		return k.Hands
+	case !k.State.Busy() && k.Door != "":
+		return k.Door
 	case !k.State.Busy() && r.Doubt(k) != "":
 		return r.Doubt(k)
 	case !k.State.Busy() && k.PutOff > 0:

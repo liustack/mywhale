@@ -3835,6 +3835,96 @@ func (msgs Messages) WhalePutOff(count int) string {
 	return Catalog.Format(msgs.locale, "whalePutOff", map[string]any{"count": count})
 }
 
+// WhaleDoorTyping says "Goes on once you stop typing"
+// in the language the app shows.
+//
+// Under a whale: something came in for it, as a thread it follows ending,
+// and it waits for the user to stop typing to it, 10 minutes at most.
+func WhaleDoorTyping() string {
+	return Catalog.Say("whaleDoorTyping", nil)
+}
+
+// WhaleDoorTyping says "Goes on once you stop typing"
+// in the language of msgs.
+//
+// Under a whale: something came in for it, as a thread it follows ending,
+// and it waits for the user to stop typing to it, 10 minutes at most.
+func (msgs Messages) WhaleDoorTyping() string {
+	return Catalog.Format(msgs.locale, "whaleDoorTyping", nil)
+}
+
+// WhaleDoorSpoke says "Goes on in a moment"
+// in the language the app shows.
+//
+// Under a whale: something came in for it, and it waits a minute after the
+// user last spoke, so as not to break in while they read.
+func WhaleDoorSpoke() string {
+	return Catalog.Say("whaleDoorSpoke", nil)
+}
+
+// WhaleDoorSpoke says "Goes on in a moment"
+// in the language of msgs.
+//
+// Under a whale: something came in for it, and it waits a minute after the
+// user last spoke, so as not to break in while they read.
+func (msgs Messages) WhaleDoorSpoke() string {
+	return Catalog.Format(msgs.locale, "whaleDoorSpoke", nil)
+}
+
+// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself"
+// in the language the app shows.
+//
+// Under a whale: something came in for it, and the limit of what may be
+// spent today with nobody watching is used up.
+func WhaleDoorDay() string {
+	return Catalog.Say("whaleDoorDay", nil)
+}
+
+// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself"
+// in the language of msgs.
+//
+// Under a whale: something came in for it, and the limit of what may be
+// spent today with nobody watching is used up.
+func (msgs Messages) WhaleDoorDay() string {
+	return Catalog.Format(msgs.locale, "whaleDoorDay", nil)
+}
+
+// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}"
+// in the language the app shows.
+//
+// Under a whale: it went on by itself this many times since the user last
+// spoke, and waits for them now.
+func WhaleDoorTurns(count int) string {
+	return Catalog.Say("whaleDoorTurns", map[string]any{"count": count})
+}
+
+// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}"
+// in the language of msgs.
+//
+// Under a whale: it went on by itself this many times since the user last
+// spoke, and waits for them now.
+func (msgs Messages) WhaleDoorTurns(count int) string {
+	return Catalog.Format(msgs.locale, "whaleDoorTurns", map[string]any{"count": count})
+}
+
+// WhaleDoorStopped says "You stopped it. It won’t go on by itself"
+// in the language the app shows.
+//
+// Under a whale: something came in for it after the user pressed Stop, and
+// it waits for them to say something.
+func WhaleDoorStopped() string {
+	return Catalog.Say("whaleDoorStopped", nil)
+}
+
+// WhaleDoorStopped says "You stopped it. It won’t go on by itself"
+// in the language of msgs.
+//
+// Under a whale: something came in for it after the user pressed Stop, and
+// it waits for them to say something.
+func (msgs Messages) WhaleDoorStopped() string {
+	return Catalog.Format(msgs.locale, "whaleDoorStopped", nil)
+}
+
 // WhaleUnread says "{count, plural, one {# unread} other {# unread}}"
 // in the language the app shows.
 //

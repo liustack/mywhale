@@ -82,36 +82,44 @@ func (e *Engine) lookAtDoor(whaleID int64) {
 }
 
 // notBefore is when a turn for the inbox may begin, as far as the user is
-// concerned. since is when the first of what waits came in.
-func (c *conversation) notBefore(since time.Time) (time.Time, error) {
+// concerned, and why not before. since is when the first of what waits came in.
+func (c *conversation) notBefore(since time.Time) (time.Time, Door, error) {
 	var at time.Time
+	why := DoorSpoke
 	m, err := c.lastUserMessage("")
 	switch {
 	case err == nil:
 		at = m.CreatedAt.Add(spokeLately)
 	case !errors.Is(err, whale.ErrMessageNotFound):
-		return at, err
+		return at, "", err
 	}
 	if d := c.e.drafts.of(c.whale); c.e.notices.focus.Load() == c.whale && !d.empty && !d.at.IsZero() {
 		if idle := d.at.Add(typingIdle); idle.After(at) {
-			at = idle
+			at, why = idle, DoorTyping
 		}
 		if most := since.Add(typingAtMost); at.After(most) {
 			at = most
 		}
 	}
-	return at, nil
+	return at, why, nil
 }
 
-// doorAt has the whale look at its inbox again at a time.
-func (c *conversation) doorAt(at time.Time) {
-	if c.doorTimer != nil {
-		c.doorTimer()
-	}
+// doorAt has the whale look at its inbox again at a time, waiting for the user
+// meanwhile.
+func (c *conversation) doorAt(at time.Time, why Door) {
+	c.stopDoorTimer()
+	c.presence = why
 	c.doorTimer = c.e.cfg.Clock.AfterFunc(at.Sub(c.e.now()), func() {
 		c.post(func() {
 			c.doorTimer = nil
 			c.next()
 		})
 	})
+}
+
+func (c *conversation) stopDoorTimer() {
+	if c.doorTimer != nil {
+		c.doorTimer()
+		c.doorTimer = nil
+	}
 }

@@ -54,6 +54,9 @@ type Status struct {
 	Wait Wait
 	// Retry is about a try that failed, until one gets through.
 	Retry Retry
+	// Door is why what came in for the whale, as a long task it follows ending,
+	// has not begun a turn of its own yet.
+	Door Door
 }
 
 // Retry says that the model did not answer and is being asked once more.
@@ -107,7 +110,7 @@ func (c *conversation) waitsFor() Wait {
 // status decides the state. The first rule that fits counts: what needs the
 // user comes before what the whale is doing, and that before what is over.
 func (c *conversation) currentStatus() Status {
-	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Wait: c.waitsFor()}
+	s := Status{State: Idle, Stopping: c.stopping != nil && !c.stopping.silent, Wait: c.waitsFor(), Door: c.door()}
 	asks, at := c.e.tasksOf(c.whale)
 	visible := c.turn != nil && !c.turn.hidden
 	if visible {
