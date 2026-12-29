@@ -66,7 +66,9 @@ type Run struct {
 	Remind string `json:"remind,omitempty"`
 	Folder string `json:"folder,omitempty"`
 	// FollowUp is for a follow-up the whale set for itself: the whale was woken.
-	FollowUp bool `json:"follow_up,omitempty"`
+	// Quiet is when it looked and told the user nothing, nil when it did.
+	FollowUp bool     `json:"follow_up,omitempty"`
+	Quiet    *Quieted `json:"quiet,omitempty"`
 }
 
 // Routines lists the routines of a whale, the oldest first.
@@ -119,6 +121,10 @@ func (e *Engine) viewRun(ctx context.Context, def routine.Routine, r routine.Run
 		out.Folder = def.Trigger.Watch.Path
 	case def.FollowUp:
 		out.FollowUp = true
+		var quiet []Quieted
+		if quiet, err = e.store.quietOf(ctx, wakeLater, r.ID); len(quiet) > 0 {
+			out.Quiet = &quiet[len(quiet)-1]
+		}
 	default:
 		out.Remind = def.Remind
 	}

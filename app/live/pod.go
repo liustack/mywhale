@@ -41,7 +41,7 @@ func (l *Live) readPod() error {
 		out = append(out, whales.Whale{
 			ID: w.ID, Name: w.Name, Unnamed: !w.Primary && w.Duty == "" && !w.NameByUser && !w.DutyByUser, Look: whales.Look{Seed: w.Look.Seed, Sea: avatar.Sea(w.Look.Sea)}, Duty: w.Duty, Main: w.Primary, Pinned: w.Pinned,
 			Kind: whales.Kind(w.DutyKind), DoneWhen: w.DoneWhen, Reached: w.ReachedAt,
-			State: standing(w), PutOff: w.PutOff, Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names),
+			State: standing(w), PutOff: w.PutOff, Doing: doing(w.ID, w.Status, names), Wait: waiting(w.ID, w.Status.Wait, names), Door: door(w.Status.Door),
 			Last: l.newest(w.LastText, w.Last), LastAt: w.LastAt, Unread: w.Unread, Waiting: w.Waiting,
 			Archived: w.Hidden, Stopped: w.StoppedRoutines, Dir: w.Dir, Permission: permissions[w.Permission], Model: models.Choice{Model: w.Model.ID, Effort: w.Model.Effort},
 		})
@@ -86,6 +86,29 @@ func (l *Live) newest(said string, m *engine.Message) string {
 		return bare(said)
 	}
 	return bare(l.lastLine(*m))
+}
+
+// door 说有结果等它自己接着做，还没开始，是在等什么。它在忙、在等你批准回答的，看状态就知道，不另说。
+func door(d engine.Door) string {
+	switch d {
+	case engine.DoorTyping:
+		return locales.WhaleDoorTyping()
+	case engine.DoorSpoke:
+		return locales.WhaleDoorSpoke()
+	case engine.DoorHarness:
+		return locales.WaitHarness()
+	case engine.DoorUpdate:
+		return locales.WaitReopen()
+	case engine.DoorTidying:
+		return locales.WaitCleanup()
+	case engine.DoorDay:
+		return locales.WhaleDoorDay()
+	case engine.DoorTurns:
+		return locales.WhaleDoorTurns(engine.MaxWakes)
+	case engine.DoorStopped:
+		return locales.WhaleDoorStopped()
+	}
+	return ""
 }
 
 // waiting 说你的话还没送到它那里，是在等什么。没在等就空着。

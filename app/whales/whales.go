@@ -36,6 +36,7 @@ type Whale struct {
 	State   State
 	Doing   string // 此刻在做什么，空着就按状态说
 	Wait    string // 你的话还没送到它那里，是在等什么。没在等就空着
+	Door    string // 有结果等它自己接着做，还没开始，是在等什么。只写看不出来的那几种，没有就空着
 	Hands   string // 正在用电脑或浏览器时的那一句，它的支线在用也算。没在用就空着
 	Last    string // 最新一句
 	LastAt  time.Time

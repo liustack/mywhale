@@ -106,6 +106,49 @@ func TestEveryQuietHasWords(t *testing.T) {
 	}
 }
 
+// 回头看那一次没出声的每一种理由都说得出来，和支线那一页的说法分开。
+func TestEveryQuietOfAFollowUpHasWords(t *testing.T) {
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		seen := map[string]string{}
+		for _, code := range enginetest.CodesOf(t, "tools", "Quiet") {
+			got := lookedQuietly(engine.Quiet(code))
+			if strings.TrimSpace(got) == "" || strings.Contains(got, code) || tag == "en" && han.MatchString(got) || seen[got] != "" || got == hushedFor(engine.Quiet(code)) {
+				t.Errorf("%s：%s 说成 %q", tag, code, got)
+			}
+			seen[got] = code
+		}
+		if got := lookedQuietly(later); !strings.Contains(got, later) {
+			t.Errorf("%s：不认识的说成 %q", tag, got)
+		}
+	}
+}
+
+// 有结果等它接着做时在等什么，看不出来的每一种都说得出来，也不说成一样。在忙、在等你批准回答的看状态就知道，不另说。
+func TestEveryDoorHasWords(t *testing.T) {
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		seen := map[string]string{}
+		codes := enginetest.Codes(t, "Door")
+		if len(codes) == 0 {
+			t.Fatal("no doors found")
+		}
+		for _, code := range codes {
+			got := door(engine.Door(code))
+			if d := engine.Door(code); d == engine.DoorBusy || d == engine.DoorCard {
+				if got != "" {
+					t.Errorf("%s：%s 说成 %q", tag, code, got)
+				}
+				continue
+			}
+			if strings.TrimSpace(got) == "" || tag == "en" && han.MatchString(got) || seen[got] != "" {
+				t.Errorf("%s：%s 说成 %q", tag, code, got)
+			}
+			seen[got] = code
+		}
+	}
+}
+
 // 没放回去的每一种原因都说得出来，两种语言都是，也不说成一样。
 func TestWhyAFileWasLeftHasWords(t *testing.T) {
 	for _, tag := range apptest.Languages {

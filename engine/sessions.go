@@ -325,26 +325,3 @@ func (e *Engine) evidence(ctx context.Context, c tools.Caller, tool string) (mem
 	ev.InFront = at.task == 0 && at.handoff == 0 && slices.Contains(at.heard, at.message)
 	return ev, at, err
 }
-
-// atTask says whether a long task of a whale has a session open.
-func (s *sessions) atTask(whaleID int64) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, l := range s.byID {
-		if l.whale == whaleID && l.task != 0 && l.running {
-			return true
-		}
-	}
-	return false
-}
-
-// remembers is evidence for a call that changes what a whale remembers. A long
-// task never does: it works from its brief, and nobody follows it. So a call
-// that cannot be placed is refused while one is at work.
-func (e *Engine) remembers(ctx context.Context, c tools.Caller, tool string) (memory.Evidence, live, error) {
-	ev, at, err := e.evidence(ctx, c, tool)
-	if err == nil && (ev.Task != 0 || at.whale == 0 && (c.TaskID != 0 || e.sessions.atTask(c.WhaleID))) {
-		err = notInTask
-	}
-	return ev, at, err
-}

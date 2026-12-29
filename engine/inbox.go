@@ -59,11 +59,24 @@ const (
 	wakeTries = 5
 	// inboxLooks is how often the inbox looks whether all is taken.
 	inboxLooks = time.Second
+	// inboxWatch is how often watchInbox looks whether what came in gets
+	// anywhere. A doorbell is taken at once, and a turn begins at once unless
+	// the door says why not. A doorbell that waits untaken, or a wake that waits
+	// unexplained, is a fault of the app.
+	inboxWatch  = time.Minute
+	untaken     = 5 * time.Minute
+	unexplained = 10 * time.Minute
+	// doorAnswers is how long a whale has to say why what waits for it has not
+	// begun. It answers at once unless its goroutine is stuck.
+	doorAnswers = 10 * time.Second
 )
 
 type inbox struct {
 	q     *queue.Queue
 	kicks chan struct{}
+	// waits is since when watchInbox found doorbells waiting to be taken each
+	// time it looked, zero when it last found none. Only watchInbox uses it.
+	waits time.Time
 }
 
 // openInbox makes the tables of the queue, if they are not there.
@@ -145,6 +158,83 @@ func (e *Engine) drainInbox() {
 			cancel()
 			<-done
 			return
+		}
+	}
+}
+
+// watchInbox runs while the engine does, see inboxWatch. Its own clock counts:
+// the queue counts how long a message waits on the clock of SQLite, which is not
+// the clock of the engine in its tests.
+func (e *Engine) watchInbox() {
+	look := make(chan struct{}, 1)
+	for {
+		stop := e.cfg.Clock.AfterFunc(inboxWatch, func() { look <- struct{}{} })
+		select {
+		case <-e.closing.Done():
+			stop()
+			return
+		case <-look:
+		}
+		e.lookAtInbox()
+		e.lookAtDoors()
+	}
+}
+
+// lookAtInbox tells of doorbells that nothing takes.
+func (e *Engine) lookAtInbox() {
+	all, err := e.inbox.q.Stats(e.closing)
+	if err != nil {
+		if e.closing.Err() == nil {
+			e.log(fmt.Errorf("engine: inbox: %w", err))
+		}
+		return
+	}
+	if all[0].Waiting == 0 {
+		e.inbox.waits = time.Time{}
+		e.health.clear(0, InboxStuck)
+		return
+	}
+	if e.inbox.waits.IsZero() {
+		e.inbox.waits = e.now()
+	}
+	if e.now().Sub(e.inbox.waits) >= untaken && !e.health.has(InboxStuck, 0) {
+		e.log(fmt.Errorf("engine: inbox: %d doorbells are not taken since %v", all[0].Waiting, e.inbox.waits))
+		e.health.report(InboxStuck, 0, "")
+	}
+}
+
+// lookAtDoors tells of whales that owe a turn for what came in long ago, and
+// cannot say why it has not begun.
+func (e *Engine) lookAtDoors() {
+	rows, err := e.store.wakes(e.closing, `WHERE status = ? AND at < ? ORDER BY id`, wakeWaiting, e.now().Add(-unexplained).UnixMilli())
+	if err != nil {
+		if e.closing.Err() == nil {
+			e.log(fmt.Errorf("engine: inbox: %w", err))
+		}
+		return
+	}
+	owe := map[int64]bool{}
+	for _, r := range rows {
+		owe[r.whale] = true
+	}
+	for _, c := range e.pod() {
+		if !owe[c.whale] {
+			e.health.clear(c.whale, WakeStuck)
+			continue
+		}
+		var why Door
+		ctx, cancel := e.timeout(doorAnswers)
+		err := c.call(ctx, func() error { why = c.door(); return nil })
+		cancel()
+		switch {
+		case e.closing.Err() != nil || errors.Is(err, ErrClosed):
+			return
+		case err == nil && why != "":
+			e.health.clear(c.whale, WakeStuck)
+		case !e.health.has(WakeStuck, c.whale):
+			e.log(fmt.Errorf("engine: whale %d owes a turn for what came in more than %v ago, for no reason it can name (%v)", c.whale, unexplained, err))
+			e.health.report(WakeStuck, c.whale, "")
+			c.post(c.publish)
 		}
 	}
 }

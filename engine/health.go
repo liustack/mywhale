@@ -52,11 +52,17 @@ const (
 	// NoPictures is a message that did not go out because the model of the whale
 	// takes no pictures. Like TooLong it is told in the conversation.
 	NoPictures Problem = "no_pictures"
+	// InboxStuck and WakeStuck are faults of the app, and TryAgain goes on with
+	// what is stuck. InboxStuck is something that came in to wake a whale and
+	// that nothing took for untaken. WakeStuck is for a whale that owes a turn
+	// for what came in since unexplained, for no reason it can name, see Door.
+	InboxStuck Problem = "inbox_stuck"
+	WakeStuck  Problem = "wake_stuck"
 )
 
 // urgency orders problems, the one to solve first at the front.
 var urgency = []Problem{
-	NotInstalled, NotFound, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, ModelGone, NoMemory, NoKit, ModelError, ConnectorMissing, SkillMissing, NoWebSearch,
+	NotInstalled, NotFound, UnknownVersion, LogUploaded, Broken, SignedOut, OutOfCredit, Offline, RateLimited, ServerError, WhaleBroken, ModelGone, NoMemory, NoKit, ModelError, InboxStuck, WakeStuck, ConnectorMissing, SkillMissing, NoWebSearch,
 }
 
 // without is the problem of a whale that a set of our tools is not connected for.
@@ -141,9 +147,15 @@ func (e *Engine) TryAgain(_ context.Context, p Problem) error {
 	for _, i := range e.Health() {
 		if i.Problem == p {
 			e.health.clear(i.WhaleID, p)
+			if c := e.of(who{whale: i.WhaleID}); p == WakeStuck && c != nil {
+				c.post(c.rang)
+			}
 		}
 	}
 	switch p {
+	case InboxStuck:
+		e.kickInbox()
+	case WakeStuck:
 	case SkillMissing:
 		e.skillsChanged()
 	case ConnectorMissing:

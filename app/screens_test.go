@@ -78,6 +78,9 @@ func screens(tall bool) []screen {
 	})
 	add("右栏：自动化", fake.Builds, tap("跑一遍构建"))
 	add("右栏：自动化，试过一次", fake.Main, tap("收拾下载文件夹"))
+	out = append(out, screen{name: "右栏：回头看，没出声", whale: fake.Builds, odd: true, show: func(t testing.TB, w *fake.World) *ui.Tester {
+		return window(w, fake.Builds, t, func(d *desk) { d.tap(t, "看磁盘清出来没有") })
+	}})
 	add("右栏：全部产物", fake.Main, tap("全部 7 个"))
 	add("右栏：记忆", fake.Main, tap("记忆"))
 	add("右栏：技能", fake.Main, tap("技能"))

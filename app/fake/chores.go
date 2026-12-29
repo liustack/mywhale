@@ -293,8 +293,8 @@ func (w *World) plan(r *routines.Routine) {
 	}
 }
 
-// seedRoutines 把做过的几次都摆上：做成的、没做成的、跳过的、错过了补的、花到上限的。
-func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
+// seedRoutines 把做过的几次都摆上：做成的、没做成的、跳过的、错过了补的、花到上限的。busy 的再多一个回头看过、没出声的。
+func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time, busy bool) {
 	day := 24 * time.Hour
 	add := func(whale, id int64, s routines.Spec, paused bool, last string, ok bool, runs ...routines.Run) {
 		r := routines.Routine{ID: id, Whale: whale, Paused: paused, Last: last, LastOK: ok}
@@ -343,6 +343,11 @@ func (w *World) seedRoutines(now time.Time, ago func(time.Duration) time.Time) {
 	booked := ran(time.Hour, routines.Done, routines.Scheduled, 0, locales.RunReminded())
 	booked.Ended = booked.Started
 	add(Tokyo, 992, routines.Spec{Title: "看房价", Remind: "看一眼浅草那家酒店降价没有。", Trigger: routines.Trigger{Cron: "0 9 * * 1,5"}}, false, locales.RunReminded(), true, booked)
+	if busy { // 鲸鱼给自己定的回头看，到点看过、没出声，又写了一句。
+		looked := ran(9*time.Hour, routines.Done, routines.Scheduled, 0, locales.RunQuietNothing())
+		looked.Ended, looked.Said = looked.Started, "磁盘清出来了，重跑也过了。"
+		add(Builds, 963, routines.Spec{Title: "看磁盘清出来没有", Prompt: "看构建机的磁盘清出来没有，清出来就重跑昨晚挂的那次。", Trigger: routines.Trigger{At: ago(9 * time.Hour).Truncate(time.Hour)}, FollowUp: true}, false, locales.RunQuietNothing(), true, looked)
+	}
 	add(Practice, 981, routines.Spec{Title: "练二十分钟英语", Prompt: "用英语问我，一次问一句，我答完再问下一句。二十分钟收，说错的地方最后一起讲。", Trigger: routines.Trigger{Cron: "0 20 * * *"}}, false, "昨晚练了，改了 3 处", true,
 		ran(14*time.Hour, routines.Done, routines.Scheduled, 31000, "昨晚练了，改了 3 处"))
 }

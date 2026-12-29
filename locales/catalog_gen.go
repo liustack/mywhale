@@ -3835,6 +3835,96 @@ func (msgs Messages) WhalePutOff(count int) string {
 	return Catalog.Format(msgs.locale, "whalePutOff", map[string]any{"count": count})
 }
 
+// WhaleDoorTyping says "Goes on once you stop typing"
+// in the language the app shows.
+//
+// Under a whale: something came in for it, as a thread it follows ending,
+// and it waits for the user to stop typing to it, 10 minutes at most.
+func WhaleDoorTyping() string {
+	return Catalog.Say("whaleDoorTyping", nil)
+}
+
+// WhaleDoorTyping says "Goes on once you stop typing"
+// in the language of msgs.
+//
+// Under a whale: something came in for it, as a thread it follows ending,
+// and it waits for the user to stop typing to it, 10 minutes at most.
+func (msgs Messages) WhaleDoorTyping() string {
+	return Catalog.Format(msgs.locale, "whaleDoorTyping", nil)
+}
+
+// WhaleDoorSpoke says "Goes on in a moment"
+// in the language the app shows.
+//
+// Under a whale: something came in for it, and it waits a minute after the
+// user last spoke, so as not to break in while they read.
+func WhaleDoorSpoke() string {
+	return Catalog.Say("whaleDoorSpoke", nil)
+}
+
+// WhaleDoorSpoke says "Goes on in a moment"
+// in the language of msgs.
+//
+// Under a whale: something came in for it, and it waits a minute after the
+// user last spoke, so as not to break in while they read.
+func (msgs Messages) WhaleDoorSpoke() string {
+	return Catalog.Format(msgs.locale, "whaleDoorSpoke", nil)
+}
+
+// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself"
+// in the language the app shows.
+//
+// Under a whale: something came in for it, and the limit of what may be
+// spent today with nobody watching is used up.
+func WhaleDoorDay() string {
+	return Catalog.Say("whaleDoorDay", nil)
+}
+
+// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself"
+// in the language of msgs.
+//
+// Under a whale: something came in for it, and the limit of what may be
+// spent today with nobody watching is used up.
+func (msgs Messages) WhaleDoorDay() string {
+	return Catalog.Format(msgs.locale, "whaleDoorDay", nil)
+}
+
+// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}"
+// in the language the app shows.
+//
+// Under a whale: it went on by itself this many times since the user last
+// spoke, and waits for them now.
+func WhaleDoorTurns(count int) string {
+	return Catalog.Say("whaleDoorTurns", map[string]any{"count": count})
+}
+
+// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}"
+// in the language of msgs.
+//
+// Under a whale: it went on by itself this many times since the user last
+// spoke, and waits for them now.
+func (msgs Messages) WhaleDoorTurns(count int) string {
+	return Catalog.Format(msgs.locale, "whaleDoorTurns", map[string]any{"count": count})
+}
+
+// WhaleDoorStopped says "You stopped it. It won’t go on by itself"
+// in the language the app shows.
+//
+// Under a whale: something came in for it after the user pressed Stop, and
+// it waits for them to say something.
+func WhaleDoorStopped() string {
+	return Catalog.Say("whaleDoorStopped", nil)
+}
+
+// WhaleDoorStopped says "You stopped it. It won’t go on by itself"
+// in the language of msgs.
+//
+// Under a whale: something came in for it after the user pressed Stop, and
+// it waits for them to say something.
+func (msgs Messages) WhaleDoorStopped() string {
+	return Catalog.Format(msgs.locale, "whaleDoorStopped", nil)
+}
+
 // WhaleUnread says "{count, plural, one {# unread} other {# unread}}"
 // in the language the app shows.
 //
@@ -20741,6 +20831,74 @@ func (msgs Messages) RunLookedAgain() string {
 	return Catalog.Format(msgs.locale, "runLookedAgain", nil)
 }
 
+// RunQuietNothing says "The whale looked again and stayed quiet: nothing to add"
+// in the language the app shows.
+//
+// How a follow-up the whale set for itself went: it looked and chose to
+// tell the user nothing, with its reason.
+func RunQuietNothing() string {
+	return Catalog.Say("runQuietNothing", nil)
+}
+
+// RunQuietNothing says "The whale looked again and stayed quiet: nothing to add"
+// in the language of msgs.
+//
+// How a follow-up the whale set for itself went: it looked and chose to
+// tell the user nothing, with its reason.
+func (msgs Messages) RunQuietNothing() string {
+	return Catalog.Format(msgs.locale, "runQuietNothing", nil)
+}
+
+// RunQuietTold says "The whale looked again and stayed quiet: you’ve heard about it already"
+// in the language the app shows.
+//
+// As runQuietNothing.
+func RunQuietTold() string {
+	return Catalog.Say("runQuietTold", nil)
+}
+
+// RunQuietTold says "The whale looked again and stayed quiet: you’ve heard about it already"
+// in the language of msgs.
+//
+// As runQuietNothing.
+func (msgs Messages) RunQuietTold() string {
+	return Catalog.Format(msgs.locale, "runQuietTold", nil)
+}
+
+// RunQuietAsked says "The whale looked again and stayed quiet: you asked not to hear about this"
+// in the language the app shows.
+//
+// As runQuietNothing.
+func RunQuietAsked() string {
+	return Catalog.Say("runQuietAsked", nil)
+}
+
+// RunQuietAsked says "The whale looked again and stayed quiet: you asked not to hear about this"
+// in the language of msgs.
+//
+// As runQuietNothing.
+func (msgs Messages) RunQuietAsked() string {
+	return Catalog.Format(msgs.locale, "runQuietAsked", nil)
+}
+
+// RunQuietHolding says "The whale looked again and stayed quiet: it’s waiting on something else first"
+// in the language the app shows.
+//
+// As runQuietNothing: a thread it follows is still at work, or a card waits
+// for you.
+func RunQuietHolding() string {
+	return Catalog.Say("runQuietHolding", nil)
+}
+
+// RunQuietHolding says "The whale looked again and stayed quiet: it’s waiting on something else first"
+// in the language of msgs.
+//
+// As runQuietNothing: a thread it follows is still at work, or a card waits
+// for you.
+func (msgs Messages) RunQuietHolding() string {
+	return Catalog.Format(msgs.locale, "runQuietHolding", nil)
+}
+
 // RunNothingCame says "No file came in time"
 // in the language the app shows.
 //
@@ -24007,6 +24165,76 @@ func (msgs Messages) HealthWhale() string {
 	return Catalog.Format(msgs.locale, "healthWhale", nil)
 }
 
+// HealthInboxStuckShort says "Not passed on"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthInboxStuckShort() string {
+	return Catalog.Say("healthInboxStuckShort", nil)
+}
+
+// HealthInboxStuckShort says "Not passed on"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthInboxStuckShort() string {
+	return Catalog.Format(msgs.locale, "healthInboxStuckShort", nil)
+}
+
+// HealthInboxStuck says "Something has waited 5 minutes to reach a whale. That’s a fault in MyWhale."
+// in the language the app shows.
+//
+// Line over the message field: a thread ended or a follow-up came due, and
+// the app did not pass it on to the whale. A bug of the app, not of the
+// model.
+func HealthInboxStuck() string {
+	return Catalog.Say("healthInboxStuck", nil)
+}
+
+// HealthInboxStuck says "Something has waited 5 minutes to reach a whale. That’s a fault in MyWhale."
+// in the language of msgs.
+//
+// Line over the message field: a thread ended or a follow-up came due, and
+// the app did not pass it on to the whale. A bug of the app, not of the
+// model.
+func (msgs Messages) HealthInboxStuck() string {
+	return Catalog.Format(msgs.locale, "healthInboxStuck", nil)
+}
+
+// HealthWakeStuckShort says "Hasn’t gone on"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthWakeStuckShort() string {
+	return Catalog.Say("healthWakeStuckShort", nil)
+}
+
+// HealthWakeStuckShort says "Hasn’t gone on"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthWakeStuckShort() string {
+	return Catalog.Format(msgs.locale, "healthWakeStuckShort", nil)
+}
+
+// HealthWakeStuck says "It should have gone on by itself 10 minutes ago, and nothing is in its way. That’s a fault in MyWhale."
+// in the language the app shows.
+//
+// Line over the message field of one whale: it owes a turn of its own for
+// what came in, and the app cannot say what it waits for. A bug of the app.
+func HealthWakeStuck() string {
+	return Catalog.Say("healthWakeStuck", nil)
+}
+
+// HealthWakeStuck says "It should have gone on by itself 10 minutes ago, and nothing is in its way. That’s a fault in MyWhale."
+// in the language of msgs.
+//
+// Line over the message field of one whale: it owes a turn of its own for
+// what came in, and the app cannot say what it waits for. A bug of the app.
+func (msgs Messages) HealthWakeStuck() string {
+	return Catalog.Format(msgs.locale, "healthWakeStuck", nil)
+}
+
 // HealthNoSearch says "This account has no web search, so whales can’t look things up online."
 // in the language the app shows.
 //
@@ -25767,6 +25995,38 @@ func ProblemNoPictures() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemNoPictures() string {
 	return Catalog.Format(msgs.locale, "problemNoPictures", nil)
+}
+
+// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemInboxStuck() string {
+	return Catalog.Say("problemInboxStuck", nil)
+}
+
+// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemInboxStuck() string {
+	return Catalog.Format(msgs.locale, "problemInboxStuck", nil)
+}
+
+// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemWakeStuck() string {
+	return Catalog.Say("problemWakeStuck", nil)
+}
+
+// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemWakeStuck() string {
+	return Catalog.Format(msgs.locale, "problemWakeStuck", nil)
 }
 
 // ProblemUnknown says "something MyWhale can’t explain yet ({code})"

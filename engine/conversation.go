@@ -88,8 +88,11 @@ type conversation struct {
 	toolsTimer   func()
 
 	rung bool // something may wait in the inbox, see answerDoor
-	// doorTimer stops the wait for the user to be done, see notBefore.
+	// doorTimer stops the wait for the user to be done, see notBefore, and
+	// presence is what the user is at.
 	doorTimer func()
+	presence  Door
+	held      string // why what came in is held for the user, see engine_wake
 	unseen    bool   // finished something the user has not looked at
 	status    Status // as last published
 }
@@ -957,6 +960,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		if heard != 0 {
 			c.check(c.e.store.dropNews(c.e.ctx, c.whale, heard))
 			c.check(c.e.store.joinWakes(c.e.ctx, c.whale, c.e.now()))
+			c.reheld()
 		}
 		if last != before.told {
 			c.check(c.e.store.setTold(c.e.ctx, c.whale, last))
@@ -1366,7 +1370,7 @@ func (e *Engine) Rewrite(ctx context.Context, messageID int64, o Outgoing) (Mess
 // pickUp goes on after a problem the user says is solved.
 func (c *conversation) pickUp(p Problem) {
 	defer c.next()
-	if !c.cutShort || p == NoMemory || p == NoKit || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing {
+	if !c.cutShort || p == NoMemory || p == NoKit || p == NoWebSearch || p == SkillMissing || p == ConnectorMissing || p == InboxStuck || p == WakeStuck {
 		return
 	}
 	c.cutShort = false

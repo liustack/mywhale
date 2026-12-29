@@ -57,7 +57,7 @@ func fit(m search.Match, otherForm, byAlias bool) tools.Fit {
 }
 
 func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.MemoryDraft) (tools.MemoryResult, error) {
-	ev, at, err := b.e.remembers(ctx, c, "memory_write")
+	ev, at, err := b.e.evidence(ctx, c, "memory_write")
 	if err != nil {
 		return tools.MemoryResult{}, err
 	}
@@ -118,7 +118,7 @@ func (b backend) WriteMemory(ctx context.Context, c tools.Caller, d tools.Memory
 }
 
 func (b backend) UpdateMemory(ctx context.Context, c tools.Caller, u tools.MemoryChange) (tools.MemoryResult, error) {
-	ev, _, err := b.e.remembers(ctx, c, "memory_update")
+	ev, _, err := b.e.evidence(ctx, c, "memory_update")
 	if err != nil {
 		return tools.MemoryResult{}, err
 	}

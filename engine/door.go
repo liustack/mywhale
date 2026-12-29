@@ -24,9 +24,9 @@ import (
 // wakePrefix begins the request of a turn the app began for the inbox.
 const wakePrefix = "wake-"
 
-// maxWakes is how many turns a whale begins by itself after the user last spoke.
+// MaxWakes is how many turns a whale begins by itself after the user last spoke.
 // It is the number of requests one message of the user may lead to.
-const maxWakes = maxRound
+const MaxWakes = maxRound
 
 // wakesKept is how long what was done in the inbox stays on record.
 const wakesKept = 30 * 24 * time.Hour
@@ -51,10 +51,74 @@ const (
 	QuietHolding      = tools.QuietHolding
 )
 
-// rang notes that something waits in the inbox.
+// Door is why what came in for a whale has not begun a turn yet. It is empty
+// when nothing waits, and when the turn begins now.
+type Door string
+
+const (
+	DoorBusy    Door = "busy"    // it is at a turn, or something of the user is to go out first
+	DoorCard    Door = "card"    // its turn waits for the user to approve or answer
+	DoorTyping  Door = "typing"  // the user types to it: until they stop, typingAtMost at most
+	DoorSpoke   Door = "spoke"   // the user said something to it a moment ago
+	DoorHarness Door = "harness" // dsh is not there, or comes up again
+	DoorUpdate  Door = "update"  // nothing begins, see Engine.Hold
+	DoorTidying Door = "tidying" // it puts its memories in order, or compacts
+	// The rest is held until the user says something to it. DoorDay goes on by
+	// itself as well once the limit of the day is raised.
+	DoorDay     Door = "day"
+	DoorTurns   Door = "turns"   // it went on by itself MaxWakes times
+	DoorStopped Door = "stopped" // the user stopped it
+)
+
+// heldDoors are how what is held stands, by engine_wake.held.
+var heldDoors = map[string]Door{heldDay: DoorDay, heldTurns: DoorTurns, heldStopped: DoorStopped}
+
+// door says why what came in has not begun a turn yet. Each of these ends by
+// itself or waits for the user. With something waiting and none of them, the
+// door is stuck, and that is the fault of the app, see watchInbox.
+func (c *conversation) door() Door {
+	switch {
+	case c.work != nil:
+		return ""
+	case c.held != "":
+		return heldDoors[c.held]
+	case !c.rung:
+		return ""
+	case len(c.asks) > 0:
+		return DoorCard
+	case c.round != nil || c.compacting:
+		return DoorTidying
+	case c.down:
+		return DoorHarness
+	case c.kept:
+		if c.e.keeper.waitsFor(c.who()).For == WaitUpdate {
+			return DoorUpdate
+		}
+		return DoorHarness
+	case c.turn != nil, c.awaiting != "", c.calling != nil, c.stopping != nil, c.sending != nil, len(c.outbox) > 0, c.waking != nil:
+		return DoorBusy
+	case c.doorTimer != nil:
+		return c.presence
+	}
+	return ""
+}
+
+// rang notes that something waits in the inbox. What was held may have been
+// let go.
 func (c *conversation) rang() {
 	c.rung = true
+	c.reheld()
 	c.next()
+}
+
+// reheld reads what of the whale is held, after it may have changed.
+func (c *conversation) reheld() {
+	why, err := c.e.store.heldFor(c.e.ctx, c.whale)
+	if err != nil {
+		c.check(err)
+		return
+	}
+	c.held = why
 }
 
 // answerDoor begins a turn for what waits in the inbox, if it may begin now. It
@@ -79,7 +143,7 @@ func (c *conversation) answerDoor() {
 	}
 	if c.quiet {
 		// It was stopped: only the user sets it going again.
-		c.check(c.e.store.holdWakes(ctx, rows, heldStopped, c.e.now()))
+		c.hold(rows, heldStopped)
 		return
 	}
 	left, err := c.e.dayLeft(ctx)
@@ -88,7 +152,7 @@ func (c *conversation) answerDoor() {
 		return
 	}
 	if !left {
-		c.check(c.e.store.holdWakes(ctx, rows, heldDay, c.e.now()))
+		c.hold(rows, heldDay)
 		today, err := c.e.SpentToday(ctx)
 		c.check(err)
 		c.notice(Notice{Kind: NoticeWakeHeld, Over: &today}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
@@ -100,18 +164,18 @@ func (c *conversation) answerDoor() {
 		c.check(err)
 		return
 	}
-	if n >= maxWakes {
-		c.check(c.e.store.holdWakes(ctx, rows, heldTurns, c.e.now()))
+	if n >= MaxWakes {
+		c.hold(rows, heldTurns)
 		c.notice(Notice{Kind: NoticeWakeHeld, Woken: n}, fmt.Sprintf("wake-held-%d", rows[len(rows)-1].id))
 		return
 	}
-	at, err := c.notBefore(rows[0].at)
+	at, why, err := c.notBefore(rows[0].at)
 	if err != nil {
 		c.check(err)
 		return
 	}
 	if at.After(c.e.now()) {
-		c.doorAt(at)
+		c.doorAt(at, why)
 		return
 	}
 	cards, err := c.e.awaitingUser(ctx, c.whale)
@@ -124,6 +188,7 @@ func (c *conversation) answerDoor() {
 		return
 	}
 	c.rung = false
+	c.stopDoorTimer()
 	c.outbox = append(c.outbox, outgoing{
 		request: fmt.Sprintf("%s%d", wakePrefix, rows[len(rows)-1].id), text: DoorText(cards), alone: true, unwatched: true, bell: true,
 	})
@@ -251,10 +316,11 @@ func (c *conversation) holdsFor() (bool, error) {
 	return false, err
 }
 
-// quietOf gives what the whale kept quiet of a task.
-func (s store) quietOf(ctx context.Context, taskID int64) ([]Quieted, error) {
+// quietOf gives what the whale kept quiet of what rang: of a task, or of a run
+// of a follow-up.
+func (s store) quietOf(ctx context.Context, kind string, ref int64) ([]Quieted, error) {
 	rows, err := s.d.QueryContext(ctx, `SELECT started_at, quiet, said FROM engine_wake
-		WHERE kind = ? AND ref = ? AND quiet != '' ORDER BY id`, wakeTask, taskID)
+		WHERE kind = ? AND ref = ? AND quiet != '' ORDER BY id`, kind, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -278,6 +344,25 @@ const (
 	heldTurns   = "turns"
 	heldStopped = "stopped"
 )
+
+// hold has what waits wait for the user.
+func (c *conversation) hold(rows []wakeRow, why string) {
+	if err := c.e.store.holdWakes(c.e.ctx, rows, why, c.e.now()); err != nil {
+		c.check(err)
+		return
+	}
+	c.held = why
+}
+
+// heldFor gives why what of a whale is held, the last of it, "" for nothing.
+func (s store) heldFor(ctx context.Context, whaleID int64) (string, error) {
+	var why string
+	err := s.d.QueryRowContext(ctx, `SELECT held FROM engine_wake WHERE whale_id = ? AND status = ? ORDER BY id DESC LIMIT 1`, whaleID, wakeHeld).Scan(&why)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return why, err
+}
 
 // holdWakes has rows wait for the user.
 func (s store) holdWakes(ctx context.Context, rows []wakeRow, why string, now time.Time) error {
@@ -394,6 +479,9 @@ func (e *Engine) reconcileWakes(ctx context.Context) error {
 			return err
 		}
 		c.rung = len(waiting) > 0
+		if c.held, err = e.store.heldFor(ctx, c.whale); err != nil {
+			return err
+		}
 	}
 	return nil
 }

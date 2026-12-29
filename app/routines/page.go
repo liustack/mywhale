@@ -203,13 +203,18 @@ func Late(stale time.Duration) string {
 func once(r Run, now time.Time, limit int64, look func(task int64)) {
 	line, under := cmp.Or(r.Line, word(r.Status)), brief(r, now, limit)
 	body := func() {
-		kit.Two(func() { ui.Text(line).Style(theme.Body, s.MaxLines(3)) }, func() { kit.Plainly(under) })
+		kit.Two(func() { ui.Text(line).Style(theme.Body, s.MaxLines(3)) }, func() {
+			if r.Said != "" { // 没出声以后又写的，只给人看
+				ui.Text(r.Said).Style(theme.Note, s.MaxLines(3), s.TextColor(theme.Secondary), s.MinWidth(0))
+			}
+			kit.Plainly(under)
+		})
 		if r.Status == Running {
 			kit.Busy(theme.SpinSmall)
 		}
 	}
 	if r.Task == 0 {
-		kit.Still(theme.RowTall, body).Role(ui.RoleGroup).Label(kit.Say(line, under))
+		kit.Still(theme.RowTall, body).Role(ui.RoleGroup).Label(kit.Say(line, r.Said, under))
 		return
 	}
 	kit.Line(kit.Say(line, under), theme.RowTall, func() { look(r.Task) }, func() {
