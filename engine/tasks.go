@@ -657,6 +657,9 @@ func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (s
 	if err != nil {
 		return "", refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
 	}
+	if e.inWorkingFolder(whaleID, real) {
+		return "", refuse(workingFolder, folder)
+	}
 	if _, err := e.usable(real); errors.Is(err, ErrOwnFolder) {
 		return "", refuse("%s holds the records of this app, which no task may change.", folder)
 	} else if err != nil {
@@ -690,10 +693,21 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 	case whale.PermissionReadOnly:
 		return false, nil
 	}
-	if own, err := realFolder(e.whaleDir(whaleID)); err == nil && within(real, own) {
+	if e.inWorkingFolder(whaleID, real) {
 		return true, nil
 	}
 	return e.ownFolder(w, real), nil
+}
+
+// workingFolder is what a whale is told that hands on its own working folder,
+// most often to have new files made.
+const workingFolder = "%s is your own working folder, and no task works in it. " +
+	"To have files made, start the task with folder left out: the task makes them in a folder of its own, and they come back to you."
+
+// inWorkingFolder says whether a path is in the working folder of a whale.
+func (e *Engine) inWorkingFolder(whaleID int64, real string) bool {
+	own, err := realFolder(e.whaleDir(whaleID))
+	return err == nil && within(real, own)
 }
 
 // ownFolder says whether a path is in one of the folders added for a whale.
