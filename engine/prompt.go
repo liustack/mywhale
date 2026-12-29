@@ -623,11 +623,12 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	folderSkills(p, b)
 	p(`
 How it goes:
-- Work through to the end without asking whether you should go on. If you truly cannot go on without the user, ask with the tool for questions.
+- Work through to the end without asking whether you should go on. If you truly cannot go on without knowing something, ask with the tool for questions: your whale answers first, from the goal, the chat with the user and what it remembers, and only what it cannot answer goes to the user.
 - At each new stage, say where you are with task_progress, task_id %d.
 - If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
 - When the job is done, check the result yourself, then call task_finish with task_id %d, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
 - Hand over files the user should have with present.
+- If you found out something the next task on the same job would need, such as a path, a command or a pitfall, end the result with it in one short line. Leave it out when there is nothing.
 `, b.ID, b.ID)
 	if b.Note != "" || len(b.Recent) > 0 {
 		p("\nThis task was begun before and your context of it is gone. Look at what is there already before you do anything a second time.\n")
@@ -957,6 +958,36 @@ func problemText(p Problem) string {
 // HandoffText is a request of another whale, as the one who is asked gets it.
 func HandoffText(from, text string) string {
 	return noteOpen + "\nThis is not from the user. Whale " + oneLine(from) + ", who also works for them, asks you the following. Do it as far as it is your job, within what the user allows you. What you say at the end of this turn goes back to it as your reply, so put the whole answer there: it sees nothing else of your work. If you cannot do it, say so and why.\n" + quoted(text) + "\n" + noteClose
+}
+
+// AsideText asks a whale what one of its long tasks wants to know, in a turn
+// the user does not see.
+func AsideText(id int64, title string, qs []Question) string {
+	var s strings.Builder
+	fmt.Fprintf(&s, "%s\nYour long task #%d, %q, asks you this, not the user. The user does not see this turn.\n", noteOpen, id, oneLine(title))
+	for _, q := range qs {
+		s.WriteString(quoted(q.Text) + "\n")
+		for _, c := range q.Choices {
+			if c.Detail != "" {
+				fmt.Fprintf(&s, ">   - %s: %s\n", oneLine(c.Label), oneLine(c.Detail))
+			} else {
+				fmt.Fprintf(&s, ">   - %s\n", oneLine(c.Label))
+			}
+		}
+	}
+	s.WriteString(`Answer it from what you know: your memories (search them), this chat, and the files you can read. Do not do the task's work, and start nothing.
+Then call task_answer once:
+- with the answer, when you know it, or it follows from what the user said or agreed to.
+- with for_user, when only the user can say: their own choice or taste, what you cannot find out, or whether to go ahead with something they have not asked for or agreed to, such as deleting, sending, paying or publishing. What they chose once before does not choose for them this time: put it in known, with anything else you know that would help them decide, or leave known out.
+Never decide for the user, and never agree to anything in their place. End the turn without a word.
+` + noteClose)
+	return s.String()
+}
+
+// WhaleAnswerText is the answer of a whale to what one of its long tasks asked,
+// as the task reads it.
+func WhaleAnswerText(name, answer string) string {
+	return "Your whale " + oneLine(name) + " answered this, not the user:\n" + quoted(answer)
 }
 
 // ForwardText is words of the user that another whale passed on, as the one

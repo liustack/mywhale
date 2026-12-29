@@ -158,3 +158,18 @@ func TestStayQuiet(t *testing.T) {
 		bad{"stay_quiet", args{"reason": "bored"}, "reason must be one of"},
 	)
 }
+
+func TestTaskAnswer(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(1)
+	e.ok(s, "task_answer", args{"answer": "新模板"}, "AnswerTask", tools.Caller{WhaleID: 1}, tools.TaskAnswer{Answer: "新模板"},
+		"The task has your answer. End this turn now, without a word.")
+	e.ok(s, "task_answer", args{"for_user": true}, "AnswerTask", tools.Caller{WhaleID: 1}, tools.TaskAnswer{ForUser: true},
+		"The user is asked. End this turn now, without a word.")
+	e.ok(s, "task_answer", args{"for_user": true, "known": "去年那笔算的公司"}, "AnswerTask", tools.Caller{WhaleID: 1}, tools.TaskAnswer{ForUser: true, Known: "去年那笔算的公司"},
+		"The user is asked, with your line on the card. End this turn now, without a word.")
+	e.rejects(s,
+		bad{"task_answer", args{}, "answer is required"},
+		bad{"task_answer", args{"answer": "新模板", "known": "去年那笔算的公司"}, "known is only for for_user"},
+	)
+}

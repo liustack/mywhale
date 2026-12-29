@@ -88,6 +88,10 @@ func (f *fake) ReportProgress(_ context.Context, c tools.Caller, note string) er
 	return f.record("ReportProgress", c, note)
 }
 
+func (f *fake) AnswerTask(_ context.Context, c tools.Caller, a tools.TaskAnswer) error {
+	return f.record("AnswerTask", c, a)
+}
+
 func (f *fake) StayQuiet(_ context.Context, c tools.Caller, why tools.Quiet) error {
 	return f.record("StayQuiet", c, why)
 }

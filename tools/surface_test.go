@@ -72,7 +72,7 @@ func TestPromptSurface(t *testing.T) {
 		standing, onCall []string
 	}{
 		"chat": {tools.ForChat, chat, e.kit(3),
-			append(slices.Clone(both), "memory_update", "memory_write", "routine_delete", "routine_list", "routine_run_now", "stay_quiet", "task_continue", "task_list", "task_start", "whale_take_on"),
+			append(slices.Clone(both), "memory_update", "memory_write", "routine_delete", "routine_list", "routine_run_now", "stay_quiet", "task_answer", "task_continue", "task_list", "task_start", "whale_take_on"),
 			[]string{"connector_offer", "follow_up", "goal_missed", "goal_reached", "goal_stuck", "page_check", "routine_create", "routine_propose", "routine_update", "task_stop", "trash_put", "whale_propose"}},
 		"task": {tools.ForTask, task, e.at(tools.URL(e.url, tools.ForTask, tools.OnDemand), 4),
 			append(slices.Clone(both), "task_finish", "task_progress"),

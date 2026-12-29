@@ -87,6 +87,45 @@ func (s *Server) addTaskTools() {
 			return "Noted. Nothing more of this turn is shown to the user: end it now.", nil
 		})
 
+	add(s, Standing, "task_answer",
+		"Only in a turn the app began because one of your long tasks asks you something: answer it, once, and end the turn. "+
+			"The user does not see this turn, and the task goes on with what you give here.",
+		object(props{
+			"answer": str("What the task is to go on with, in a sentence or two. Leave it out with for_user.", MaxAnswer),
+			"for_user": boolean("true when only the user can say: their own choice or taste, whether to go ahead with something they have not asked for or agreed to, or what you do not know. " +
+				"The user is asked then, and the task goes on with their answer."),
+			"known": str("Only with for_user: one line for the user's card, of something you know that would help them decide, such as what they chose last time. "+
+				"Not what the task should do, and not that only the user can say: the card says that already. Leave it out when you know nothing of use.", MaxAnswer),
+		}),
+		func(ctx context.Context, c Caller, a struct {
+			Answer  string `json:"answer"`
+			ForUser bool   `json:"for_user"`
+			Known   string `json:"known"`
+		}) (string, error) {
+			var v check
+			v.text("answer", &a.Answer, MaxAnswer, !a.ForUser)
+			v.text("known", &a.Known, MaxAnswer, false)
+			if a.Known != "" && !a.ForUser {
+				v.fail("known is only for for_user: put what the task is to go on with in answer.")
+			}
+			if v.err != nil {
+				return "", v.err
+			}
+			if a.ForUser {
+				a.Answer = ""
+			}
+			if err := s.cfg.Backend.AnswerTask(ctx, c, TaskAnswer{Answer: a.Answer, ForUser: a.ForUser, Known: a.Known}); err != nil {
+				return "", err
+			}
+			if a.ForUser && a.Known != "" {
+				return "The user is asked, with your line on the card. End this turn now, without a word.", nil
+			}
+			if a.ForUser {
+				return "The user is asked. End this turn now, without a word.", nil
+			}
+			return "The task has your answer. End this turn now, without a word.", nil
+		})
+
 	add(s, Standing, "task_continue",
 		"Take one of your long tasks further. "+
 			"One that is done you wake for more of the same job: a follow-up, a fix, the next part. "+

@@ -110,6 +110,7 @@ type Harness struct {
 	scenes   map[string][]Scene // by preset
 	tasks    map[string][]Scene // the same for long tasks
 	tidy     Scene
+	asides   map[string][]Scene // see PlayAside
 	asks     map[string]*asked
 	lastAsk  int
 	sick     map[string]string // presets that will not make it through a turn, and why
@@ -207,7 +208,7 @@ type asked struct {
 func NewHarness(t testing.TB, disk *Disk, tools func() http.Handler) *Harness {
 	return &Harness{
 		t: t, disk: disk, tools: tools, signals: make(chan engine.Signal), resident: map[string]string{},
-		open: map[string]*session{}, scenes: map[string][]Scene{}, tasks: map[string][]Scene{}, asks: map[string]*asked{},
+		open: map[string]*session{}, scenes: map[string][]Scene{}, tasks: map[string][]Scene{}, asides: map[string][]Scene{}, asks: map[string]*asked{},
 		sick: map[string]string{}, dead: map[string]string{}, cut: map[string][]string{}, listed: map[string]*skillset{},
 	}
 }
@@ -291,6 +292,15 @@ func (h *Harness) PlayTask(whaleID int64, scenes ...Scene) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.tasks[preset(whaleID)] = append(h.tasks[preset(whaleID)], scenes...)
+}
+
+// PlayAside lines up scenes for the next turns in which a whale answers what
+// one of its long tasks asks. A turn without one says "不知道" and answers
+// nothing.
+func (h *Harness) PlayAside(whaleID int64, scenes ...Scene) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.asides[preset(whaleID)] = append(h.asides[preset(whaleID)], scenes...)
 }
 
 // PlayTidy sets the scene for every round of tidying up. The default writes a
@@ -851,6 +861,13 @@ func (h *Harness) scene(s *session, p engine.Prompt) Scene {
 	lined := h.scenes
 	if aside {
 		lined = h.tasks
+	}
+	if strings.HasPrefix(p.RequestID, engine.AsidePrefix) {
+		if next := h.asides[whaleOf(s.preset)]; len(next) > 0 {
+			h.asides[whaleOf(s.preset)] = next[1:]
+			return next[0]
+		}
+		return func(t *Turn) { t.Say("不知道") }
 	}
 	if p.Text == engine.TidyText {
 		if h.tidy != nil {

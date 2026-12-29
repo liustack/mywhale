@@ -101,8 +101,10 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWakeStaysQuietWhenAllIsWell` | 结果对得上、没有下一步，它只调 `stay_quiet`，对话里一个字都不多 |
 | `TestRealWakeAsksWithACard` | 两版写完它先自己核对字数，核对好了要用户挑一版，它出提问卡片，不写一段话 |
 | `TestRealWakeHoldsForTheOther` | 两条支线一起跑，先做完的那条叫醒它时说 `holding`，两条都完了再看一轮 |
+| `TestRealThreadAsksItsWhaleFirst`、`TestRealThreadLeavesTheUserTheirOwnChoice` | 报销的鲸鱼派支线照文件夹里的须知起草邮件，须知里要的东西支线不知道。前一条要的是工号、部门负责人的邮箱、成本中心，记在鲸鱼的记忆里但不常驻：三次都没问用户、邮件里写对，日志里数出几次是问的鲸鱼、几次是支线自己查到的。后一条要的是算公司还是个人、钱打到哪、要不要把上个月的停车费并进来：前两个都出卡片、写着鲸鱼也拿不准，有相关记忆的那次卡片上写出去年那笔怎么算的。停车费那个，鲸鱼可以照用户原话答「不并」，邮件里有停车费就算错。日志里有每次的 token 和结果有多长 |
+| `TestRealTaskBringsBackWhatTheNextOneNeeds` | 一条支线读 GBK 编码的表算合计，结果里要说出文件是 GBK。另一条写三行通知，什么坑都没有。各三次，日志里有每个结果多长、最后一行是什么，拿来看结果有没有变啰嗦 |
 
-改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。改了 `DoorText`、`stay_quiet`、`follow_up` 或 `task_start` 里 `wake_me` 的说明，跑 `TestRealWake` 开头的四条，每条在日志里数出自己接的轮数、说了多少字、没人看着时花了多少 token、留下几张卡片。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。改了 `AsideText`、`task_answer` 的说明或 `TaskText` 里讲提问的那一句，跑 `TestRealThread` 开头讲提问的两条。改了 `TaskText` 里讲下次用得上的那一句，跑 `TestRealTaskBringsBackWhatTheNextOneNeeds`。改了 `DoorText`、`stay_quiet`、`follow_up` 或 `task_start` 里 `wake_me` 的说明，跑 `TestRealWake` 开头的四条，每条在日志里数出自己接的轮数、说了多少字、没人看着时花了多少 token、留下几张卡片。
 
 测试里代替应用看网页的那一层守着和应用一样的约定：没毛病的一定带图，否则鲸鱼会被「看看这张图」支去自己找图（`TestRealReadPagesKeepToTheApp`，不花钱）。
 
@@ -221,6 +223,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 带着 `mywhale` 的命令不算证据，拼在管道、`&&`、子 shell、字符串里的也一样。
 - 花费到上限就停。升级以后界面上看不到的旧上限不再管事。
 - 文件夹不见了的支线不开工，也不叫醒，不去别处找。副本不见了的不叫醒，也不重开。
+- 支线要问的先问鲸鱼。鲸鱼答得了，用户什么都看不到，对话里一个字都不多，花费记在支线头上（`TestAThreadAsksItsWhaleFirst`）。只有用户说得了的照样出卡片，写着鲸鱼也拿不准（`TestWhatOnlyTheUserKnowsGoesToTheUser`）。鲸鱼在那一轮里批不了任何东西，没调 `task_answer` 就是没答，卡片照出（`TestAnAsideWithoutAnAnswerAsksTheUser`）。鲸鱼被叫停、停住了、一直腾不出空，直接问用户（`TestAStoppedWhaleLeavesTheQuestionToTheUser`、`TestAStuckWhaleLeavesTheQuestionToTheUser`、`TestAnAsideWaitsForTheUserToStopTyping`、`TestABusyWhaleLeavesTheQuestionToTheUser`）。用户在那一轮里说的话不并进去，完了自己开一轮（`TestTheUserIsNotHeardInAnAside`）。
 - 鲸鱼在对话里停支线、让中断的接着做、给在做的递话，只在这一回合是用户说话起的、从那句话起没读过外面的内容时才办成，别的鲸鱼的支线和支线自己都办不了。`TestOnlyTheUserStopsOrSteersATask`。
 - 同一个文件夹的第二条支线默认排队，是不是 git 仓库都一样。鲸鱼没说要同时改，不开副本。
 - 自动化没做成、到上限停了，不会被「跑完了」那个开关静音。

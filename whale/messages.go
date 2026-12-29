@@ -411,6 +411,23 @@ func (s *Store) FinishTool(ctx context.Context, id int64, data json.RawMessage, 
 	})
 }
 
+// SaveTool replaces what is known of a call while its line is still open.
+func (s *Store) SaveTool(ctx context.Context, id int64, data json.RawMessage) error {
+	if err := checkData(data); err != nil {
+		return err
+	}
+	return s.change(ctx, id, func(m *Message) error {
+		if m.Kind != KindTool {
+			return ErrBadKind
+		}
+		if m.State != StateStreaming {
+			return ErrBadState
+		}
+		m.Data = data
+		return nil
+	})
+}
+
 // SetSendState moves a message of the user from sending to sent or failed,
 // from failed back to sending for another try, and from sent to failed when it
 // turns out that the whale never read it.

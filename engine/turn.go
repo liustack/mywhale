@@ -31,7 +31,7 @@ type turn struct {
 	// trace of the task and not into the chat. hushing is the reply being written.
 	hushed  []string
 	hushing string
-	hidden  bool // a round of tidying up
+	hidden  bool // a round of tidying up, or an aside
 	cause   cause
 	said    string   // the last reply in it
 	saidIn  int64    // the message of said
@@ -79,7 +79,8 @@ type call struct {
 	begun   time.Time // when it began, or was approved
 	agreed  bool      // it was approved
 	done    bool
-	failed  bool // the tool gave an error in place of doing it
+	failed  bool   // the tool gave an error in place of doing it
+	whale   string // the whale a question of a task went to, see askedOf
 }
 
 func (k *call) String() string {
@@ -469,7 +470,7 @@ func (c *conversation) endTool(k *call, w ToolEnded, state whale.State) {
 	}
 	c.check(c.e.whales.FinishTool(c.e.ctx, k.message, toolLine(toolData{
 		Tool: k.tool, Args: k.raw, Output: cut(w.Output, keep), Failed: w.Failed, Succeeded: w.Succeeded,
-		TookMS: c.e.now().Sub(k.begun).Milliseconds(), EndedMS: c.e.now().UnixMilli(),
+		TookMS: c.e.now().Sub(k.begun).Milliseconds(), EndedMS: c.e.now().UnixMilli(), Whale: k.whale,
 	}), state))
 	c.changed(k.message)
 }
@@ -696,9 +697,13 @@ func (c *conversation) book(n spend.New, compaction bool) error {
 	if c.looks() {
 		n.Kind = spend.KindTrial
 	}
-	if compaction || t != nil && t.hidden {
+	switch {
+	case !compaction && t != nil && t.hidden && c.round != nil && c.round.ask != nil:
+		// Of the task that asked.
+		n.TaskID, n.RunID = c.round.ask.task, c.round.ask.run
+	case compaction || t != nil && t.hidden:
 		n.Kind = spend.KindCompaction
-	} else {
+	default:
 		n.Attended = t != nil && t.attended && c.work == nil
 	}
 	if k := c.work; k != nil {

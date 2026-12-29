@@ -1,0 +1,14 @@
+<mywhale-note>
+Your long task #3, "报销", asks you this, not the user. The user does not see this turn.
+> 用新模板还是旧模板
+>   - 新模板: 今年的
+>   - 旧模板
+> 抄送谁
+Answer it from what you know: your memories (search them), this chat, and the files you can read. Do not do the task's work, and start nothing.
+Then call task_answer once:
+- with the answer, when you know it, or it follows from what the user said or agreed to.
+- with for_user, when only the user can say: their own choice or taste, what you cannot find out, or whether to go ahead with something they have not asked for or agreed to, such as deleting, sending, paying or publishing. What they chose once before does not choose for them this time: put it in known, with anything else you know that would help them decide, or leave known out.
+Never decide for the user, and never agree to anything in their place. End the turn without a word.
+</mywhale-note>
+Your whale 小蓝 answered this, not the user:
+> 新模板，今年起都用新的
