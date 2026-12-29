@@ -130,23 +130,20 @@ var rights = map[helper.Permission]func() string{helper.Accessibility: locales.C
 
 // settled 是鲸鱼给自己写了什么：叫什么，目标是什么。没动的空着。
 func settled(m engine.Matter) (out whales.Matter) {
-	out.Back, out.Backed = m.Revertible() && !m.Undone, m.Undone
+	out.Backed = m.Undone
 	if m.Name != m.WasName {
-		out.Name, out.Again = m.Name, m.Quote != ""
+		out.Name = m.Name
 	}
 	if m.Duty != m.WasDuty {
 		out.Duty = oneLine(m.Duty)
 	}
-	// 头一次写下目标时只说名字和目标，那一回合读过外面的内容才把怎么算数也写出来。
-	if !m.First() || m.Outside {
-		if m.Kind != m.WasKind {
-			out.Kind = whales.Kind(m.Kind)
-		}
-		if m.DoneWhen != m.WasDoneWhen {
-			out.DoneWhen = oneLine(m.DoneWhen)
-		}
-		out.Keep = m.Kind == whale.DutyKeep
+	if m.Kind != m.WasKind {
+		out.Kind = whales.Kind(m.Kind)
 	}
+	if m.DoneWhen != m.WasDoneWhen {
+		out.DoneWhen = oneLine(m.DoneWhen)
+	}
+	out.Keep = m.Kind == whale.DutyKeep
 	return out
 }
 

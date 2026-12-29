@@ -28,22 +28,11 @@ type Matter struct {
 	WasKind     whale.DutyKind `json:"was_kind,omitempty"`
 	DoneWhen    string         `json:"done_when,omitempty"`
 	WasDoneWhen string         `json:"was_done_when,omitempty"`
-	// Outside says that the turn it was written in had read web pages or files.
-	// The first time, how it counts is shown in the chat then too.
-	Outside bool `json:"outside,omitempty"`
 	// Quote is the user asking for it, empty when it was the whale's own idea.
 	Quote string `json:"quote,omitempty"`
 	// Undone says that the user took it back.
 	Undone bool `json:"undone,omitempty"`
 }
-
-// Revertible says whether the user can take the change back. The first time a
-// whale writes what it looks after has no way back, as that would leave it with
-// nothing: it is changed in the editor.
-func (m Matter) Revertible() bool { return !m.First() }
-
-// First says that it is the first time the whale wrote down its goal.
-func (m Matter) First() bool { return m.WasDuty == "" && m.Duty != "" }
 
 // change is the Matter as the whale store takes it back.
 func (m Matter) change() whale.Change {
@@ -88,7 +77,7 @@ func (e *Engine) RevertMatter(ctx context.Context, messageID int64) error {
 			return err
 		}
 		var n Notice
-		if m.Kind != whale.KindSystem || json.Unmarshal(m.Data, &n) != nil || n.Matter == nil || !n.Matter.Revertible() {
+		if m.Kind != whale.KindSystem || json.Unmarshal(m.Data, &n) != nil || n.Matter == nil {
 			return ErrNotMatter
 		}
 		if n.Matter.Undone {
@@ -141,23 +130,19 @@ func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (to
 			if t.same() {
 				return whale.NewMessage{}, false
 			}
-			t.Quote, t.Outside = m.Quote, at.outside
+			t.Quote = m.Quote
 			return talk.here(noticeLine(Notice{Kind: NoticeMatter, Matter: &t}, "")), true
 		}
 		asked := m.Quote != ""
 		if at.outside && !asked && (m.Kind != "" || m.DoneWhen != "") {
-			if w, err := e.whales.Whale(e.ctx, c.WhaleID); err != nil {
-				return err
-			} else if !w.Unsettled() {
-				return refuse("This turn read web pages or files, so how your goal counts stays as it is. Only the user can change it now, or ask you to, with their words in quote.")
-			}
+			return refuse("This turn read web pages or files, so how your goal counts stays as it is. Only the user can change it now, or ask you to, with their words in quote.")
 		}
 		was, now, said, err := e.whales.TakeOn(e.ctx, c.WhaleID, whale.Matter{Name: oneLine(m.Name), Duty: m.Duty,
 			Kind: whale.DutyKind(m.Kind), DoneWhen: m.DoneWhen, Asked: asked}, line)
 		if err != nil {
 			return notTaken(err, was)
 		}
-		out = tools.Self{Name: now.Name, NameKept: m.Name != "" && m.Quote == "" && was.NameByUser}
+		out = tools.Self{Name: now.Name}
 		if said.ID == 0 {
 			return nil
 		}
@@ -181,8 +166,6 @@ func notTaken(err error, was whale.Whale) error {
 		return refuse("You have written that down before. Only when the user asks you for a change can you make it, with their words in quote.")
 	case errors.Is(err, whale.ErrNameTaken):
 		return refuse("Another whale has that name. Take another one.")
-	case errors.Is(err, whale.ErrHalf):
-		return refuse("The first time, give both a name and the goal.")
 	case errors.Is(err, whale.ErrCountsByUser):
 		return refuse("The user has set how your goal counts themselves, so it stays. Only when they ask you for a change in the chat can you make it, with their words in quote.")
 	case errors.Is(err, whale.ErrPrimaryKept):

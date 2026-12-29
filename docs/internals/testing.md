@@ -65,7 +65,8 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 
 | 测试 | 看什么 |
 | --- | --- |
-| `TestRealFirstWords`、`TestRealMainWhaleHandsOver`、`TestRealMainWhaleProposes` | 新鲸鱼听到第一句话是直接干还是只问一个问题，名字起得对不对。主鲸鱼分不分得清支线和新鲸鱼 |
+| `TestRealMainWhaleHandsOver`、`TestRealMainWhaleProposes` | 主鲸鱼分不分得清支线和新目标，提议的代号短不短 |
+| `TestRealGoalDrafts` | 八头照提议建好的鲸鱼听到你的话，自己补上目标的种类，该写怎么算成的写，不编，代号和目标不动，最多问一句，不问怎么才算 |
 | `TestRealModelIsTheOneChosen` | 聊到一半换个模型、把推理关掉，同一段对话接得上，花费记在对的模型头上。约花三万多 token |
 | `TestRealKitWords` | 十四句话。删文件、定时、盯文件夹的八句，至少七句自己载入工具并用上，该是提醒的建成提醒，该只等一次的只等一次。闲聊、读文件、搜旧话的六句一次都不载入。从不用 `rm` 删 |
 | `TestRealKitIsLoadedAgain` | 支线里，和重启后的对话里，会自己再载入工具，浏览器的也一样 |

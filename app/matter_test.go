@@ -15,23 +15,23 @@ import (
 	"github.com/liustack/mywhale/theme"
 )
 
-// taken 是一头刚用一句话建好、已经给自己起了名字的鲸鱼。
+// taken 是照提议建好的一头，你又要它改了代号和目标。
 func taken(t testing.TB, o setup) (d *desk, id int64) {
 	d = calm(t, o, fake.Main)
-	id = d.unsettled("想学会做天然酵种面包")
-	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
+	id = d.made()
+	d.world.TakeOn(id, "面包", "教会我做天然酵种面包，一周烤两次")
 	d.Advance(time.Second)
 	return d, id
 }
 
 func (d *desk) whale(id int64) whales.Whale { return d.win.Roster.Peek(id) }
 
-// 鲸鱼给自己起了名字，左栏、胶囊、右栏、输入框一起跟着变，对话里多安静的一行。你正打着的字和光标都不动。
-func TestAWhaleNamesItself(t *testing.T) {
+// 鲸鱼照你说的改了代号，左栏、胶囊、右栏、输入框一起跟着变，对话里多安静的一行。你正打着的字和光标都不动。
+func TestAWhaleRenamesItself(t *testing.T) {
 	d := calm(t, setup{}, fake.Main)
-	id := d.unsettled("想学会做天然酵种面包")
+	id := d.made()
 	d.Type("家里只有一个")
-	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
+	d.world.TakeOn(id, "面包", "教会我做天然酵种面包，一周烤两次")
 	for range 30 {
 		d.Frame()
 		if _, ok := d.focused(); !ok {
@@ -42,10 +42,10 @@ func TestAWhaleNamesItself(t *testing.T) {
 	if got := d.world.Services().Conversations.Draft(id); got != "家里只有一个小烤箱" {
 		t.Errorf("正打着的字变成了 %q", got)
 	}
-	if d.holds() != "跟学做面包说" || !strings.HasPrefix(d.title(t), "学做面包") {
+	if d.holds() != "跟面包说" || !strings.HasPrefix(d.title(t), "面包") {
 		t.Errorf("输入框是 %q，胶囊是 %q", d.holds(), d.title(t))
 	}
-	for _, want := range []string{"代号定为「学做面包」", "目标：教会我做天然酵种面包"} {
+	for _, want := range []string{"代号改成「面包」", "目标：教会我做天然酵种面包，一周烤两次"} {
 		if !d.HasText(want) {
 			t.Errorf("对话里没有「%s」：%q", want, d.Texts())
 		}
@@ -56,7 +56,7 @@ func TestAWhaleNamesItself(t *testing.T) {
 // 那一行上点一下就地改，不开窗口。回车存，改完光标回到输入框。
 func TestTheNamingLineIsEditedInPlace(t *testing.T) {
 	d, id := taken(t, setup{})
-	d.tap(t, "代号定为「学做面包」")
+	d.tap(t, "代号改成「面包」")
 	if d.holds() != "代号" {
 		t.Fatalf("焦点在 %q", d.holds())
 	}
@@ -69,7 +69,7 @@ func TestTheNamingLineIsEditedInPlace(t *testing.T) {
 	if k := d.whale(id); k.Name != "酵种" || k.Duty != "养一缸酵种" {
 		t.Errorf("改成了 %+v", k)
 	}
-	if !d.HasText("代号定为「酵种」") || !d.HasText("目标：养一缸酵种") || d.HasText("代号定为「学做面包」") {
+	if !d.HasText("代号改成「酵种」") || !d.HasText("目标：养一缸酵种") || d.HasText("代号改成「面包」") {
 		t.Errorf("那一行写着 %q", d.Texts())
 	}
 	if d.holds() != "跟酵种说" {
@@ -82,14 +82,14 @@ func TestTheNamingLineIsEditedInPlace(t *testing.T) {
 func TestTheFormOpensInSight(t *testing.T) {
 	for _, size := range []float32{0, theme.TextSizes[len(theme.TextSizes)-1]} {
 		d, _ := taken(t, setup{w: theme.WindowMinWidth, h: theme.WindowMinHeight, saved: app.Saved{TextSize: size}})
-		d.tap(t, "代号定为「学做面包」")
+		d.tap(t, "代号改成「面包」")
 		d.Advance(settle)
 		must := "存储"
 		if size != 0 {
 			must = "代号" // 整张放不下，先露你正写着的那一格
 		}
 		got, ok := d.starts(must)
-		foot, _ := d.starts("跟学做面包说")
+		foot, _ := d.starts("跟面包说")
 		if !ok || got.Bounds.Y < theme.BarHeight || got.Bounds.Y+got.Bounds.H > foot.Bounds.Y {
 			t.Errorf("字号 %v，「%s」在 %v，输入框在 %v", size, must, got.Bounds, foot.Bounds)
 		}
@@ -148,14 +148,14 @@ func TestCommandReturnGoesWhereTheKeyboardIs(t *testing.T) {
 func TestEscapeLeavesTheNameAlone(t *testing.T) {
 	for tabs := range 4 {
 		d, id := taken(t, setup{})
-		d.tap(t, "代号定为「学做面包」")
+		d.tap(t, "代号改成「面包」")
 		d.Type("乱写")
 		for range tabs {
 			d.press(0, ui.KeyTab)
 		}
 		on := d.holds()
 		d.press(0, ui.KeyEscape)
-		if k := d.whale(id); k.Name != "学做面包" || !d.HasText("代号定为「学做面包」") || d.holds() != "跟学做面包说" {
+		if k := d.whale(id); k.Name != "面包" || !d.HasText("代号改成「面包」") || d.holds() != "跟面包说" {
 			t.Errorf("在「%s」按 Esc 以后叫 %q，焦点在 %q", on, k.Name, d.holds())
 		}
 	}
@@ -164,14 +164,14 @@ func TestEscapeLeavesTheNameAlone(t *testing.T) {
 // 没改成不许显示成改成了：原因写在格子底下，写的字留着，别处还是原来的名字。
 func TestANameThatWasRefused(t *testing.T) {
 	d, id := taken(t, setup{})
-	d.tap(t, "代号定为「学做面包」")
+	d.tap(t, "代号改成「面包」")
 	d.press(ui.Cmd, ui.KeyA)
 	d.Type("小鲸")
 	d.press(0, ui.KeyEnter)
 	if !d.HasText("已经有一个目标用这个代号了") {
 		t.Fatalf("没说为什么：%q", d.Texts())
 	}
-	if d.whale(id).Name != "学做面包" || !strings.HasPrefix(d.title(t), "学做面包") || d.holds() != "代号" {
+	if d.whale(id).Name != "面包" || !strings.HasPrefix(d.title(t), "面包") || d.holds() != "代号" {
 		t.Errorf("叫 %q，胶囊是 %q，焦点在 %q", d.whale(id).Name, d.title(t), d.holds())
 	}
 	d.press(ui.Cmd, ui.KeyA)
@@ -185,7 +185,7 @@ func TestANameThatWasRefused(t *testing.T) {
 // 你只改了目标，它这时候自己换了名字，存的时候不能把旧名字写回去。
 func TestSavingOnlyWhatYouChanged(t *testing.T) {
 	d, id := taken(t, setup{})
-	d.tap(t, "代号定为「学做面包」")
+	d.tap(t, "代号改成「面包」")
 	if err := d.world.Services().Whales.Rename(id, "欧包"); err != nil {
 		t.Fatal(err)
 	}
@@ -204,11 +204,11 @@ func TestOnlyTheLatestNamingLineIsLive(t *testing.T) {
 	d, id := taken(t, setup{})
 	d.world.TakeOn(id, "欧包", "")
 	d.Advance(time.Second)
-	if !d.HasText("代号定为「学做面包」") || !d.HasText("代号改成「欧包」") {
+	if !d.HasText("代号改成「面包」") || !d.HasText("代号改成「欧包」") {
 		t.Fatalf("对话里是 %q", d.Texts())
 	}
 	lines := slices.DeleteFunc(d.AccessAll(), func(a ui.AccessInfo) bool {
-		return a.Role != ui.RoleButton || !strings.Contains(a.Name, "代号定为") && !strings.Contains(a.Name, "代号改成")
+		return a.Role != ui.RoleButton || !strings.Contains(a.Name, "代号改成")
 	})
 	if len(lines) != 1 || !strings.HasPrefix(lines[0].Name, "代号改成「欧包」") {
 		t.Errorf("能点的是 %+v", lines)
@@ -221,7 +221,7 @@ func TestTheNamingLineByKeyboard(t *testing.T) {
 	d.UseScreenReader()
 	for range 12 {
 		d.press(ui.Shift, ui.KeyTab)
-		if strings.HasPrefix(d.holds(), "代号定为「学做面包」") {
+		if strings.HasPrefix(d.holds(), "代号改成「面包」") {
 			d.press(0, ui.KeySpace)
 			if d.holds() != "代号" {
 				t.Errorf("按空格以后焦点在 %q", d.holds())
@@ -251,13 +251,10 @@ func TestTheEditWindow(t *testing.T) {
 	}
 }
 
-// 鲸鱼后来改的，那一行底下有「改回」，点了回到原来的，那一行写「已改回」。头一次写下的没有「改回」，
-// 要改点那一行就地改。后来又改过的改不回，照实说为什么。
+// 鲸鱼改的，那一行底下有「改回」，点了回到原来的，那一行写「已改回」。后来又改过的改不回，照实说为什么。
 func TestAChangeCanBeTakenBackFromItsLine(t *testing.T) {
-	d, id := taken(t, setup{})
-	if _, ok := d.starts("改回"); ok {
-		t.Error("头一次写下的也有「改回」")
-	}
+	d := calm(t, setup{}, fake.Main)
+	id := d.made()
 	d.world.TakeOn(id, "", "做出一个能拉丝的面包")
 	d.Advance(time.Second)
 	d.tap(t, "改回")

@@ -66,7 +66,7 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 		}), []string{"上一处", "下一处", "完成"}, theme.HeightRegular, 0},
 		"对话里就地改鲸鱼": {func(t *testing.T) *desk {
 			d, _ := taken(t, setup{still: true})
-			d.tap(t, "代号定为「学做面包」")
+			d.tap(t, "代号改成「面包」")
 			return d
 		}, []string{"取消", "存储"}, theme.HeightRegular, theme.RadiusControl},
 		"技能窗口顶上": {in(skillsIn, nil, "meeting-notes"), []string{"在访达中显示"}, theme.HeightRegular, theme.RadiusControl},

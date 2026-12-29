@@ -957,13 +957,7 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	hint := func() string {
-		k := w.Roster.Find(t.Whale)
-		if k.Unnamed { // 拿来顶替名字的是你那句话的开头，「跟它说」读不通
-			return locales.ChatHintUnnamed()
-		}
-		return kit.Named(locales.ChatHint, k.Name)
-	}
+	hint := func() string { return kit.Named(locales.ChatHint, w.Roster.Find(t.Whale).Name) }
 	empty := w.hello
 	ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {

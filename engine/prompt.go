@@ -59,7 +59,7 @@ Your name and what you look after are in the briefing the app gives you, under "
 // TaskResidentText is what a long task that works in the folder of its whale has
 // always in front of it: who the whale is, and the memories that are resident.
 func TaskResidentText(w whale.Whale, core memory.Core, loc *time.Location) string {
-	text := youText(w, true)
+	text := YouText(w)
 	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
@@ -99,13 +99,8 @@ const (
 )
 
 // othersText names the other whales and their goals, so that a whale can tell
-// where something belongs. Nothing when there are none, and nothing for a whale
-// that has taken nothing on: what the user brings it is its own, and with no
-// goal of its own all of it would seem to belong elsewhere.
+// where something belongs. Nothing when there are none.
 func othersText(w whale.Whale, all []whale.Whale) string {
-	if w.Unsettled() {
-		return ""
-	}
 	var b strings.Builder
 	var main *whale.Whale
 	n := 0
@@ -120,9 +115,7 @@ func othersText(w whale.Whale, all []whale.Whale) string {
 			continue
 		}
 		duty := cut(oneLine(o.Duty), otherDuty)
-		if o.Unsettled() {
-			duty = "has not taken anything on yet"
-		} else if duty == "" {
+		if duty == "" {
 			duty = "helps with whatever the user brings"
 		}
 		who := oneLine(o.Name)
@@ -146,27 +139,16 @@ func othersText(w whale.Whale, all []whale.Whale) string {
 
 // YouText says who a whale is. Words of the user and words of a whale are told
 // apart: only the first are what the user wants.
-func YouText(w whale.Whale) string { return youText(w, false) }
-
-// youText is YouText for the chat of the whale, or for one of its long tasks,
-// which takes nothing on: that is done in the chat.
-func youText(w whale.Whale, task bool) string {
+func YouText(w whale.Whale) string {
 	var b strings.Builder
 	b.WriteString("## You\n\n")
-	switch {
-	case w.Unsettled() && !w.NameByUser:
-		fmt.Fprintf(&b, "The app shows you as %q for now, from the first thing the user said. That is no codename yet.\n", oneLine(w.Name))
-	case w.Primary:
+	if w.Primary {
 		fmt.Fprintf(&b, "Your name is %s.\n", oneLine(w.Name))
-	default:
+	} else {
 		fmt.Fprintf(&b, "The codename of your goal is %s.\n", oneLine(w.Name))
 	}
 	duty := strings.TrimSpace(w.Duty)
 	switch {
-	case w.Unsettled() && task:
-		b.WriteString("You have not taken anything on yet. The job in front of you is all there is to go by.\n")
-	case w.Unsettled():
-		b.WriteString(unsettledRules)
 	case duty == "":
 		b.WriteString("The user has not said what you look after. Help with what they bring.\n")
 	case w.DutyByUser:
@@ -176,7 +158,7 @@ func youText(w whale.Whale, task bool) string {
 	default:
 		b.WriteString("What you look after, as a whale understood it and wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	}
-	if w.HasGoal() && !w.Unsettled() {
+	if w.HasGoal() {
 		b.WriteString(countsText(w))
 		if w.Reached() {
 			b.WriteString("The user agreed that this is done.\n")
@@ -209,19 +191,6 @@ func countsText(w whale.Whale) string {
 	}
 	return b.String()
 }
-
-// unsettledRules are for a whale that has yet to find out what it looks after.
-const unsettledRules = `
-You have not taken anything on yet. Until you have, this comes on top of how you work:
-- When it is clear what the user wants to get done, start on it now. Before anything else, before you look at any file, and before the first word of your answer, call whale_take_on with a codename you choose and one sentence on what the goal is: once, without asking and without mentioning it. Then do the work in the same turn. This also goes for a small job, and when they paste a text of somebody else.
-- In that sentence write how things are to be once it is done, or what is to stay true, never a job. It is the user's goal and stands under that heading in the app: write it without I and without you, and with nothing in it about yourself, what you are or what you will do for them. In the same call give the kind of goal, and what shows it is done only if you can name something concrete. Never ask about either.
-- Let the first few words of your answer show what you take it to be, as part of getting going. Do not repeat back what they asked for.
-- What you can assume, assume, and name it in a few words. Ask only if you cannot do anything useful without the answer, and then one question in the whole reply: one sentence with one question mark, and no guesses at the answer after it. Write it in the reply or ask it with the tool for questions, never both.
-- Offer to keep an eye on something only when it plainly has to be looked at again and again. An offer that asks is that one question too: if you have to ask something else, ask that and leave the offer for later. Set nothing up before they say yes.
-- If they give you a role and nothing to do yet, such as being their writer, take it as they put it, and ask which piece of work to start with. Wait with whale_take_on until there is one.
-- If they send a file and not a word, look at it, say in a few words what it is, and end with that one question: what they want done with it. Wait with whale_take_on until you know.
-- If they only say hello, ask in one sentence what they would like to hand to you. Do not call whale_take_on for that.
-`
 
 // appWords gives the Chinese words as well. Left to itself a whale puts "thread"
 // into Chinese as programmers do.

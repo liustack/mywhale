@@ -84,7 +84,6 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		{"the main whale, in the user's words", whale.Whale{Name: "小鲸", Primary: true, Duty: "家里的事", DutyByUser: true}},
 		{"the main whale, left empty by the user", whale.Whale{Name: "小鲸", Primary: true, DutyByUser: true}},
 		{"left empty by the user", whale.Whale{Name: "阿白", Duty: "  ", DutyByUser: true}},
-		{"nothing taken on", whale.Whale{Name: "排一下三月底…"}},
 		{"with proof, in a whale's words", whale.Whale{Name: "发 1.4", Duty: "把 1.4 发出去", DutyKind: whale.DutyEvidence, DoneWhen: "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上"}},
 		{"done when the user says, nothing to show", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天", DutyKind: whale.DutyUserSays}},
 		{"kept, in the user's words", whale.Whale{Name: "对账", Duty: "每月账对上", DutyByUser: true, DutyKind: whale.DutyKeep, DoneWhen: "差额是零", CountsByUser: true}},
@@ -103,14 +102,13 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		{ID: 1, Name: "小鲸", Primary: true, Duty: "日常的事不漏，没想好放哪的事也有着落"},
 		{ID: 2, Name: "发票", Duty: "今年的发票都归好"},
 		{ID: 3, Name: "东京之行", Duty: "三月底和朋友去东京五天，机票酒店都定下来，酒店要能洗衣服、离地铁站走路 8 分钟以内，每天的行程排好，预算一人一万五以内，回来前把伴手礼买齐"},
-		{ID: 4, Name: "排一下三月底…"},
-		{ID: 5, Name: "阿白", Duty: "  ", DutyByUser: true},
+		{ID: 4, Name: "阿白", Duty: "  ", DutyByUser: true},
 	}
 	pinned(t, "resident_others.txt", engine.ResidentText(others[1], others, memory.Core{}, time.UTC)+"---\n"+engine.ResidentText(others[0], others, memory.Core{}, time.UTC))
 	// A long task is not shown the tools of the chat, so is told nothing about
 	// them, whatever the whale it works for.
 	var tasks strings.Builder
-	for _, w := range []whale.Whale{others[0], others[1], others[3]} {
+	for _, w := range []whale.Whale{others[0], others[1], others[2]} {
 		got := engine.TaskResidentText(w, core, time.UTC)
 		tasks.WriteString(got + "---\n")
 		for _, not := range []string{"whale_take_on", "whale_propose", "task_start", "Other whales", "Your folders"} {

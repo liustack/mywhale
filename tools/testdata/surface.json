@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "5549ec3485eb10140d43277e9e94bdce203641aced373d16337d54efe1de37bb",
+    "fingerprint": "7ff203a5c356b3be7401af6fbcd5275cec3e654b4a6b2798be68714ea1ab8032",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -537,7 +537,7 @@
       },
       {
         "name": "whale_take_on",
-        "description": "Write down the codename of your goal and what the goal is, and how that counts. The user sees it in the app. Call it once by yourself, with a codename and a goal, as soon as you know what this is about. The main whale does not. After that, by yourself only how it counts, and the rest only when the user asks for another codename or another goal: then give what is to change and their words in quote.",
+        "description": "Write down the codename of your goal and what the goal is, and how that counts. The user sees it in the app. By yourself only how it counts, once you know. The codename and the goal only when the user asks for another one: then give what is to change and their words in quote.",
         "input": {
           "additionalProperties": false,
           "properties": {
@@ -566,7 +566,7 @@
               "type": "string"
             },
             "quote": {
-              "description": "Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. The first time, when you choose the codename yourself, leave it out.",
+              "description": "Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. Leave it out when you write how it counts by yourself.",
               "maxLength": 500,
               "type": "string"
             },

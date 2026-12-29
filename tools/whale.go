@@ -108,8 +108,7 @@ func (s *Server) addWhaleTools() {
 
 	add(s, Standing, "whale_take_on",
 		"Write down the codename of your goal and what the goal is, and how that counts. The user sees it in the app. "+
-			"Call it once by yourself, with a codename and a goal, as soon as you know what this is about. The main whale does not. "+
-			"After that, by yourself only how it counts, and the rest only when the user asks for another codename or another goal: "+
+			"By yourself only how it counts, once you know. The codename and the goal only when the user asks for another one: "+
 			"then give what is to change and their words in quote.",
 		object(props{
 			"codename": str(codenameText, MaxName),
@@ -122,7 +121,7 @@ func (s *Server) addWhaleTools() {
 				"Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. "+
 				"If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.", MaxDoneWhen),
 			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. "+
-				"The first time, when you choose the codename yourself, leave it out.", MaxQuote),
+				"Leave it out when you write how it counts by yourself.", MaxQuote),
 			"task_id": taskArg(),
 		}),
 		func(ctx context.Context, c Caller, a struct {
@@ -155,8 +154,6 @@ func (s *Server) addWhaleTools() {
 			switch {
 			case a.Name == "" && a.Duty == "":
 				return "How it counts is written down. " + seen, nil
-			case now.NameKept:
-				return fmt.Sprintf("The goal is written down. The codename stays %s, as the user chose it themselves. %s", oneLine(now.Name), seen), nil
 			case a.Duty == "":
 				return fmt.Sprintf("The codename is %s now. %s", oneLine(now.Name), seen), nil
 			case a.Name == "":

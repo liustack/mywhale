@@ -9667,24 +9667,6 @@ func (msgs Messages) ChatHint(name string) string {
 	return Catalog.Format(msgs.locale, "chatHint", map[string]any{"name": name})
 }
 
-// ChatHintUnnamed says "Keep going"
-// in the language the app shows.
-//
-// Hint in the empty message field, in place of chatHint, while a new whale
-// has not named itself yet: its name is still the start of what you wrote.
-func ChatHintUnnamed() string {
-	return Catalog.Say("chatHintUnnamed", nil)
-}
-
-// ChatHintUnnamed says "Keep going"
-// in the language of msgs.
-//
-// Hint in the empty message field, in place of chatHint, while a new whale
-// has not named itself yet: its name is still the start of what you wrote.
-func (msgs Messages) ChatHintUnnamed() string {
-	return Catalog.Format(msgs.locale, "chatHintUnnamed", nil)
-}
-
 // ChatAttach says "Add Files or a Folder"
 // in the language the app shows.
 //
@@ -28841,24 +28823,6 @@ func GoalMissedStepDid(count int) string {
 // Sums up.
 func (msgs Messages) GoalMissedStepDid(count int) string {
 	return Catalog.Format(msgs.locale, "goalMissedStepDid", map[string]any{"count": count})
-}
-
-// OneThingNamed says "Codename “{name}”"
-// in the language the app shows.
-//
-// In the chat, once, when a new whale knows what its goal is and gives it a
-// codename.
-func OneThingNamed(name string) string {
-	return Catalog.Say("oneThingNamed", map[string]any{"name": name})
-}
-
-// OneThingNamed says "Codename “{name}”"
-// in the language of msgs.
-//
-// In the chat, once, when a new whale knows what its goal is and gives it a
-// codename.
-func (msgs Messages) OneThingNamed(name string) string {
-	return Catalog.Format(msgs.locale, "oneThingNamed", map[string]any{"name": name})
 }
 
 // OneThingRenamed says "Codename changed to “{name}”"

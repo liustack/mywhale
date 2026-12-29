@@ -592,8 +592,13 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		a := r.NewWhale("小鲸", "")
 		r.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Hour) })
 		r.send(a, "干活")
-		id, err := r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
-		r.must(err)
+		goal := func(name string) int64 {
+			made, err := r.CreateWhale(context.Background(), engine.NewWhale{Name: name, Duty: "去" + name, ByWhale: true})
+			r.must(err)
+			r.send(made.ID, "你好")
+			return made.ID
+		}
+		id := goal("东京")
 		line := func() string { return r.sv.Whales.Whales()[1].Line() }
 		if got := line(); got != "正在安顿它，几秒就好" {
 			t.Errorf("刚建出来，写着 %q", got)
@@ -603,8 +608,7 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 			t.Errorf("安顿好了写着 %q", got)
 		}
 		r.must(r.SetComputer(context.Background(), true)) // 这一样要重启 dsh 才换得上
-		id, err = r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
-		r.must(err)
+		id = goal("大阪")
 		line = func() string { return r.sv.Whales.Whales()[2].Line() }
 		if got := line(); got != "在等小鲸忙完" {
 			t.Errorf("列表里写着 %q", got)

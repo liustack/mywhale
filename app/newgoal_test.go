@@ -18,9 +18,9 @@ const asks = "你的目标是什么？"
 
 func (d *desk) pod() []whales.Whale { return d.world.Services().Whales.Whales() }
 
-// unsettled 是一头还没有代号的鲸鱼，头一句是你说的，人在它那里。
-func (d *desk) unsettled(text string) int64 {
-	id := d.world.Unsettled(text)
+// made 是照小鲸的提议建好的「学做面包」，人在它那里。
+func (d *desk) made() int64 {
+	id := d.world.Goal()
 	d.Advance(600 * time.Millisecond)
 	d.win.Go(id)
 	d.Advance(600 * time.Millisecond)

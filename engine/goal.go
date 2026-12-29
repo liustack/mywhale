@@ -89,7 +89,7 @@ func (e *Engine) goalOf(ctx context.Context, id int64) (whale.Whale, error) {
 	case err != nil:
 		return w, err
 	case !w.HasGoal():
-		return w, refuse("Nothing is written down as your goal. Write it with whale_take_on once the user has said what it is.")
+		return w, refuse("Nothing is written down as your goal. Only the user can give you one: once they tell you, write it with whale_take_on and their words in quote.")
 	}
 	return w, nil
 }

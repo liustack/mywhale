@@ -18,46 +18,51 @@ func takes(a args, answer *string, refused *bool) enginetest.Scene {
 	}
 }
 
-func TestAWhaleNamesItselfOnce(t *testing.T) {
+// goal is a whale that Little Whale proposed and the user created: its codename
+// and its goal are a whale's words.
+func goal(w *enginetest.World, name, duty string) engine.Whale {
+	w.T.Helper()
+	made, err := w.CreateWhale(ctx, engine.NewWhale{Name: name, Duty: duty, ByWhale: true})
+	w.Must(err)
+	w.Sleep(3 * time.Second)
+	return made
+}
+
+// A whale comes with its codename and its goal, and keeps them until the user
+// asks for others.
+func TestAWhaleKeepsItsCodenameUntilAsked(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		w.NewWhale("小鲸", "")
 		var answer string
 		var refused bool
-		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "排一下三月底去东京的五天行程"})
-		w.Must(err)
+		made := goal(w, "东京之行", "三月底去东京五天")
 		id := made.ID
-		w.Dsh.Play(id, takes(args{"codename": "东京之行", "duty": "三月底去东京五天"}, &answer, &refused))
-		w.Sleep(5 * time.Second)
-		contains(t, "before", w.Dsh.Resident(id), "not taken anything on")
-		if refused || !strings.Contains(answer, "codename is 东京之行 now") {
-			t.Errorf("the whale was told %q", answer)
-		}
-		if got := whaleNow(w, id); got.Name != "东京之行" || got.Duty != "三月底去东京五天" || got.NameByUser || got.DutyByUser || got.Look != made.Look {
-			t.Errorf("it is %+v now", got)
-		}
-		contains(t, "chat", chat(w, id), "notice matter", "whale done: 好")
-		ms, err := w.Messages(ctx, id, 0, 10)
-		w.Must(err)
-		var line *engine.Matter
-		for _, m := range ms {
-			if m.Notice != nil {
-				line = m.Notice.Matter
-			}
-		}
-		if line == nil || *line != (engine.Matter{Name: "东京之行", WasName: "排一下三月底…", Duty: "三月底去东京五天"}) {
-			t.Errorf("the line in the chat carries %+v", line)
-		}
-
-		// By itself only once, and with the next message it knows better.
-		starts := len(w.Dsh.Starts())
 		w.Dsh.Play(id, takes(args{"codename": "大阪之行", "duty": "去大阪"}, &answer, &refused))
 		w.Say(id, "订哪家酒店")
 		if !refused || !strings.Contains(answer, "written that down before") || whaleNow(w, id).Name != "东京之行" {
-			t.Errorf("a second time: refused %v, %q", refused, answer)
+			t.Errorf("by itself: refused %v, %q", refused, answer)
 		}
-		contains(t, "after", w.Dsh.Resident(id), "The codename of your goal is 东京之行.", "not the user's words", "> 三月底去东京五天")
-		lacks(t, "after", w.Dsh.Resident(id), "not taken anything on")
-		if s := sessions(w, id); s[0] != s[1] || len(tidies(t, w, id)) != 0 || len(w.Dsh.Starts()) != starts {
+		contains(t, "briefing", w.Dsh.Resident(id), "The codename of your goal is 东京之行.", "not the user's words", "> 三月底去东京五天")
+		if len(matters(w, id)) != 0 {
+			t.Errorf("a line for nothing: %+v", matters(w, id))
+		}
+
+		starts := len(w.Dsh.Starts())
+		w.Dsh.Play(id, takes(args{"codename": "大阪之行", "duty": "三月底去大阪五天", "quote": "改去大阪"}, &answer, &refused))
+		w.Say(id, "改去大阪吧")
+		if refused || !strings.Contains(answer, "codename is 大阪之行 now") {
+			t.Errorf("asked: refused %v, %q", refused, answer)
+		}
+		if got := whaleNow(w, id); got.Name != "大阪之行" || got.Duty != "三月底去大阪五天" || !got.NameByUser || got.DutyByUser || got.Look != made.Look {
+			t.Errorf("it is %+v now", got)
+		}
+		lines := matters(w, id)
+		if len(lines) != 1 || *lines[0].Notice.Matter != (engine.Matter{Name: "大阪之行", WasName: "东京之行", Duty: "三月底去大阪五天", WasDuty: "三月底去东京五天", Quote: "改去大阪"}) {
+			t.Errorf("the line in the chat carries %+v", lines)
+		}
+		w.Say(id, "接着")
+		contains(t, "after", w.Dsh.Resident(id), "The codename of your goal is 大阪之行.", "> 三月底去大阪五天")
+		if s := sessions(w, id); s[len(s)-2] != s[len(s)-1] || len(tidies(t, w, id)) != 0 || len(w.Dsh.Starts()) != starts {
 			t.Errorf("sessions %v, %d rounds", s, len(tidies(t, w, id)))
 		}
 	})
@@ -109,13 +114,13 @@ func TestWhatTheUserSettledStays(t *testing.T) {
 		var answer string
 		var refused bool
 		own := args{"codename": "东京之行", "duty": "三月底去东京"}
-		named, settled := begin(w, "a", "行程").ID, begin(w, "b", "对账").ID
+		named, settled := goal(w, "行程", "排好行程").ID, goal(w, "对账", "账对上").ID
 		name, duty := "去玩", "每月对账"
 		w.Must(w.UpdateWhale(ctx, named, engine.WhaleUpdate{Name: &name}))
 		w.Must(w.UpdateWhale(ctx, settled, engine.WhaleUpdate{Duty: &duty}))
 		w.Dsh.Play(named, takes(own, &answer, &refused))
 		w.Say(named, "接着")
-		if got := whaleNow(w, named); refused || !strings.Contains(answer, "codename stays 去玩") || got.Name != "去玩" || got.Duty != "三月底去东京" {
+		if got := whaleNow(w, named); !refused || got.Name != "去玩" || got.Duty != "排好行程" {
 			t.Errorf("refused %v, %q, it is %+v", refused, answer, got)
 		}
 		w.Dsh.Play(settled, takes(own, &answer, &refused))
@@ -131,36 +136,12 @@ func TestWhatTheUserSettledStays(t *testing.T) {
 	})
 }
 
-// Until it worked, the name from the first line stays and the whale is still
-// asked for a better one.
-func TestAWhaleThatFailedToNameItselfDoesItLater(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		w.NewWhale("小鲸", "")
-		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "排行程"})
-		w.Must(err)
-		w.Dsh.Play(made.ID, func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
-		w.Sleep(5 * time.Second)
-		if got := whaleNow(w, made.ID); got.Name != "排行程" {
-			t.Errorf("it is %+v", got)
-		}
-		w.Restart()
-		var answer string
-		var refused bool
-		w.Dsh.Play(made.ID, takes(args{"codename": "东京之行", "duty": "去东京"}, &answer, &refused))
-		w.Say(made.ID, "接着")
-		contains(t, "what it knows of itself", w.Dsh.Resident(made.ID), "not taken anything on")
-		if got := whaleNow(w, made.ID); refused || got.Name != "东京之行" {
-			t.Errorf("refused %v, %q, it is %+v", refused, answer, got)
-		}
-	})
-}
-
 // What it looks after comes from the user, not from another whale or from a job
 // it does by itself.
 func TestOnlyTheUserSettlesWhatAWhaleLooksAfter(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		main := w.NewWhale("小鲸", "")
-		id := begin(w, "k", "你好").ID
+		id := goal(w, "你好", "打个招呼").ID
 		var answer string
 		var refused bool
 		own := args{"codename": "东京之行", "duty": "去东京"}
@@ -197,33 +178,25 @@ func matters(w *enginetest.World, id int64) (out []engine.Message) {
 	return out
 }
 
-// The user takes back from its line what a whale changed about itself. Its first
-// draft has no way back: that would leave it with nothing to look after.
+// The user takes back from its line what a whale changed about itself.
 func TestAChangeIsTakenBackFromItsLine(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		w.NewWhale("小鲸", "")
 		var answer string
 		var refused bool
-		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Text: "排一下三月底去东京的五天行程"})
-		w.Must(err)
-		id := made.ID
-		w.Dsh.Play(id, takes(args{"codename": "东京之行", "duty": "三月底去东京五天"}, &answer, &refused))
-		w.Sleep(5 * time.Second)
+		id := goal(w, "东京之行", "三月底去东京五天").ID
 		w.Dsh.Play(id, takes(args{"duty": "三月底去大阪五天", "quote": "改去大阪"}, &answer, &refused))
 		w.Say(id, "改去大阪吧")
 		lines := matters(w, id)
-		if len(lines) != 2 || lines[0].Notice.Matter.Revertible() || !lines[1].Notice.Matter.Revertible() {
+		if len(lines) != 1 {
 			t.Fatalf("lines %+v", lines)
 		}
-		if err := w.RevertMatter(ctx, lines[0].ID); !errors.Is(err, engine.ErrNotMatter) {
-			t.Errorf("the first draft taken back: %v", err)
-		}
-		w.Must(w.RevertMatter(ctx, lines[1].ID))
-		w.Must(w.RevertMatter(ctx, lines[1].ID)) // a second press does nothing
+		w.Must(w.RevertMatter(ctx, lines[0].ID))
+		w.Must(w.RevertMatter(ctx, lines[0].ID)) // a second press does nothing
 		if got := whaleNow(w, id); got.Duty != "三月底去东京五天" || !got.DutyByUser || got.Name != "东京之行" {
 			t.Errorf("taken back to %+v", got)
 		}
-		if m := matters(w, id)[1].Notice.Matter; !m.Undone {
+		if m := matters(w, id)[0].Notice.Matter; !m.Undone {
 			t.Errorf("the line says %+v", m)
 		}
 		contains(t, "briefing", w.Dsh.Resident(id), "> 三月底去东京五天")
@@ -233,11 +206,11 @@ func TestAChangeIsTakenBackFromItsLine(t *testing.T) {
 		w.Say(id, "还是改去京都")
 		duty := "四月去京都"
 		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Duty: &duty}))
-		last := matters(w, id)[2]
+		last := matters(w, id)[1]
 		if err := w.RevertMatter(ctx, last.ID); !errors.Is(err, engine.ErrMovedOn) {
 			t.Errorf("a change that was changed again: %v", err)
 		}
-		if got := whaleNow(w, id); got.Duty != duty || matters(w, id)[2].Notice.Matter.Undone {
+		if got := whaleNow(w, id); got.Duty != duty || matters(w, id)[1].Notice.Matter.Undone {
 			t.Errorf("after it could not go back: %+v", got)
 		}
 		if err := w.RevertMatter(ctx, 1); !errors.Is(err, engine.ErrNotMatter) {

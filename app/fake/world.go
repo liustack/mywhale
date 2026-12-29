@@ -78,7 +78,7 @@ type World struct {
 	problem     health.Problem
 	step        int
 	later       []timer
-	// refuse 让下一次 Send 或 Begin 发不出去，演示「没发出去」。
+	// refuse 让下一次 Send 发不出去，演示「没发出去」。
 	refuse bool
 
 	browsing map[int64]browse.State
@@ -469,7 +469,7 @@ func (p pod) Rename(id int64, name string) error {
 	if taken {
 		return errors.New(locales.ErrorWhaleName())
 	}
-	return p.edit(id, func(k *whales.Whale) { k.Name, k.Unnamed = name, false })
+	return p.edit(id, func(k *whales.Whale) { k.Name = name })
 }
 
 func (p pod) SetDuty(id int64, duty string) error {

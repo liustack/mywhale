@@ -2966,10 +2966,6 @@
       }
     }
   },
-  "chatHintUnnamed": "Keep going",
-  "@chatHintUnnamed": {
-    "description": "Hint in the empty message field, in place of chatHint, while a new whale has not named itself yet: its name is still the start of what you wrote."
-  },
   "chatAttach": "Add Files or a Folder",
   "@chatAttach": {
     "description": "Tooltip of the plus button in the message field, which opens a menu of what it can add."
@@ -10137,15 +10133,6 @@
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "oneThingNamed": "Codename “{name}”",
-  "@oneThingNamed": {
-    "description": "In the chat, once, when a new whale knows what its goal is and gives it a codename.",
-    "placeholders": {
-      "name": {
-        "type": "String"
       }
     }
   },

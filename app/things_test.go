@@ -38,22 +38,6 @@ func calm(t testing.TB, o setup, whale int64) *desk {
 	return open(t, o)
 }
 
-// started 是一头还没有代号的鲸鱼，刚收到第一句。
-func started(t testing.TB, o setup) *desk {
-	d := calm(t, o, fake.Main)
-	d.unsettled("想学会做天然酵种面包，从养酵种开始")
-	return d
-}
-
-// named 是它答过第一句，也给自己起了名字。
-func named(t testing.TB, o setup) (d *desk, id int64) {
-	d = started(t, o)
-	all := d.pod()
-	d.step(500)
-	d.Advance(settle)
-	return d, all[len(all)-1].ID
-}
-
 // wayPage 开着记住的一件活怎么做的那一篇。
 func wayPage(t testing.TB, o setup) *desk {
 	d := calm(t, o, fake.Tokyo)
@@ -86,22 +70,21 @@ func things() []thing {
 			d.Advance(settle)
 			return d
 		}},
-		{name: "发出第一句在等", file: "joining", show: started},
-		{name: "鲸鱼起了名字", file: "named", show: func(t testing.TB, o setup) *desk { d, _ := named(t, o); return d }},
+		{name: "鲸鱼改了代号", file: "named", show: func(t testing.TB, o setup) *desk { d, _ := taken(t, o); return d }},
 		{name: "鼠标在起名那一行上", file: "named-hover", show: func(t testing.TB, o setup) *desk {
-			d, _ := named(t, o)
-			a, _ := d.starts(whales.Matter{Name: "学做面包"}.Said())
+			d, _ := taken(t, o)
+			a, _ := d.starts(whales.Matter{Name: "面包"}.Said())
 			d.MoveTo(center(a.Bounds))
 			return d
 		}},
 		{name: "就地改名", file: "renaming", show: func(t testing.TB, o setup) *desk {
-			d, _ := named(t, o)
-			d.tap(t, whales.Matter{Name: "学做面包"}.Said())
+			d, _ := taken(t, o)
+			d.tap(t, whales.Matter{Name: "面包"}.Said())
 			return d
 		}},
 		{name: "改名没成", file: "renaming-refused", show: func(t testing.TB, o setup) *desk {
-			d, _ := named(t, o)
-			d.tap(t, whales.Matter{Name: "学做面包"}.Said())
+			d, _ := taken(t, o)
+			d.tap(t, whales.Matter{Name: "面包"}.Said())
 			d.press(ui.Cmd, ui.KeyA)
 			d.Type("小鲸")
 			d.press(0, ui.KeyEnter)

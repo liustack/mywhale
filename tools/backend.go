@@ -433,8 +433,7 @@ type Stuck struct {
 
 // Self is what came of a Matter.
 type Self struct {
-	Name     string
-	NameKept bool // the user has given it, so the one in the Matter does not count
+	Name string
 }
 
 // Delivery is finished files for the user.

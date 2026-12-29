@@ -99,11 +99,6 @@ func TestWhaleTakeOn(t *testing.T) {
 		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Quote: "call it Tokyo Trip"}, "The codename is Tokyo Trip now."+seen)
 	e.ok(s, "whale_take_on", args{"duty": "Osaka", "quote": "make it Osaka", "task_id": 3},
 		"TakeOn", tools.Caller{WhaleID: 1, TaskID: 3}, tools.Matter{Duty: "Osaka", Quote: "make it Osaka"}, "The goal is written down."+seen)
-	e.fake.self = tools.Self{Name: "Blue", NameKept: true}
-	e.ok(s, "whale_take_on", args{"codename": "Tokyo Trip", "duty": "Five days in March"},
-		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March"},
-		"The goal is written down. The codename stays Blue, as the user chose it themselves."+seen)
-	e.fake.self = tools.Self{Name: "Tokyo Trip"}
 	e.ok(s, "whale_take_on", args{"codename": "Tokyo Trip", "duty": "Five days in March", "kind": "user_says"},
 		"TakeOn", c, tools.Matter{Name: "Tokyo Trip", Duty: "Five days in March", Kind: "user_says"},
 		"The codename is Tokyo Trip now, and the goal is written down."+seen)

@@ -22,11 +22,10 @@ const (
 
 // Whale 是列表里的一头鲸鱼。
 type Whale struct {
-	ID      int64
-	Name    string
-	Unnamed bool   // 还没起名字，Name 是你头一句话的开头
-	Look    Look   // 长相，新建时定的，改名不变
-	Duty    string // 它的目标，一段话
+	ID   int64
+	Name string
+	Look Look   // 长相，新建时定的，改名不变
+	Duty string // 它的目标，一段话
 	// Kind 和 DoneWhen 是目标怎么算数，没人说过就空着。
 	Kind     Kind
 	DoneWhen string
@@ -84,7 +83,7 @@ type Pod interface {
 	// Watch 在鲸群有变化时叫一声 fn，可能来自任何协程。
 	Watch(fn func()) (stop func())
 	Rename(id int64, name string) error
-	// SetDuty 改它的目标，空着就是还没接事。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
+	// SetDuty 改它的目标，可以清空。存好就返回，等鲸鱼都闲下来才换上，正在做的那一轮照旧的做。
 	SetDuty(id int64, duty string) error
 	// SetCounts 改目标怎么算数：哪一种，怎么算成。改了就算你定的，鲸鱼不再自己改。
 	SetCounts(id int64, kind Kind, doneWhen string) error

@@ -21,7 +21,7 @@ const (
 	Accounts int64 = 4 // 被卡住
 	Builds   int64 = 5 // 空闲，有例行任务
 	Practice int64 = 6 // 做完了，有未读
-	Newborn  int64 = 7 // 还没接事，也没说过话
+	Newborn  int64 = 7 // 目标被你清空了，也没说过话
 )
 
 // 后台任务。

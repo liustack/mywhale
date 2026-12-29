@@ -103,7 +103,7 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	}
 }
 
-// 还没接事的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。接了事就不再给。右栏一开始就有。
+// 目标被你清空的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。有了目标就不再给。右栏一开始就有。
 func TestNewbornOffersAFirstMove(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
 	if !d.HasText("记忆与其他") {

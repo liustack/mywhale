@@ -11,10 +11,7 @@ import (
 // Matter 是一头鲸鱼给自己写下的：叫什么，目标是什么。这一回没动的那样空着。
 type Matter struct {
 	Name, Duty string
-	Again      bool // 原来就有名字，是你要它改的
-	// Back 是这一回能改回去。头一次写下目标的那一回没有，改回去它就什么都没守着了。
-	Back bool
-	// Backed 是你已经把这一回改回去了，那一行只是历史。
+	// Backed 是你已经把这一回改回去了，那一行只是历史。没改回去的都能改回去。
 	Backed bool
 	// Kind 和 DoneWhen 是这一回写下的目标怎么算数，没写的空着。Keep 是目标一直守着，
 	// 「怎么算成」那句换个说法。
@@ -52,10 +49,8 @@ func (m Matter) Words() (top, under string) {
 		return locales.OneThingLooksAfter(m.Duty), ""
 	case m.Main:
 		top = locales.OneThingMainRenamed(m.Name)
-	case m.Again:
-		top = locales.OneThingRenamed(m.Name)
 	default:
-		top = locales.OneThingNamed(m.Name)
+		top = locales.OneThingRenamed(m.Name)
 	}
 	if m.Duty != "" {
 		under = locales.OneThingLooksAfter(m.Duty)
@@ -78,7 +73,7 @@ func NewAmending() *Amending { return &Amending{on: ui.NewSignal(false)} }
 // MatterLine 是对话里「已命名为…」那一行。latest 报告它是不是最近的一行：最近的写着这头鲸鱼此刻的
 // 名字和目标，点一下就地改，更早的只是历史，写着当时的。改回了的也只是历史。
 // still 在那一行变高变矮之前叫，点的地方不从鼠标底下跑掉。done 是改完了，焦点该回去了。
-// back 把这一回改回去，was.Back 是真的才有那个按钮。
+// back 把这一回改回去，改回去过的没有那个按钮。
 func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amending, still, done, back func()) {
 	current := func() bool { return latest() && !was.Backed }
 	was.Main = r.Peek(id).Main
@@ -144,7 +139,7 @@ func (r *Roster) MatterLine(id int64, was Matter, latest func() bool, a *Amendin
 		switch {
 		case was.Backed:
 			kit.Plainly(locales.OneThingChangedBack)
-		case was.Back:
+		default:
 			ui.Show(func() bool { return !a.on.Get() }, func() { kit.Button(locales.OneThingChangeBack(), kit.Quiet, back) })
 		}
 	})

@@ -28,50 +28,6 @@ func (w *World) Hatch() {
 	w.changed()
 }
 
-// joining 是刚建的一头要几步才接得上。
-const joining = 60
-
-// Unsettled 是引擎里那种还没有代号的一头：头一句是你说的，名字先用这句话的开头。
-// 界面上已经没有这样建的入口，引擎还会有这样的鲸鱼，演示和测试从这里拿。
-func (w *World) Unsettled(text string) int64 {
-	id, err := talks{w}.Begin(chat.Draft{Text: text})
-	if err != nil {
-		panic(err)
-	}
-	return id
-}
-
-// Begin 用第一句建一头，名字先用这句话的开头。
-func (t talks) Begin(d chat.Draft) (int64, error) {
-	w := t.w
-	w.mu.Lock()
-	if w.refuse {
-		w.refuse = false
-		w.mu.Unlock()
-		return 0, errors.New("fake: refused")
-	}
-	name, _, _ := strings.Cut(strings.TrimSpace(d.Text), "\n")
-	if name == "" && len(d.Attachments) > 0 {
-		name = d.Attachments[0].Name
-	}
-	k := w.enrol(kit.Fold(name, 10), "")
-	k.Unnamed = true
-	k.State, k.Doing, k.Wait = whales.Thinking, locales.OneThingWaitJoining(), locales.OneThingWaitJoining()
-	e := w.add(k.ID, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
-	w.last(k.ID, cmp.Or(d.Text, name))
-	id := k.ID
-	w.mu.Unlock()
-	w.changed()
-	w.after(joining, func() {
-		w.Alter(id, func(k *whales.Whale) { k.State, k.Doing, k.Wait = whales.Idle, "", "" })
-		t.settle(id, e.ID, true)
-	})
-	if m := about(d.Text); m.name != "" {
-		w.after(joining+20, func() { w.TakeOn(id, m.name, m.duty) })
-	}
-	return id, nil
-}
-
 // topic 是演示里听得懂的一件事：听见 about 就回 says，给自己起名字。
 type topic struct{ about, name, duty, says string }
 
@@ -187,6 +143,23 @@ func (w *World) Propose(files ...chat.Attachment) {
 	w.changed()
 }
 
+// Goal 是照小鲸的提议建好的一头「学做面包」，和你在卡片上按了「创建」一样。演示和测试从这里拿。
+func (w *World) Goal() int64 {
+	w.Propose()
+	w.mu.Lock()
+	var id int64
+	for at, p := range w.proposals {
+		if p.whale == 0 {
+			id = max(id, at)
+		}
+	}
+	w.mu.Unlock()
+	if err := (desk{w}).Approve(id); err != nil {
+		panic(err)
+	}
+	return desk{w}.Proposed(id)
+}
+
 // accept 照提议建一头，小鲸写的开头交给它，它开工。两边的对话里各一行。
 func (w *World) accept(id int64) {
 	w.mu.Lock()
@@ -214,13 +187,13 @@ func (d desk) Proposed(id int64) int64 {
 	return 0
 }
 
-// TakeOn 是一头鲸鱼给自己起名字，写下目标。空着的那样不动。头一回是它自己起的，后来是你要它改的。
+// TakeOn 是一头鲸鱼照你说的改了代号或目标。空着的那样不动。
 func (w *World) TakeOn(id int64, name, duty string) {
 	w.mu.Lock()
 	k := w.whale(id)
-	m := whales.Matter{Name: name, Duty: duty, Again: k.Duty != "", Back: k.Duty != ""}
+	m := whales.Matter{Name: name, Duty: duty}
 	was := change{wasName: k.Name, wasDuty: k.Duty, name: cmp.Or(name, k.Name), duty: cmp.Or(duty, k.Duty)}
-	k.Name, k.Duty, k.Unnamed = was.name, was.duty, false
+	k.Name, k.Duty = was.name, was.duty
 	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
 	e.Text, e.Detail = m.Words()
 	e = w.add(id, e)
@@ -234,7 +207,7 @@ func (w *World) TakeOn(id int64, name, duty string) {
 func (w *World) Counts(id int64, kind whales.Kind, doneWhen string) {
 	w.mu.Lock()
 	k := w.whale(id)
-	m := whales.Matter{Back: true, Kind: kind, DoneWhen: doneWhen, Keep: kind == whales.Kept}
+	m := whales.Matter{Kind: kind, DoneWhen: doneWhen, Keep: kind == whales.Kept}
 	if kind == k.Kind {
 		m.Kind = whales.Unknown
 	}
@@ -255,7 +228,7 @@ func (t talks) ChangeBack(whale, entry int64) error {
 	w := t.w
 	w.mu.Lock()
 	e, c, ok := w.entry(whale, entry), w.changes[entry], false
-	if e != nil && e.Matter != nil && e.Matter.Back {
+	if e != nil && e.Matter != nil && !e.Matter.Backed {
 		ok = true
 	}
 	if !ok {
@@ -269,7 +242,7 @@ func (t talks) ChangeBack(whale, entry int64) error {
 	}
 	k.Name, k.Duty = c.wasName, c.wasDuty
 	m := *e.Matter
-	m.Back, m.Backed = false, true
+	m.Backed = true
 	e.Matter = &m
 	ch := *e
 	w.mu.Unlock()
