@@ -75,7 +75,7 @@ var heldDoors = map[string]Door{heldDay: DoorDay, heldTurns: DoorTurns, heldStop
 
 // door says why what came in has not begun a turn yet. Each of these ends by
 // itself or waits for the user. With something waiting and none of them, the
-// door is stuck, and that is the fault of the app.
+// door is stuck, and that is the fault of the app, see watchInbox.
 func (c *conversation) door() Door {
 	switch {
 	case c.work != nil:

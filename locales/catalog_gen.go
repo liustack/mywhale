@@ -24097,6 +24097,76 @@ func (msgs Messages) HealthWhale() string {
 	return Catalog.Format(msgs.locale, "healthWhale", nil)
 }
 
+// HealthInboxStuckShort says "Not passed on"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthInboxStuckShort() string {
+	return Catalog.Say("healthInboxStuckShort", nil)
+}
+
+// HealthInboxStuckShort says "Not passed on"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthInboxStuckShort() string {
+	return Catalog.Format(msgs.locale, "healthInboxStuckShort", nil)
+}
+
+// HealthInboxStuck says "Something has waited 5 minutes to reach a whale. That’s a fault in MyWhale."
+// in the language the app shows.
+//
+// Line over the message field: a thread ended or a follow-up came due, and
+// the app did not pass it on to the whale. A bug of the app, not of the
+// model.
+func HealthInboxStuck() string {
+	return Catalog.Say("healthInboxStuck", nil)
+}
+
+// HealthInboxStuck says "Something has waited 5 minutes to reach a whale. That’s a fault in MyWhale."
+// in the language of msgs.
+//
+// Line over the message field: a thread ended or a follow-up came due, and
+// the app did not pass it on to the whale. A bug of the app, not of the
+// model.
+func (msgs Messages) HealthInboxStuck() string {
+	return Catalog.Format(msgs.locale, "healthInboxStuck", nil)
+}
+
+// HealthWakeStuckShort says "Hasn’t gone on"
+// in the language the app shows.
+//
+// Under a whale.
+func HealthWakeStuckShort() string {
+	return Catalog.Say("healthWakeStuckShort", nil)
+}
+
+// HealthWakeStuckShort says "Hasn’t gone on"
+// in the language of msgs.
+//
+// Under a whale.
+func (msgs Messages) HealthWakeStuckShort() string {
+	return Catalog.Format(msgs.locale, "healthWakeStuckShort", nil)
+}
+
+// HealthWakeStuck says "It should have gone on by itself 10 minutes ago, and nothing is in its way. That’s a fault in MyWhale."
+// in the language the app shows.
+//
+// Line over the message field of one whale: it owes a turn of its own for
+// what came in, and the app cannot say what it waits for. A bug of the app.
+func HealthWakeStuck() string {
+	return Catalog.Say("healthWakeStuck", nil)
+}
+
+// HealthWakeStuck says "It should have gone on by itself 10 minutes ago, and nothing is in its way. That’s a fault in MyWhale."
+// in the language of msgs.
+//
+// Line over the message field of one whale: it owes a turn of its own for
+// what came in, and the app cannot say what it waits for. A bug of the app.
+func (msgs Messages) HealthWakeStuck() string {
+	return Catalog.Format(msgs.locale, "healthWakeStuck", nil)
+}
+
 // HealthNoSearch says "This account has no web search, so whales can’t look things up online."
 // in the language the app shows.
 //
@@ -25857,6 +25927,38 @@ func ProblemNoPictures() string {
 // Goes into noticeFailed.
 func (msgs Messages) ProblemNoPictures() string {
 	return Catalog.Format(msgs.locale, "problemNoPictures", nil)
+}
+
+// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemInboxStuck() string {
+	return Catalog.Say("problemInboxStuck", nil)
+}
+
+// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemInboxStuck() string {
+	return Catalog.Format(msgs.locale, "problemInboxStuck", nil)
+}
+
+// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale"
+// in the language the app shows.
+//
+// Goes into noticeFailed.
+func ProblemWakeStuck() string {
+	return Catalog.Say("problemWakeStuck", nil)
+}
+
+// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale"
+// in the language of msgs.
+//
+// Goes into noticeFailed.
+func (msgs Messages) ProblemWakeStuck() string {
+	return Catalog.Format(msgs.locale, "problemWakeStuck", nil)
 }
 
 // ProblemUnknown says "something MyWhale can’t explain yet ({code})"

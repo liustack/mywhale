@@ -8501,6 +8501,22 @@
   "@healthWhale": {
     "description": "Line over the message field."
   },
+  "healthInboxStuckShort": "Not passed on",
+  "@healthInboxStuckShort": {
+    "description": "Under a whale."
+  },
+  "healthInboxStuck": "Something has waited 5 minutes to reach a whale. That’s a fault in MyWhale.",
+  "@healthInboxStuck": {
+    "description": "Line over the message field: a thread ended or a follow-up came due, and the app did not pass it on to the whale. A bug of the app, not of the model."
+  },
+  "healthWakeStuckShort": "Hasn’t gone on",
+  "@healthWakeStuckShort": {
+    "description": "Under a whale."
+  },
+  "healthWakeStuck": "It should have gone on by itself 10 minutes ago, and nothing is in its way. That’s a fault in MyWhale.",
+  "@healthWakeStuck": {
+    "description": "Line over the message field of one whale: it owes a turn of its own for what came in, and the app cannot say what it waits for. A bug of the app."
+  },
   "healthNoSearch": "This account has no web search, so whales can’t look things up online.",
   "@healthNoSearch": {
     "description": "Line over the message field."
@@ -9193,6 +9209,14 @@
   },
   "problemNoPictures": "this model can’t see images. Choose another and try again",
   "@problemNoPictures": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemInboxStuck": "what came in for a whale wasn’t passed on. That’s a fault in MyWhale",
+  "@problemInboxStuck": {
+    "description": "Goes into noticeFailed."
+  },
+  "problemWakeStuck": "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale",
+  "@problemWakeStuck": {
     "description": "Goes into noticeFailed."
   },
   "problemUnknown": "something MyWhale can’t explain yet ({code})",

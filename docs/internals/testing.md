@@ -213,6 +213,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 鲸鱼说了做完接着的支线做完，主线自己接一轮，算没人看着的额度。今天的额度用完了就不开，记成等你，对话里一行（`TestAWhaleGoesOnByItselfFromATaskItFollows`、`TestAWhaleIsNotWokenPastTheLimitOfTheDay`）。用户上一句话以后最多自己接 10 轮（`TestAWhaleGoesOnByItselfTenTimesAtMost`）。
 - 同一条门铃只开一轮：送两次只记一行，崩了以后再来一次（`TestADoorbellThatCouldNotBeTakenComesAgain`、`TestADoorbellOutlastsACrash`）。用户先说了话就跟着他的话走，不另开（`TestWhatTheUserSaysTakesTheNewsAlong`）。开了没读到就崩的，重启后不再开，出一张卡片（`TestAWakeThatWasNotReadIsNotSentAgain`）。门铃一直取不成的，5 次后出卡片、发通知，按「让它接着」才开（`TestADoorbellThatKeepsFailingAsksTheUser`）。
 - 叫醒的一轮什么都没出、也没调 `stay_quiet`，不算答完，再问一次，还空就记成模型出错（`TestAWokenWhaleThatSaysNothingIsAskedAgain`）。`stay_quiet` 只在叫醒的一轮里收（`TestQuietIsOnlyForAWake`）。调了 `stay_quiet` 以后再写的字不进对话，跟着支线页的那一行（`TestWordsAfterQuietGoWithTheTrace`）。
+- 收件箱里的门铃 5 分钟没人取，输入区上面说出来，「再试一次」接着取（`TestADoorbellNobodyTakesIsToldAfterFiveMinutes`）。鲸鱼欠着一轮过了 10 分钟，又说不出在等什么，记成我们的毛病，鲸鱼算停住了（`TestAWakeThatWaitsForNothingIsAFault`）。在等用户的不算（`TestAWakeThatWaitsForTheUserIsNoFault`）。
 - 鲸鱼给自己定的回头看只在用户的回合和叫醒的一轮里收，支线里不收，叫醒的一轮里照样建不了别的自动化（`TestAWokenWhaleMaySetAFollowUpAndNothingElse`、`TestAFollowUpIsNotForATask`）。最远 14 天，同时最多 5 个（`TestAFollowUpIsForLaterAndForFew`）。删了就不来（`TestADeletedFollowUpDoesNotCome`）。
 - 应用自己找到的测试、提交、PR 不能让支线变成做完了。最后一次测试没过，就不显示成做完。
 - 只在鲸鱼嘴里有的测试、提交、PR 不出现在证据里，支线干活时用户自己的提交也不算它的。

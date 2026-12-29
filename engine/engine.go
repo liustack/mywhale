@@ -372,7 +372,7 @@ func (e *Engine) setGoing() error {
 	for _, c := range e.byWhale {
 		e.running.Go(c.run)
 	}
-	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals, e.tendInstalled, e.takeDoorbells} {
+	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals, e.tendInstalled, e.takeDoorbells, e.watchInbox} {
 		e.running.Go(f)
 	}
 	e.kickInbox() // for what the last run left

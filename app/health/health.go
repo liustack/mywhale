@@ -28,11 +28,14 @@ const (
 	NoConnector Problem = "no_connector"  // 一头鲸鱼有开着的连接器没连上，别的照常
 	ModelGone   Problem = "model_gone"    // 一头鲸鱼选的模型账号用不了，换一个才接着做
 	NoNotices   Problem = "no_notices"    // 系统不让弹通知
+	// 下面两种是 MyWhale 自己的毛病，「再试一次」让卡住的接着走。
+	InboxStuck Problem = "inbox_stuck" // 该叫醒鲸鱼的事过了 5 分钟还没送到
+	WakeStuck  Problem = "wake_stuck"  // 一头鲸鱼该自己接着做，过了 10 分钟没开始，也说不出在等什么
 )
 
 // Alone 报告这个问题是不是只关一头鲸鱼的事，别的鲸鱼那里不用说。
 func (p Problem) Alone() bool {
-	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoKit || p == NoSkill || p == NoConnector || p == ModelGone
+	return p == ModelError || p == WhaleBroken || p == NoMemory || p == NoKit || p == NoSkill || p == NoConnector || p == ModelGone || p == WakeStuck
 }
 
 // Item 是这会儿的一个问题。

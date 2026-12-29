@@ -28,6 +28,7 @@ var troubles = map[engine.Problem]func() string{
 	engine.ServerError: locales.ProblemServer, engine.LogUploaded: locales.ProblemUploaded, engine.WhaleBroken: locales.ProblemWhale,
 	engine.NoWebSearch: locales.ProblemNoSearch, engine.SkillMissing: locales.ProblemSkill, engine.ConnectorMissing: locales.ProblemConnector,
 	engine.TooLong: locales.ProblemTooLong, engine.ModelGone: locales.ProblemModelGone, engine.NoPictures: locales.ProblemNoPictures,
+	engine.InboxStuck: locales.ProblemInboxStuck, engine.WakeStuck: locales.ProblemWakeStuck,
 }
 
 // say 从一张代号到句子的表里取，表里没有的用 unknown 说。

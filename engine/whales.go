@@ -130,7 +130,7 @@ func (c *conversation) currentStatus() Status {
 	case len(c.asks) > 0 || asks:
 		s.State, s.Doing, s.Jobs = Waiting, "", nil
 		s.Answering = s.Answering && len(c.asks) == 0
-	case toSend && c.turn == nil && c.e.health.toolless(c.whale), c.cutShort:
+	case toSend && c.turn == nil && c.e.health.toolless(c.whale), c.cutShort, c.e.health.has(WakeStuck, c.whale):
 		s.State, s.Doing, s.Jobs, s.Answering = Blocked, "", nil, false
 	case s.Doing != "", len(s.Jobs) > 0:
 		s.State = Working

@@ -32,6 +32,8 @@ failed skill_missing: It was not finished: some skills were missing.
 failed connector_missing: It was not finished: some connectors were missing.
 failed too_long: It was not finished: the answer got too long and was cut off.
 failed no_pictures: It was not finished: its model takes no pictures.
+failed inbox_stuck: It was not finished: the app gives no more than this as the reason: inbox_stuck.
+failed wake_stuck: It was not finished: the app gives no more than this as the reason: wake_stuck.
 failed from_a_later_version: It was not finished: the app gives no more than this as the reason: from_a_later_version.
 pre_approved: It was not finished. The app gives no more than this as the reason: pre_approved
 undelivered: It was not finished. The app gives no more than this as the reason: undelivered
