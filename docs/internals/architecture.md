@@ -380,7 +380,7 @@ stateDiagram-v2
 - 中文按词切。驼峰名字再按大小写拆开，`detector` 找得到 `NewDetectorConfig`。但连着打小写的部分（`detectorconfig`）、`oauth` 找 `useOAuthToken` 找不到。
 - 英文词旁多存词干，`decide` 找得到 `decided`，`pay` 和 `paid` 这类不规则变形找不到。
 - 索引靠触发器跟着正文走。记忆索引有正文和别名两栏。
-- **换分词**要给每张表各加一条迁移，语句从 `db.Index` 取（删表、重建表、从正文重建，一个事务）。中途断电旧索引原样在。`engine/reindex_test.go` 和 `memory/reindex_test.go` 量这件事。
+- **换分词**要给每张表各加一条迁移，语句从 `db.Index` 取（删表、重建表、从正文重建，一个事务）。中途断电旧索引原样在。`engine/reindex_test.go` 量这件事。
 
 结果先按匹配档次排（原样出现、词都在、字挨着但不是这个词、只中一部分），同档里原词在前、只对上词干的在后。分数只在同一层里能比，所以凡自己重排的都按 `db.Level` 分层后层内排，不然搜 `setting` 会先给出 `settings.json`。
 
@@ -615,7 +615,7 @@ dsh 对停掉、失败、断掉的调用不报用量，引擎估一笔：当时�
 | `~/.agents/skills`，装在这台电脑上的 | 每头鲸鱼，主对话、支线、自动化、试运行 | 抄进 `skills/installed/` |
 | 支线开在的那个文件夹里的 `.agents/skills`、`.claude/skills` | 只有那条支线 | 名字、说明和相对路径列进交代（`skill.InFolder`、`TaskBrief.Skills`），它自己去读 |
 
-副本文件夹是 `customSkillDirs` 里唯一的一个，鲸鱼写不到，dsh 每回合重读，技能变了不用重启。以前在应用里存下的技能、草稿和开给谁的表，由迁移 `skill/0006-none-kept` 删掉，不转换，`skills/<号>/` 那些副本留在盘上没人读。
+副本文件夹是 `customSkillDirs` 里唯一的一个，鲸鱼写不到，dsh 每回合重读，技能变了不用重启。以前在应用里存下的技能、草稿和开给谁都不要了，库里没有这些表，`skills/<号>/` 那些副本留在盘上没人读。
 
 **装着的**（`skill/installed.go`、`engine/installed.go`）
 
@@ -1010,6 +1010,6 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 
 ### 一个业务包
 
-1. 自己的目录、表和 `Migrations`（接进 `engine/store.go` 那一串末尾），不引用别的业务包，要指过去存号。
+1. 自己的目录、表和 `Migrations`（一步 `<包>/1-tables` 建好全部的表，接进 `engine/store.go` 那一串末尾。以后改表往后加一步，不改这一步），不引用别的业务包，要指过去存号。
 2. `engine/engine.go` 里建它，删鲸鱼时要清的记录加进 `DeleteWhale`。
 3. 想到三处：忙不忙、待处理、归档前手上有没有事。
