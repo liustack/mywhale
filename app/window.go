@@ -186,6 +186,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Work, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.halted, w.Peek
+	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
 	w.leaf = newSheaf()
 	w.work = work{id: ui.NewSignal[int64](0)}
 	at := saved.Whale
@@ -734,6 +735,22 @@ func (w *Window) fix(p health.Problem) {
 	}
 }
 
+// fixFor 是「需要你的」里一头停住了的鲸鱼卡片上那颗按钮。换模型要在它那里挑，别的就在这一页上做完。
+func (w *Window) fixFor(whale int64, p health.Problem) {
+	if p == health.ModelGone {
+		w.Go(whale)
+	}
+	w.fix(p)
+}
+
+// haltedBy 是挡住这头停住了的鲸鱼的那个毛病。它自己说了被什么卡住的，不是应用的毛病，是 None。
+func (w *Window) haltedBy(whale int64) health.Problem {
+	if k := w.Roster.Find(whale); k.State != whales.Blocked || k.Doing != "" {
+		return health.None
+	}
+	return w.ailing(whale)
+}
+
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。
 func (w *Window) look() {
 	if id := w.at.Peek(); w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
@@ -945,16 +962,22 @@ func (w *Window) trouble(whale int64) {
 }
 
 // ailing 是在一头鲸鱼的对话里要说的问题，「需要你的」是 0。只关一头鲸鱼的，只在它那里说。
+// 「需要你的」里停住了的鲸鱼卡片上已经带着它的，底下不再说一遍。
 func (w *Window) ailing(whale int64) health.Problem {
 	p := w.sick.Get()
+	blocked := func(k whales.Whale) bool { return k.State == whales.Blocked }
 	switch {
 	case p == health.NoSearch && w.unsearched.Get():
 		return health.None
 	case p.Alone():
-		blocked := func(k whales.Whale) bool { return k.State == whales.Blocked }
 		if slices.ContainsFunc(w.Roster.All.Get(), blocked) && !blocked(w.Roster.Find(whale)) {
 			return health.None
 		}
+	}
+	if whale == 0 && health.Next(p) != "" && slices.ContainsFunc(w.Roster.All.Get(), func(k whales.Whale) bool {
+		return blocked(k) && k.Waiting == 0 && k.Doing == "" && w.Roster.Wants(k)
+	}) {
+		return health.None
 	}
 	return p
 }

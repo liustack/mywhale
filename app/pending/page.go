@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/files"
+	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
@@ -31,6 +32,10 @@ type Page struct {
 	Work func(task int64)
 	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
 	Stopped func(r approvals.Request, desk approvals.Desk)
+	// Halts 是挡住一头停住了的鲸鱼的那个毛病，它自己说了被什么卡住的是 None。
+	// Fix 做它的下一步，和对话里那一行的按钮是同一件事。
+	Halts func(whale int64) health.Problem
+	Fix   func(whale int64, p health.Problem)
 
 	at   *ui.Signal[spot]
 	keys *ui.Signal[bool] // 键盘走到过当前那件，才给它画一圈
@@ -326,7 +331,8 @@ func (p *Page) halted(id int64) {
 	tasks.Waits(task.Get, p.Board)
 }
 
-// stuck 是一头被卡住的鲸鱼：被什么卡住，它最后说了什么。要你做的在它的对话里。
+// stuck 是一头被卡住的鲸鱼：被什么卡住，它最后说了什么。挡住它的是应用的毛病，
+// 下一步那颗按钮就在这里，和它对话里那一行的一样。它自己说了被什么卡住的，要你做的在它的对话里。
 func (p *Page) stuck(whale int64) {
 	k := p.Roster.Peek(whale)
 	kit.Card(func() {
@@ -334,5 +340,10 @@ func (p *Page) stuck(whale int64) {
 		if k.Last != "" {
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
+		ui.DynamicOn(func() health.Problem { return p.Halts(whale) }, func(h health.Problem) {
+			if next := health.Next(h); next != "" {
+				kit.Foot(func() { kit.Button(next, kit.Prominent, func() { p.Fix(whale, h) }) })
+			}
+		})
 	}).Role(ui.RoleGroup).Label(locales.InboxWaiting(p.Roster.Stuck(k)))
 }

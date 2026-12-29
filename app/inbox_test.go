@@ -9,8 +9,10 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -69,6 +71,16 @@ func TestInboxShowsWhoIsAsking(t *testing.T) {
 			see(all[i+1], "办完「"+title(it)+"」")
 		}
 	}
+}
+
+// onInbox 报告眼前是不是「需要你的」那一页。
+func (d *desk) onInbox() bool {
+	for _, a := range d.AccessAll() {
+		if a.Name == "需要你的" && a.Role != ui.RoleButton && a.Bounds.X >= theme.SidebarWidth {
+			return true
+		}
+	}
+	return false
 }
 
 func title(it pending.Item) string {
@@ -180,4 +192,47 @@ func TestTheGoalChatSettlesItsThreads(t *testing.T) {
 	if !d.inTalk("删掉 30 天前的构建缓存") {
 		t.Fatalf("支线要批准的那张卡片不在对话里：%q", d.Texts())
 	}
+}
+
+// 停住了的鲸鱼，按钮就在「需要你的」那张卡片上：和它对话里那一行是同一颗，按了还在这一页。
+// 底下那一行不再重说一遍。
+func TestNeedYouFixesAHaltedWhale(t *testing.T) {
+	for _, c := range []struct {
+		p    health.Problem
+		want string
+	}{{health.ModelError, "再试一次"}, {health.SignedOut, "去登录"}} {
+		d := haltPractice(t, c.p)
+		card := "需要你：" + health.Short(c.p)
+		d.tapIn(t, card, c.want)
+		if p := d.world.Services().Health.Problem(); p != health.None {
+			t.Errorf("%s：按了「%s」，问题还是 %s", c.p, c.want, p)
+		}
+		if !d.onInbox() {
+			t.Errorf("%s：按了「%s」离开了「需要你的」", c.p, c.want)
+		}
+	}
+	d := haltPractice(t, health.SignedOut)
+	n := 0
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == "去登录" && a.Bounds.H > 0 {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("「需要你的」里有 %d 颗「去登录」，应当只在那张卡片上有一颗", n)
+	}
+}
+
+// haltPractice 让「练口语」被应用的毛病挡住停下来，打开「需要你的」，一路往下走到它那张卡片。
+func haltPractice(t *testing.T, p health.Problem) *desk {
+	t.Helper()
+	d := open(t, setup{})
+	d.world.Alter(fake.Practice, func(k *whales.Whale) { k.State, k.Doing, k.Unread = whales.Blocked, "", 0 })
+	d.world.SetProblem(p)
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	for range len(d.world.Services().Pending.Items()) + 1 { // 停住了的鲸鱼排在最后
+		d.press(0, ui.KeyDown)
+	}
+	d.Advance(time.Second)
+	return d
 }
