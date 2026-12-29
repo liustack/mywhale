@@ -139,8 +139,9 @@ func Home(r *Roster, at *ui.Signal[int64], do Actions) {
 		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
 		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
 		Label(locales.SidebarHome())
-	list.FocusRing(false).Style(s.Width(s.Fill), s.Shrink(0), s.Height(func() float32 { return float32(len(ids.Get())) * theme.Pt(theme.WhaleRow)() }))
+	list.Style(s.Width(s.Fill), s.Shrink(0), s.Height(func() float32 { return float32(len(ids.Get())) * theme.Pt(theme.WhaleRow)() }))
 	keys = list.FocusVisible
+	ringOutside(list.Element, ids.Get, at.Get)
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
 }
 
@@ -197,10 +198,16 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
 		Label(locales.SidebarWhales())
 	list.AlwaysBounce()
-	// 不给整列画框。键盘走进来时只在选中的那行里画一圈，见 row。
-	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	keys = list.FocusVisible
+	ringOutside(list.Element, ids.Get, at.Get)
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
+}
+
+// ringOutside 管键盘走进一列时那一圈画在哪。选中的那头在这一列里，只在它那行里画，见 row。
+// 选中的在另一列（小鲸那一列和目标那一列共用一个选中），这一列没有哪行能画，就照系统的做法给整列画一圈。
+func ringOutside(list ui.Element, ids func() []int64, at func() int64) {
+	ui.Effect(func() { list.FocusRing(!slices.Contains(ids(), at())) })
 }
 
 // shelf 是「已归档」那一行。
