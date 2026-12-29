@@ -38,12 +38,15 @@ Your attention is limited, and so is a whale's. Jumping between things wears you
 
 So MyWhale gathers things by goal, not by role. Everything about one goal, its story, files, memory and threads, sits with one whale. Whales side by side work like an index for you: open one, and you're back in that goal, with no need to agree first on what you're talking about.
 
+You don't manage sessions or tasks either. Most agents open one session per task, and tying them into one goal is left to your memory or to yet another tool. In MyWhale, a task becomes a thread under a goal. A thread never comes to you on its own: when it needs an approval, an answer, or a word on whether to go on after it was cut off, that becomes a card in the goal's chat and an item in Need You in the sidebar. The card brings its background along, so you decide right there. You can step into a thread to look or talk to it any time, but that's your choice, never a must. Attention goes from something you have to spend to something you spend when you want to.
+
 **Why not one assistant that does everything.** With one assistant, every time you speak you both have to line up first: which thing is this about? The more you have going on, the more often you line up, until you both wear out. Splitting by role doesn't help either: hand one goal to a writer, a translator and a manager, and you end up passing messages and making calls between them.
 
 You get:
 
 - Switching goals is one click in the sidebar.
 - Not sure where something belongs? Tell Little Whale. It passes it to the right whale, so you don't have to sort it.
+- Mention another goal's business, and the whale forwards your words to that whale, with a line on both sides you can click through. You don't switch over and say it again, and you can see at a glance which goal it ties to.
 - What needs you doesn't make you go looking. In Need You, each item says which goal it's from, what you need to decide and what happens next, so you decide it right there and move to the next. Open a thread's page when you want to look inside, not because you have to.
 - One-off work goes to a thread, not a new goal. Goals that are done get archived. The sidebar keeps only what's still on your mind.
 
