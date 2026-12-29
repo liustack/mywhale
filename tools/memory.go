@@ -88,6 +88,7 @@ func (s *Server) addMemoryTools() {
 			"How a job of several steps is done is one agreement too: its gist in content, the steps in full and what the job is called in job. "+
 			"If the user says in the message you are answering that it is to be done like this from now on, or each time, call this with those words in quote before you open, run or change anything, and then do the work: it is saved at once. "+
 			"In any other case the user is asked on a small card and it is saved only if they agree. "+
+			"That is how you suggest keeping a way: when the user asks for the same kind of job a second time and none of your agreements covers it, call this once after the work, with job and full and no quote. "+
 			"Not inside a long task: say in its result what is worth keeping. "+
 			"The answer tells you how it was saved, do not claim more than that to the user.",
 		object(props{

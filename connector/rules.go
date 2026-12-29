@@ -214,7 +214,14 @@ func (now Reading) asksKey(key string) *Page {
 // webPage is an address of the web, written out or the way people type it.
 var webPage = regexp.MustCompile(`(?i)^(https?://\S|about:blank$|(localhost|[^\s:/?#]+\.[^\s:/?#]+)(:\d+)?([/?#]|$))`)
 
-var errAddress = errors.New("Only pages of the web can be opened, by an address with http or https. Nothing was opened.")
+var (
+	errAddress = errors.New("Only pages of the web can be opened, by an address with http or https. Nothing was opened.")
+	// errFile is for a page of this computer, most often one the whale made.
+	errFile = errors.New("Only pages of the web can be opened, by an address with http or https. Nothing was opened. Look at a web page of this computer with page_check, which shows you a picture of it, and not in the browser, not even served from this computer. Hand it over with present.")
+)
+
+// aFile is an address of a file of this computer.
+var aFile = regexp.MustCompile(`(?i)^\s*file:`)
 
 // leads refuses a call that would open anything but a page of the web.
 func leads(k Call) error {
@@ -222,7 +229,10 @@ func leads(k Call) error {
 	if err := json.Unmarshal(k.Args, &a); err != nil {
 		return errAddress
 	}
-	if k.Tool == "browser_navigate" && a.URL == nil || a.URL != nil && !webPage.MatchString(*a.URL) {
+	switch {
+	case a.URL != nil && aFile.MatchString(*a.URL):
+		return errFile
+	case k.Tool == "browser_navigate" && a.URL == nil || a.URL != nil && !webPage.MatchString(*a.URL):
 		return errAddress
 	}
 	return nil

@@ -702,7 +702,7 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 // workingFolder is what a whale is told that hands on its own working folder,
 // most often to have new files made.
 const workingFolder = "%s is your own working folder, and no task works in it. " +
-	"To have files made, start the task with folder left out: the task makes them in a folder of its own, and they come back to you."
+	"To have files made, start the task with folder left out: it then starts in your working folder, and may write there and in a folder of its own."
 
 // inWorkingFolder says whether a path is in the working folder of a whale.
 func (e *Engine) inWorkingFolder(whaleID int64, real string) bool {
