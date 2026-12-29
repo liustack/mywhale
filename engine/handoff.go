@@ -81,6 +81,9 @@ type Handoff struct {
 	// one to begin with once the user agreed. They are From's words, not the
 	// user's, though To answers the user just the same.
 	Opening bool `json:"opening,omitempty"`
+	// Files are what goes along with an opening: what the user gave From with
+	// what it was proposed over. They are on the line in the chat of To.
+	Files []Attachment `json:"files,omitempty"`
 	// Card is where the answer to a forward stands, for its card in the chat
 	// of From. See ReplyCard.
 	Card *ReplyCard `json:"card,omitempty"`
@@ -406,7 +409,11 @@ func (c *conversation) showHandoff(h handoffRow, text string) {
 	if h.IsAnswer {
 		key = fmt.Sprintf("handoff-%d-answer", h.ID)
 	}
-	id, ok := c.add(whale.NewMessage{Kind: whale.KindHandoff, Ref: h.ID, Body: text, Data: json.RawMessage(handoffData(h.Handoff)), ClientKey: key})
+	n := whale.NewMessage{Kind: whale.KindHandoff, Ref: h.ID, Body: text, Data: json.RawMessage(handoffData(h.Handoff)), ClientKey: key}
+	if c.whale == h.To.ID && !h.IsAnswer {
+		n.Attachments = h.Files
+	}
+	id, ok := c.add(n)
 	c.unseen = c.unseen || h.IsAnswer || c.whale == h.To.ID
 	if h.IsAnswer || !ok {
 		return
@@ -478,7 +485,7 @@ func (c *conversation) takeRequest(h handoffRow) noAnswer {
 		text = ForwardText(h.From.Name, h.Text)
 	}
 	c.outbox = append(c.outbox, outgoing{
-		request: fmt.Sprintf("handoff-%d", h.ID), text: text, alone: true, unwatched: !h.Forward,
+		request: fmt.Sprintf("handoff-%d", h.ID), text: text, files: h.Files, alone: true, unwatched: !h.Forward,
 		cause: cause{message: h.Origin.MessageID, handoff: h.ID, root: h.root, outside: h.outside},
 	})
 	c.next()

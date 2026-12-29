@@ -94,13 +94,14 @@ func (w *World) enrol(name, duty string) *whales.Whale {
 // proposal 是小鲸提议新开的一头，whale 是你同意以后建出来的。
 type proposal struct {
 	name, duty, message string
+	files               []chat.Attachment // 提议的那一回合你给小鲸的，跟着开头过去
 	whale               int64
 }
 
-// Propose 演示小鲸提议把一件事交给一头新鲸鱼。
-func (w *World) Propose() {
+// Propose 演示小鲸提议把一件事交给一头新鲸鱼。files 是那一回合你给它的文件，同意了跟着过去。
+func (w *World) Propose(files ...chat.Attachment) {
 	w.mu.Lock()
-	p := &proposal{name: "学做面包", duty: "教会我做天然酵种面包", message: "想学会做天然酵种面包，从养酵种开始，家里只有一个小烤箱"}
+	p := &proposal{name: "学做面包", duty: "教会我做天然酵种面包", message: "想学会做天然酵种面包，从养酵种开始，家里只有一个小烤箱", files: files}
 	r := approvals.Request{ID: w.id(), Whale: Main, Title: locales.ApprovalNewWhale(p.name), Why: p.duty, NewWhale: true, Verdict: approvals.Pending, At: w.now()}
 	w.proposals[r.ID] = p
 	said := w.add(Main, chat.Entry{Kind: chat.Whale, Text: "这件事要一阵子，你会常回来问，单开一头更合适。"})
@@ -121,7 +122,7 @@ func (w *World) accept(id int64) {
 	}
 	k := w.enrol(p.name, p.duty)
 	p.whale, k.State = k.ID, whales.Thinking
-	h := chat.Handover{From: Main, To: k.ID, FromName: w.whale(Main).Name, ToName: k.Name, What: p.message, Forward: true, Opening: true, Status: chat.HandoverDone}
+	h := chat.Handover{From: Main, To: k.ID, FromName: w.whale(Main).Name, ToName: k.Name, What: p.message, Forward: true, Opening: true, Status: chat.HandoverDone, Files: p.files}
 	there := w.add(k.ID, chat.Entry{Kind: chat.Handoff, Handover: &h})
 	here := w.add(Main, chat.Entry{Kind: chat.Handoff, Handover: &h})
 	w.mu.Unlock()
