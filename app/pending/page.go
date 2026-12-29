@@ -339,8 +339,9 @@ func (p *Page) halted(id int64) {
 // 下一步那颗按钮就在这里，和它对话里那一行的一样。它自己说了被什么卡住的，要你做的在它的对话里。
 func (p *Page) stuck(whale int64) {
 	k := p.Roster.Peek(whale)
+	why := func() string { return p.Roster.Stuck(p.Roster.Find(whale)) } // 挡住它的毛病后来才认出来，跟着换
 	kit.Card(func() {
-		kit.Ask(kit.Stuck, k.Name, p.Roster.Stuck(k), nil)
+		kit.Ask(kit.Stuck, k.Name, why, nil)
 		if k.Last != "" {
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
@@ -349,5 +350,5 @@ func (p *Page) stuck(whale int64) {
 				kit.Foot(func() { kit.Button(next, kit.Prominent, func() { p.Fix(whale, h) }) })
 			}
 		})
-	}).Role(ui.RoleGroup).Label(locales.InboxWaiting(p.Roster.Stuck(k)))
+	}).Role(ui.RoleGroup).Label(func() string { return locales.InboxWaiting(why()) })
 }
