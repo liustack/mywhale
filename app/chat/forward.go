@@ -150,13 +150,14 @@ func (v *Stage) replyCard(t *Thread, entry int64, h Handover, to whales.Whale) {
 			ui.Show(func() bool { return find().Archived }, func() {
 				kit.Entry(theme.Row, func() {}, func() { kit.Plainly(kit.Named(locales.ReplyArchived, name)) })
 			})
-			switch r.State {
-			case ReplyGiven:
-				v.answered(r.Text)
+			switch r.State { // 在回、没回成写在上面一行，上一次的回答照旧露在底下，回完再换，少跳一下
 			case ReplyNone:
 				kit.Entry(theme.Row, func() {}, func() { kit.Plainly(locales.ReplyNone(r.Why)) })
-			default:
+			case ReplyComing:
 				v.coming(h.To, name)
+			}
+			if r.Text != "" {
+				v.answered(r.Text)
 			}
 			approvals.ReplyLine(kit.Named(locales.ReplyField, name), func(text string) bool {
 				err := t.src.ReplyOnCard(t.Whale, entry, Draft{Text: text})

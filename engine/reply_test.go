@@ -92,8 +92,8 @@ func TestAReplyOnTheCardGoesStraightOver(t *testing.T) {
 		}
 		contains(t, "what the other one is told", told[1].Text, "要带早餐的", "小蓝", "card")
 		contains(t, "the chat over there", chat(w, b), "user sent: 要带早餐的")
-		if r := replyOf(t, w, a); r.State != engine.ReplyComing {
-			t.Errorf("while it answers the reply, the card is %+v", r)
+		if r := replyOf(t, w, a); r.State != engine.ReplyComing || r.Text != "记下了，有 4 家能洗" {
+			t.Errorf("while it answers the reply, the card is %+v, want it coming over the last answer", r)
 		}
 		w.Sleep(2 * time.Hour)
 		if r := replyOf(t, w, a); r.State != engine.ReplyGiven || r.Text != "带早餐的只剩 2 家" {

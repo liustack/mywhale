@@ -96,7 +96,7 @@ type Handover struct {
 // Reply 是一张回复卡上那头的回答。回答只存在那头的对话里，这里是引擎现读给界面的，不进这头鲸鱼的上下文。
 type Reply struct {
 	State ReplyState
-	Text  string    // 回答，ReplyGiven 才有
+	Text  string    // 上一次的回答：在回、没回成的时候是再上一次的，没有就空着
 	At    time.Time // 回答是什么时候的
 	Why   string    // 没回成是为什么，接在一句话中间
 	Gone  bool      // 那头删了，回答跟着没了

@@ -36,7 +36,7 @@ type ReplyCard struct {
 	// what the user wrote on the card last.
 	Asked   int64         `json:"asked"`
 	State   ReplyState    `json:"state"`
-	Answer  int64         `json:"answer,omitempty"` // the reply, a message of the chat of To
+	Answer  int64         `json:"answer,omitempty"` // the last reply, a message of the chat of To, kept while the next comes
 	Reason  HandoffReason `json:"reason,omitempty"` // for ReplyNone
 	Problem Problem       `json:"problem,omitempty"`
 }
@@ -45,7 +45,7 @@ type ReplyCard struct {
 // read from the chat of the other whale just now.
 type Reply struct {
 	State   ReplyState
-	Text    string // the answer, for ReplyGiven
+	Text    string // the last answer: while another comes, or none came, the one before it, if any
 	At      time.Time
 	Reason  HandoffReason // for ReplyNone
 	Problem Problem       // for HandoffProblem
@@ -104,12 +104,12 @@ func (e *Engine) reply(ctx context.Context, h Handoff) (*Reply, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	if c.State != ReplyGiven {
+	if c.Answer == 0 {
 		return out, nil
 	}
 	m, err := e.whales.Message(ctx, c.Answer)
 	if errors.Is(err, whale.ErrMessageNotFound) {
-		out.Gone = true
+		out.Gone = c.State == ReplyGiven // an answer before this one that went is no matter
 		return out, nil
 	}
 	if err != nil {
@@ -143,7 +143,7 @@ func (e *Engine) ReplyOnCard(ctx context.Context, cardID int64, o Outgoing) (Mes
 
 // cardAsked is the user writing on the card: from here on it is about that.
 func (c *conversation) cardAsked(id, message int64) {
-	c.e.setCard(id, func(x *ReplyCard) { *x = ReplyCard{Asked: message, State: ReplyComing} })
+	c.e.setCard(id, func(x *ReplyCard) { *x = ReplyCard{Asked: message, State: ReplyComing, Answer: x.Answer} }) // the last answer shows till the next comes
 }
 
 // cardOf is the card that what goes out is about, 0 for none.

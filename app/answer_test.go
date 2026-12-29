@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/locales"
 )
 
@@ -153,5 +154,25 @@ func TestAReplyOnTheCardGoesOver(t *testing.T) {
 	d.step(600)
 	if r := d.card(t); r.State != chat.ReplyGiven || r.Text == "" || strings.Contains(r.Text, "4 家") {
 		t.Errorf("东京之行回完，卡片是 %+v", r)
+	}
+}
+
+// 那头在回卡片上回的话时，卡片照旧露着上一次的回答，上面一行写正在回。回完再换。
+func TestACardKeepsTheLastAnswerWhileTheNextComes(t *testing.T) {
+	d := calmAt(t)
+	last := strings.SplitN(d.card(t).Text, "\n", 2)[0]
+	if err := d.Focus(locales.ReplyField(d.whale(fake.Tokyo).Name)); err != nil {
+		t.Fatal(err)
+	}
+	d.Type("酒店改成两晚")
+	d.Key(0, ui.KeyEnter)
+	d.step(20)
+	coming := kit.Named(locales.ReplyComing, d.whale(fake.Tokyo).Name)
+	if !d.HasText(coming) || !d.HasText(last) {
+		t.Errorf("在回的时候，「%s」和上一次的「%s」该都在：%q", coming, last, d.Texts())
+	}
+	d.step(600)
+	if d.HasText(coming) || d.HasText(last) {
+		t.Errorf("回完了，「%s」和上一次的回答该都换掉：%q", coming, d.Texts())
 	}
 }

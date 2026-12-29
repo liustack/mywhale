@@ -627,7 +627,8 @@ func (t talks) ReplyOnCard(whale, entry int64, d chat.Draft) error {
 	to := e.Handover.To
 	at := spot{whale, entry}
 	w.cards[to] = at
-	ch := w.card(at, chat.Reply{State: chat.ReplyComing})
+	last := *e.Handover.Reply
+	ch := w.card(at, chat.Reply{State: chat.ReplyComing, Text: last.Text, At: last.At}) // 上一次的回答露着，回完再换
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Changed, Entry: *ch})
 	return t.Send(to, d)
