@@ -14885,6 +14885,60 @@ func (msgs Messages) BrowserBrief() string {
 	return Catalog.Format(msgs.locale, "browserBrief", nil)
 }
 
+// ApprovalMoreOf says "More: {title}"
+// in the language the app shows.
+//
+// VoiceOver name of the More button at the left of an approval card's
+// buttons, for a tool of a connector.
+func ApprovalMoreOf(title string) string {
+	return Catalog.Say("approvalMoreOf", map[string]any{"title": title})
+}
+
+// ApprovalMoreOf says "More: {title}"
+// in the language of msgs.
+//
+// VoiceOver name of the More button at the left of an approval card's
+// buttons, for a tool of a connector.
+func (msgs Messages) ApprovalMoreOf(title string) string {
+	return Catalog.Format(msgs.locale, "approvalMoreOf", map[string]any{"title": title})
+}
+
+// ApprovalTrustTool says "Use This Tool Without Asking"
+// in the language the app shows.
+//
+// The one item of that More menu. It approves the card, and from then on
+// any whale uses the tool without asking, as Use Directly in Connectors
+// does.
+func ApprovalTrustTool() string {
+	return Catalog.Say("approvalTrustTool", nil)
+}
+
+// ApprovalTrustTool says "Use This Tool Without Asking"
+// in the language of msgs.
+//
+// The one item of that More menu. It approves the card, and from then on
+// any whale uses the tool without asking, as Use Directly in Connectors
+// does.
+func (msgs Messages) ApprovalTrustTool() string {
+	return Catalog.Format(msgs.locale, "approvalTrustTool", nil)
+}
+
+// ApprovalTrusted says "Approved. This tool now runs without asking. You can change that in Connectors."
+// in the language the app shows.
+//
+// Toast after that item was picked.
+func ApprovalTrusted() string {
+	return Catalog.Say("approvalTrusted", nil)
+}
+
+// ApprovalTrusted says "Approved. This tool now runs without asking. You can change that in Connectors."
+// in the language of msgs.
+//
+// Toast after that item was picked.
+func (msgs Messages) ApprovalTrusted() string {
+	return Catalog.Format(msgs.locale, "approvalTrusted", nil)
+}
+
 // ApprovalConnector says "Use {tool} in “{connector}”"
 // in the language the app shows.
 //

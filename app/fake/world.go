@@ -70,6 +70,7 @@ type World struct {
 	limits      spending.Limits
 	held        int                // 到了今天的上限停下、等着放宽的有几件
 	wentOn      map[int64][]string // 卡片上拨开以后叫它接着做的，按鲸鱼
+	trusted     []int64            // 在卡片上让工具以后直接用的审批
 	muted       map[notices.Kind]bool
 	models      models.List
 	problem     health.Problem
@@ -826,6 +827,21 @@ func (d desk) Approve(id int64) error {
 	return d.decide(id, approvals.Approved)
 }
 func (d desk) Deny(id int64) error { return d.decide(id, approvals.Denied) }
+
+// Trust 批准，记下是在卡片上让它以后直接用的。
+func (d desk) Trust(id int64) error {
+	d.w.mu.Lock()
+	d.w.trusted = append(d.w.trusted, id)
+	d.w.mu.Unlock()
+	return d.decide(id, approvals.Approved)
+}
+
+// Trusted 是在卡片上让工具以后直接用的那几张。
+func (w *World) Trusted() []int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.trusted)
+}
 
 // Later 和引擎一样，到早上九点再提醒，离那时不到四小时就是明天。
 func (d desk) Later(id int64) (time.Time, error) {

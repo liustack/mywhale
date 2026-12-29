@@ -56,6 +56,9 @@ type Request struct {
 	Loses bool
 	// Opaque 是拿不到具体内容。这时卡片明说看不到，不装作没事。
 	Opaque bool
+	// Trust 是这个外部工具能在卡片上改成以后直接用：能改东西，对方自己说它不删也不往外发。
+	// 删除、发出去这类收不回的，和对方什么都没说的，都没有。
+	Trust bool
 	// Raw 是上面几样都装不下的部分的原文：不认识的动作，多出来的参数。
 	Raw     string
 	Verdict Verdict
@@ -145,6 +148,8 @@ type Desk interface {
 	// Approve 批准一张，作废了还能再批准的也行。
 	Approve(id int64) error
 	Deny(id int64) error
+	// Trust 批准一张，从此这个工具哪头鲸鱼都直接用，和连接器里改成「直接用」是一回事。只给 Trust 是真的那张。
+	Trust(id int64) error
 	// TakeBrowser 把一头鲸鱼的浏览器窗口拿到前面，交给你。
 	TakeBrowser(whale int64) error
 	// Proposed 是同意了一张「交给一头新鲸鱼」以后建出来的那头。Approve 返回时它已经在了，

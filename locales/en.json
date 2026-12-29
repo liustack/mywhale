@@ -5150,6 +5150,24 @@
   "@browserBrief": {
     "description": "Short line in the list of what is waiting for the user: the whale stopped in its browser at a step the user does. The title of the card stands beside it."
   },
+  "approvalMoreOf": "More: {title}",
+  "@approvalMoreOf": {
+    "description": "VoiceOver name of the More button at the left of an approval card's buttons, for a tool of a connector.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Use write in Ledger"
+      }
+    }
+  },
+  "approvalTrustTool": "Use This Tool Without Asking",
+  "@approvalTrustTool": {
+    "description": "The one item of that More menu. It approves the card, and from then on any whale uses the tool without asking, as Use Directly in Connectors does."
+  },
+  "approvalTrusted": "Approved. This tool now runs without asking. You can change that in Connectors.",
+  "@approvalTrusted": {
+    "description": "Toast after that item was picked."
+  },
   "approvalConnector": "Use {tool} in “{connector}”",
   "@approvalConnector": {
     "description": "Title of a card.",

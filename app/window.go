@@ -441,6 +441,14 @@ func (d deciding) Approve(id int64) error {
 	return nil
 }
 
+func (d deciding) Trust(id int64) error {
+	err := d.Desk.Trust(id)
+	if err == nil {
+		d.w.home()
+	}
+	return err
+}
+
 func (d deciding) Deny(id int64) error {
 	err := d.Desk.Deny(id)
 	if err == nil {

@@ -46,6 +46,10 @@ func (d desk) Proposed(ask int64) (whaleID int64) {
 	return id
 }
 
+func (d desk) Trust(id int64) error {
+	return d.l.using(func() error { return d.l.eng.TrustTool(d.l.ctx, id) })
+}
+
 func (d desk) Deny(id int64) error {
 	return d.l.using(func() error { return d.l.eng.Deny(d.l.ctx, id) })
 }
@@ -322,6 +326,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	default:
 		if strings.HasPrefix(a.Tool, "mcp__") {
 			r.Title, r.Why, outside = locales.ApprovalTool(plug(a.Tool)), "", true
+			r.Trust = a.Trustable
 			server, name, _ := strings.Cut(strings.TrimPrefix(a.Tool, "mcp__"), "__")
 			switch {
 			case a.Browser != nil:

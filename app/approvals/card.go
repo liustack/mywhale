@@ -110,6 +110,9 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 	kit.Foot(func() {
 		// 没有默认按钮，回车什么都不做。看不到内容的，批准也不给醒目样式。收不回来的写成红字。
 		approve := func() { kit.Tell(locales.CommonFailed(), desk.Approve(r.ID)) }
+		if r.Trust {
+			trust(r, desk)
+		}
 		Later(r.ID, desk)
 		kit.Button(locales.ApprovalDeny(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), desk.Deny(r.ID)) })
 		switch {
@@ -120,6 +123,20 @@ func request(r Request, desk Desk, peek *files.Peek, still func()) {
 		default:
 			kit.Button(locales.ApprovalApprove(), kit.Prominent, approve)
 		}
+	})
+}
+
+// trust 是按钮行最左那颗「更多」，里面一项让这个工具以后直接用。离「批准」最远，一手滑点不到。
+func trust(r Request, desk Desk) {
+	c := ui.Current()
+	kit.QuietMore(locales.ApprovalMoreOf(r.Title), func(m *ui.Menu) {
+		m.Item(locales.ApprovalTrustTool()).OnClick(func() {
+			if err := desk.Trust(r.ID); err != nil {
+				kit.Tell(locales.CommonFailed(), err)
+				return
+			}
+			c.AddToast(ui.Toast{Title: locales.ApprovalTrusted()})
+		})
 	})
 }
 
