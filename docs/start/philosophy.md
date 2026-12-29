@@ -40,6 +40,20 @@ So MyWhale gathers things by goal, not by role. Everything about one goal, its s
 
 You don't manage sessions or tasks either. Most agents open one session per task, and tying them into one goal is left to your memory or to yet another tool. In MyWhale, a task becomes a thread under a goal. A thread never comes to you on its own: when it needs an approval, an answer, or a word on whether to go on after it was cut off, that becomes a card in the goal's chat and an item in Need You in the sidebar. The card brings its background along, so you decide right there. You can step into a thread to look or talk to it any time, but that's your choice, never a must. Attention goes from something you have to spend to something you spend when you want to.
 
+```mermaid
+flowchart LR
+  subgraph G["One goal, one whale"]
+    C["Chat (main line)"] --> T["Threads"]
+    C --> A["Automations"]
+  end
+  O["Another whale"] -- "forwards your words" --> C
+  T -. "needs an approval, an answer, a go-ahead" .-> K["A card in the chat, with its background"]
+  A -. "failed, paused" .-> K
+  K --> N["Need You in the sidebar"]
+  N --> Y(("You: decide right there"))
+  Y -. "only if you want to look" .-> P["The thread's page"]
+```
+
 **Why not one assistant that does everything.** With one assistant, every time you speak you both have to line up first: which thing is this about? The more you have going on, the more often you line up, until you both wear out. Splitting by role doesn't help either: hand one goal to a writer, a translator and a manager, and you end up passing messages and making calls between them.
 
 You get:
