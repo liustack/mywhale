@@ -22067,20 +22067,22 @@ func (msgs Messages) MemoryFromItself(day string) string {
 	return Catalog.Format(msgs.locale, "memoryFromItself", map[string]any{"day": day})
 }
 
-// MemoryFromOutside says "From outside content · {day}"
+// MemoryFromOutside says "May not be from you · {day}"
 // in the language the app shows.
 //
-// The line under a memory: from a web page, a file or a tool. day is
-// “Today” or a date.
+// The line under a memory written after it read a web page, a file or the
+// output of a tool, or when MyWhale couldn’t tell what it had read. day
+// is “Today” or a date.
 func MemoryFromOutside(day string) string {
 	return Catalog.Say("memoryFromOutside", map[string]any{"day": day})
 }
 
-// MemoryFromOutside says "From outside content · {day}"
+// MemoryFromOutside says "May not be from you · {day}"
 // in the language of msgs.
 //
-// The line under a memory: from a web page, a file or a tool. day is
-// “Today” or a date.
+// The line under a memory written after it read a web page, a file or the
+// output of a tool, or when MyWhale couldn’t tell what it had read. day
+// is “Today” or a date.
 func (msgs Messages) MemoryFromOutside(day string) string {
 	return Catalog.Format(msgs.locale, "memoryFromOutside", map[string]any{"day": day})
 }

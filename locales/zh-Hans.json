@@ -1339,7 +1339,7 @@
   "memoryFromYou": "你{day}说的",
   "memoryFromYouWritten": "你{day}写的",
   "memoryFromItself": "它{day}自己推断的",
-  "memoryFromOutside": "它{day}从外面的内容里记下的",
+  "memoryFromOutside": "它{day}记下的，不一定是你说的",
   "memoryConfirmed": "{line}，你确认过",
   "memoryShared": "{line}，记在「关于我」里",
   "memoryQuote": "「{text}」",

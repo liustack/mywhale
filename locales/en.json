@@ -7827,9 +7827,9 @@
       }
     }
   },
-  "memoryFromOutside": "From outside content · {day}",
+  "memoryFromOutside": "May not be from you · {day}",
   "@memoryFromOutside": {
-    "description": "The line under a memory: from a web page, a file or a tool. day is “Today” or a date.",
+    "description": "The line under a memory written after it read a web page, a file or the output of a tool, or when MyWhale couldn’t tell what it had read. day is “Today” or a date.",
     "placeholders": {
       "day": {
         "type": "String"

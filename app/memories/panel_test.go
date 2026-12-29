@@ -31,7 +31,7 @@ func TestPanelSaysWhereAMemoryCameFrom(t *testing.T) {
 		{memories.Memory{Origin: memories.Said}, "你今天写的"},
 		{memories.Memory{Origin: memories.Inferred}, "它今天自己推断的"},
 		{memories.Memory{Origin: memories.Inferred, Confirmed: true}, "它今天自己推断的，你确认过"},
-		{memories.Memory{Origin: memories.External}, "它今天从外面的内容里记下的"},
+		{memories.Memory{Origin: memories.External}, "它今天记下的，不一定是你说的"},
 	} {
 		c.m.ID, c.m.Text, c.m.At = 1, "周五发版", noon
 		tt := ui.NewTesterWith(func() {

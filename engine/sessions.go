@@ -158,7 +158,9 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	case ToolStarted:
 		if name, ours := toolname.Ours(w.Tool); ours {
 			l.own[w.CallID] = &openCall{tool: name, args: plain(w.Args)}
-		} else if !toolname.Loads(w.Tool) { // dsh answers that, and says no more than the names
+		} else if !toolname.Loads(w.Tool) && w.Tool != questionTool {
+			// dsh answers loading itself and says no more than the names. What
+			// comes back from a question is what the user answered on our card.
 			l.outside, l.foreign[w.CallID] = true, &openCall{tool: w.Tool, args: plain(w.Args)}
 		}
 		close(s.called)
