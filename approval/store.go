@@ -12,7 +12,7 @@ import (
 )
 
 // Migrations creates the tables of this package.
-var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
+var Migrations = []db.Migration{{ID: "approval/1-tables", Stmts: []string{
 	`CREATE TABLE approval (
 		id INTEGER PRIMARY KEY,
 		whale_id INTEGER NOT NULL,
@@ -28,7 +28,11 @@ var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
 		pre_approved INTEGER NOT NULL,
 		answer TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL,
-		decided_at INTEGER NOT NULL
+		decided_at INTEGER NOT NULL,
+		standing INTEGER NOT NULL DEFAULT 0,
+		loss TEXT NOT NULL DEFAULT '{}',
+		later INTEGER NOT NULL DEFAULT 0,
+		about TEXT NOT NULL DEFAULT ''
 	)`,
 	`CREATE INDEX approval_status ON approval (status, created_at)`,
 	`CREATE INDEX approval_whale ON approval (whale_id, task_id)`,
@@ -42,23 +46,6 @@ var Migrations = []db.Migration{{ID: "approval/0001-create", Stmts: []string{
 		used_by INTEGER NOT NULL DEFAULT 0,
 		revoked INTEGER NOT NULL DEFAULT 0
 	)`,
-}}, {ID: "approval/0002-standing", Stmts: []string{
-	`ALTER TABLE approval ADD COLUMN standing INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "approval/0003-threads", Stmts: []string{
-	`ALTER TABLE approval ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE approval_grant ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "approval/0004-loss", Stmts: []string{
-	`ALTER TABLE approval ADD COLUMN loss TEXT NOT NULL DEFAULT '{}'`,
-}}, {ID: "approval/0005-no-threads", Stmts: []string{
-	// The threads are gone, and the cards with them.
-	`DELETE FROM approval_grant WHERE thread_id <> 0`,
-	`DELETE FROM approval WHERE thread_id <> 0`,
-	`ALTER TABLE approval_grant DROP COLUMN thread_id`,
-	`ALTER TABLE approval DROP COLUMN thread_id`,
-}}, {ID: "approval/0006-later", Stmts: []string{
-	`ALTER TABLE approval ADD COLUMN later INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "approval/0007-about", Stmts: []string{
-	`ALTER TABLE approval ADD COLUMN about TEXT NOT NULL DEFAULT ''`,
 }}}
 
 // Store reads and writes approvals and questions.

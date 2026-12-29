@@ -18,7 +18,7 @@ import (
 )
 
 // Migrations creates the tables of this package.
-var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
+var Migrations = []db.Migration{{ID: "task/1-tables", Stmts: []string{
 	`CREATE TABLE task (
 		id INTEGER PRIMARY KEY,
 		whale_id INTEGER NOT NULL,
@@ -34,10 +34,22 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 		created_at INTEGER NOT NULL,
 		updated_at INTEGER NOT NULL,
 		started_at INTEGER NOT NULL,
-		ended_at INTEGER NOT NULL DEFAULT 0
+		ended_at INTEGER NOT NULL DEFAULT 0,
+		handoff_id INTEGER NOT NULL DEFAULT 0,
+		card_id INTEGER NOT NULL DEFAULT 0,
+		note TEXT NOT NULL DEFAULT '',
+		copy TEXT NOT NULL DEFAULT '',
+		branch TEXT NOT NULL DEFAULT '',
+		round INTEGER NOT NULL DEFAULT 0,
+		follow_up TEXT NOT NULL DEFAULT '',
+		woken_by INTEGER NOT NULL DEFAULT 0,
+		changed INTEGER NOT NULL DEFAULT -1,
+		woken_at INTEGER NOT NULL DEFAULT 0,
+		trial_id INTEGER NOT NULL DEFAULT 0
 	)`,
 	`CREATE INDEX task_whale ON task (whale_id, created_at)`,
 	`CREATE INDEX task_phase ON task (phase, updated_at)`,
+	// data is what a kind that the application finds has more, see foundData.
 	`CREATE TABLE task_evidence (
 		id INTEGER PRIMARY KEY,
 		task_id INTEGER NOT NULL,
@@ -47,31 +59,15 @@ var Migrations = []db.Migration{{ID: "task/0001-create", Stmts: []string{
 		excerpt TEXT NOT NULL,
 		url TEXT NOT NULL,
 		verified INTEGER NOT NULL,
-		reason TEXT NOT NULL
+		reason TEXT NOT NULL,
+		round INTEGER NOT NULL DEFAULT 0,
+		data TEXT NOT NULL DEFAULT ''
 	)`,
 	`CREATE INDEX task_evidence_task ON task_evidence (task_id)`,
-}}, {ID: "task/0002-card", Stmts: []string{
-	`ALTER TABLE task ADD COLUMN handoff_id INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE task ADD COLUMN card_id INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE task ADD COLUMN note TEXT NOT NULL DEFAULT ''`,
-}}, {ID: "task/0003-folder", Stmts: []string{
-	`ALTER TABLE task ADD COLUMN copy TEXT NOT NULL DEFAULT ''`,
-	`ALTER TABLE task ADD COLUMN branch TEXT NOT NULL DEFAULT ''`,
-	`ALTER TABLE task ADD COLUMN round INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE task ADD COLUMN follow_up TEXT NOT NULL DEFAULT ''`,
-	`ALTER TABLE task ADD COLUMN woken_by INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE task ADD COLUMN changed INTEGER NOT NULL DEFAULT -1`,
-	`ALTER TABLE task ADD COLUMN woken_at INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE task_evidence ADD COLUMN round INTEGER NOT NULL DEFAULT 0`,
 	`CREATE TABLE task_snapshot (
 		task_id INTEGER PRIMARY KEY,
 		data BLOB NOT NULL
 	)`,
-}}, {ID: "task/0004-found", Stmts: []string{
-	// What a kind that the application finds has more, see foundData.
-	`ALTER TABLE task_evidence ADD COLUMN data TEXT NOT NULL DEFAULT ''`,
-}}, {ID: "task/0005-trial", Stmts: []string{
-	`ALTER TABLE task ADD COLUMN trial_id INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // foundData is what the column data of task_evidence keeps, empty for the kinds

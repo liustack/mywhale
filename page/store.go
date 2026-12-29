@@ -13,7 +13,7 @@ import (
 
 // Migrations creates the tables of this package. A row holds of one file only,
 // and only of the version with this size and time.
-var Migrations = []db.Migration{{ID: "page/0001-create", Stmts: []string{
+var Migrations = []db.Migration{{ID: "page/1-tables", Stmts: []string{
 	`CREATE TABLE page_look (
 		whale_id INTEGER NOT NULL,
 		path TEXT NOT NULL,

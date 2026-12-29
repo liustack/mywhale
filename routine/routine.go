@@ -59,107 +59,90 @@ var (
 const maxPerWhale = 50
 
 // Migrations are the tables of this package.
-var Migrations = []db.Migration{
-	{ID: "routine/0001-routines", Stmts: []string{
-		`CREATE TABLE routines (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			whale_id INTEGER NOT NULL,
-			message_id INTEGER NOT NULL,
-			title TEXT NOT NULL,
-			prompt TEXT NOT NULL,
-			timezone TEXT NOT NULL,
-			cron TEXT NOT NULL,
-			at_ms INTEGER NOT NULL,
-			watch_path TEXT NOT NULL,
-			watch_pattern TEXT NOT NULL,
-			token_cap INTEGER NOT NULL,
-			stale_after_ms INTEGER NOT NULL,
-			paused INTEGER NOT NULL,
-			cursor_ms INTEGER NOT NULL,
-			created_at INTEGER NOT NULL,
-			updated_at INTEGER NOT NULL
-		)`,
-		`CREATE INDEX routines_whale ON routines (whale_id)`,
-	}},
-	{ID: "routine/0002-runs", Stmts: []string{
-		`CREATE TABLE routine_runs (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			routine_id INTEGER NOT NULL,
-			due_at INTEGER NOT NULL,
-			cause TEXT NOT NULL,
-			status TEXT NOT NULL,
-			missed INTEGER NOT NULL,
-			task_id INTEGER NOT NULL DEFAULT 0,
-			started_at INTEGER NOT NULL DEFAULT 0,
-			ended_at INTEGER NOT NULL DEFAULT 0,
-			note TEXT NOT NULL DEFAULT '',
-			UNIQUE (routine_id, due_at)
-		)`,
-		// At most one unfinished run per routine.
-		`CREATE UNIQUE INDEX routine_runs_active ON routine_runs (routine_id)
-			WHERE status IN ('waiting', 'running')`,
-	}},
-	// Paused because its whale was wrapped up, and the user has not said yet
-	// whether it goes on.
-	{ID: "routine/0003-stopped", Stmts: []string{
-		`ALTER TABLE routines ADD COLUMN stopped INTEGER NOT NULL DEFAULT 0`,
-	}},
-	// The Files that are dealt with, empty for none on record.
-	{ID: "routine/0004-seen", Stmts: []string{
-		`ALTER TABLE routines ADD COLUMN seen TEXT NOT NULL DEFAULT ''`,
-	}},
-	// Reminders, and watches with an end. finished says that a routine was
+var Migrations = []db.Migration{{ID: "routine/1-tables", Stmts: []string{
+	// stopped says that it was paused because its whale was wrapped up, and
+	// the user has not said yet whether it goes on. seen is the Files that are
+	// dealt with, empty for none on record. finished says that a routine was
 	// paused because it did what it was for.
-	{ID: "routine/0005-reminders", Stmts: []string{
-		`ALTER TABLE routines ADD COLUMN remind TEXT NOT NULL DEFAULT ''`,
-		`ALTER TABLE routines ADD COLUMN once INTEGER NOT NULL DEFAULT 0`,
-		`ALTER TABLE routines ADD COLUMN until_ms INTEGER NOT NULL DEFAULT 0`,
-		`ALTER TABLE routines ADD COLUMN finished INTEGER NOT NULL DEFAULT 0`,
-	}},
+	`CREATE TABLE routines (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		message_id INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		prompt TEXT NOT NULL,
+		timezone TEXT NOT NULL,
+		cron TEXT NOT NULL,
+		at_ms INTEGER NOT NULL,
+		watch_path TEXT NOT NULL,
+		watch_pattern TEXT NOT NULL,
+		token_cap INTEGER NOT NULL,
+		stale_after_ms INTEGER NOT NULL,
+		paused INTEGER NOT NULL,
+		cursor_ms INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		stopped INTEGER NOT NULL DEFAULT 0,
+		seen TEXT NOT NULL DEFAULT '',
+		remind TEXT NOT NULL DEFAULT '',
+		once INTEGER NOT NULL DEFAULT 0,
+		until_ms INTEGER NOT NULL DEFAULT 0,
+		finished INTEGER NOT NULL DEFAULT 0
+	)`,
+	`CREATE INDEX routines_whale ON routines (whale_id)`,
+	`CREATE TABLE routine_runs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		routine_id INTEGER NOT NULL,
+		due_at INTEGER NOT NULL,
+		cause TEXT NOT NULL,
+		status TEXT NOT NULL,
+		missed INTEGER NOT NULL,
+		task_id INTEGER NOT NULL DEFAULT 0,
+		started_at INTEGER NOT NULL DEFAULT 0,
+		ended_at INTEGER NOT NULL DEFAULT 0,
+		note TEXT NOT NULL DEFAULT '',
+		UNIQUE (routine_id, due_at)
+	)`,
+	// At most one unfinished run per routine.
+	`CREATE UNIQUE INDEX routine_runs_active ON routine_runs (routine_id)
+		WHERE status IN ('waiting', 'running')`,
 	// Apart from the runs, so that nothing that counts those can count a trial.
-	{ID: "routine/0006-trials", Stmts: []string{
-		`CREATE TABLE routine_trials (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			routine_id INTEGER NOT NULL,
-			whale_id INTEGER NOT NULL,
-			title TEXT NOT NULL,
-			prompt TEXT NOT NULL,
-			status TEXT NOT NULL,
-			task_id INTEGER NOT NULL DEFAULT 0,
-			started_at INTEGER NOT NULL,
-			ended_at INTEGER NOT NULL DEFAULT 0,
-			note TEXT NOT NULL DEFAULT ''
-		)`,
-		`CREATE INDEX routine_trials_routine ON routine_trials (routine_id)`,
-		// One at a time for each whale. That is how it is known which one a call of
-		// a whale that only looks belongs to.
-		`CREATE UNIQUE INDEX routine_trials_active ON routine_trials (whale_id) WHERE status = 'running'`,
-		`CREATE TABLE routine_trial_steps (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			trial_id INTEGER NOT NULL,
-			tool TEXT NOT NULL,
-			args TEXT NOT NULL,
-			asks INTEGER NOT NULL
-		)`,
-		`CREATE INDEX routine_trial_steps_trial ON routine_trial_steps (trial_id)`,
-	}},
+	`CREATE TABLE routine_trials (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		routine_id INTEGER NOT NULL,
+		whale_id INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		prompt TEXT NOT NULL,
+		status TEXT NOT NULL,
+		task_id INTEGER NOT NULL DEFAULT 0,
+		started_at INTEGER NOT NULL,
+		ended_at INTEGER NOT NULL DEFAULT 0,
+		note TEXT NOT NULL DEFAULT ''
+	)`,
+	`CREATE INDEX routine_trials_routine ON routine_trials (routine_id)`,
+	// One at a time for each whale. That is how it is known which one a call of
+	// a whale that only looks belongs to.
+	`CREATE UNIQUE INDEX routine_trials_active ON routine_trials (whale_id) WHERE status = 'running'`,
+	`CREATE TABLE routine_trial_steps (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		trial_id INTEGER NOT NULL,
+		tool TEXT NOT NULL,
+		args TEXT NOT NULL,
+		asks INTEGER NOT NULL,
+		about TEXT NOT NULL DEFAULT ''
+	)`,
+	`CREATE INDEX routine_trial_steps_trial ON routine_trial_steps (trial_id)`,
 	// See Offer. spec is a Spec as JSON.
-	{ID: "routine/0007-offers", Stmts: []string{
-		`CREATE TABLE routine_offers (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			whale_id INTEGER NOT NULL,
-			spec TEXT NOT NULL,
-			outside INTEGER NOT NULL,
-			status TEXT NOT NULL,
-			routine_id INTEGER NOT NULL DEFAULT 0,
-			created_at INTEGER NOT NULL
-		)`,
-		`CREATE INDEX routine_offers_whale ON routine_offers (whale_id, status)`,
-	}},
-	{ID: "routine/0008-about", Stmts: []string{
-		`ALTER TABLE routine_trial_steps ADD COLUMN about TEXT NOT NULL DEFAULT ''`,
-	}},
-}
+	`CREATE TABLE routine_offers (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		whale_id INTEGER NOT NULL,
+		spec TEXT NOT NULL,
+		outside INTEGER NOT NULL,
+		status TEXT NOT NULL,
+		routine_id INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX routine_offers_whale ON routine_offers (whale_id, status)`,
+}}}
 
 // Watch fires when files in a folder change. The engine does the watching and
 // calls RecordEvent.

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/liustack/mywhale/db"
 )
 
 var (
@@ -21,33 +19,6 @@ var (
 	ErrBadPermission = errors.New("whale: unknown permission")
 	ErrBadOrder      = errors.New("whale: the order must list every whale once")
 )
-
-var whalesMigration = db.Migration{ID: "whale/0001-whales", Stmts: []string{
-	// name_key is the name folded to one case: names are how whales are
-	// told apart when one hands work to another.
-	`CREATE TABLE whales (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		name TEXT NOT NULL,
-		name_key TEXT NOT NULL UNIQUE,
-		duty TEXT NOT NULL,
-		avatar_shape TEXT NOT NULL,
-		avatar_color TEXT NOT NULL,
-		is_primary INTEGER NOT NULL,
-		pinned INTEGER NOT NULL DEFAULT 0,
-		hidden INTEGER NOT NULL DEFAULT 0,
-		notify INTEGER NOT NULL DEFAULT 1,
-		permission TEXT NOT NULL,
-		position INTEGER NOT NULL,
-		created_at INTEGER NOT NULL
-	)`,
-	`CREATE UNIQUE INDEX whales_one_primary ON whales (is_primary) WHERE is_primary = 1`,
-	`CREATE TABLE whale_folders (
-		id INTEGER PRIMARY KEY,
-		whale_id INTEGER NOT NULL,
-		path TEXT NOT NULL
-	)`,
-	`CREATE INDEX whale_folders_whale ON whale_folders (whale_id)`,
-}}
 
 // Permission is how far a whale may act on the computer.
 type Permission string

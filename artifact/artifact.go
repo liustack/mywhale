@@ -22,7 +22,7 @@ var (
 )
 
 // Migrations creates the tables of this package.
-var Migrations = []db.Migration{{ID: "artifact/0001-create", Stmts: []string{
+var Migrations = []db.Migration{{ID: "artifact/1-tables", Stmts: []string{
 	`CREATE TABLE artifact (
 		id INTEGER PRIMARY KEY,
 		whale_id INTEGER NOT NULL,

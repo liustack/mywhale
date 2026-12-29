@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/liustack/mywhale/db"
 )
 
 var (
@@ -23,55 +21,6 @@ var (
 	ErrBadLimit        = errors.New("whale: the limit must be above 0")
 	ErrBadReplaced     = errors.New("whale: only a message of the user can be rewritten, once, by another one")
 )
-
-var messagesMigration = db.Migration{ID: "whale/0002-messages", Stmts: []string{
-	`CREATE TABLE messages (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		whale_id INTEGER NOT NULL,
-		kind TEXT NOT NULL,
-		body TEXT NOT NULL,
-		ref INTEGER NOT NULL,
-		data TEXT NOT NULL,
-		state TEXT NOT NULL,
-		segment_id INTEGER NOT NULL,
-		thread_id INTEGER NOT NULL,
-		client_key TEXT NOT NULL,
-		created_at INTEGER NOT NULL,
-		updated_at INTEGER NOT NULL
-	)`,
-	`CREATE INDEX messages_conversation ON messages (whale_id, thread_id, id)`,
-	`CREATE UNIQUE INDEX messages_client_key ON messages (whale_id, client_key) WHERE client_key <> ''`,
-	// For Reconcile, which would otherwise read the whole history at start.
-	`CREATE INDEX messages_unfinished ON messages (state) WHERE state IN ('sending', 'streaming')`,
-	`CREATE TABLE message_attachments (
-		id INTEGER PRIMARY KEY,
-		message_id INTEGER NOT NULL,
-		path TEXT NOT NULL,
-		name TEXT NOT NULL,
-		mime TEXT NOT NULL,
-		size INTEGER NOT NULL
-	)`,
-	`CREATE INDEX message_attachments_message ON message_attachments (message_id)`,
-	// The newest message of the main conversation the user has seen.
-	`ALTER TABLE whales ADD COLUMN read_id INTEGER NOT NULL DEFAULT 0`,
-}}
-
-var replacedMigration = db.Migration{ID: "whale/0006-replaced", Stmts: []string{
-	`ALTER TABLE messages ADD COLUMN replaces INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE messages ADD COLUMN replaced_by INTEGER NOT NULL DEFAULT 0`,
-}}
-
-// cardMigration names the column for what is left of its use, see
-// Message.CardID.
-var cardMigration = db.Migration{ID: "whale/0013-card", Stmts: []string{
-	`ALTER TABLE messages RENAME COLUMN thread_id TO card_id`,
-}}
-
-// How large what is in the file is, 0 when that was not known.
-var shapeMigration = db.Migration{ID: "whale/0016-attachment-shape", Stmts: []string{
-	`ALTER TABLE message_attachments ADD COLUMN width INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE message_attachments ADD COLUMN height INTEGER NOT NULL DEFAULT 0`,
-}}
 
 // Kind says what a line of the conversation is.
 type Kind string

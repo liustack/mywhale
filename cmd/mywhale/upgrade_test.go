@@ -123,7 +123,7 @@ func onStage(mode string) int {
 // 老数据更新得久：窗口先出来说一声，更新好了还是这个窗口。更新到一半说退出，做完再退。
 // 没更新成就退出，数据还是原来的，这时窗口里不能还说在更新。
 func TestTheWindowWhileOldDataIsUpdated(t *testing.T) {
-	const last = "engine/0011-trash"
+	const last = "engine/1-tables"
 	old := slices.DeleteFunc(slices.Clone(engine.Migrations), func(m db.Migration) bool { return m.ID == last })
 	all := len(engine.Migrations)
 	for mode, want := range map[string]struct {

@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"time"
-
-	"github.com/liustack/mywhale/db"
 )
 
 var (
@@ -16,65 +14,6 @@ var (
 	ErrEmptySessionID  = errors.New("whale: the dsh session id is empty")
 	ErrEmptyReason     = errors.New("whale: a session ends for a reason")
 )
-
-var segmentsMigration = db.Migration{ID: "whale/0003-segments-drafts", Stmts: []string{
-	`CREATE TABLE segments (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		whale_id INTEGER NOT NULL,
-		task_id INTEGER NOT NULL,
-		session_id TEXT NOT NULL,
-		started_at INTEGER NOT NULL,
-		ended_at INTEGER,
-		end_reason TEXT NOT NULL DEFAULT '',
-		handoff TEXT NOT NULL DEFAULT '',
-		used_tokens INTEGER NOT NULL DEFAULT 0,
-		window_tokens INTEGER NOT NULL
-	)`,
-	`CREATE INDEX segments_whale ON segments (whale_id)`,
-	`CREATE UNIQUE INDEX segments_one_current ON segments (whale_id) WHERE task_id = 0 AND ended_at IS NULL`,
-	`CREATE TABLE drafts (
-		whale_id INTEGER PRIMARY KEY,
-		body TEXT NOT NULL,
-		updated_at INTEGER NOT NULL
-	)`,
-}}
-
-var handoffMigration = db.Migration{ID: "whale/0007-handoff-time", Stmts: []string{
-	`ALTER TABLE segments ADD COLUMN handoff_at INTEGER NOT NULL DEFAULT 0`,
-}}
-
-// Threads were asides under a message, each with a session of its own. There are
-// none since noThreadsMigration.
-var threadsMigration = db.Migration{ID: "whale/0005-threads", Stmts: []string{
-	// The newest message of a thread the user has seen.
-	`CREATE TABLE thread_reads (
-		root_id INTEGER PRIMARY KEY,
-		read_id INTEGER NOT NULL
-	)`,
-	`CREATE TRIGGER thread_reads_delete AFTER DELETE ON messages BEGIN
-		DELETE FROM thread_reads WHERE root_id = old.id;
-	END`,
-	`ALTER TABLE segments ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
-	// The main conversation still has one open session at a time, and now so
-	// does each thread.
-	`DROP INDEX segments_one_current`,
-	`CREATE UNIQUE INDEX segments_one_current ON segments (whale_id, thread_id) WHERE task_id = 0 AND ended_at IS NULL`,
-}}
-
-// noThreadsMigration takes out what was said in threads. Below the card of a
-// long task or of a run of a routine is its log, which is stored the same way
-// and stays.
-var noThreadsMigration = db.Migration{ID: "whale/0012-no-threads", Stmts: []string{
-	`DROP TRIGGER thread_reads_delete`,
-	`DROP TABLE thread_reads`,
-	`DELETE FROM messages WHERE thread_id IN
-		(SELECT id FROM messages WHERE thread_id = 0 AND kind IN ('user', 'whale', 'handoff', 'file'))`,
-	`DELETE FROM message_attachments WHERE message_id NOT IN (SELECT id FROM messages)`,
-	`DELETE FROM segments WHERE thread_id <> 0`,
-	`DROP INDEX segments_one_current`,
-	`ALTER TABLE segments DROP COLUMN thread_id`,
-	`CREATE UNIQUE INDEX segments_one_current ON segments (whale_id) WHERE task_id = 0 AND ended_at IS NULL`,
-}}
 
 // Segment is one dsh session under a whale.
 type Segment struct {

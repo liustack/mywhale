@@ -12,8 +12,6 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/width"
-
-	"github.com/liustack/mywhale/db"
 )
 
 // MaxName is how many characters a name may have. It is the one limit for all
@@ -36,17 +34,6 @@ var (
 	// the user has set.
 	ErrCountsByUser = errors.New("whale: the user has set how the goal counts")
 )
-
-var matterMigration = db.Migration{ID: "whale/0011-matter", Stmts: []string{
-	// Whether the name and the duty are the user's. Those from before all are,
-	// and an empty duty then is one the user left out.
-	`ALTER TABLE whales ADD COLUMN name_by_user INTEGER NOT NULL DEFAULT 1`,
-	`ALTER TABLE whales ADD COLUMN duty_by_user INTEGER NOT NULL DEFAULT 1`,
-	// The key of what it was made for, the message it began with or a proposal,
-	// so that it is made once. Empty for none.
-	`ALTER TABLE whales ADD COLUMN made_for TEXT NOT NULL DEFAULT ''`,
-	`CREATE UNIQUE INDEX whales_made_for ON whales (made_for) WHERE made_for <> ''`,
-}}
 
 // Unsettled says that the whale has yet to find out what it looks after.
 func (w Whale) Unsettled() bool { return !w.Primary && w.Duty == "" && !w.DutyByUser }

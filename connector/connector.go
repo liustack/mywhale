@@ -44,7 +44,7 @@ var (
 var errOwn = fmt.Errorf("%w: only the application makes its own", ErrDefinition)
 
 // Migrations make the tables of this package.
-var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
+var Migrations = []db.Migration{{ID: "connector/1-tables", Stmts: []string{
 	// revision grows with every change of the definition. checked_at is 0
 	// from then until the next check.
 	`CREATE TABLE connectors (
@@ -62,7 +62,8 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 		checked_at INTEGER NOT NULL DEFAULT 0,
 		problem TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL,
-		updated_at INTEGER NOT NULL
+		updated_at INTEGER NOT NULL,
+		off INTEGER NOT NULL DEFAULT 0
 	)`,
 	// The value of a secret is empty here, and in the keychain under the
 	// number of the row. A row of connector 0 is a secret nothing uses, or
@@ -76,12 +77,6 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 		secret INTEGER NOT NULL
 	)`,
 	`CREATE INDEX connector_values_connector ON connector_values (connector_id, position)`,
-	// By name, not in tools: a tool may be blocked before the first check.
-	`CREATE TABLE connector_blocked (
-		connector_id INTEGER NOT NULL,
-		tool TEXT NOT NULL,
-		PRIMARY KEY (connector_id, tool)
-	) WITHOUT ROWID`,
 	// A row only where a whale's own switch was set.
 	`CREATE TABLE connector_switches (
 		connector_id INTEGER NOT NULL,
@@ -89,43 +84,16 @@ var Migrations = []db.Migration{{ID: "connector/0001-tables", Stmts: []string{
 		enabled INTEGER NOT NULL,
 		PRIMARY KEY (connector_id, whale_id)
 	) WITHOUT ROWID`,
-}}, {ID: "connector/0002-tiers", Stmts: []string{
 	// A row only where it is not the default, see Tier. By name, not in tools: a
 	// tool may be off before the first check.
 	`CREATE TABLE connector_tools (
 		connector_id INTEGER NOT NULL,
 		tool TEXT NOT NULL,
 		tier TEXT NOT NULL,
+		aside INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (connector_id, tool)
 	) WITHOUT ROWID`,
-	`INSERT INTO connector_tools SELECT connector_id, tool, 'off' FROM connector_blocked`,
-	// They were used without asking, which nobody ever chose.
-	`INSERT OR IGNORE INTO connector_tools SELECT c.id, t.value ->> 'Name', 'ask'
-		FROM connectors c, json_each(c.tools) t WHERE NOT t.value ->> 'ReadOnly'`,
-	`DROP TABLE connector_blocked`,
-}}, {ID: "connector/0003-aside", Stmts: []string{
-	`ALTER TABLE connector_tools ADD COLUMN aside INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "connector/0004-browser", Stmts: []string{
-	// What it was started with is no longer kept here.
-	`UPDATE connectors SET command = 'browser', args = '[]' WHERE builtin = 'browser'`,
-}}, {ID: "connector/0005-sites", Stmts: []string{
-	// Opening and leaving pages is not asked about any more. Nobody chose that it
-	// was: every tool that is not read-only began so.
-	`UPDATE connectors SET tools = (SELECT json_group_array(json(CASE WHEN t.value ->> 'Name' IN (` + quoted(looks) + `)
-			THEN json_set(t.value, '$.ReadOnly', json('true')) ELSE t.value END)) FROM json_each(connectors.tools) t)
-		WHERE builtin = 'browser' AND tools <> '[]'`,
-	`DELETE FROM connector_tools WHERE tier = 'ask' AND tool IN (` + quoted(looks) + `) AND connector_id IN (SELECT id FROM connectors WHERE builtin = 'browser')`,
-	`INSERT INTO connector_tools (connector_id, tool, tier) SELECT id, 'browser_drop', 'off' FROM connectors WHERE builtin = 'browser'
-		ON CONFLICT DO UPDATE SET tier = 'off', aside = 0`,
-}}, {ID: "connector/0006-off", Stmts: []string{
-	`ALTER TABLE connectors ADD COLUMN off INTEGER NOT NULL DEFAULT 0`,
-	// Nobody having the browser was how it was switched off. It comes back for all.
-	`UPDATE connectors SET off = 1, everyone = 1 WHERE builtin = 'browser' AND NOT everyone
-		AND NOT EXISTS (SELECT 1 FROM connector_switches WHERE connector_id = connectors.id AND enabled)`,
 }}}
-
-// quoted gives names as SQL takes them in a list.
-func quoted(names []string) string { return "'" + strings.Join(names, "', '") + "'" }
 
 // Tier is the user's word on what whales may do with a tool. Until there is one
 // a tool that the server calls read-only is Direct, and any other Ask.

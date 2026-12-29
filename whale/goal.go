@@ -7,32 +7,10 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/liustack/mywhale/db"
 )
 
 // MaxDoneWhen is how many characters what shows a goal is done may have.
 const MaxDoneWhen = 300
-
-var goalMigration = db.Migration{ID: "whale/0017-goal", Stmts: []string{
-	// The kind of goal, see DutyKind. '' when it is not written down.
-	`ALTER TABLE whales ADD COLUMN duty_kind TEXT NOT NULL DEFAULT ''`,
-	// What shows it is done, or for a goal that is kept that it holds. '' when
-	// nobody could say.
-	`ALTER TABLE whales ADD COLUMN done_when TEXT NOT NULL DEFAULT ''`,
-	// Whether the kind and done_when are the user's.
-	`ALTER TABLE whales ADD COLUMN counts_by_user INTEGER NOT NULL DEFAULT 0`,
-	// When the user said the goal is reached, 0 while it is not. reached_by is
-	// the request they agreed to, 0 when they chose it while archiving.
-	`ALTER TABLE whales ADD COLUMN reached_at INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE whales ADD COLUMN reached_by INTEGER NOT NULL DEFAULT 0`,
-}}
-
-// The main whale has a goal like any other. That it had none was not the
-// user's doing.
-var primaryGoalMigration = db.Migration{ID: "whale/0018-primary-goal", Stmts: []string{
-	`UPDATE whales SET duty_by_user = 0 WHERE is_primary = 1 AND duty = ''`,
-}}
 
 // DutyKind is what kind of goal a whale looks after.
 type DutyKind string

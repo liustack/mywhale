@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/liustack/mywhale/avatar"
-	"github.com/liustack/mywhale/db"
 )
 
 // Look is what a whale is drawn from, see package avatar. It stays the same
@@ -21,15 +20,6 @@ type Look struct {
 
 // ErrBadLook refuses a look that cannot be drawn.
 var ErrBadLook = errors.New("whale: no such look")
-
-var lookMigration = db.Migration{ID: "whale/0008-look", Stmts: []string{
-	`ALTER TABLE whales ADD COLUMN look_version INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE whales ADD COLUMN look_seed TEXT NOT NULL DEFAULT ''`,
-	`ALTER TABLE whales ADD COLUMN look_sea TEXT NOT NULL DEFAULT ''`,
-	`UPDATE whales SET look_version = 2, look_seed = substr(avatar_shape, 4), look_sea = avatar_color WHERE avatar_shape LIKE 'v2:_%'`,
-	`ALTER TABLE whales DROP COLUMN avatar_shape`,
-	`ALTER TABLE whales DROP COLUMN avatar_color`,
-}}
 
 func (l Look) check() error {
 	if l.Seed == "" || l.Version == 0 || l.Sea == "" {

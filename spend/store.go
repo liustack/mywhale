@@ -11,7 +11,7 @@ import (
 )
 
 // Migrations creates the tables of this package.
-var Migrations = []db.Migration{{ID: "spend/0001-create", Stmts: []string{
+var Migrations = []db.Migration{{ID: "spend/1-tables", Stmts: []string{
 	`CREATE TABLE spend (
 		id INTEGER PRIMARY KEY,
 		whale_id INTEGER NOT NULL,
@@ -21,17 +21,15 @@ var Migrations = []db.Migration{{ID: "spend/0001-create", Stmts: []string{
 		output INTEGER NOT NULL,
 		kind TEXT NOT NULL,
 		attended INTEGER NOT NULL,
-		at INTEGER NOT NULL
+		at INTEGER NOT NULL,
+		cached INTEGER NOT NULL DEFAULT 0,
+		estimated INTEGER NOT NULL DEFAULT 0,
+		model TEXT NOT NULL DEFAULT ''
 	)`,
 	`CREATE INDEX spend_task ON spend (task_id) WHERE task_id != 0`,
 	`CREATE INDEX spend_run ON spend (run_id) WHERE run_id != 0`,
 	`CREATE INDEX spend_whale ON spend (whale_id, at)`,
 	`CREATE INDEX spend_at ON spend (at)`,
-}}, {ID: "spend/0002-cached-estimated", Stmts: []string{
-	`ALTER TABLE spend ADD COLUMN cached INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE spend ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "spend/0003-model", Stmts: []string{
-	`ALTER TABLE spend ADD COLUMN model TEXT NOT NULL DEFAULT ''`,
 }}}
 
 // totals reads a Total.

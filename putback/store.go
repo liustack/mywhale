@@ -27,7 +27,7 @@ import (
 // A sitting is one stretch of work of a round. There is a second one when the round
 // was cut off and went on: what the user did in between is not of the round. files,
 // back and bytes are of the round up to a sitting, all its sittings together.
-var Migrations = []db.Migration{{ID: "putback/0001-create", Stmts: []string{
+var Migrations = []db.Migration{{ID: "putback/1-tables", Stmts: []string{
 	`CREATE TABLE putback_sitting (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		whale_id INTEGER NOT NULL,

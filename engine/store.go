@@ -17,7 +17,6 @@ import (
 	"github.com/liustack/mywhale/page"
 	"github.com/liustack/mywhale/putback"
 	"github.com/liustack/mywhale/routine"
-	"github.com/liustack/mywhale/skill"
 	"github.com/liustack/mywhale/spend"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/whale"
@@ -27,20 +26,21 @@ import (
 // db.Open.
 var Migrations = slices.Concat(whale.Migrations, memory.Migrations, approval.Migrations,
 	spend.Migrations, task.Migrations, routine.Migrations, artifact.Migrations, own,
-	skill.Migrations, connector.Migrations, page.Migrations, putback.Migrations)
+	connector.Migrations, page.Migrations, putback.Migrations)
 
 // own holds how far the engine has come with a whale, which no business
 // package has a place for: losing it would tell the whale or the user the same
 // thing twice, or not at all.
-var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
+var own = []db.Migration{{ID: "engine/1-tables", Stmts: []string{
 	// told is the last memory change the whale was told of, shown the last one
-	// of its own the user was shown. handoff is the newest note to itself.
+	// of its own the user was shown. alone says that the turn under way in the
+	// chat, or the last one, was not set off by the user. After a crash that
+	// says how to book the call it had begun.
 	`CREATE TABLE engine_whale (
 		whale_id INTEGER PRIMARY KEY,
 		told INTEGER NOT NULL,
 		shown INTEGER NOT NULL,
-		handoff TEXT NOT NULL DEFAULT '',
-		handoff_at INTEGER NOT NULL DEFAULT 0
+		alone INTEGER NOT NULL DEFAULT 0
 	)`,
 	// persona is a fingerprint of the one the session began with. renewed says
 	// that its context was lost and the next message has to make up for it.
@@ -50,38 +50,33 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 		persona TEXT NOT NULL,
 		renewed INTEGER NOT NULL
 	)`,
-	// One row for each round of tidying up.
+	// One row for each round of tidying up. The handoff of the whale is kept
+	// with the session it is from, and the changes of a round are found by its
+	// batch.
 	`CREATE TABLE engine_tidy (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		whale_id INTEGER NOT NULL,
 		cause TEXT NOT NULL,
 		batch_id INTEGER NOT NULL,
-		after_change INTEGER NOT NULL,
 		outcome TEXT NOT NULL,
 		handoff TEXT NOT NULL DEFAULT '',
 		started_at INTEGER NOT NULL,
 		ended_at INTEGER NOT NULL DEFAULT 0
 	)`,
 	`CREATE INDEX engine_tidy_whale ON engine_tidy (whale_id, id)`,
-}}, {ID: "engine/0002-homes", Stmts: []string{
-	// The handoff is kept with the session it is from, and the changes of a
-	// round are found by its batch.
-	`ALTER TABLE engine_whale DROP COLUMN handoff`,
-	`ALTER TABLE engine_whale DROP COLUMN handoff_at`,
-	`ALTER TABLE engine_tidy DROP COLUMN after_change`,
-}}, {ID: "engine/0003-settings", Stmts: []string{
 	`CREATE TABLE engine_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-}}, {ID: "engine/0004-news", Stmts: []string{
 	// What the whale has to be told with the next message of the user. outside
-	// says that some of the text may come from a page or a file.
+	// says that some of the text may come from a page or a file. routine_id is
+	// the routine that told the user something itself. Only the last time of
+	// each waits for the whale. 0 is news of anything else.
 	`CREATE TABLE engine_news (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		whale_id INTEGER NOT NULL,
 		text TEXT NOT NULL,
-		outside INTEGER NOT NULL
+		outside INTEGER NOT NULL,
+		routine_id INTEGER NOT NULL DEFAULT 0
 	)`,
 	`CREATE INDEX engine_news_whale ON engine_news (whale_id, id)`,
-}}, {ID: "engine/0005-handoffs", Stmts: []string{
 	// Requests of one whale to another. data is the Handoff.
 	`CREATE TABLE engine_handoff (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,59 +92,6 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 	)`,
 	`CREATE INDEX engine_handoff_status ON engine_handoff (status)`,
 	`CREATE INDEX engine_handoff_root ON engine_handoff (root)`,
-}}, {ID: "engine/0006-threads", Stmts: []string{
-	// What engine_whale is for the chat, for the thread under a message.
-	`CREATE TABLE engine_thread (
-		root_id INTEGER PRIMARY KEY,
-		whale_id INTEGER NOT NULL,
-		told INTEGER NOT NULL,
-		shown INTEGER NOT NULL
-	)`,
-	// Where turns of the chat ended in its open session, for a thread to begin
-	// from. upto is the newest message there was, and told that of
-	// engine_whale.
-	`CREATE TABLE engine_mark (
-		segment_id INTEGER NOT NULL,
-		mark INTEGER NOT NULL,
-		whale_id INTEGER NOT NULL,
-		upto INTEGER NOT NULL,
-		told INTEGER NOT NULL,
-		PRIMARY KEY (segment_id, mark)
-	) WITHOUT ROWID`,
-	`ALTER TABLE engine_news ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "engine/0007-words", Stmts: []string{
-	// What was kept as a sentence is data now. How a run went is an Outcome, in
-	// its record as on its card, and the answers to a question are a list.
-	`UPDATE routine_runs SET note = json_object('summary', note) WHERE note <> ''`,
-	`UPDATE messages SET data = json_remove(json_set(data, '$.outcome', json_object('summary', data ->> '$.note')), '$.note')
-		WHERE kind = 'routine' AND data ->> '$.note' <> ''`,
-	`UPDATE approval SET answer = json_array(answer) WHERE answer <> ''`,
-}}, {ID: "engine/0008-no-threads", Stmts: []string{
-	`DROP TABLE engine_thread`,
-	`DROP TABLE engine_mark`,
-	`DELETE FROM engine_news WHERE thread_id <> 0`,
-	`ALTER TABLE engine_news DROP COLUMN thread_id`,
-	`DELETE FROM engine_session WHERE segment_id NOT IN (SELECT id FROM segments)`,
-	// What came from a message of a thread shows no way back to it.
-	`UPDATE memories SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
-	`UPDATE routines SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
-	`UPDATE artifact SET message_id = 0 WHERE message_id NOT IN (SELECT id FROM messages)`,
-}}, {ID: "engine/0009-fewer-settings", Stmts: []string{
-	// Three switches for notifications where there were five. The one for what
-	// waits for the user takes in two others, and is off only if all three were:
-	// better one too many than one that goes silent.
-	`UPDATE engine_setting SET value = (SELECT json_group_array(value) FROM json_each(engine_setting.value)
-		WHERE value IN ('task_done', 'routine_done') OR value = 'needs_you' AND 3 = (SELECT count(DISTINCT value)
-			FROM json_each(engine_setting.value) WHERE value IN ('needs_you', 'task_failed', 'over_limit')))
-		WHERE key = 'muted'`,
-	// The limits of a long task and of a run can no longer be seen or set, so
-	// they are the defaults again.
-	`UPDATE engine_setting SET value = json_object('day', value ->> '$.day') WHERE key = 'limits'`,
-}}, {ID: "engine/0010-alone", Stmts: []string{
-	// The turn under way in the chat, or the last one, was not set off by the
-	// user. After a crash that says how to book the call it had begun.
-	`ALTER TABLE engine_whale ADD COLUMN alone INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "engine/0011-trash", Stmts: []string{
 	// What whales moved to the Trash: where it was and where it is now. trashed
 	// is empty for one that was on its way when the application ended.
 	`CREATE TABLE engine_trash (
@@ -161,11 +103,6 @@ var own = []db.Migration{{ID: "engine/0001-create", Stmts: []string{
 		at INTEGER NOT NULL
 	)`,
 	`CREATE INDEX engine_trash_whale ON engine_trash (whale_id, id)`,
-}}, {ID: "engine/0012-reminded", Stmts: []string{
-	// The routine that told the user something itself. Only the last time of
-	// each waits for the whale. 0 is news of anything else.
-	`ALTER TABLE engine_news ADD COLUMN routine_id INTEGER NOT NULL DEFAULT 0`,
-}}, {ID: "engine/0013-apps", Stmts: []string{
 	// Applications that whales were let into when controlling the computer, by the
 	// name the user saw and what else identified them. One without a session is
 	// for good and for all whales, and whale_id is 0 then. dsh keeps the same for
