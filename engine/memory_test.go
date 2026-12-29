@@ -134,6 +134,29 @@ func TestToolsOfTheKitAreNotOutside(t *testing.T) {
 	})
 }
 
+// What comes back from asking the user is what the user answered, and nothing
+// from outside.
+func TestAnsweringAQuestionIsNotOutside(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Question(engine.Question{ID: "time", Text: "早上几点开始", Choices: []engine.Choice{{Label: "7:00"}, {Label: "8:00"}}})
+			t.Ours("memory_write", remember("每天早上练 20 分钟西班牙语", "每天早上练 20 分钟西班牙语", nil))
+		})
+		w.Say(id, "我想每天早上练 20 分钟西班牙语")
+		asks, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(asks) != 1 {
+			t.Fatalf("waiting: %+v", asks)
+		}
+		w.Must(w.Answer(ctx, asks[0].ID, "7:00"))
+		w.Settle()
+		if ms := memories(t, w, id); len(ms) != 1 || ms[0].Origin != memory.FromUser {
+			t.Errorf("saved: %+v", ms)
+		}
+	})
+}
+
 func TestANewMessageClearsTheOutsideMark(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

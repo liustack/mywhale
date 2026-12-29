@@ -136,6 +136,9 @@ func TestMemoryWrite(t *testing.T) {
 		bad{"memory_write", args{"kind": "fact", "content": "x", "importance": 6}, "importance must be between"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "replaces": -1}, "replaces must be"},
 		bad{"memory_write", args{"kind": "fact", "content": "x", "task_id": -1}, "task_id must be"},
+		// The user reads every memory, and our numbers mean nothing to them.
+		bad{"memory_write", args{"kind": "fact", "content": "已有一个专门负责此事的鲸鱼 #2「Morning Spanish」"}, "content has #2 in it"},
+		bad{"memory_write", args{"kind": "fact", "content": "跟着自动化＃12 走"}, "content has ＃12 in it"},
 	)
 }
 
@@ -165,5 +168,6 @@ func TestMemoryUpdate(t *testing.T) {
 		bad{"memory_update", args{"id": 8, "action": "edit"}, "content is required"},
 		bad{"memory_update", args{"id": 8, "action": "delete", "content": "x"}, "content only goes with action edit"},
 		bad{"memory_update", args{"id": 8, "action": "edit", "content": strings.Repeat("a", tools.MaxMemory+1)}, "content is too long"},
+		bad{"memory_update", args{"id": 8, "action": "edit", "content": "见 #31"}, "content has #31 in it"},
 	)
 }

@@ -2904,7 +2904,8 @@ func (msgs Messages) LeafCloseMemory() string {
 // LeafTidyHistory says "Cleanup History…"
 // in the language the app shows.
 //
-// Button on the memory page.
+// Tooltip and VoiceOver name of the icon button at the top of the memory
+// page. It opens the cleanup history.
 func LeafTidyHistory() string {
 	return Catalog.Say("leafTidyHistory", nil)
 }
@@ -2912,7 +2913,8 @@ func LeafTidyHistory() string {
 // LeafTidyHistory says "Cleanup History…"
 // in the language of msgs.
 //
-// Button on the memory page.
+// Tooltip and VoiceOver name of the icon button at the top of the memory
+// page. It opens the cleanup history.
 func (msgs Messages) LeafTidyHistory() string {
 	return Catalog.Format(msgs.locale, "leafTidyHistory", nil)
 }
@@ -22021,36 +22023,40 @@ func (msgs Messages) MemoryForget() string {
 	return Catalog.Format(msgs.locale, "memoryForget", nil)
 }
 
-// MemoryAlways says "Always in mind"
+// MemoryAlwaysItem says "Always in Mind"
 // in the language the app shows.
 //
-// Switch: the whale has this memory at hand in every chat.
-func MemoryAlways() string {
-	return Catalog.Say("memoryAlways", nil)
+// Menu item with a checkmark: the whale has this memory at hand in every
+// chat.
+func MemoryAlwaysItem() string {
+	return Catalog.Say("memoryAlwaysItem", nil)
 }
 
-// MemoryAlways says "Always in mind"
+// MemoryAlwaysItem says "Always in Mind"
 // in the language of msgs.
 //
-// Switch: the whale has this memory at hand in every chat.
-func (msgs Messages) MemoryAlways() string {
-	return Catalog.Format(msgs.locale, "memoryAlways", nil)
+// Menu item with a checkmark: the whale has this memory at hand in every
+// chat.
+func (msgs Messages) MemoryAlwaysItem() string {
+	return Catalog.Format(msgs.locale, "memoryAlwaysItem", nil)
 }
 
-// MemoryAlwaysOf says "Always in mind: {text}"
+// MemoryMoreOf says "More: {text}"
 // in the language the app shows.
 //
-// VoiceOver name of that switch.
-func MemoryAlwaysOf(text string) string {
-	return Catalog.Say("memoryAlwaysOf", map[string]any{"text": text})
+// VoiceOver name of the More button at the end of a memory. It opens the
+// same menu as a right-click on it.
+func MemoryMoreOf(text string) string {
+	return Catalog.Say("memoryMoreOf", map[string]any{"text": text})
 }
 
-// MemoryAlwaysOf says "Always in mind: {text}"
+// MemoryMoreOf says "More: {text}"
 // in the language of msgs.
 //
-// VoiceOver name of that switch.
-func (msgs Messages) MemoryAlwaysOf(text string) string {
-	return Catalog.Format(msgs.locale, "memoryAlwaysOf", map[string]any{"text": text})
+// VoiceOver name of the More button at the end of a memory. It opens the
+// same menu as a right-click on it.
+func (msgs Messages) MemoryMoreOf(text string) string {
+	return Catalog.Format(msgs.locale, "memoryMoreOf", map[string]any{"text": text})
 }
 
 // MemoryFromYou says "You said this · {day}"
@@ -22103,20 +22109,22 @@ func (msgs Messages) MemoryFromItself(day string) string {
 	return Catalog.Format(msgs.locale, "memoryFromItself", map[string]any{"day": day})
 }
 
-// MemoryFromOutside says "From outside content · {day}"
+// MemoryFromOutside says "May not be from you · {day}"
 // in the language the app shows.
 //
-// The line under a memory: from a web page, a file or a tool. day is
-// “Today” or a date.
+// The line under a memory written after it read a web page, a file or the
+// output of a tool, or when MyWhale couldn’t tell what it had read. day
+// is “Today” or a date.
 func MemoryFromOutside(day string) string {
 	return Catalog.Say("memoryFromOutside", map[string]any{"day": day})
 }
 
-// MemoryFromOutside says "From outside content · {day}"
+// MemoryFromOutside says "May not be from you · {day}"
 // in the language of msgs.
 //
-// The line under a memory: from a web page, a file or a tool. day is
-// “Today” or a date.
+// The line under a memory written after it read a web page, a file or the
+// output of a tool, or when MyWhale couldn’t tell what it had read. day
+// is “Today” or a date.
 func (msgs Messages) MemoryFromOutside(day string) string {
 	return Catalog.Format(msgs.locale, "memoryFromOutside", map[string]any{"day": day})
 }
@@ -22151,6 +22159,24 @@ func MemoryShared(line string) string {
 // Added to one of the lines before: every whale knows it.
 func (msgs Messages) MemoryShared(line string) string {
 	return Catalog.Format(msgs.locale, "memoryShared", map[string]any{"line": line})
+}
+
+// MemoryQuoted says "{line} · “{text}”"
+// in the language the app shows.
+//
+// The line under a memory the user said, with their words at the end. line
+// is memoryFromYou and what follows it.
+func MemoryQuoted(line string, text string) string {
+	return Catalog.Say("memoryQuoted", map[string]any{"line": line, "text": text})
+}
+
+// MemoryQuoted says "{line} · “{text}”"
+// in the language of msgs.
+//
+// The line under a memory the user said, with their words at the end. line
+// is memoryFromYou and what follows it.
+func (msgs Messages) MemoryQuoted(line string, text string) string {
+	return Catalog.Format(msgs.locale, "memoryQuoted", map[string]any{"line": line, "text": text})
 }
 
 // MemoryQuote says "“{text}”"

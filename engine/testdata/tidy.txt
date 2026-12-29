@@ -5,6 +5,7 @@ You are about to lose most of what is in your context. Afterwards you will have 
 
 First, save what is not saved yet and will matter later: lasting facts, agreements, corrections.
 - What the user said counts for more than what you noticed.
+- Write each one about the user, close to how they said it. Not what you did, asked or still wait for, and no numbers like #2: the user reads every memory in the app. A long task is a thread to them, and a routine an automation.
 - Quote the user only character for character. Leave the quote out if you cannot.
 - If a memory has turned out wrong or old, change it with memory_update, or give its number in replaces.
 - Leave the memories marked has full text alone. How a job is done changes only in the chat.

@@ -73,6 +73,7 @@ const (
 	SymHidden   = "eye.slash"                               // 看不到要做什么
 	SymQuestion = "questionmark.bubble"                     // 问你一件事
 	SymMore     = "ellipsis"                                // 收起来的几行
+	SymActions  = "ellipsis.circle"                         // 一行还能做的几件事
 	SymBrowser  = "globe"                                   // 鲸鱼的浏览器，网页
 	SymComputer = "cursorarrow.click"                       // 操作电脑
 	SymPointer  = "computermouse"                           // 你自己的鼠标和键盘

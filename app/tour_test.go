@@ -141,10 +141,10 @@ func TestTourInAction(t *testing.T) {
 		d = at(fake.Main)
 		must(d.Click(locales.HandMemory()))
 		d.Advance(beat)
-		must(d.Click("周报用中文写，不超过一屏"))
+		must(d.Click(locales.MemoryMoreOf("周报用中文写，不超过一屏")))
 		d.Advance(beat)
 		d.shoot(t, "act-memory"+tag)
-		must(d.Click("忘掉"))
+		must(d.ChooseMenuItem(locales.MemoryForget()))
 		d.Advance(beat)
 		d.shoot(t, "act-forgot"+tag)
 

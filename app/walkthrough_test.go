@@ -220,8 +220,11 @@ func TestAToastDoesNotCoverTheTalk(t *testing.T) {
 		t.Fatalf("没有正在做的那一行：%q", d.Texts())
 	}
 	d.tap(t, "记忆")
-	d.click(t, "周报用中文写，不超过一屏")
-	d.click(t, "忘掉")
+	d.click(t, locales.MemoryMoreOf("周报用中文写，不超过一屏"))
+	if err := d.ChooseMenuItem(locales.MemoryForget()); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(600 * time.Millisecond)
 	bar := float32(0)
 	for _, a := range d.AccessAll() {
 		if a.Role == ui.RoleButton && a.Name == "撤销" && a.Bounds.X < theme.WindowWidth-theme.InspectorWidth {

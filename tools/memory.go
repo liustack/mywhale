@@ -3,9 +3,23 @@ package tools
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
+
+// ourNumber is how a number of ours is written: a whale, thread, automation or
+// memory, as #2.
+var ourNumber = regexp.MustCompile(`[#＃][0-9]+`)
+
+// readable refuses a memory text with one of our numbers in it. The user reads
+// every memory in the app, where those numbers mean nothing, and they go stale.
+func (c *check) readable(name, v string) {
+	if n := ourNumber.FindString(v); n != "" {
+		c.fail("%s has %s in it. The user reads every memory, and numbers of whales, threads, automations and memories mean nothing to them: "+
+			"name it the way the user does, as Morning Spanish, or leave it out. A number of the user's own, as of an issue, write without the sign.", name, n)
+	}
+}
 
 func (s *Server) addMemoryTools() {
 	add(s, Standing, "memory_search",
@@ -77,8 +91,9 @@ func (s *Server) addMemoryTools() {
 			"Not inside a long task: say in its result what is worth keeping. "+
 			"The answer tells you how it was saved, do not claim more than that to the user.",
 		object(props{
-			"kind":    choice("fact: something true. agreement: how you and the user decided to do things. correction: something you got wrong and must not repeat.", Kinds),
-			"content": str("The statement, in the user's language.", MaxMemory),
+			"kind": choice("fact: something true. agreement: how you and the user decided to do things. correction: something you got wrong and must not repeat.", Kinds),
+			"content": str("The statement, in the user's language: about the user, close to how they said it. The user reads it in the app. "+
+				"Leave out what you did or asked, and numbers like #2, and name things in the app's words: a long task is a thread, a routine an automation.", MaxMemory),
 			"aliases": list("Other ways the user may refer to what this is about when they ask again later, each a few keywords, in the user's language. "+
 				"Give them when the user used one wording but is likely to ask in different words another time: a nickname or name for someone or a project, a synonym, a topic said more than one way. "+
 				"They are only used to find the memory, never shown. Leave it out when the statement already has the words the user would search by. Up to "+fmt.Sprint(MaxAliases)+".",
@@ -116,6 +131,7 @@ func (s *Server) addMemoryTools() {
 			var v check
 			v.oneOf("kind", a.Kind, Kinds)
 			v.text("content", &a.Content, MaxMemory, true)
+			v.readable("content", a.Content)
 			v.strings("aliases", a.Aliases, MaxAliases, MaxAlias)
 			v.text("quote", &a.Quote, MaxQuote, false)
 			if a.Importance < 0 || a.Importance > 5 {
@@ -183,6 +199,7 @@ func (s *Server) addMemoryTools() {
 			v.id("id", a.ID)
 			v.oneOf("action", a.Action, Actions)
 			v.text("content", &a.Content, MaxMemory, a.Action == "edit")
+			v.readable("content", a.Content)
 			if a.Action != "edit" && a.Content != "" {
 				v.fail("content only goes with action edit.")
 			}

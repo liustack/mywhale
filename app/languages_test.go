@@ -214,7 +214,7 @@ func TestScreensInEveryLanguage(t *testing.T) {
 			name = "记忆"
 		}
 		d.tap(t, name)
-		d.tap(t, "预算上限 ¥12,000，超出要重新批")
+		d.tap(t, locales.MemoryMoreOf("预算上限 ¥12,000，超出要重新批"))
 		return d.Tester
 	}}
 	screens["tidied"] = screen{mixed: true, show: func(t *testing.T, tag string) *ui.Tester {
