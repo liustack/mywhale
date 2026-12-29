@@ -45,11 +45,25 @@ const mainRules = `You are the main whale: you look after the user themself, so 
 // ResidentText is what a whale always has in front of it: who it is, and the
 // memories that are resident. It can change at any time.
 func ResidentText(w whale.Whale, core memory.Core, loc *time.Location) string {
-	text := YouText(w)
+	text := YouText(w) + foldersText(w.Folders)
 	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
 	return text
+}
+
+// foldersText names the folders the user gave a whale, nothing when there are
+// none.
+func foldersText(folders []string) string {
+	if len(folders) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n## Your folders\n\nThe user gave you these folders of theirs. Read in them whenever it helps. To change anything in one, start a long task there with task_start and folder, without asking for the folder first.\n")
+	for _, f := range folders {
+		fmt.Fprintf(&b, "- %s\n", pathText(f))
+	}
+	return b.String()
 }
 
 // YouText says who a whale is. Words of the user and words of a whale are told

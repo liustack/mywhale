@@ -82,6 +82,7 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		Whale:   []memory.Memory{{ID: 12, Kind: memory.Agreement, Content: "周报用中文", UpdatedAt: at(9, 30)}, {ID: 13, Kind: memory.Agreement, Content: "周报怎么写：先结论", Job: "周报", Full: "1. 结论", UpdatedAt: at(9, 30)}},
 	}
 	pinned(t, "resident.txt", memory.RenderCore(core, zone))
+	pinned(t, "resident_folders.txt", engine.ResidentText(whale.Whale{Name: "发票", Duty: "今年的发票都归好", Folders: []string{"/Users/me/发票", "/Volumes/盘/2026 报表"}}, memory.Core{}, time.UTC))
 	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
 		t.Errorf("with a memory:\n%s", got)
 	}
