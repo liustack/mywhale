@@ -69,6 +69,7 @@ func (b board) Stop(id int64) error {
 	err := b.move(id, func(t *tasks.Task) {
 		if t.Phase == tasks.Interrupted {
 			stopped(t)
+			t.Later = time.Time{}
 			return
 		}
 		wait, t.Stopping, t.Doing = len(t.Left) == 0, true, "正在停"
@@ -81,11 +82,21 @@ func (b board) Stop(id int64) error {
 
 func (b board) Continue(id, limit int64) error {
 	return b.move(id, func(t *tasks.Task) {
-		t.Phase, t.Doing, t.Summary, t.Did, t.Ended = tasks.Running, "接着做", "", nil, time.Time{}
+		t.Phase, t.Doing, t.Summary, t.Did, t.Ended, t.Later = tasks.Running, "接着做", "", nil, time.Time{}, time.Time{}
 		if limit > 0 {
 			t.Limit = limit
 		}
 	})
+}
+
+// PutOff 和审批卡片的以后再说一样，到早上九点再提醒。
+func (b board) PutOff(id int64) (until time.Time, err error) {
+	until = laterFrom(b.w.now())
+	return until, b.move(id, func(t *tasks.Task) { t.Later = until })
+}
+
+func (b board) TakeUp(id int64) error {
+	return b.move(id, func(t *tasks.Task) { t.Later = time.Time{} })
 }
 
 func (b board) Accept(int64) error { return errNotFound }
@@ -103,7 +114,7 @@ func (w *World) pendingInside() []pending.Item {
 	var out []pending.Item
 	for i := range w.tasks {
 		t := &w.tasks[i]
-		if t.Halted() {
+		if t.Halted() || t.PutOff() {
 			k := *t
 			out = append(out, pending.Item{Whale: t.Whale, Entry: w.cardOf(t.ID, t.Whale), In: t.ID, At: cmp.Or(t.Ended, t.Started), Task: &k})
 		}

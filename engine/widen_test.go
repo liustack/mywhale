@@ -67,3 +67,51 @@ func TestWideningTheDayLetsWhatItStoppedGoOn(t *testing.T) {
 		}
 	})
 }
+
+// A turn of the chat that nobody watched, cut off in the middle by the limit of
+// the day, waits for it as the rest does: raising the limit lets the whale go
+// on with it, by itself, told that it was cut off. Without that it does not go
+// on.
+func TestWideningTheDayLetsACutOffTurnOfTheChatGoOn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 1000, Task: 1_000_000, Run: 1_000_000}))
+		startFollowed(w, id, "初稿", func(t *enginetest.Turn) { t.Pause(time.Minute); t.Done("写好了") })
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Say("先改第一段")
+			t.Spend(2000, 0, 1000, window)
+			t.Pause(time.Second)
+			t.Use("bash", `{"command":"ls"}`, "")
+		})
+		w.Sleep(10 * time.Minute)
+		if got := woken(w, id); len(got) != 1 {
+			t.Fatalf("woken %d times", len(got))
+		}
+		contains(t, "the chat", chat(w, id), "notice over_limit")
+		if n, err := w.HeldToday(ctx); err != nil || n != 1 {
+			t.Errorf("the day holds up %d, %v, want 1", n, err)
+		}
+		if s := w.Whale(id).Status; s.Door != engine.DoorDay {
+			t.Errorf("it waits for %q, want the day", s.Door)
+		}
+		w.Sleep(2 * time.Hour)
+		if got := woken(w, id); len(got) != 1 {
+			t.Fatalf("went on by itself %d times before the limit was raised", len(got)-1)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("第一段改完了") })
+		n, err := w.WidenToday(ctx, 10_000)
+		w.Must(err)
+		w.Sleep(time.Minute)
+		if n != 1 {
+			t.Errorf("%d went on, want 1", n)
+		}
+		got := woken(w, id)
+		if len(got) != 2 {
+			t.Fatalf("woken %d times after the limit was raised", len(got))
+		}
+		contains(t, "what it is told", got[1].Text, "cut off", "limit of the day")
+		if n, err := w.HeldToday(ctx); err != nil || n != 0 {
+			t.Errorf("after, the day holds up %d, %v", n, err)
+		}
+	})
+}

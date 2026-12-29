@@ -103,7 +103,7 @@ func (s *schedule) look() {
 		s.lookIn(lookAfterError)
 		return
 	}
-	later, err := s.e.approvals.NextLater(ctx)
+	later, err := s.nextLater(ctx)
 	if err != nil {
 		s.e.log(fmt.Errorf("engine: requests put off: %w", err))
 		s.lookIn(lookAfterError)

@@ -24,4 +24,5 @@ Check what came in against what you look after, then:
 </mywhale-note>---
 <mywhale-note>
 Your last turn ended without a word and without stay_quiet. Look again at what came in: act on it, speak, or call stay_quiet with the reason.
-</mywhale-note>
+</mywhale-note>---
+- Your last turn was cut off in the middle, as the limit of the day for what you do while the user is not watching ran out. Take up what you were doing then where you left off, unless what you are told now says otherwise.

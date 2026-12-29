@@ -74,7 +74,7 @@ func Line(task func() Task, b Board, look func(id int64)) {
 			}, func() { kit.Plainly(under).Style(theme.OneLine) })
 			kit.Arrow()
 		}).Label(func() string { t := now.Get(); return kit.Say(t.Title, Where(t), Status(t)) })
-		ui.Show(func() bool { return now.Get().Halted() }, func() { settle(now.Get, b, true) })
+		ui.Show(func() bool { t := now.Get(); return t.Halted() || t.PutOff() }, func() { settle(now.Get, b, true) })
 	})
 	c.Role(ui.RoleGroup).Label(func() string { return locales.TaskLabel(now.Get().Title, Status(now.Get())) })
 }

@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -34,6 +37,9 @@ type proposal struct {
 	// Blank is a card the user opened with New Goal that the whale has not
 	// written on yet.
 	Blank bool `json:"blank,omitempty"`
+	// Files are what the user gave with what the whale read in the turn it
+	// proposed in. They go along to the new whale.
+	Files []Attachment `json:"files,omitempty"`
 }
 
 // ErrProposalEmpty refuses to make a whale of a card for a new goal that has no
@@ -181,6 +187,14 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		}
 		return refuse("There is a goal with the codename %s already, see whale_list. Ask its whale, or propose another codename.", p.Name)
 	}
+	var files []Attachment
+	for _, id := range at.heard {
+		m, err := b.e.whales.Message(ctx, id)
+		if err != nil {
+			return err
+		}
+		files = append(files, m.Attachments...)
+	}
 	pending, err := b.e.approvals.Pending(ctx)
 	if err != nil {
 		return err
@@ -189,10 +203,10 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		if !had.ByUser { // what the user wrote on it stays
 			had.Name, had.Duty = oneLine(p.Name), p.Duty
 		}
-		had.Message, had.Blank = p.Message, false
+		had.Message, had.Files, had.Blank = p.Message, files, false
 		return b.e.amendProposal(ctx, r, had, true)
 	}
-	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{Name: oneLine(p.Name), Duty: p.Duty, Message: p.Message}, func(pending []approval.Request) error {
+	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{Name: oneLine(p.Name), Duty: p.Duty, Message: p.Message, Files: files}, func(pending []approval.Request) error {
 		for _, r := range pending {
 			var had proposal
 			if json.Unmarshal(r.Detail, &had) == nil && strings.EqualFold(had.Name, oneLine(p.Name)) {
@@ -291,14 +305,14 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 // user there, and is shown as this whale's words. Once the new whale has it, it
 // leaves the input box there, and this whale hears how it went: told is called
 // on its goroutine with whether the new one took it.
-func (c *conversation) begin(made Whale, text string, told func(begun bool)) error {
+func (c *conversation) begin(made Whale, text string, files []Attachment, told func(begun bool)) error {
 	e := c.e
 	from, err := e.whales.Whale(e.ctx, c.whale)
 	if err != nil {
 		return err
 	}
 	h := handoffRow{
-		Handoff: Handoff{From: HandoffSide{from.ID, from.Name}, To: HandoffSide{made.ID, made.Name}, Status: HandoffOpen, Text: text, Forward: true, Opening: true},
+		Handoff: Handoff{From: HandoffSide{from.ID, from.Name}, To: HandoffSide{made.ID, made.Name}, Status: HandoffOpen, Text: text, Forward: true, Opening: true, Files: files},
 		depth:   1,
 	}
 	if err := e.store.addHandoff(e.ctx, &h, e.now()); err != nil {
@@ -316,6 +330,57 @@ func (c *conversation) begin(made Whale, text string, told func(begun bool)) err
 	e.turnAway(h, noAnswer{HandoffNoWhale, ""})
 	told(false)
 	return nil
+}
+
+// giveFiles gives one whale the files another one was given: a copy of what was
+// kept for that one, in a folder of its own, and the rest where it is.
+func (e *Engine) giveFiles(from, to int64, files []Attachment) ([]Attachment, error) {
+	had, inbox := filepath.Join(e.whaleDir(from), InboxDir), filepath.Join(e.whaleDir(to), InboxDir)
+	out := slices.Clone(files)
+	for i, a := range out {
+		if filepath.Dir(a.Path) != had {
+			continue
+		}
+		if err := os.MkdirAll(inbox, 0o700); err != nil {
+			return nil, err
+		}
+		path, err := copyInto(inbox, a.Path)
+		if err != nil {
+			return nil, err
+		}
+		out[i].ID, out[i].Path = 0, path
+	}
+	return out, nil
+}
+
+// copyInto copies a file into a folder under its name, or another one where
+// that is taken, and says where.
+func copyInto(dir, path string) (string, error) {
+	src, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	ext := filepath.Ext(path)
+	base := strings.TrimSuffix(filepath.Base(path), ext)
+	for n := 1; ; n++ {
+		to := filepath.Join(dir, base+ext)
+		if n > 1 {
+			to = filepath.Join(dir, fmt.Sprintf("%s %d%s", base, n, ext))
+		}
+		dst, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if _, err := io.Copy(dst, src); err != nil {
+			dst.Close()
+			return "", errors.Join(err, os.Remove(to))
+		}
+		return to, dst.Close()
+	}
 }
 
 // showRequest puts the card of a request into the chat, or finds the one there
@@ -360,7 +425,11 @@ func (c *conversation) grant(r approval.Request) error {
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
 			return err
 		}
-		if err := c.begin(made, p.Message, func(begun bool) { c.tellAsker(r, WhaleMadeText(made.ID, p.Name, begun), false) }); err != nil {
+		files, err := e.giveFiles(c.whale, made.ID, p.Files)
+		if err != nil {
+			return err
+		}
+		if err := c.begin(made, p.Message, files, func(begun bool) { c.tellAsker(r, WhaleMadeText(made.ID, p.Name, begun), false) }); err != nil {
 			return err
 		}
 	case AskFolder:

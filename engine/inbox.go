@@ -39,6 +39,9 @@ type doorbell struct {
 const (
 	wakeTask  = "task"
 	wakeLater = "later"
+	// wakeCut is a turn of the chat the limit of the day cut off, see within. It
+	// is held for that limit from the start.
+	wakeCut = "cut"
 )
 
 // wakeStatus is how far a row of engine_wake has come.
@@ -258,8 +261,18 @@ func (e *Engine) takeDoorbell(ctx context.Context, m *queue.Message) error {
 	} else if err != nil {
 		return err
 	}
+	left := true
+	if b.Kind == wakeCut {
+		var err error
+		if left, err = e.dayLeft(ctx); err != nil {
+			return err
+		}
+	}
 	err := e.store.write(ctx, func(tx *sql.Tx) error {
-		status := wakeWaiting
+		status, held := wakeWaiting, ""
+		if !left {
+			status, held = wakeHeld, heldDay // goes on once the user raises the limit, see dayRaised
+		}
 		var unread int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM engine_news WHERE id = ?`, b.News).Scan(&unread); err != nil {
 			return err
@@ -267,9 +280,9 @@ func (e *Engine) takeDoorbell(ctx context.Context, m *queue.Message) error {
 		if unread == 0 {
 			status = wakeJoined // it went with something else
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO engine_wake (message, whale_id, kind, ref, news, status, at)
-			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (message) DO NOTHING`,
-			m.ID, b.Whale, b.Kind, b.Ref, b.News, status, e.now().UnixMilli())
+		_, err := tx.ExecContext(ctx, `INSERT INTO engine_wake (message, whale_id, kind, ref, news, status, held, at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (message) DO NOTHING`,
+			m.ID, b.Whale, b.Kind, b.Ref, b.News, status, held, e.now().UnixMilli())
 		return err
 	})
 	if err != nil {

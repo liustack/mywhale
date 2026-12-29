@@ -1,6 +1,8 @@
 package approvals
 
 import (
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,12 +38,26 @@ type Stuck struct {
 	Outside bool
 }
 
+// Reply 是「需要你的」里卡住的那张卡片上回一句的那一格。那一页没有输入框，这一格和拖进卡片的文件替它。
+type Reply struct {
+	// Say 把写的那一句和拖进来的文件交出去，等于在它的对话里说了这句、带了这些文件。交出去了返回 true。
+	Say func(text string, files []string) bool
+	// Take 收下拖进来的，给回要排在卡片上的那些文件。文件夹挂到目标上，应用自己的、读不了的不收，都由它说一声。
+	Take func(paths []string) []string
+	// Drop 是拖着经过时说放开会怎样。
+	Drop func() string
+}
+
 // StuckCard 画卡住、没守住的那张卡片。没有行不行的按钮：你回一句话或拖进文件，它就接着做。
-// reply 不是 nil，卡片上就有回一句的那一格，交出去等于在它的对话里说了这句，交出去了返回 true。
-// 「需要你的」里用它，那一页没有输入框。对话里是 nil，回一句用底下的输入框。
-func StuckCard(r Request, desk Desk, reply func(text string) bool) {
+// reply 不是 nil，卡片上就有回一句的那一格，拖进卡片的文件先排在那一格上面，和那一句一起交出去。
+// 「需要你的」里用它，那一页没有输入框。对话里是 nil，回一句、拖文件都落在底下的输入框。
+func StuckCard(r Request, desk Desk, reply *Reply) {
 	g := r.Stuck
-	kit.Card(func() {
+	var held *ui.Signal[[]string]
+	if reply != nil {
+		held = ui.NewSignalFunc([]string(nil), slices.Equal)
+	}
+	c := kit.Card(func() {
 		kit.Ask(kit.Goal, about(r), r.Title, nil)
 		line := func(fn func()) {
 			kit.Entry(theme.Row, func() {}, fn)
@@ -50,7 +66,14 @@ func StuckCard(r Request, desk Desk, reply func(text string) bool) {
 			line(func() { ui.Text(locales.StuckNeeds(g.Need)).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
 		if reply != nil {
-			replyLine(reply)
+			heldFiles(held)
+			ReplyWith(locales.StuckReply(), func() bool { return len(held.Get()) > 0 }, func(text string) bool {
+				if reply.Say(text, held.Peek()) {
+					held.Set(nil)
+					return true
+				}
+				return false
+			})
 		} else {
 			line(func() { kit.Plainly(locales.StuckHow) })
 		}
@@ -59,24 +82,57 @@ func StuckCard(r Request, desk Desk, reply func(text string) bool) {
 		}
 		kit.Foot(func() { Later(r.ID, desk) })
 	}).Role(ui.RoleGroup).Label(r.Label())
+	if reply == nil {
+		return
+	}
+	over := ui.NewSignal(false)
+	c.Style(s.Position(s.Relative))
+	c.OnFileDrop(func(paths []string) {
+		add := slices.Clone(held.Peek())
+		for _, p := range reply.Take(paths) {
+			if !slices.Contains(add, p) {
+				add = append(add, p)
+			}
+		}
+		held.Set(add)
+	})
+	c.OnFileDragOver(over.Set)
+	c.Children(func() { ui.Show(over, func() { kit.DropHint(kit.SymAttach, reply.Drop, 0) }) })
 }
 
-// replyLine 是卡片上回一句的那一格，和提问卡片上自己写一句的是同一种。写了字，右边才有「发送」。
-func replyLine(reply func(text string) bool) { ReplyLine(locales.StuckReply(), reply) }
+// heldFiles 是拖进卡片、还没交出去的文件，一个一行，行尾能去掉。
+func heldFiles(held *ui.Signal[[]string]) {
+	ui.For(held, func(p string) string { return p }, func(p string) {
+		name := filepath.Base(p)
+		kit.Entry(theme.Row, func() { kit.Icon(kit.FileIcon(name), theme.IconRow, theme.Secondary) }, func() {
+			ui.Text(name).Style(theme.Body, theme.OneLine, s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+			kit.ToolButton(kit.SymClose, locales.CommonRemoveNamed(name), func() {
+				held.Set(slices.DeleteFunc(slices.Clone(held.Peek()), func(x string) bool { return x == p }))
+			})
+		})
+	})
+}
 
-// ReplyLine 同 replyLine，hint 是格子里的占位字，读屏也念它。回复卡上的那一格也是它。reply 交出去了才清空。
+// ReplyLine 是卡片上回一句的那一格，和提问卡片上自己写一句的是同一种。写了字，右边才有「发送」。
+// hint 是格子里的占位字，读屏也念它。回复卡上的那一格也是它。reply 交出去了才清空。
 func ReplyLine(hint string, reply func(text string) bool) {
+	ReplyWith(hint, func() bool { return false }, func(text string) bool { return text != "" && reply(text) })
+}
+
+// ReplyWith 同 ReplyLine，more 为真时一个字没写也有「发送」：卡片上还放着别的要交出去的。
+// reply 收到的字可能是空的。
+func ReplyWith(hint string, more func() bool, reply func(text string) bool) {
 	own := ui.NewSignal("")
-	wrote := func() bool { return strings.TrimSpace(own.Get()) != "" }
+	ready := func() bool { return strings.TrimSpace(own.Get()) != "" || more() }
 	give := func() {
-		if t := strings.TrimSpace(own.Peek()); t != "" && reply(t) {
+		if t := strings.TrimSpace(own.Peek()); (t != "" || ui.Untrack(more)) && reply(t) {
 			own.Set("")
 		}
 	}
 	kit.Entry(theme.Row, func() {}, func() {
 		f := kit.Field(own, hint).OnSubmit(give).Label(hint)
 		f.Style(s.Grow(1), s.MinWidth(0), s.MarginLeft(-theme.SM))
-		ui.Show(wrote, func() { kit.Button(locales.ChatSend(), kit.Plain, give) })
+		ui.Show(ready, func() { kit.Button(locales.ChatSend(), kit.Plain, give) })
 	})
 }
 

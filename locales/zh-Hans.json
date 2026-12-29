@@ -816,7 +816,7 @@
   "missedTitle": "没守住：{what}",
   "stuckNeeds": "要你给：{need}",
   "stuckHow": "回一句或把文件拖进来，它就接着做。",
-  "stuckReply": "回一句，它就接着做",
+  "stuckReply": "回一句或把文件拖进来，它就接着做",
   "stuckOver": "接着做了",
   "reachedKept": "做成了。手上还有事，先不归档：{why}",
   "reachedWhyAnswering": "它正在回话",

@@ -146,6 +146,38 @@ func TestAHaltedTaskIsSettledOnItsLine(t *testing.T) {
 	}
 }
 
+// 中断了的和别的等你定的卡片一样，最左一颗「以后再说」。推迟了的只剩一行写什么时候回来，
+// 行尾「现在处理」，接着做、不做了都收起来，行首也不再是等你的记号。
+func TestAHaltedTaskCanBePutOff(t *testing.T) {
+	cut := tasks.Task{ID: 7, Title: "补齐发票", Phase: tasks.Interrupted, Summary: "应用关过一次，做到一半断了", Resumes: true, Changed: -1, Started: noon}
+	h := &hands{}
+	tt := lineOn(t, cut, h, func(int64) {})
+	press(t, tt, "以后再说")
+	if !slices.Equal(h.did, []string{"以后再说"}) {
+		t.Errorf("叫的是 %q", h.did)
+	}
+
+	away := cut
+	away.Later = time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
+	h = &hands{}
+	tt = lineOn(t, away, h, func(int64) {})
+	if !tt.HasText("明天 09:00 再提醒你") {
+		t.Errorf("没写什么时候回来：%q", tt.Texts())
+	}
+	for _, b := range []string{"接着做", "不做了", "以后再说", "放宽上限"} {
+		if _, ok := tt.AccessNamed(b); ok {
+			t.Errorf("推迟了的不该有「%s」", b)
+		}
+	}
+	if away.Halted() || away.Wants() != "" {
+		t.Error("推迟了的还算在等你")
+	}
+	press(t, tt, "现在处理")
+	if !slices.Equal(h.did, []string{"现在处理"}) {
+		t.Errorf("叫的是 %q", h.did)
+	}
+}
+
 // TestTourLines 把对话里那一行的每一种样子排在一起拍一张，浅色深色各一张。设了 MYWHALE_SHOTS 才跑。
 func TestTourLines(t *testing.T) {
 	if os.Getenv("MYWHALE_SHOTS") == "" {
@@ -164,6 +196,7 @@ func TestTourLines(t *testing.T) {
 		{ID: 9, Title: "看 20 家酒店，挑出 3 家", Phase: tasks.Running, Stopping: true, Changed: -1},
 		{ID: 10, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Summary: "应用关过一次，做到一半断了", Changed: -1},
 		{ID: 11, Title: "整站下载时刻表", Phase: tasks.Running, Stopping: true, Left: []string{"wget --mirror"}, Changed: -1},
+		{ID: 12, Title: "补齐 12 月缺的发票", Phase: tasks.Interrupted, Summary: "断网了", Changed: -1, Later: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)},
 	}
 	for _, dark := range []bool{false, true} {
 		tt := ui.NewTesterWith(func() {

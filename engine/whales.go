@@ -253,7 +253,11 @@ func (e *Engine) Whales(ctx context.Context, hidden bool) ([]Whale, error) {
 		return nil, err
 	}
 	for _, k := range halted {
-		waiting[k.WhaleID]++
+		if k.Later.IsZero() {
+			waiting[k.WhaleID]++
+		} else {
+			later[k.WhaleID]++
+		}
 	}
 	operates, err := e.operates(ctx)
 	if err != nil {

@@ -71,6 +71,9 @@ var Migrations = []db.Migration{{ID: "task/1-tables", Stmts: []string{
 }}, {ID: "task/2-follow", Stmts: []string{
 	// follow is New.Follow.
 	`ALTER TABLE task ADD COLUMN follow INTEGER NOT NULL DEFAULT 0`,
+}}, {ID: "task/3-later", Stmts: []string{
+	// later is Task.Later, in milliseconds, 0 for none.
+	`ALTER TABLE task ADD COLUMN later INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // foundData is what the column data of task_evidence keeps, empty for the kinds
@@ -446,7 +449,7 @@ func (s *Store) change(ctx context.Context, id int64, also Also, edit func(*sql.
 		ended = at.UnixMilli()
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE task SET phase = ?, summary = ?, updated_at = ?, started_at = ?, ended_at = ? WHERE id = ?`,
+		`UPDATE task SET phase = ?, summary = ?, updated_at = ?, started_at = ?, ended_at = ?, later = 0 WHERE id = ?`,
 		k.Phase, k.Summary, at.UnixMilli(), k.StartedAt.UnixMilli(), ended, id); err != nil {
 		return Task{}, fmt.Errorf("task: update %d: %w", id, err)
 	}
@@ -475,7 +478,7 @@ func (s *Store) Reconcile(ctx context.Context, also func(tx *sql.Tx, cut []Task)
 	}
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx,
-		`UPDATE task SET phase = ?, updated_at = ? WHERE phase IN (?, ?, ?) RETURNING id`,
+		`UPDATE task SET phase = ?, updated_at = ?, later = 0 WHERE phase IN (?, ?, ?) RETURNING id`,
 		Interrupted, s.now().UnixMilli(), Running, AwaitingApproval, AwaitingAnswer)
 	if err != nil {
 		return nil, fmt.Errorf("task: reconcile: %w", err)
@@ -537,6 +540,65 @@ func (s *Store) Interrupted(ctx context.Context) ([]Task, error) {
 	return s.query(ctx, `WHERE phase = ? AND trial_id = 0 ORDER BY updated_at, id`, Interrupted)
 }
 
+// PutOff has one that is Interrupted come back to the user at a time, and with
+// the zero time at once. It stays as it is: nothing is decided, by this or by
+// the time passing.
+func (s *Store) PutOff(ctx context.Context, id int64, until time.Time) (Task, error) {
+	at := int64(0)
+	if !until.IsZero() {
+		at = until.UnixMilli()
+	}
+	res, err := s.d.ExecContext(ctx, `UPDATE task SET later = ? WHERE id = ? AND phase = ?`, at, id, Interrupted)
+	if err != nil {
+		return Task{}, fmt.Errorf("task: put off %d: %w", id, err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return Task{}, fmt.Errorf("task: put off %d: %w", id, err)
+	} else if n == 0 {
+		if _, err := s.Get(ctx, id); err != nil {
+			return Task{}, err
+		}
+		return Task{}, ErrNotInterrupted
+	}
+	return s.Get(ctx, id)
+}
+
+// TakeUpDue brings back the ones put off whose time has come, and gives them.
+func (s *Store) TakeUpDue(ctx context.Context, now time.Time) ([]Task, error) {
+	tx, err := s.d.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("task: take up: %w", err)
+	}
+	defer tx.Rollback()
+	const due = `WHERE phase = ? AND later <> 0 AND later <= ?`
+	out, err := query(ctx, tx, due+` ORDER BY updated_at, id`, Interrupted, now.UnixMilli())
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE task SET later = 0 `+due, Interrupted, now.UnixMilli()); err != nil {
+		return nil, fmt.Errorf("task: take up: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("task: take up: %w", err)
+	}
+	for i := range out {
+		out[i].Later = time.Time{}
+	}
+	return out, nil
+}
+
+// NextLater is when the next one that is put off comes back, zero for none.
+func (s *Store) NextLater(ctx context.Context) (time.Time, error) {
+	var at sql.NullInt64
+	if err := s.d.QueryRowContext(ctx, `SELECT min(later) FROM task WHERE phase = ? AND later <> 0`, Interrupted).Scan(&at); err != nil {
+		return time.Time{}, fmt.Errorf("task: next: %w", err)
+	}
+	if !at.Valid {
+		return time.Time{}, nil
+	}
+	return time.UnixMilli(at.Int64), nil
+}
+
 // DeleteWhale removes everything this package holds for a whale.
 func (s *Store) DeleteWhale(ctx context.Context, tx *sql.Tx, whaleID int64) error {
 	for _, stmt := range []string{
@@ -564,7 +626,7 @@ func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, er
 func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
 		memory_id, handoff_id, trial_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, woken_by, follow, changed,
-		created_at, updated_at, started_at, woken_at, ended_at
+		created_at, updated_at, started_at, woken_at, ended_at, later
 		FROM task `+tail, args...)
 	if err != nil {
 		return nil, fmt.Errorf("task: read: %w", err)
@@ -573,11 +635,11 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 	var out []Task
 	for rows.Next() {
 		var k Task
-		var created, updated, started, woken, ended int64
+		var created, updated, started, woken, ended, later int64
 		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
 			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.Origin.TrialID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
 			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.WokenBy, &k.Follow, &k.Changed,
-			&created, &updated, &started, &woken, &ended); err != nil {
+			&created, &updated, &started, &woken, &ended, &later); err != nil {
 			return nil, fmt.Errorf("task: read: %w", err)
 		}
 		k.CreatedAt, k.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
@@ -587,6 +649,9 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 		}
 		if ended != 0 {
 			k.EndedAt = time.UnixMilli(ended)
+		}
+		if later != 0 {
+			k.Later = time.UnixMilli(later)
 		}
 		out = append(out, k)
 	}

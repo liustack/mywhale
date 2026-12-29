@@ -3,6 +3,8 @@ package engine_test
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +92,34 @@ func TestANewGoalIsForTheMainWhale(t *testing.T) {
 		other := w.NewWhale("东京之行", "三月底去东京")
 		if _, err := w.Send(ctx, other, engine.Outgoing{Key: "k", Text: "再开一个", NewGoal: true}); !errors.Is(err, engine.ErrNewGoalNotHere) {
 			t.Errorf("sent to another whale: %v", err)
+		}
+	})
+}
+
+// What the user gave as they asked for a new goal goes along to its whale, as
+// with any proposal.
+func TestANewGoalGetsTheFilesItCameOf(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main := w.NewWhale("小鲸", "")
+		kept := inbox(w, main)
+		w.Must(os.MkdirAll(kept, 0o700))
+		passport := filepath.Join(kept, "护照.jpg")
+		w.Must(os.WriteFile(passport, []byte("jpg"), 0o600))
+		w.Dsh.Play(main, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "三月底去东京五天", "message": "照护照订机票"})
+		})
+		_, err := w.Send(ctx, main, engine.Outgoing{Key: "k", Text: "三月底想去东京，护照在这", NewGoal: true,
+			Attachments: []engine.Attachment{{Path: passport, Name: "护照.jpg", MIME: "image/jpeg", Size: 3}}})
+		w.Must(err)
+		w.Settle()
+		w.Sleep(5 * time.Second)
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		w.Sleep(5 * time.Second)
+		all, err := w.Whales(ctx, true)
+		w.Must(err)
+		chat := w.Dsh.Chat(all[len(all)-1].ID)
+		if len(chat) != 1 || len(chat[0].Attachments) != 1 || chat[0].Attachments[0].Name != "护照.jpg" {
+			t.Errorf("the new whale was told %+v", chat)
 		}
 	})
 }

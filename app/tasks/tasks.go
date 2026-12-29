@@ -125,6 +125,8 @@ type Task struct {
 	Did []string
 	// Stays 是它在哪些应用里已经点过、打过字，停下也收不回来。没有就空着。
 	Stays string
+	// Later 是中断了的你说了以后再说，到什么时候再提醒你。没推迟就是零值。推迟不等于定了，它还停着。
+	Later time.Time
 	// Resumes 是接着做时它还记得做到哪。不然它从头看起，只有交代的话和自己说过的话。
 	Resumes bool
 	// Requests 和 Questions 是它这会儿等着你定的事，和「需要你的」里的是同一批。
@@ -166,6 +168,9 @@ type Board interface {
 	Stop(id int64) error
 	// Continue 让中断的接着做。limit 是新的上限，连已经用掉的一起算，0 是照原来的。
 	Continue(id, limit int64) error
+	// PutOff 把中断的先放着，返回什么时候再提醒你。什么都没有定，它还停着。TakeUp 让它现在就回来。
+	PutOff(id int64) (until time.Time, err error)
+	TakeUp(id int64) error
 	// Accept 是你看过了，算做完。Return 是退回去接着做。
 	Accept(id int64) error
 	Return(id int64) error

@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -253,10 +255,7 @@ func TestNeedYouAnswersAStuckGoal(t *testing.T) {
 		d.press(0, ui.KeyDown)
 	}
 	d.Advance(time.Second)
-	if d.HasText("回一句或把文件拖进来，它就接着做。") {
-		t.Error("这一页拖不进文件，卡片却叫你拖进来")
-	}
-	field, ok := d.AccessByRole(ui.RoleTextField, "回一句，它就接着做")
+	field, ok := d.AccessByRole(ui.RoleTextField, "回一句或把文件拖进来，它就接着做")
 	if !ok {
 		t.Fatalf("卡片上没有回一句的那一格：%q", d.Texts())
 	}
@@ -286,7 +285,78 @@ func TestNeedYouAnswersAStuckGoal(t *testing.T) {
 	d = calm(t, setup{}, fake.Tokyo)
 	d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, false)
 	d.Advance(time.Second)
-	if _, ok := d.AccessByRole(ui.RoleTextField, "回一句，它就接着做"); ok {
+	if _, ok := d.AccessByRole(ui.RoleTextField, "回一句或把文件拖进来，它就接着做"); ok {
 		t.Error("对话里那张也多了一格，该用输入框")
+	}
+	// 对话里那张说「把文件拖进来」：拖到卡片上，文件落在底下的输入框上，等你发。
+	path := filepath.Join(t.TempDir(), "护照.jpg")
+	os.WriteFile(path, []byte("x"), 0o600)
+	card, ok := d.AccessByRole(ui.RoleGroup, "卡住了：订酒店")
+	if !ok {
+		t.Fatalf("对话里没有那张卡片")
+	}
+	d.DropFiles(center(card.Bounds), path)
+	d.Advance(time.Second)
+	card, _ = d.AccessByRole(ui.RoleGroup, "卡住了：订酒店")
+	if r, ok := d.Find("护照.jpg"); !ok || r.Y < card.Bounds.Y+card.Bounds.H {
+		t.Errorf("拖到卡片上的文件应当在底下的输入框上，现在在 %v（%v），卡片在 %v", r, ok, card.Bounds)
+	}
+}
+
+// 「卡住了」要你给一份文件，在「需要你的」里就拖得进那张卡片：拖着经过时亮起来，放开先排在卡片上，
+// 能去掉，不自己发出去。交出去时连同那一句进它的对话，卡片收走，还在这一页。只拖文件不写字也交得出去。
+func TestNeedYouTakesAFileForAStuckGoal(t *testing.T) {
+	d := open(t, setup{})
+	id := d.world.Stuck(fake.Tokyo, "订酒店", "护照首页的照片", false, false)
+	dir := t.TempDir()
+	passport, other := filepath.Join(dir, "护照.jpg"), filepath.Join(dir, "签证.pdf")
+	os.WriteFile(passport, []byte("x"), 0o600)
+	os.WriteFile(other, []byte("x"), 0o600)
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	all := d.world.Services().Pending.Items()
+	at := slices.IndexFunc(all, func(it pending.Item) bool { return it.ID == id })
+	for range at {
+		d.press(0, ui.KeyDown)
+	}
+	d.Advance(time.Second)
+	field, ok := d.AccessByRole(ui.RoleTextField, "回一句或把文件拖进来，它就接着做")
+	if !ok {
+		t.Fatalf("卡片上没有回一句的那一格：%q", d.Texts())
+	}
+	on := center(field.Bounds)
+	if !d.DragFiles(on) {
+		t.Fatal("卡片不接拖进来的文件")
+	}
+	d.Advance(300 * time.Millisecond)
+	if !d.HasText("放开就给东京之行") {
+		t.Errorf("拖着经过时没说会怎样：%q", d.Texts())
+	}
+	d.DropFiles(on, passport, other)
+	d.Advance(time.Second)
+	if !d.HasText("护照.jpg") || !d.HasText("签证.pdf") {
+		t.Fatalf("放开以后卡片上没有那两个文件：%q", d.Texts())
+	}
+	if r := d.verdict(fake.Tokyo, id); !r.Open() {
+		t.Fatalf("拖进来就交出去了：%+v", r)
+	}
+	d.tap(t, "移除 签证.pdf")
+	if d.HasText("签证.pdf") {
+		t.Error("去不掉")
+	}
+	d.tap(t, "发送")
+	var sent *chat.Entry
+	for _, e := range d.world.Services().Conversations.Entries(fake.Tokyo, 0, 200) {
+		if e.Kind == chat.User && len(e.Attachments) > 0 {
+			sent = &e
+		}
+	}
+	if sent == nil || len(sent.Attachments) != 1 || sent.Attachments[0].Path != passport {
+		t.Fatalf("交给东京之行的是 %+v", sent)
+	}
+	if r := d.verdict(fake.Tokyo, id); r.Open() {
+		t.Errorf("交了文件，卡片还开着：%+v", r)
+	}
+	if !d.onInbox() {
+		t.Error("交了文件，离开了「需要你的」")
 	}
 }

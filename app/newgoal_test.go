@@ -266,3 +266,18 @@ func TestDecliningANewGoalChangesNothing(t *testing.T) {
 		t.Errorf("在 %q，有 %d 头", got, len(d.pod()))
 	}
 }
+
+// 提议的那一回合你给了小鲸文件的，建好以后跟着开头一起到新鲸鱼那里，它对话里那一行底下就是它们。
+func TestFilesGoAlongToANewWhale(t *testing.T) {
+	d := open(t, setup{world: fake.Empty(func() time.Time { return noon })})
+	d.world.Propose(chat.Attachment{Name: "配方.pdf", Path: "/Users/me/文稿/配方.pdf", Size: 2048})
+	d.Advance(time.Second)
+	d.tap(t, "创建")
+	d.Advance(time.Second)
+	all := d.pod()
+	d.win.Go(all[len(all)-1].ID)
+	d.Advance(time.Second)
+	if !d.HasText("配方.pdf") {
+		t.Errorf("跟过去的文件没画出来：%q", d.Texts())
+	}
+}

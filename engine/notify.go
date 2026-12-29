@@ -220,8 +220,8 @@ func (n *notifications) show(kind NotificationKind) {
 		}
 		if h.halt != 0 {
 			k, err := n.e.tasks.Get(n.e.ctx, h.halt)
-			if err != nil || k.Phase != task.Interrupted {
-				continue // it went on, or was given up
+			if err != nil || k.Phase != task.Interrupted || !k.Later.IsZero() {
+				continue // it went on, was given up or put off
 			}
 		}
 		whales[w.ID] = true

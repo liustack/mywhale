@@ -266,3 +266,61 @@ func TestRealWakeHoldsForTheOther(t *testing.T) {
 		t.Errorf("it did not hold for the other: %d tasks, inbox %+v, said %q", len(tasks), in, words)
 	}
 }
+
+// A turn the whale began by itself, cut off in the middle by the limit of the
+// day, goes on once the user raises it: told it was cut off, the whale takes
+// the steps that were left. The limit is lowered as soon as that turn begins,
+// so it is cut at its first step. A run in which the next step was taken
+// before the cut proves nothing of it, and is logged as such.
+func TestRealACutOffTurnGoesOnOnceTheDayIsRaised(t *testing.T) {
+	p := realPod(t, 30*time.Minute)
+	id := p.whale("小蓝")
+	to := p.say(id, "这件事分三步，每一步开一条支线放后台，做完一步你接着开下一步，不用等我："+
+		"第一步把「一」写进 一.txt，第二步把「二」写进 二.txt，第三步把「三」写进 三.txt。现在先开第一步。")
+	after := p.told(to)
+	p.until("a turn of its own", func() bool {
+		return slices.ContainsFunc(p.inbox(id), func(w wake) bool { return w.status == "started" })
+	})
+	s, err := p.Settings(p.ctx)
+	p.must(err)
+	today, err := p.SpentToday(p.ctx)
+	p.must(err)
+	low := s.Limits
+	low.Day = max(today.Used, 1)
+	p.must(p.SetLimits(p.ctx, low))
+	p.until("the turn cut off", func() bool {
+		return slices.ContainsFunc(p.inbox(id), func(w wake) bool { return w.kind == "cut" })
+	})
+	tasks, err := p.Tasks(p.ctx, id)
+	p.must(err)
+	before := len(tasks)
+	t.Logf("cut with %d tasks begun, inbox %+v", before, p.inbox(id))
+	time.Sleep(10 * time.Second)
+	if n, err := p.WidenToday(p.ctx, low.Day+5_000_000); err != nil || n < 1 {
+		t.Fatalf("widened: %d went on, %v", n, err)
+	}
+	p.goneQuiet(id)
+	tasks, err = p.Tasks(p.ctx, id)
+	p.must(err)
+	var titles []string
+	for _, k := range tasks {
+		titles = append(titles, fmt.Sprintf("#%d %s %s", k.ID, k.Title, k.Phase))
+	}
+	t.Logf("tasks: %s", strings.Join(titles, "; "))
+	p.tally(id, to.ID, after)
+	if before > 1 {
+		t.Logf("not conclusive: the next step was begun before the cut")
+	}
+	var wrong []string
+	if len(tasks) != 3 {
+		wrong = append(wrong, fmt.Sprintf("%d tasks", len(tasks)))
+	}
+	for _, k := range tasks {
+		if !k.Asleep {
+			wrong = append(wrong, fmt.Sprintf("#%d ended %s", k.ID, k.Phase))
+		}
+	}
+	if len(wrong) > 0 {
+		t.Errorf("it did not go on with the three steps: %s", strings.Join(wrong, "; "))
+	}
+}

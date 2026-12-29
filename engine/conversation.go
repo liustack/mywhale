@@ -113,8 +113,9 @@ type session struct {
 // application that asks the whale to go on.
 type outgoing struct {
 	request string
-	message int64  // 0 for text
-	text    string // when message is 0
+	message int64        // 0 for text
+	text    string       // when message is 0
+	files   []Attachment // with text
 	// alone is for what gets a turn of its own instead of joining one, after
 	// whatever the user has said.
 	alone     bool
@@ -894,6 +895,10 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	n := Note{WhaleID: c.whale, Now: c.e.now()}
 	p.Text = o.text
 	c.outsideNews = false
+	if len(o.files) > 0 {
+		p.Attachments, n.Pointed, n.Looking = byPath(o.files, filepath.Join(c.e.whaleDir(c.whale), InboxDir))
+		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0
+	}
 	if o.message != 0 {
 		m, err := c.e.whales.Message(ctx, o.message)
 		if err != nil {

@@ -169,7 +169,11 @@ func ended(task func() Task, h Hands) {
 	case Claimed:
 		recheck(t, h)
 	case Interrupted:
-		resume(t, h.Board)
+		if t.PutOff() {
+			putOff(t, h.Board)
+		} else {
+			resume(t, h.Board)
+		}
 	}
 }
 
@@ -221,6 +225,11 @@ func resume(t Task, b Board) {
 		})
 	}
 	kit.Foot(func() {
+		kit.Button(locales.ApprovalLater(), kit.Plain, func() {
+			_, err := b.PutOff(t.ID)
+			kit.Tell(locales.CommonFailed(), err)
+		})
+		ui.Spacer()
 		kit.Button(locales.TaskGiveUp(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), b.Stop(t.ID)) })
 		ui.DynamicOn(spent.Get, func(over bool) {
 			if !over {

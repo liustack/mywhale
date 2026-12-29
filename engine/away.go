@@ -106,6 +106,9 @@ func (e *Engine) cameAway(ctx context.Context, u whale.Unseen) (Away, error) {
 				return Away{}, err
 			}
 			if k.Phase == task.Interrupted {
+				if !k.Later.IsZero() {
+					continue // put off: not now, as a card put off is not
+				}
 				out.Halted = append(out.Halted, k.ID)
 				if since.IsZero() || m.CreatedAt.Before(since) {
 					since = m.CreatedAt
