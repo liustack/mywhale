@@ -618,6 +618,15 @@ func (l *Live) readTray() error {
 		}
 		items = append(items, it)
 	}
+	halted, err := l.eng.Halted(l.ctx)
+	if err != nil {
+		return reading(locales.ReadInbox, err)
+	}
+	for _, k := range halted {
+		t := l.task(k)
+		items = append(items, pending.Item{Whale: k.WhaleID, Entry: k.CardID, In: k.ID, At: k.UpdatedAt, Task: &t})
+	}
+	slices.SortStableFunc(items, func(a, b pending.Item) int { return a.At.Compare(b.At) })
 	maps.DeleteFunc(l.asks, func(id int64, _ *approvals.Request) bool { _, ok := waiting[id]; return !ok })
 	maps.DeleteFunc(l.stills, func(id int64, _ *still) bool { _, ok := waiting[id]; return !ok })
 	l.mu.Lock()

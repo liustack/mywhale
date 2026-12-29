@@ -60,6 +60,7 @@ type Missed struct {
 	Runs    Came    // 跑完的自动化，到点的提醒也算
 	Failed  Came    // 这两样里没做成的
 	Waiting []int64 // 来要你定、那时还没定的，和待处理里的是同一个号
+	Halted  []int64 // 那时停在半路、这会儿还等你定的支线
 }
 
 // Came 是一种事出了几件，First 是头一件在哪一条。

@@ -1,7 +1,6 @@
 package pending
 
 import (
-	"cmp"
 	"reflect"
 	"slices"
 	"time"
@@ -33,10 +32,10 @@ type Page struct {
 	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
 	Stopped func(r approvals.Request, desk approvals.Desk)
 
-	at   *ui.Signal[int64]
+	at   *ui.Signal[spot]
 	keys *ui.Signal[bool] // 键盘走到过当前那件，才给它画一圈
 	// blocks 是每件事画出来的整块：谁在问的那一行，和底下的卡片。
-	blocks map[int64]ui.Element
+	blocks map[spot]ui.Element
 	list   ui.Element
 	seen   *ui.ScrollState
 	c      *ui.Context
@@ -45,32 +44,38 @@ type Page struct {
 
 // NewPage 做一页，办到哪一件跟着窗口记着。
 func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replies, board tasks.Board, r *whales.Roster) *Page {
-	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal[int64](0), keys: ui.NewSignal(false), blocks: map[int64]ui.Element{}, seen: ui.NewScrollState()}
+	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal(spot{}), keys: ui.NewSignal(false), blocks: map[spot]ui.Element{}, seen: ui.NewScrollState()}
 }
 
-// errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时两样都是 nil。
+// spot 认得出这一页上的一件：要你定的那一件，或者被卡住的那头鲸鱼。
+type spot struct {
+	Key
+	stuck int64
+}
+
+// errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时三样都是 nil。
 type errand struct {
-	key int64 // 被卡住的用鲸鱼的编号取负，和要你定的不会撞
+	key spot
 	Item
 }
 
-func (e errand) stuck() bool { return e.key < 0 }
+func (e errand) stuck() bool { return e.key.stuck != 0 }
 
 // errands 是全部要办的，等得最久的在前。被卡住要你给东西的也一起算，
 // 但要去它的对话里办，所以排在能当场定的后面。
 func (p *Page) errands() []errand {
 	var out []errand
 	for _, it := range p.Items.Get() {
-		out = append(out, errand{it.ID, it})
+		out = append(out, errand{spot{Key: it.Key()}, it})
 	}
 	for _, k := range p.Roster.All.Get() {
 		if k.State == whales.Blocked && k.Waiting == 0 && p.Roster.Wants(k) {
-			out = append(out, errand{-k.ID, Item{Whale: k.ID, At: k.LastAt}})
+			out = append(out, errand{spot{stuck: k.ID}, Item{Whale: k.ID, At: k.LastAt}})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b errand) int {
 		if a.stuck() != b.stuck() {
-			return cmp.Compare(b.key, a.key)
+			return cmpBool(a.stuck(), b.stuck())
 		}
 		return a.At.Compare(b.At)
 	})
@@ -136,9 +141,20 @@ func (p *Page) step(by int) {
 	p.to(open[min(max(i+by, 0), len(open)-1)].key, 0)
 }
 
+// cmpBool 把 false 排在 true 前面。
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
 // to 换到一件，连「谁在问」那一行一起露出来。本来就看得全的不滚，要滚就停在正中，
 // 一屏放不下的从头露起。wait 是等多久再滚：上面那件正在收起来，底下的会自己顶上来，收完才知道差多少。
-func (p *Page) to(key int64, wait time.Duration) {
+func (p *Page) to(key spot, wait time.Duration) {
 	p.at.Set(key)
 	if p.later != nil {
 		p.later()
@@ -146,7 +162,7 @@ func (p *Page) to(key int64, wait time.Duration) {
 	p.later = p.c.After(wait, func() { p.reveal(key) })
 }
 
-func (p *Page) reveal(key int64) {
+func (p *Page) reveal(key spot) {
 	block, ok := p.blocks[key]
 	if !ok {
 		return
@@ -164,14 +180,14 @@ func (p *Page) reveal(key int64) {
 func (p *Page) View() {
 	p.c = ui.Current()
 	// 当前那件办完了，焦点落到顶上来的下一件。
-	keys := ui.NewMemoFunc(func() []int64 {
-		var out []int64
+	keys := ui.NewMemoFunc(func() []spot {
+		var out []spot
 		for _, e := range p.open() {
 			out = append(out, e.key)
 		}
 		return out
 	}, slices.Equal)
-	ui.WatchFunc(keys.Get, func(now, was []int64) {
+	ui.WatchFunc(keys.Get, func(now, was []spot) {
 		at := p.at.Peek()
 		if len(now) == 0 || slices.Contains(now, at) {
 			return
@@ -193,8 +209,8 @@ func (p *Page) View() {
 			p.Replies.Submit(*e.Question)
 		}
 	})
-	all := ui.NewMemoFunc(func() []int64 {
-		var out []int64
+	all := ui.NewMemoFunc(func() []spot {
+		var out []spot
 		for _, e := range p.errands() {
 			out = append(out, e.key)
 		}
@@ -204,14 +220,14 @@ func (p *Page) View() {
 		p.list = ui.ScrollView().TrackScroll(p.seen).AlwaysBounce().ScrollPadding(func() (float32, float32) { return theme.BarHeight + theme.EdgeFade, theme.SM }).Label(locales.SidebarInbox).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(theme.BarHeight+theme.EdgeFade, theme.LG, theme.XL, theme.LG), s.Align(s.Center)).ScrollbarInsets(s.Pad(theme.BarHeight, 0, 0, 0))
 		p.list.Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
-				ui.For(all, func(k int64) int64 { return k }, p.errand)
+				ui.For(all, func(k spot) spot { return k }, p.errand)
 			})
 		})
 	})
 }
 
 // errand 是一件事：先说是谁、什么时候，再是和对话里一样的那张卡片。办完就收走，底下的顶上来。
-func (p *Page) errand(key int64) {
+func (p *Page) errand(key spot) {
 	last := errand{}
 	it := ui.NewMemoFunc(func() errand {
 		for _, e := range p.errands() {
@@ -244,6 +260,8 @@ func (p *Page) errand(key int64) {
 					approvals.RequestCard(*e.Request, p.Desk, p.Peek, false, func() {})
 				case e.Question != nil:
 					approvals.QuestionCard(*e.Question, p.Replies, false)
+				case e.Task != nil:
+					p.halted(e.Task.ID)
 				default:
 					p.stuck(e.Whale)
 				}
@@ -300,6 +318,12 @@ func (p *Page) source(it Item) {
 			kit.Arrow()
 		})
 	})
+}
+
+// halted 是一条停在半路的支线：为什么停在这里，和它那一页、对话里那一行一样的按钮。
+func (p *Page) halted(id int64) {
+	task := kit.Follow(p.Board.Watch, func() tasks.Task { k, _ := p.Board.Task(id); return k })
+	tasks.Waits(task.Get, p.Board)
 }
 
 // stuck 是一头被卡住的鲸鱼：被什么卡住，它最后说了什么。要你做的在它的对话里。

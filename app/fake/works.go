@@ -1,6 +1,7 @@
 package fake
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
@@ -96,11 +97,15 @@ func (w *World) Work(id int64, change func(t *tasks.Task)) {
 	}
 }
 
-// pendingInside 是后台任务里等着你定的事。拿着锁叫。
+// pendingInside 是后台任务里等着你定的事，和停在半路等你定的后台任务。拿着锁叫。
 func (w *World) pendingInside() []pending.Item {
 	var out []pending.Item
 	for i := range w.tasks {
 		t := &w.tasks[i]
+		if t.Halted() {
+			k := *t
+			out = append(out, pending.Item{Whale: t.Whale, Entry: w.cardOf(t.ID, t.Whale), In: t.ID, At: cmp.Or(t.Ended, t.Started), Task: &k})
+		}
 		for j := range t.Requests {
 			r := t.Requests[j]
 			out = append(out, pending.Item{ID: r.ID, Whale: t.Whale, Entry: w.cardOf(t.ID, t.Whale), In: t.ID, At: r.At, Request: &r})
@@ -208,7 +213,7 @@ func (w *World) seedTasks(ago func(time.Duration) time.Time) {
 		{ID: TaskClaimed, Whale: Practice, Title: "把这周说错的句子整理成一本", Phase: tasks.Claimed, Spent: 180000, Started: ago(3 * time.Hour), Ended: ago(2 * time.Hour), Summary: "41 句，按原因分成 5 类",
 			Evidence: []tasks.Evidence{{Kind: "file", Title: "错句本.md", Path: w.at(moved + "/错句本.md"), Detail: "没找到这个文件", Verified: false}}},
 		{ID: TaskAsking, Whale: Builds, Title: "整理上周失败的构建", Phase: tasks.AwaitingApproval, Doing: "等你批准", Spent: 310000, Limit: 1000000, Started: ago(6 * time.Hour), Requests: []approvals.Request{asks}, Folder: "/Users/me/项目/航海图", Changed: -1},
-		{ID: TaskSpent, Whale: Builds, Title: "把一年的构建日志按失败原因归类", Phase: tasks.Interrupted, Spent: 1020000, Guessed: 40000, Limit: 1000000, Started: ago(11 * time.Hour), Ended: ago(9 * time.Hour), Summary: "到上限了", Resumes: true, Folder: "/Users/me/项目/航海图", Changed: -1,
+		{ID: TaskSpent, Whale: Builds, Title: "把一年的构建日志按失败原因归类", Phase: tasks.Interrupted, Spent: 1020000, Guessed: 40000, Limit: 1000000, Started: ago(11 * time.Hour), Ended: ago(3 * time.Hour), Summary: "到上限了", Resumes: true, Folder: "/Users/me/项目/航海图", Changed: -1,
 			Did: []string{"读 2026-01 到 2026-08 的 212 份日志", "写 归类.csv"}},
 		{ID: TaskFailed, Whale: Accounts, Title: "核对 12 月的账", Phase: tasks.Failed, Spent: 50000, Limit: 1000000, Started: ago(68 * time.Minute), Ended: ago(51 * time.Minute), Summary: "对账单加了密码，打不开", Folder: "/Users/me/文稿/对账", Changed: 0},
 		{ID: TaskLost, Whale: Accounts, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Spent: 30000, Limit: 1000000, Started: ago(69 * time.Minute), Ended: ago(51 * time.Minute), Summary: "应用关过一次，做到一半断了"},

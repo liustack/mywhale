@@ -217,7 +217,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
 		Look: w.openWork, Learn: func(whale, entry int64) { w.learn(whale, entry, "") }, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Way: func(whale int64, o memories.Offer, fresh bool, still func()) {
 			memories.Card(o, sv.Memories, fresh, func(id int64) { w.recall(whale, id) }, still)
-		}, Recall: w.recall, Due: w.due, Settle: w.settle,
+		}, Recall: w.recall, Due: w.due, Settle: w.settle, Halts: w.halts, SettleTask: w.settleTask,
 		CanPoint: func() bool { return true },
 		Connect: func(whale int64, which string) {
 			switch which {
@@ -258,6 +258,10 @@ func (w *Window) need(id int64) string {
 // brief 同 wants，只是地方太窄，写不下是哪一件。what 是写得下时说的那一件。
 func brief(it pending.Item) (short, what string) {
 	switch {
+	case it.Task != nil && len(it.Task.Left) > 0:
+		return locales.TaskWontStop(), it.Task.Title
+	case it.Task != nil:
+		return locales.TaskCutOff(), it.Task.Title
 	case it.Request != nil && it.Request.Stopped != nil:
 		return it.Request.Title, it.Request.Title
 	case it.Request != nil && it.Request.Reached != nil:
@@ -278,6 +282,8 @@ func wants(it pending.Item) string {
 	switch {
 	case it.Request != nil:
 		return it.Request.Label()
+	case it.Task != nil:
+		return it.Task.Wants()
 	}
 	return locales.QuestionWaiting(it.Question.Ask)
 }
@@ -302,14 +308,14 @@ func (w *Window) halted(r approvals.Request, desk approvals.Desk) {
 // tell 让读屏念出刚来的、要你定的事，不管你正看着谁。
 func (w *Window) tell() {
 	c := ui.Current()
-	heard := map[int64]bool{}
+	heard := map[pending.Key]bool{}
 	for _, it := range w.items.Peek() {
-		heard[it.ID] = true
+		heard[it.Key()] = true
 	}
 	ui.Effect(func() {
 		for _, it := range w.items.Get() {
-			if !heard[it.ID] {
-				heard[it.ID] = true
+			if !heard[it.Key()] {
+				heard[it.Key()] = true
 				c.Announce(kit.Say(w.Roster.Peek(it.Whale).Name, wants(it)))
 			}
 		}
@@ -1192,26 +1198,28 @@ func (w *Window) toHands() {
 	}
 }
 
-// settleAt 去定一件事的地方。支线里的事在支线那一页的经过里定，推进来那一页。
-func (w *Window) settleAt(it pending.Item) {
-	w.show(it.Whale, it.Entry)
-	if it.In != 0 {
-		w.openWork(it.In)
-	}
-}
+// settleAt 去定一件事的地方。支线里的事也在目标的对话里定：它那一行底下摆着同样的卡片，
+// 中断了的、停不掉的那一行上就有按钮，所以停在那一行，不推进来支线那一页。
+func (w *Window) settleAt(it pending.Item) { w.show(it.Whale, it.Entry) }
 
-// due 报告一件要你定的事是不是还在等，settle 去定它。
-func (w *Window) due(ask int64) bool { return itemOf(w.items.Get(), ask) >= 0 }
+// due 报告一件要你定的事是不是还在等，settle 去定它。halts 和 settleTask 是同样的两样，给停在半路的支线。
+func (w *Window) due(ask int64) bool { return itemOf(w.items.Get(), pending.Key{Ask: ask}) >= 0 }
 
-func (w *Window) settle(ask int64) {
-	if all := w.items.Peek(); itemOf(all, ask) >= 0 {
-		w.settleAt(all[itemOf(all, ask)])
+func (w *Window) settle(ask int64) { w.settleKey(pending.Key{Ask: ask}) }
+
+func (w *Window) halts(task int64) bool { return itemOf(w.items.Get(), pending.Key{Task: task}) >= 0 }
+
+func (w *Window) settleTask(task int64) { w.settleKey(pending.Key{Task: task}) }
+
+func (w *Window) settleKey(k pending.Key) {
+	if all := w.items.Peek(); itemOf(all, k) >= 0 {
+		w.settleAt(all[itemOf(all, k)])
 	}
 }
 
 // itemOf 是一件要你定的事在 all 里的第几个，没有就是 -1。
-func itemOf(all []pending.Item, ask int64) int {
-	return slices.IndexFunc(all, func(it pending.Item) bool { return it.ID == ask })
+func itemOf(all []pending.Item, k pending.Key) int {
+	return slices.IndexFunc(all, func(it pending.Item) bool { return it.Key() == k })
 }
 
 // doing 是胶囊里名字后面那句，和左栏写的是同一句。闲着又没事找你的，就只有名字。

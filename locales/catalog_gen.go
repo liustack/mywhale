@@ -15949,6 +15949,42 @@ func (msgs Messages) TaskForgot() string {
 	return Catalog.Format(msgs.locale, "taskForgot", nil)
 }
 
+// TaskCutOffWaiting says "Cut off: {title}"
+// in the language the app shows.
+//
+// A line in the list of whales, and what is read out, for a thread that was
+// cut off and waits for you to say whether it goes on.
+func TaskCutOffWaiting(title string) string {
+	return Catalog.Say("taskCutOffWaiting", map[string]any{"title": title})
+}
+
+// TaskCutOffWaiting says "Cut off: {title}"
+// in the language of msgs.
+//
+// A line in the list of whales, and what is read out, for a thread that was
+// cut off and waits for you to say whether it goes on.
+func (msgs Messages) TaskCutOffWaiting(title string) string {
+	return Catalog.Format(msgs.locale, "taskCutOffWaiting", map[string]any{"title": title})
+}
+
+// TaskWontStopWaiting says "Won’t stop: {title}"
+// in the language the app shows.
+//
+// The same for a thread that could not be stopped and waits for you to stop
+// it again.
+func TaskWontStopWaiting(title string) string {
+	return Catalog.Say("taskWontStopWaiting", map[string]any{"title": title})
+}
+
+// TaskWontStopWaiting says "Won’t stop: {title}"
+// in the language of msgs.
+//
+// The same for a thread that could not be stopped and waits for you to stop
+// it again.
+func (msgs Messages) TaskWontStopWaiting(title string) string {
+	return Catalog.Format(msgs.locale, "taskWontStopWaiting", map[string]any{"title": title})
+}
+
 // TaskGiveUp says "Give Up"
 // in the language the app shows.
 //

@@ -6,6 +6,7 @@ import (
 
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
@@ -50,11 +51,12 @@ func TestWaitingForTheNetworkIsNotWaitingForYou(t *testing.T) {
 		return a.Name
 	}
 	d.world.Alter(fake.Accounts, func(k *whales.Whale) { k.Doing = "" })
+	d.world.Work(fake.TaskLost, func(k *tasks.Task) { k.Phase = tasks.Stopped }) // 它那条中断了的支线也在等你，先不做了
 	d.Advance(settle)
 	was := tray()
 	d.world.SetProblem(health.Offline)
 	d.Advance(settle)
-	if was != "待处理，7 件" || tray() != "待处理，6 件" {
+	if was != "待处理，9 件" || tray() != "待处理，8 件" {
 		t.Errorf("断网前是 %s，断网后是 %s，被断网卡住的那头不该算", was, tray())
 	}
 }
