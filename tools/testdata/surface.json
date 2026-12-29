@@ -1,5 +1,5 @@
 {
-  "fingerprint": "5b74eba45064ad4c50dfb2c70f20fca2a1c253cd407feb9dda54e33452ad3538",
+  "fingerprint": "49416bb45407311564110f106b9fc373d29c8113a37dfa0494481137d4091bf0",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -215,7 +215,7 @@
             "type": "array"
           },
           "content": {
-            "description": "The statement, in the user's language.",
+            "description": "The statement, in the user's language: about the user, close to how they said it. The user reads it in the app. Leave out what you did or asked, and numbers like #2, and name things in the app's words: a long task is a thread, a routine an automation.",
             "maxLength": 500,
             "type": "string"
           },
