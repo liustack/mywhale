@@ -291,14 +291,15 @@ func (w *World) Events() []engine.Event {
 	return out
 }
 
-// NewWhale creates a whale and waits until dsh knows it.
+// NewWhale creates a whale and waits until dsh knows it: the preset of its chat
+// and that of its long tasks, which join one after the other.
 func (w *World) NewWhale(name, duty string) int64 {
 	w.T.Helper()
 	made, err := w.CreateWhale(context.Background(), engine.NewWhale{Name: name, Duty: duty})
 	if err != nil {
 		w.T.Fatal(err)
 	}
-	w.Sleep(2 * time.Second)
+	w.Sleep(2 * joins)
 	return made.ID
 }
 

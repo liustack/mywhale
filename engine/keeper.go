@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/connector"
+	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/whale"
 )
@@ -572,15 +573,29 @@ func presetName(whaleID int64) string { return fmt.Sprintf("whale-%d", whaleID) 
 
 // preset is the name of the one a conversation runs with.
 func (w who) preset() string {
-	if w.look {
+	switch {
+	case w.look:
 		return presetName(w.whale) + "-look"
+	case w.task != 0:
+		return presetName(w.whale) + "-task"
 	}
 	return presetName(w.whale)
 }
 
-// lookOf makes the preset with which a whale only looks out of its own. It knows
-// the same and is told apart by its token: the tools of ours and the connectors do
-// nothing for that one that changes anything, and dsh has none that would.
+// taskOf makes the preset of the long tasks of a whale out of that of its chat.
+// Those in its folder see what is resident of the whale, and not what is about the
+// chat alone.
+func (e *Engine) taskOf(p Preset, w whale.Whale, core memory.Core) Preset {
+	p.Name, p.Persona, p.Task = presetName(w.ID)+"-task", TaskPersonaText(), true
+	p.ToolsURL, p.KitURL = tools.URL(e.toolsURL, tools.ForTask, tools.Standing), tools.URL(e.toolsURL, tools.ForTask, tools.OnDemand)
+	p.Resident = TaskResidentText(w, core, e.cfg.Location)
+	return p
+}
+
+// lookOf makes the preset with which a whale only looks out of the one of its
+// tasks. It knows the same and is told apart by its token: the tools of ours and
+// the connectors do nothing for that one that changes anything, and dsh has none
+// that would.
 func (e *Engine) lookOf(ctx context.Context, p Preset) (Preset, error) {
 	p.Name = who{whale: p.whale, look: true}.preset()
 	p.Look, p.Permission, p.Computer, p.ToolsToken = true, whale.PermissionReadOnly, false, e.lookToken(p.whale)
@@ -590,8 +605,12 @@ func (e *Engine) lookOf(ctx context.Context, p Preset) (Preset, error) {
 // fingerprint is what a session is told apart by: who the whale is, and the
 // tools it was shown when the session began. Those it loads do not count, see
 // tools.Server.Fingerprint.
-func (e *Engine) fingerprint(persona string) string {
-	h := sha256.Sum256([]byte(e.tools.Fingerprint() + "\n" + persona))
+func (e *Engine) fingerprint(p Preset) string {
+	whom := tools.ForChat
+	if p.Task {
+		whom = tools.ForTask
+	}
+	h := sha256.Sum256([]byte(e.tools.Fingerprint(whom) + "\n" + p.Persona))
 	return hex.EncodeToString(h[:])
 }
 
@@ -611,6 +630,7 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		return Setup{}, err
 	}
 	usable := e.canOperate()
+	shown := slices.DeleteFunc(slices.Clone(all), func(w whale.Whale) bool { return w.Hidden })
 	var s Setup
 	for _, w := range all {
 		dir := e.whaleDir(w.ID)
@@ -626,18 +646,20 @@ func (e *Engine) setup(ctx context.Context) (Setup, error) {
 		}
 		p := Preset{
 			Name: presetName(w.ID), Persona: PersonaText(w.Primary), ToolsURL: e.toolsURL, KitURL: tools.KitURL(e.toolsURL), ToolsToken: e.token(w.ID),
-			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, core, e.cfg.Location), whale: w.ID,
+			Permission: w.Permission, Dir: dir, Resident: ResidentText(w, shown, core, e.cfg.Location), whale: w.ID,
 			SkillDirs: []string{e.installedDir()}, Computer: usable && operates(w.ID),
 		}
 		if err := e.plugIn(ctx, &p); err != nil {
 			return Setup{}, err
 		}
-		s.Presets = append(s.Presets, p)
+		t := e.taskOf(p, w, core)
+		s.Presets = append(s.Presets, p, t)
 		if e.keeper.looks(w.ID) {
-			if p, err = e.lookOf(ctx, p); err != nil {
+			look, err := e.lookOf(ctx, t)
+			if err != nil {
 				return Setup{}, err
 			}
-			s.Presets = append(s.Presets, p)
+			s.Presets = append(s.Presets, look)
 		}
 	}
 	// The order in the list is not part of the setup.
@@ -655,13 +677,13 @@ func compareNames(a, b string) int {
 	return 1
 }
 
-// presets gives a whale as dsh is to have it and as the running one has it, at
-// work and not at a look. The zero Preset stands for not at all.
+// presets gives a whale as dsh is to have it and as the running one has it, in
+// its chat. The zero Preset stands for not at all.
 func (k *keeper) presets(whaleID int64) (wanted, running Preset) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	find := func(s Setup) Preset {
-		if i := slices.IndexFunc(s.Presets, func(p Preset) bool { return p.whale == whaleID && !p.Look }); i >= 0 {
+		if i := slices.IndexFunc(s.Presets, func(p Preset) bool { return p.whale == whaleID && !p.Look && !p.Task }); i >= 0 {
 			return s.Presets[i]
 		}
 		return Preset{}

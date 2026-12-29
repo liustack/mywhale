@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -360,17 +361,18 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		var at time.Time
-		propose := func(name string) enginetest.Scene {
+		propose := func(dir, why string) enginetest.Scene {
 			return func(turn *enginetest.Turn) {
 				turn.Pause(time.Until(at))
-				turn.Call("mcp__mywhale-kit__whale_propose", `{"duty":"x","message":"x","name":"另外一头"}`)
+				turn.Call("mcp__mywhale__folder_request", `{"path":"/tmp","reason":"另外一个"}`)
 				turn.Pause(time.Second)
-				turn.Ours("whale_propose", args{"name": name, "duty": "x", "message": "x"})
+				turn.Ours("folder_request", args{"path": dir, "reason": why})
 			}
 		}
 		at = time.Now().Add(time.Minute)
-		k := w.StartTask(id, "归发票", propose("后台任务里提的"))
-		w.Dsh.Play(id, propose("对话里提的"))
+		inTask, inChat := real(t), real(t)
+		k := w.StartTask(id, "归发票", propose(inTask, "后台任务里提的"))
+		w.Dsh.Play(id, propose(inChat, "对话里提的"))
 		w.Say(id, "提一头")
 		w.Sleep(2 * time.Minute)
 		all, err := w.Waiting(ctx)
@@ -379,7 +381,9 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 			t.Fatalf("%d cards", len(all))
 		}
 		for _, a := range all {
-			if want := strings.Contains(string(a.Args), "后台任务里提的"); want != (a.TaskID == k.ID) {
+			var asked struct{ Path string }
+			w.Must(json.Unmarshal(a.Args, &asked))
+			if want := asked.Path == inTask; want != (a.TaskID == k.ID) {
 				t.Errorf("%s is of task %d", a.Args, a.TaskID)
 			}
 		}

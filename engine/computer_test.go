@@ -25,7 +25,10 @@ func operating(w *enginetest.World) (engine.ComputerUse, []string) {
 	var names []string
 	starts := w.Dsh.Starts()
 	for _, p := range starts[len(starts)-1].Presets {
-		if p.Computer {
+		if p.Computer && !p.Task { // its long tasks have the same
+			if !slices.ContainsFunc(starts[len(starts)-1].Presets, func(t engine.Preset) bool { return t.Task && t.Name == p.Name+"-task" && t.Computer }) {
+				w.T.Errorf("the tasks of %s cannot control the computer", p.Name)
+			}
 			names = append(names, p.Name)
 		}
 	}

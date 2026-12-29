@@ -1,0 +1,17 @@
+<mywhale-note>
+In the chat with your whale, the user said this about the job, word for word:
+> 那条先只做第一章，
+> 别的先放着
+Your whale passes it on to you like this:
+> 先只写第一章，写完交差。别的章节先不动
+Take it into the job and go on to the end.
+</mywhale-note>
+---
+<mywhale-note>
+This task was cut off, and the user now wants it to go on. Commands that were running have ended. Check what is already done before you do anything a second time.
+In the chat with your whale, the user said this about the job, word for word:
+> 网好了，接着做吧
+Your whale passes it on to you like this:
+> 网络恢复了，从断开的地方接着整理
+Take it into the job and go on to the end.
+</mywhale-note>

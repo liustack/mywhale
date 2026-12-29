@@ -72,9 +72,15 @@ var beginnings = []firstWords{
 // leaves them guessing who is who.
 var (
 	toTheUser = regexp.MustCompile(`你|您|(?i)(^|[^\w-])you(r|rs)?\b`) // not the you of thank-you
+	thanks    = regexp.MustCompile(`(?i)\bthank\s+you\b`)            // nor of a thank you note
 	asItself  = regexp.MustCompile(`我|(?i)\b(I|my|me|mine)\b`)
 	ofWhales  = regexp.MustCompile(`鲸|(?i)whale`)
 )
+
+// speaksToTheUser says that a goal says you to the user.
+func speaksToTheUser(goal string) bool {
+	return toTheUser.MatchString(thanks.ReplaceAllString(goal, ""))
+}
 
 const (
 	mostTokens = 40_000 // for one beginning, input and output together: by then it is at work, unless it is handing over. A round is some 16,000
@@ -243,7 +249,7 @@ func TestRealFirstWords(t *testing.T) {
 			if o.Duty != "" && (hasHan(o.Name) == c.latin || strings.Contains(o.Name, "…") || o.NameByUser || o.DutyByUser) {
 				t.Errorf("the name is %q: %+v", o.Name, o.Whale)
 			}
-			if toTheUser.MatchString(o.Duty) || !strings.Contains(c.text, "我") && !c.latin && asItself.MatchString(o.Duty) {
+			if speaksToTheUser(o.Duty) || !strings.Contains(c.text, "我") && !c.latin && asItself.MatchString(o.Duty) {
 				t.Errorf("the goal speaks to the user as the whale: %q", o.Duty)
 			}
 			if o.Duty != "" && ofWhales.MatchString(o.Name) {
