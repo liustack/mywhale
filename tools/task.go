@@ -85,8 +85,8 @@ func (s *Server) addTaskTools() {
 		})
 
 	add(s, Standing, "task_list",
-		"List your long tasks with where each one stands, what it has cost and its result. "+
-			"Use it when the user asks how something is going, or before starting a job that may already be running. "+
+		"List your long tasks with where each one stands, what it has cost, its result, the folder it worked in and the files it handed in. "+
+			"Use it when the user asks how something is going or where something a task made is, or before starting a job that may already be running. "+
 			"Do not call it over and over to wait for a task.",
 		object(props{}),
 		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
@@ -102,6 +102,12 @@ func (s *Server) addTaskTools() {
 				lines[i] = fmt.Sprintf("#%d %s, %d tokens: %s", t.ID, phase(t.Phase), t.Tokens, oneLine(t.Title))
 				if t.Summary != "" {
 					lines[i] = fmt.Sprintf("#%d %s, %d tokens: %s. %s", t.ID, phase(t.Phase), t.Tokens, sentence(t.Title), oneLine(t.Summary))
+				}
+				if t.Folder != "" {
+					lines[i] += "\n  worked in " + oneLine(t.Folder)
+					if len(t.Files) > 0 {
+						lines[i] += ", handed in " + oneLine(strings.Join(t.Files, ", "))
+					}
 				}
 			}
 			return strings.Join(lines, "\n"), nil

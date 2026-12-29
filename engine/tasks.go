@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/liustack/mywhale/artifact"
 	"github.com/liustack/mywhale/memory"
 	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/task"
@@ -664,6 +665,12 @@ func (b backend) ListTasks(ctx context.Context, c tools.Caller) ([]tools.Task, e
 		return nil, err
 	}
 	all = all[:min(len(all), tools.MaxResults)]
+	// Every file the whale presented, newest first. Search with nothing to find
+	// gives all of them.
+	presented, err := b.e.artifacts.Search(ctx, c.WhaleID, "")
+	if err != nil {
+		return nil, err
+	}
 	out := make([]tools.Task, len(all))
 	for i, k := range all {
 		used, err := b.e.spending.Task(ctx, k.ID)
@@ -671,8 +678,29 @@ func (b backend) ListTasks(ctx context.Context, c tools.Caller) ([]tools.Task, e
 			return nil, err
 		}
 		out[i] = toolTask(k, used.Sum())
+		out[i].Folder, out[i].Files = k.RunDir(), handedIn(k, presented)
 	}
 	return out, nil
+}
+
+// maxHandedIn is how many files task_list names of one task.
+const maxHandedIn = 10
+
+// handedIn are the files a task presented and those of its evidence that held,
+// once each.
+func handedIn(k task.Task, presented []artifact.Artifact) []string {
+	var out []string
+	for _, a := range presented {
+		if a.TaskID == k.ID && !slices.Contains(out, a.Path) {
+			out = append(out, a.Path)
+		}
+	}
+	for _, e := range k.Evidence {
+		if e.Kind == task.EvidenceFile && e.Verified && !slices.Contains(out, e.Path) {
+			out = append(out, e.Path)
+		}
+	}
+	return out[:min(len(out), maxHandedIn)]
 }
 
 func toolTask(k task.Task, used int64) tools.Task {

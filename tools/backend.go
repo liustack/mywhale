@@ -257,6 +257,10 @@ type Task struct {
 	Phase   string
 	Tokens  int64 // spent so far
 	Summary string
+	// Folder is where it works, Files what it handed in: the files of its latest
+	// evidence that held, and those it presented.
+	Folder string
+	Files  []string
 	// Problems says, after FinishTask, which evidence did not count and why.
 	Problems []string
 }

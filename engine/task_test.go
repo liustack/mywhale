@@ -877,3 +877,26 @@ func TestATaskSaysHowItWasLeft(t *testing.T) {
 		}
 	})
 }
+
+// Later on, task_list is how a whale finds what a task made and where, after
+// the chat that started it has been compacted away.
+func TestTheListSaysWhereATaskWorkedAndWhatItHandedIn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		mine := attached(w, id)
+		var table, notes string
+		startIn(w, id, "整理发票", mine, func(turn *enginetest.Turn) {
+			table, notes = putIn(t, mine, "发票.csv", "a,b"), putIn(t, mine, "说明.md", "x")
+			turn.Ours("present", args{"paths": []string{table}, "note": "表"})
+			turn.Done("整理好了", evidence{"kind": "file", "path": notes})
+		})
+		own := w.StartTask(id, "查资料", func(turn *enginetest.Turn) { turn.Done("查到了") })
+		var list string
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			list, _ = turn.Ours("task_list", args{})
+			turn.Say("好")
+		})
+		w.Say(id, "上次那份表在哪")
+		contains(t, "the list", list, "worked in "+mine, "handed in "+table+", "+notes, "worked in "+w.TaskNow(own.ID).WorkDir)
+	})
+}

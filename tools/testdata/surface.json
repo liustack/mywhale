@@ -1,5 +1,5 @@
 {
-  "fingerprint": "49416bb45407311564110f106b9fc373d29c8113a37dfa0494481137d4091bf0",
+  "fingerprint": "77c8c5430498e807b438283d6a20755cdb755d01260be07036b0680af23e0d41",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -457,7 +457,7 @@
     },
     {
       "name": "task_list",
-      "description": "List your long tasks with where each one stands, what it has cost and its result. Use it when the user asks how something is going, or before starting a job that may already be running. Do not call it over and over to wait for a task.",
+      "description": "List your long tasks with where each one stands, what it has cost, its result, the folder it worked in and the files it handed in. Use it when the user asks how something is going or where something a task made is, or before starting a job that may already be running. Do not call it over and over to wait for a task.",
       "input": {
         "additionalProperties": false,
         "properties": {},

@@ -39,13 +39,15 @@ func TestTaskList(t *testing.T) {
 	s := e.session(1)
 	e.fake.tasks = []tools.Task{
 		{ID: 6, Title: "Sort photos", Phase: "running", Tokens: 1200},
-		{ID: 5, Title: "Report", Phase: "claimed", Tokens: 40, Summary: "wrote\nit"},
-		{ID: 4, Title: "Deck", Phase: "awaiting_approval"},
+		{ID: 5, Title: "Report", Phase: "claimed", Tokens: 40, Summary: "wrote\nit", Folder: "/Users/me/Reports", Files: []string{"/Users/me/Reports/march.pdf", "/Users/me/Reports/notes.md"}},
+		{ID: 4, Title: "Deck", Phase: "awaiting_approval", Folder: "/Users/Shared/mywhale/x/whales/1/tasks/4"},
 	}
 	e.ok(s, "task_list", args{}, "ListTasks", tools.Caller{WhaleID: 1}, nil,
 		"#6 running, 1200 tokens: Sort photos\n"+
 			"#5 said done but not checked, 40 tokens: Report. wrote it\n"+
-			"#4 awaiting approval, 0 tokens: Deck")
+			"  worked in /Users/me/Reports, handed in /Users/me/Reports/march.pdf, /Users/me/Reports/notes.md\n"+
+			"#4 awaiting approval, 0 tokens: Deck\n"+
+			"  worked in /Users/Shared/mywhale/x/whales/1/tasks/4")
 	e.fake.tasks = nil
 	e.ok(s, "task_list", args{}, "ListTasks", tools.Caller{WhaleID: 1}, nil, "You have no long tasks.")
 }
