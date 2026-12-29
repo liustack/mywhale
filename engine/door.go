@@ -291,6 +291,14 @@ func (s store) holdWakes(ctx context.Context, rows []wakeRow, why string, now ti
 	})
 }
 
+// heldByTheDay counts the whales that wait for a higher limit of the day to
+// go on by themselves.
+func (s store) heldByTheDay(ctx context.Context) (int, error) {
+	var n int
+	err := s.d.QueryRowContext(ctx, `SELECT COUNT(DISTINCT whale_id) FROM engine_wake WHERE status = ? AND held = ?`, wakeHeld, heldDay).Scan(&n)
+	return n, err
+}
+
 // dayRaised has what waits for a higher limit of the day go on, once there is
 // some left.
 func (e *Engine) dayRaised(ctx context.Context) error {

@@ -100,3 +100,30 @@ func TestAWakeHeldAtTheLimitGoesOnWhenTheLimitIsRaised(t *testing.T) {
 		wakesAre(t, w, fmt.Sprintf("task %d done", k.ID))
 	})
 }
+
+// What today's limit holds up is counted on its card in Need You, a whale that
+// was to go on by itself too, and raising it there lets that go on.
+func TestAWakeHeldAtTheLimitIsCountedWithWhatTheLimitHolds(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		startFollowed(w, id, "初稿", func(t *enginetest.Turn) {
+			t.Spend(5000, 0, 5000, window)
+			t.Pause(time.Hour)
+			t.Done("写好了")
+		})
+		w.Sleep(time.Minute)
+		w.Must(w.SetLimits(ctx, engine.Limits{Day: 4000, Task: 1_000_000, Run: 1_000_000}))
+		w.Sleep(time.Hour)
+		if n, err := w.HeldToday(ctx); err != nil || n != 1 {
+			t.Errorf("held %d: %v", n, err)
+		}
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("接着改第二版") })
+		if n, err := w.WidenToday(ctx, 1_000_000); err != nil || n != 1 {
+			t.Errorf("went on %d: %v", n, err)
+		}
+		w.Sleep(time.Second)
+		if got := woken(w, id); len(got) != 1 {
+			t.Errorf("woken %d times", len(got))
+		}
+	})
+}
