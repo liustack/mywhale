@@ -61,9 +61,14 @@ type Backend interface {
 	ListTasks(ctx context.Context, c Caller) ([]Task, error)
 	// ReportProgress and FinishTask act on c.TaskID, which is never 0 here.
 	ReportProgress(ctx context.Context, c Caller, note string) error
+	// StayQuiet is for a turn the app began by itself: the whale says nothing in
+	// it, and why.
+	StayQuiet(ctx context.Context, c Caller, why Quiet) error
 	FinishTask(ctx context.Context, c Caller, f TaskFinish) (Task, error)
 
 	CreateRoutine(ctx context.Context, c Caller, r RoutineSpec) (Routine, error)
+	// FollowUp has the whale woken in its chat at a time, see follow_up.
+	FollowUp(ctx context.Context, c Caller, f FollowUp) (Routine, error)
 	ListRoutines(ctx context.Context, c Caller) ([]Routine, error)
 	UpdateRoutine(ctx context.Context, c Caller, r RoutineChange) (Routine, error)
 	DeleteRoutine(ctx context.Context, c Caller, id int64) error
@@ -243,7 +248,23 @@ type NewTask struct {
 	// Parallel has it work in a git worktree of Folder when another task is
 	// changing Folder. Without it, and without git, it waits for that one.
 	Parallel bool
+	// WakeMe has the whale woken as each round of the task ends.
+	WakeMe bool
 }
+
+// Quiet is why a whale that was woken tells the user nothing.
+type Quiet string
+
+// The reasons there are.
+const (
+	QuietNothingToAdd Quiet = "nothing_to_add"
+	QuietAlreadyTold  Quiet = "already_told"
+	QuietAskedTo      Quiet = "asked_to_be_quiet"
+	QuietHolding      Quiet = "holding"
+)
+
+// QuietReasons are those of stay_quiet.
+var QuietReasons = []string{string(QuietNothingToAdd), string(QuietAlreadyTold), string(QuietAskedTo), string(QuietHolding)}
 
 // TaskWake is more for a long task to do.
 type TaskWake struct {
@@ -319,6 +340,12 @@ type Routine struct {
 	Paused   bool
 	Finished bool      // paused as it did what it was for
 	Next     time.Time // zero when nothing is scheduled
+}
+
+// FollowUp is what a whale wants to look at again itself, and when.
+type FollowUp struct {
+	Title, What string
+	At          time.Time
 }
 
 // RoutineProposal is a routine a whale suggests. Exactly one of Prompt and

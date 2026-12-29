@@ -317,6 +317,12 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 			}
 			r.Stuck = &approvals.Stuck{Goal: oneLine(g.Goal), Missed: g.Missed, What: oneLine(g.What), Need: oneLine(g.Need), Outside: g.Outside}
 		}
+	case engine.AskWake:
+		args, r.Lost, r.Icon, r.Why = nil, true, kit.Halted, locales.WakeLostWhy()
+		r.Title = locales.WakeLostTitleNone()
+		if l := a.Wake; l != nil && l.Title != "" {
+			r.Title = locales.WakeLostTitle(oneLine(l.Title))
+		}
 	case engine.AskRoutine:
 		args = nil
 		if s := a.Routine; s != nil {

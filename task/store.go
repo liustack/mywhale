@@ -68,6 +68,9 @@ var Migrations = []db.Migration{{ID: "task/1-tables", Stmts: []string{
 		task_id INTEGER PRIMARY KEY,
 		data BLOB NOT NULL
 	)`,
+}}, {ID: "task/2-follow", Stmts: []string{
+	// follow is New.Follow.
+	`ALTER TABLE task ADD COLUMN follow INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // foundData is what the column data of task_evidence keeps, empty for the kinds
@@ -100,10 +103,10 @@ func (s *Store) Create(ctx context.Context, n New) (Task, error) {
 	}
 	at := s.now().UnixMilli()
 	res, err := s.d.ExecContext(ctx, `INSERT INTO task
-		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, handoff_id, trial_id, work_dir, token_limit, created_at, updated_at, started_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(whale_id, title, brief, phase, message_id, routine_run_id, memory_id, handoff_id, trial_id, work_dir, token_limit, follow, created_at, updated_at, started_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.WhaleID, n.Title, n.Brief, Running, n.Origin.MessageID, n.Origin.RoutineRunID, n.Origin.MemoryID, n.Origin.HandoffID, n.Origin.TrialID,
-		n.WorkDir, n.TokenLimit, at, at, at)
+		n.WorkDir, n.TokenLimit, n.Follow, at, at, at)
 	if err != nil {
 		return Task{}, fmt.Errorf("task: create: %w", err)
 	}
@@ -176,13 +179,18 @@ func (s *Store) set(ctx context.Context, id int64, columns string, args ...any) 
 	return nil
 }
 
+// Also is more to write in the transaction that changes a task, given the
+// task as it is then: what the change is to come with, or not at all. nil is
+// for nothing.
+type Also func(tx *sql.Tx, k Task) error
+
 // Move changes the phase of a task that is not ending. Going from
 // Interrupted back to Running starts it anew.
-func (s *Store) Move(ctx context.Context, id int64, to Phase) (Task, error) {
+func (s *Store) Move(ctx context.Context, id int64, to Phase, also Also) (Task, error) {
 	if to == Verified || to == Claimed || to == Failed {
 		return Task{}, ErrOutcome
 	}
-	return s.change(ctx, id, func(_ *sql.Tx, k *Task, at time.Time) error {
+	return s.change(ctx, id, also, func(_ *sql.Tx, k *Task, at time.Time) error {
 		if !CanMove(k.Phase, to) {
 			return fmt.Errorf("%w: %s to %s", ErrTransition, k.Phase, to)
 		}
@@ -199,7 +207,7 @@ func (s *Store) Move(ctx context.Context, id int64, to Phase) (Task, error) {
 // before, and files count from now. messageID is what it was woken over, 0 for
 // nothing in particular.
 func (s *Store) Wake(ctx context.Context, id int64, followUp string, messageID int64) (Task, error) {
-	return s.change(ctx, id, func(tx *sql.Tx, k *Task, at time.Time) error {
+	return s.change(ctx, id, nil, func(tx *sql.Tx, k *Task, at time.Time) error {
 		if !Asleep(k.Phase) {
 			return fmt.Errorf("%w: %s cannot be woken", ErrTransition, k.Phase)
 		}
@@ -211,8 +219,8 @@ func (s *Store) Wake(ctx context.Context, id int64, followUp string, messageID i
 }
 
 // Fail ends a task that did not work out.
-func (s *Store) Fail(ctx context.Context, id int64, summary string) (Task, error) {
-	return s.change(ctx, id, func(_ *sql.Tx, k *Task, _ time.Time) error {
+func (s *Store) Fail(ctx context.Context, id int64, summary string, also Also) (Task, error) {
+	return s.change(ctx, id, also, func(_ *sql.Tx, k *Task, _ time.Time) error {
 		if !CanMove(k.Phase, Failed) {
 			return fmt.Errorf("%w: %s to %s", ErrTransition, k.Phase, Failed)
 		}
@@ -225,8 +233,8 @@ func (s *Store) Fail(ctx context.Context, id int64, summary string) (Task, error
 // piece passes and none is wrong, else as Claimed. A link proves nothing and is
 // not wrong either. found is what Find gave. It comes after what was handed in,
 // or in place of it where that is the same thing.
-func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence []Evidence, found ...Evidence) (Task, error) {
-	return s.change(ctx, id, func(tx *sql.Tx, k *Task, _ time.Time) error {
+func (s *Store) Finish(ctx context.Context, id int64, summary string, evidence, found []Evidence, also Also) (Task, error) {
+	return s.change(ctx, id, also, func(tx *sql.Tx, k *Task, _ time.Time) error {
 		// Verified and Claimed are reachable from the same phases.
 		if !CanMove(k.Phase, Claimed) {
 			return fmt.Errorf("%w: %s cannot be finished", ErrTransition, k.Phase)
@@ -413,8 +421,8 @@ func Outcome(evidence []Evidence) Phase {
 }
 
 // change reads a task, lets edit alter it, and writes it back in one
-// transaction.
-func (s *Store) change(ctx context.Context, id int64, edit func(*sql.Tx, *Task, time.Time) error) (Task, error) {
+// transaction, with also.
+func (s *Store) change(ctx context.Context, id int64, also Also, edit func(*sql.Tx, *Task, time.Time) error) (Task, error) {
 	tx, err := s.d.BeginTx(ctx, nil)
 	if err != nil {
 		return Task{}, fmt.Errorf("task: %w", err)
@@ -446,6 +454,11 @@ func (s *Store) change(ctx context.Context, id int64, edit func(*sql.Tx, *Task, 
 	if err != nil {
 		return Task{}, err
 	}
+	if also != nil {
+		if err := also(tx, got[0]); err != nil {
+			return Task{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Task{}, fmt.Errorf("task: update %d: %w", id, err)
 	}
@@ -454,30 +467,48 @@ func (s *Store) change(ctx context.Context, id int64, edit func(*sql.Tx, *Task, 
 
 // Reconcile marks as Interrupted every task that was waiting on a process.
 // Call it at start-up, when no process from the last run is left. It returns
-// the tasks it changed.
-func (s *Store) Reconcile(ctx context.Context) ([]Task, error) {
-	rows, err := s.d.QueryContext(ctx,
+// the tasks it changed, which also gets in the same transaction.
+func (s *Store) Reconcile(ctx context.Context, also func(tx *sql.Tx, cut []Task) error) ([]Task, error) {
+	tx, err := s.d.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("task: reconcile: %w", err)
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx,
 		`UPDATE task SET phase = ?, updated_at = ? WHERE phase IN (?, ?, ?) RETURNING id`,
 		Interrupted, s.now().UnixMilli(), Running, AwaitingApproval, AwaitingAnswer)
 	if err != nil {
 		return nil, fmt.Errorf("task: reconcile: %w", err)
 	}
-	defer rows.Close()
 	var ids []any
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
+			rows.Close()
 			return nil, fmt.Errorf("task: reconcile: %w", err)
 		}
 		ids = append(ids, id)
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("task: reconcile: %w", err)
 	}
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return s.query(ctx, `WHERE id IN (`+marks(len(ids))+`) ORDER BY id`, ids...)
+	cut, err := query(ctx, tx, `WHERE id IN (`+marks(len(ids))+`) ORDER BY id`, ids...)
+	if err != nil {
+		return nil, err
+	}
+	if also != nil {
+		if err := also(tx, cut); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("task: reconcile: %w", err)
+	}
+	return cut, nil
 }
 
 // ByWhale lists the tasks of a whale, newest first. With phases given, only
@@ -532,7 +563,7 @@ func (s *Store) query(ctx context.Context, tail string, args ...any) ([]Task, er
 
 func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, whale_id, title, brief, phase, message_id, routine_run_id,
-		memory_id, handoff_id, trial_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, woken_by, changed,
+		memory_id, handoff_id, trial_id, work_dir, token_limit, card_id, note, summary, copy, branch, round, follow_up, woken_by, follow, changed,
 		created_at, updated_at, started_at, woken_at, ended_at
 		FROM task `+tail, args...)
 	if err != nil {
@@ -545,7 +576,7 @@ func query(ctx context.Context, tx *sql.Tx, tail string, args ...any) ([]Task, e
 		var created, updated, started, woken, ended int64
 		if err := rows.Scan(&k.ID, &k.WhaleID, &k.Title, &k.Brief, &k.Phase, &k.Origin.MessageID,
 			&k.Origin.RoutineRunID, &k.Origin.MemoryID, &k.Origin.HandoffID, &k.Origin.TrialID, &k.WorkDir, &k.TokenLimit, &k.CardID, &k.Note, &k.Summary,
-			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.WokenBy, &k.Changed,
+			&k.Copy, &k.Branch, &k.Round, &k.FollowUp, &k.WokenBy, &k.Follow, &k.Changed,
 			&created, &updated, &started, &woken, &ended); err != nil {
 			return nil, fmt.Errorf("task: read: %w", err)
 		}

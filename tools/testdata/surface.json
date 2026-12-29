@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "edc11f102776bf11b5c6e1a4cdefdcf566d4ac75c925341f432b465b68db99ff",
+    "fingerprint": "6b31ba10c74861f79b4d39ebfa8668a1cb7cc2488fd39fd8604d250db57e9bbf",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -360,6 +360,29 @@
         }
       },
       {
+        "name": "stay_quiet",
+        "description": "Only in a turn the app began by itself, with no word of the user, as for a long task you follow that ended: tell the user nothing this time, and say why. Call it instead of writing that there is nothing to say, and write nothing before it: words before it are shown to the user, words after it are not.",
+        "input": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "description": "nothing_to_add: it came out as it should, and there is no next step to tell of. already_told: you told the user this before, or they are looking at it themselves. asked_to_be_quiet: the user said not to tell them of such things. holding: you wait for something else first, another long task you follow that is still at work, or a card the user has yet to decide.",
+              "enum": [
+                "nothing_to_add",
+                "already_told",
+                "asked_to_be_quiet",
+                "holding"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      {
         "name": "task_continue",
         "description": "Take one of your long tasks further. One that is done you wake for more of the same job: a follow-up, a fix, the next part. It goes on where it worked before, with what it did and said. Use it instead of task_start when the new work is about what that task made, and start a new task for a different job. One that was cut off goes on, and one at work is given what the user wants of it now, but only when the user has just asked for that. Returns at once. The result comes back to the chat later and you will be told.",
         "input": {
@@ -431,6 +454,10 @@
             "token_limit": {
               "description": "Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away.",
               "type": "integer"
+            },
+            "wake_me": {
+              "description": "True when you are to do something yourself once it ends: check its result, take the next step, or tell the user. You are woken at once with its result, whether or not the user is there. Leave it out when the user is to look at the result first, or nothing at all is left to do after it, not even a check.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -548,6 +575,36 @@
           },
           "required": [
             "which"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "follow_up",
+        "description": "Use when you want to look at something again yourself later in this chat, such as whether a reply came: once, at most 14 days ahead.\nNothing is run and nobody is told when it comes due: you are woken here with what you wrote, and decide then. It is for what you look after. For something the user wants done or told at a time, use routine_create. You can have 5 waiting at most. The user sees them among their automations and may delete them.",
+        "input": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "description": "When, like 2026-12-25 09:00, in the user's own time.",
+              "maxLength": 16,
+              "type": "string"
+            },
+            "title": {
+              "description": "A short name the user will see among their automations, in their language.",
+              "maxLength": 80,
+              "type": "string"
+            },
+            "what": {
+              "description": "What to look at then, and what to do with it. You read only this when it comes due, so write it to stand alone.",
+              "maxLength": 4000,
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "at",
+            "what"
           ],
           "type": "object"
         }

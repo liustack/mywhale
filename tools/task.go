@@ -24,6 +24,9 @@ func (s *Server) addTaskTools() {
 			"parallel": boolean("Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
 				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
 				"Otherwise, and in a folder without git, the task waits until the other is done."),
+			"wake_me": boolean("True when you are to do something yourself once it ends: check its result, take the next step, or tell the user. " +
+				"You are woken at once with its result, whether or not the user is there. " +
+				"Leave it out when the user is to look at the result first, or nothing at all is left to do after it, not even a check."),
 			"memory_id": memoryArg(),
 			"task_id":   taskArg(),
 		}, "title", "brief"),
@@ -33,6 +36,7 @@ func (s *Server) addTaskTools() {
 			Folder     string `json:"folder"`
 			TokenLimit int64  `json:"token_limit"`
 			Parallel   bool   `json:"parallel"`
+			WakeMe     bool   `json:"wake_me"`
 			MemoryID   int64  `json:"memory_id"`
 			inTask
 		}) (string, error) {
@@ -48,11 +52,37 @@ func (s *Server) addTaskTools() {
 			if v.err != nil {
 				return "", v.err
 			}
-			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID, Parallel: a.Parallel})
+			t, err := s.cfg.Backend.StartTask(ctx, c, NewTask{Title: a.Title, Brief: a.Brief, Folder: a.Folder, TokenLimit: a.TokenLimit, MemoryID: a.MemoryID, Parallel: a.Parallel, WakeMe: a.WakeMe})
 			if err != nil {
 				return "", err
 			}
+			if a.WakeMe {
+				return fmt.Sprintf("Started long task #%d. You are woken as soon as it ends, with no word of the user: do not wait for it or start it again.", t.ID), nil
+			}
 			return fmt.Sprintf("Started long task #%d. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
+		})
+
+	add(s, Standing, "stay_quiet",
+		"Only in a turn the app began by itself, with no word of the user, as for a long task you follow that ended: tell the user nothing this time, and say why. "+
+			"Call it instead of writing that there is nothing to say, and write nothing before it: words before it are shown to the user, words after it are not.",
+		object(props{
+			"reason": choice("nothing_to_add: it came out as it should, and there is no next step to tell of. "+
+				"already_told: you told the user this before, or they are looking at it themselves. "+
+				"asked_to_be_quiet: the user said not to tell them of such things. "+
+				"holding: you wait for something else first, another long task you follow that is still at work, or a card the user has yet to decide.", QuietReasons),
+		}, "reason"),
+		func(ctx context.Context, c Caller, a struct {
+			Reason string `json:"reason"`
+		}) (string, error) {
+			var v check
+			v.oneOf("reason", a.Reason, QuietReasons)
+			if v.err != nil {
+				return "", v.err
+			}
+			if err := s.cfg.Backend.StayQuiet(ctx, c, Quiet(a.Reason)); err != nil {
+				return "", err
+			}
+			return "Noted. Nothing more of this turn is shown to the user: end it now.", nil
 		})
 
 	add(s, Standing, "task_continue",

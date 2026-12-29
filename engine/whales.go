@@ -627,10 +627,6 @@ func (c *conversation) dismiss() {
 }
 
 // SaveDraft keeps what the user typed and has not sent. Empty forgets it.
-func (e *Engine) SaveDraft(ctx context.Context, whaleID int64, text string) error {
-	return e.whales.SaveDraft(ctx, whaleID, text)
-}
-
 func (e *Engine) Draft(ctx context.Context, whaleID int64) (string, error) {
 	return e.whales.Draft(ctx, whaleID)
 }

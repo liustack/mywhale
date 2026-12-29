@@ -186,6 +186,8 @@ type Engine struct {
 	installed  installed
 	plugs      plugs
 
+	inbox     inbox
+	drafts    drafts // see notBefore
 	tools     *tools.Server
 	toolsURL  string
 	stopTools func() error
@@ -318,6 +320,9 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.byWhale[w.ID] = c
 		e.mu.Unlock()
 	}
+	if err := e.openInbox(ctx); err != nil {
+		return err
+	}
 	if err := e.reconcile(ctx); err != nil {
 		return err
 	}
@@ -367,9 +372,10 @@ func (e *Engine) setGoing() error {
 	for _, c := range e.byWhale {
 		e.running.Go(c.run)
 	}
-	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals, e.tendInstalled} {
+	for _, f := range []func(){e.read, e.keeper.run, e.notices.run, e.schedule.run, e.tendOriginals, e.tendInstalled, e.takeDoorbells} {
 		e.running.Go(f)
 	}
+	e.kickInbox() // for what the last run left
 	return nil
 }
 

@@ -70,6 +70,8 @@ type Request struct {
 	Stopped *Stopped
 	// Reached 是鲸鱼说它的目标做成了，别的审批是 nil。批准是记下做成了，接着归档。
 	Reached *Reached
+	// Lost 是没能叫鲸鱼自己接着往下的：支线做完了，鲸鱼没接上。批准是让它接着，拒绝是等你下一句话。
+	Lost bool
 	// Stuck 是鲸鱼说它卡住了，或者守着的没守住，别的审批是 nil。没有按钮，你回一句它就收掉。
 	Stuck *Stuck
 	// Later 是你说了以后再说，到什么时候再提醒你。没推迟就是零值。推迟不等于定了，它还等着。
@@ -106,7 +108,7 @@ func (r Request) Answers() bool { return r.Stuck == nil && r.Yours == nil }
 
 // Label 是一张没定的审批在卡片外面的说法：左栏、胶囊、读屏。
 func (r Request) Label() string {
-	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil || r.Yours != nil {
+	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil || r.Yours != nil || r.Lost {
 		return r.Title // 标题已经说清是什么事，没有谁在等你批准
 	}
 	return locales.ApprovalLabel(r.Title)

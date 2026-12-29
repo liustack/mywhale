@@ -88,6 +88,7 @@ var onlyIn = map[string]Whom{
 	"task_progress": ForTask, "task_finish": ForTask,
 	"memory_write": ForChat, "memory_update": ForChat,
 	"task_start": ForChat, "task_continue": ForChat, "task_stop": ForChat, "task_list": ForChat, "routine_list": ForChat,
+	"stay_quiet": ForChat, "follow_up": ForChat,
 	"whale_take_on": ForChat, "whale_propose": ForChat,
 	"routine_create": ForChat, "routine_propose": ForChat, "routine_update": ForChat, "routine_delete": ForChat, "routine_run_now": ForChat,
 	"goal_reached": ForChat, "goal_stuck": ForChat, "goal_missed": ForChat,

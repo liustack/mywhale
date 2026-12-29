@@ -231,7 +231,7 @@ func finish(t *testing.T, handed []task.Evidence, found ...task.Evidence) task.T
 	s, c := open(t)
 	k := create(t, s, 1)
 	c.tick()
-	if _, err := s.Finish(ctx, k.ID, "done", handed, found...); err != nil {
+	if _, err := s.Finish(ctx, k.ID, "done", handed, found, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Get(ctx, k.ID) // as it is kept
@@ -279,7 +279,7 @@ func TestWhatIsHandedInAndFoundShowsOnce(t *testing.T) {
 func TestFoundKindsCannotBeHandedIn(t *testing.T) {
 	s, _ := open(t)
 	for _, kind := range []task.EvidenceKind{task.EvidenceTests, task.EvidenceCommits, task.EvidencePull} {
-		if _, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: kind, ResultID: 1, Verified: true}}); err == nil {
+		if _, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: kind, ResultID: 1, Verified: true}}, nil, nil); err == nil {
 			t.Errorf("%s was taken", kind)
 		}
 	}

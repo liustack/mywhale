@@ -102,6 +102,11 @@ func sentence(n engine.Notice) string {
 		if n.Matter != nil {
 			return settled(*n.Matter).Said()
 		}
+	case engine.NoticeWakeHeld:
+		if n.Over != nil {
+			return locales.NoticeWakeHeldDay(kit.Tokens(n.Over.Used), kit.Tokens(n.Over.Cap))
+		}
+		return locales.NoticeWakeHeldTurns(n.Woken)
 	case engine.NoticeReachedKept:
 		return locales.ReachedKept(say(heldBy, engine.BusyWith(n.Detail), locales.ProblemUnknown))
 	case engine.NoticeMemory:

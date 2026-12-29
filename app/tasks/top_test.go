@@ -93,3 +93,29 @@ func TestWhereATaskCameFrom(t *testing.T) {
 		}
 	}
 }
+
+// 鲸鱼看过这一轮的结果、没出声的，顶上最后一行灰字说它看过了、为什么没说，写着什么时候，点不了。
+func TestAQuietLookShowsWhatTheWhaleWrote(t *testing.T) {
+	k := tasks.Task{ID: 1, Phase: tasks.Verified, From: tasks.From{Kind: tasks.FromSaid, Text: "写初稿"},
+		Quiet: &tasks.Quiet{At: noon.Add(-6 * time.Minute), Text: "鲸鱼看过结果，没出声：对得上，没什么要补的", Said: "已完成，没有需要补充的。"}}
+	tt, _, _, _ := top(t, k)
+	if !tt.HasText("已完成，没有需要补充的。") {
+		t.Errorf("写着 %q", tt.Texts())
+	}
+}
+
+func TestAQuietLookShowsLast(t *testing.T) {
+	k := tasks.Task{ID: 1, Phase: tasks.Verified, From: tasks.From{Kind: tasks.FromSaid, Text: "写初稿"},
+		Quiet: &tasks.Quiet{At: noon.Add(-6 * time.Minute), Text: "鲸鱼看过结果，没出声：对得上，没什么要补的"}}
+	tt, now, _, _ := top(t, k)
+	texts := tt.Texts()
+	if len(texts) < 2 || texts[len(texts)-2] != "鲸鱼看过结果，没出声：对得上，没什么要补的" || texts[len(texts)-1] != "10:18" {
+		t.Errorf("写着 %q", texts)
+	}
+	k.From = tasks.From{}
+	now.Set(k)
+	tt.Advance(time.Second)
+	if !tt.HasText("鲸鱼看过结果，没出声：对得上，没什么要补的") {
+		t.Errorf("没有来处时也该有，写着 %q", tt.Texts())
+	}
+}

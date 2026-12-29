@@ -178,3 +178,18 @@ func TestRoutineDeleteAndRunNow(t *testing.T) {
 		bad{"routine_run_now", args{"id": -1}, "id must be"},
 	)
 }
+
+func TestFollowUp(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	c := tools.Caller{WhaleID: 1}
+	e.fake.routine = tools.Routine{ID: 7, Next: friday}
+	e.ok(s, "follow_up", args{"title": "Reply", "at": "2026-12-28 09:00", "what": " See whether they wrote back "},
+		"FollowUp", c, tools.FollowUp{Title: "Reply", What: "See whether they wrote back", At: time.Date(2026, 12, 28, 9, 0, 0, 0, zone)},
+		"Set follow-up #7 for Fri 2026-12-25 14:30. You are woken then in this chat with what you wrote.")
+	e.rejects(s,
+		bad{"follow_up", args{"title": "t", "at": "2026-12-28 09:00"}, "what is required"},
+		bad{"follow_up", args{"title": "t", "what": "w"}, "at"},
+		bad{"follow_up", args{"title": "t", "what": "w", "at": "soon"}, "at"},
+	)
+}

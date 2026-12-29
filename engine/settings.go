@@ -98,7 +98,10 @@ func (e *Engine) SetLimits(ctx context.Context, l Limits) error {
 	if l.Day <= 0 || l.Task < 0 || l.Run < 0 {
 		return ErrLimits
 	}
-	return e.store.set(ctx, settingLimits, l)
+	if err := e.store.set(ctx, settingLimits, l); err != nil {
+		return err
+	}
+	return e.dayRaised(ctx)
 }
 
 // LimitKind names one of the Limits.

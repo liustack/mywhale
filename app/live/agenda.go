@@ -43,7 +43,7 @@ func (l *Live) routine(r engine.Routine) routines.Routine {
 	t := r.Trigger
 	out := routines.Routine{
 		ID: r.ID, Whale: r.WhaleID, Title: r.Title, Paused: r.Paused, Next: r.Next, Entry: r.MessageID, Last: locales.RoutinePastNone(), LastOK: true,
-		Spec: routines.Spec{Title: r.Title, Prompt: r.Prompt, Remind: r.Remind, Timezone: r.Timezone, Limit: r.TokenCap, Stale: r.StaleAfter,
+		Spec: routines.Spec{Title: r.Title, Prompt: r.Prompt, Remind: r.Remind, Timezone: r.Timezone, Limit: r.TokenCap, Stale: r.StaleAfter, FollowUp: r.FollowUp,
 			Trigger: routines.Trigger{Cron: t.Cron, At: t.At, Folder: t.Watch.Path, Pattern: t.Watch.Pattern, Once: t.Once, Until: t.Until}},
 	}
 	out.When = when(out.Spec.Trigger, l.Now())
@@ -306,6 +306,8 @@ func ranLine(r engine.Run) string {
 		return locales.RunNothingCame()
 	case r.Remind != "":
 		out = locales.RunReminded()
+	case r.FollowUp:
+		out = locales.RunLookedAgain()
 	case r.Outcome != nil:
 		out = came(*r.Outcome)
 	default:

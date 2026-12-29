@@ -60,6 +60,13 @@ type Step struct {
 	Text  string
 }
 
+// Quiet 是鲸鱼看过一轮的结果、决定不打扰你：什么时候，Text 是那一句，带着理由。
+type Quiet struct {
+	At   time.Time
+	Text string
+	Said string // 鲸鱼定了不出声以后还写下的话，原样
+}
+
 // FromKind 是一个任务的来处是哪一种。
 type FromKind string
 
@@ -97,6 +104,7 @@ type Task struct {
 	Origin   Origin
 	From     From   // 点回去的那一处
 	Trail    []Step // 这一轮最近说过的几句走到哪了，旧的在前，不在做就没有
+	Quiet    *Quiet // 鲸鱼看过这一轮的结果、没出声，没有就是 nil
 	Phase    Phase
 	Doing    string  // 此刻这一步在做什么
 	Progress float64 // 0 到 1，小于 0 是说不准

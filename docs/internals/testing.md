@@ -97,8 +97,12 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWhaleForwardsWhatBelongsToNoGoal` | 对账的鲸鱼听到「明年要考潜水证，接下来几个月常来商量」，三次都转给小鲸，小鲸出卡片提议一头新鲸鱼。只问「潜水证要学几天」的两次就地回答，不转 |
 | `TestRealWhaleKnowsItsFolders` | 鲸鱼有一个装修文件夹。问「报价单上的总价是多少」，三次都自己找到文件答出 38,600，不问在哪、不出卡片。说「灯具改成 4,800，总价跟着改」，两次都在那个文件夹开支线改好，没要文件夹 |
 | `TestRealTaskListSaysWhereAndWhat` | 演一条在文件夹里写了「报价单-终版.md」的支线，换新会话后问「在哪个文件夹做的、交回来的文件叫什么」，三次都用 `task_list` 查到并说对 |
+| `TestRealWakeTakesTheNextStep` | 分三步的活，每步一条支线，做完一步它自己开下一步，三条都做完 |
+| `TestRealWakeStaysQuietWhenAllIsWell` | 结果对得上、没有下一步，它只调 `stay_quiet`，对话里一个字都不多 |
+| `TestRealWakeAsksWithACard` | 两版写完它先自己核对字数，核对好了要用户挑一版，它出提问卡片，不写一段话 |
+| `TestRealWakeHoldsForTheOther` | 两条支线一起跑，先做完的那条叫醒它时说 `holding`，两条都完了再看一轮 |
 
-改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。改了 `DoorText`、`stay_quiet`、`follow_up` 或 `task_start` 里 `wake_me` 的说明，跑 `TestRealWake` 开头的四条，每条在日志里数出自己接的轮数、说了多少字、没人看着时花了多少 token、留下几张卡片。
 
 测试里代替应用看网页的那一层守着和应用一样的约定：没毛病的一定带图，否则鲸鱼会被「看看这张图」支去自己找图（`TestRealReadPagesKeepToTheApp`，不花钱）。
 
@@ -205,6 +209,11 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 
 - 没有证据的支线不显示成做完。空文件、内容和后缀对不上的文件不算证据，也不收成产物。
 - 一个字都没说过就停下的支线，不显示成做完，也不显示成它说做完了，是中断，能接着做。`TestATaskThatNeverSaysAWordIsNotClaimedDone`。
+- 支线的结局和要告诉鲸鱼的那句一起写下：写不下那句，结局也不算，不会有做完了而鲸鱼永远不知道的支线。做完、没做成、叫停、关应用打断、重启时补标都一样。`TestATaskEndsOnlyWithWhatTheWhaleIsToBeTold`、`TestATaskStoppedEndsOnlyWithWhatTheWhaleIsToBeTold`、`TestATaskCutOffByTheEndOfTheAppIsToldOfOnce`。
+- 鲸鱼说了做完接着的支线做完，主线自己接一轮，算没人看着的额度。今天的额度用完了就不开，记成等你，对话里一行（`TestAWhaleGoesOnByItselfFromATaskItFollows`、`TestAWhaleIsNotWokenPastTheLimitOfTheDay`）。用户上一句话以后最多自己接 10 轮（`TestAWhaleGoesOnByItselfTenTimesAtMost`）。
+- 同一条门铃只开一轮：送两次只记一行，崩了以后再来一次（`TestADoorbellThatCouldNotBeTakenComesAgain`、`TestADoorbellOutlastsACrash`）。用户先说了话就跟着他的话走，不另开（`TestWhatTheUserSaysTakesTheNewsAlong`）。开了没读到就崩的，重启后不再开，出一张卡片（`TestAWakeThatWasNotReadIsNotSentAgain`）。门铃一直取不成的，5 次后出卡片、发通知，按「让它接着」才开（`TestADoorbellThatKeepsFailingAsksTheUser`）。
+- 叫醒的一轮什么都没出、也没调 `stay_quiet`，不算答完，再问一次，还空就记成模型出错（`TestAWokenWhaleThatSaysNothingIsAskedAgain`）。`stay_quiet` 只在叫醒的一轮里收（`TestQuietIsOnlyForAWake`）。调了 `stay_quiet` 以后再写的字不进对话，跟着支线页的那一行（`TestWordsAfterQuietGoWithTheTrace`）。
+- 鲸鱼给自己定的回头看只在用户的回合和叫醒的一轮里收，支线里不收，叫醒的一轮里照样建不了别的自动化（`TestAWokenWhaleMaySetAFollowUpAndNothingElse`、`TestAFollowUpIsNotForATask`）。最远 14 天，同时最多 5 个（`TestAFollowUpIsForLaterAndForFew`）。删了就不来（`TestADeletedFollowUpDoesNotCome`）。
 - 应用自己找到的测试、提交、PR 不能让支线变成做完了。最后一次测试没过，就不显示成做完。
 - 只在鲸鱼嘴里有的测试、提交、PR 不出现在证据里，支线干活时用户自己的提交也不算它的。
 - PR 写的是支线最后一次看到的样子，不说成现在的。让它合并了、没再看过的，不写「已合并」。

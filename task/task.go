@@ -73,6 +73,9 @@ type New struct {
 	Origin     Origin
 	WorkDir    string
 	TokenLimit int64 // 0 means no limit
+	// Follow says that its whale goes on by itself each time a round ends,
+	// without waiting for the user.
+	Follow bool
 }
 
 // Task is a long task as stored.
@@ -99,6 +102,8 @@ type Task struct {
 	Round    int
 	FollowUp string
 	WokenBy  int64
+	// Follow is that of New.
+	Follow bool
 	// Changed is how many files the latest round changed in the folder it works
 	// in, -1 when that is not known.
 	Changed   int

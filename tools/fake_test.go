@@ -88,12 +88,20 @@ func (f *fake) ReportProgress(_ context.Context, c tools.Caller, note string) er
 	return f.record("ReportProgress", c, note)
 }
 
+func (f *fake) StayQuiet(_ context.Context, c tools.Caller, why tools.Quiet) error {
+	return f.record("StayQuiet", c, why)
+}
+
 func (f *fake) FinishTask(_ context.Context, c tools.Caller, x tools.TaskFinish) (tools.Task, error) {
 	return f.task, f.record("FinishTask", c, x)
 }
 
 func (f *fake) CreateRoutine(_ context.Context, c tools.Caller, r tools.RoutineSpec) (tools.Routine, error) {
 	return f.routine, f.record("CreateRoutine", c, r)
+}
+
+func (f *fake) FollowUp(_ context.Context, c tools.Caller, x tools.FollowUp) (tools.Routine, error) {
+	return f.routine, f.record("FollowUp", c, x)
 }
 
 func (f *fake) ListRoutines(_ context.Context, c tools.Caller) ([]tools.Routine, error) {

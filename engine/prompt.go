@@ -844,6 +844,16 @@ func remindedText(def routine.Routine, r routine.Run, loc *time.Location) string
 	return fmt.Sprintf("- %s: the app reminded the user of the words below.%s That was %s. %s\n%s", at, late, from, often, quoted(def.Remind))
 }
 
+// laterText tells the whale that a follow-up it set came due.
+func laterText(def routine.Routine, r routine.Run, loc *time.Location) string {
+	late := ""
+	if r.Trigger == routine.TriggerCatchUp {
+		late = " That came late, once the app was open and the computer awake again."
+	}
+	return fmt.Sprintf("- %s: your follow-up #%d, %q, came due.%s You set it to look at this again:\n%s",
+		r.DueAt.In(loc).Format("Mon 2006-01-02 15:04"), def.ID, oneLine(def.Title), late, quoted(def.Prompt))
+}
+
 // barredHow is what a whale does once macOS has kept it from the computer.
 const barredHow = "The user has to allow that before it can go on, and saw where. The same again ends the same way: first ask connector_offer with computer whether macOS allows it by now. As long as it does not, say what is missing and stop there. What is on a website does not need it: use the browser for that."
 
@@ -1105,6 +1115,35 @@ Your last turn was cut off by an error on the way to the model. The user asked t
 // user waits for without a word.
 const SilentText = noteOpen + `
 Your last turn ended without a word to the user, and they are still waiting. Answer what they last said.
+` + noteClose
+
+// DoorText begins a turn the app sets off by itself, for what came in while the
+// whale was at rest. What came in is in the news in front of it. When to speak
+// follows how Claude Projects keeps a thread quiet, as ludamn quotes it
+// (2026-12), rewritten for one whale and its goal. cards are those that wait
+// for the user to decide.
+func DoorText(cards int) string {
+	waits := "Nothing waits for the user to decide."
+	switch {
+	case cards == 1:
+		waits = "One card waits for the user to decide. Until they have, start nothing that would ask them more: do what you can without it."
+	case cards > 1:
+		waits = fmt.Sprintf("%d cards wait for the user to decide. Until they have, start nothing that would ask them more: do what you can without it.", cards)
+	}
+	return noteOpen + `
+The app began this turn by itself, because of what is above. The user did not ask for it, and may not be looking. ` + waits + `
+Check what came in against what you look after, then:
+- If there is a next step you may take, take it now.
+- If the user has to decide something, ask with a card, not in words.
+- Speak only when the user has to do something, when all they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences. A step on the way is not worth a word: the user sees the long tasks themselves.
+- Otherwise call stay_quiet with the reason, and write nothing before it: words before it are shown to the user, words after it are not.
+` + noteClose
+}
+
+// SilentDoorText asks once more, when a turn the app began by itself ended
+// without a word and without stay_quiet.
+const SilentDoorText = noteOpen + `
+Your last turn ended without a word and without stay_quiet. Look again at what came in: act on it, speak, or call stay_quiet with the reason.
 ` + noteClose
 
 // ApprovedLateText tells the whale that a request that had lapsed is approved.

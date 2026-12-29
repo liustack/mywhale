@@ -11,8 +11,9 @@ import (
 
 // WidenToday raises the limit of the day to day, which has to be more than it
 // is, and lets go on what that limit stopped: each long task it broke off goes
-// on as ContinueTask has it, and each routine it kept from running runs once to
-// make up, as one that is turned on again does. It gives how many went on. What
+// on as ContinueTask has it, each routine it kept from running runs once to
+// make up, as one that is turned on again does, and each whale it kept from
+// going on by itself goes on. It gives how many went on. What
 // stopped at a limit of its own stays as it is, to be raised on its own. The
 // user raising the limit is what lets them go on: it is the one thing that
 // stopped them. One that cannot go on stays where it was, and the first such
@@ -25,6 +26,11 @@ func (e *Engine) WidenToday(ctx context.Context, day int64) (int, error) {
 	if day <= l.Day {
 		return 0, ErrLimits
 	}
+	// SetLimits lets the whales that were to go on by themselves go on.
+	woken, err := e.store.heldByTheDay(ctx)
+	if err != nil {
+		return 0, err
+	}
 	l.Day = day
 	if err := e.SetLimits(ctx, l); err != nil {
 		return 0, err
@@ -33,7 +39,7 @@ func (e *Engine) WidenToday(ctx context.Context, day int64) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	n, errs := 0, []error(nil)
+	n, errs := woken, []error(nil)
 	for _, k := range tasks {
 		if err := e.ContinueTask(ctx, k.ID, 0); err != nil {
 			errs = append(errs, fmt.Errorf("engine: task %d: %w", k.ID, err))
@@ -55,7 +61,11 @@ func (e *Engine) WidenToday(ctx context.Context, day int64) (int, error) {
 // let go on.
 func (e *Engine) HeldToday(ctx context.Context) (int, error) {
 	tasks, missed, err := e.heldByTheDay(ctx)
-	return len(tasks) + len(missed), err
+	if err != nil {
+		return 0, err
+	}
+	woken, err := e.store.heldByTheDay(ctx)
+	return len(tasks) + len(missed) + woken, err
 }
 
 // heldByTheDay gives the long tasks the limit of the day broke off, and the

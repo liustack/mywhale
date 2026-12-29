@@ -97,6 +97,36 @@ func (s *Server) addRoutineTools() {
 			return fmt.Sprintf("Created routine #%d.%s", r.ID, s.nextRun(r)), nil
 		})
 
+	add(s, OnDemand, "follow_up",
+		"Use when you want to look at something again yourself later in this chat, such as whether a reply came: once, at most 14 days ahead.\n"+
+			"Nothing is run and nobody is told when it comes due: you are woken here with what you wrote, and decide then. "+
+			"It is for what you look after. For something the user wants done or told at a time, use routine_create. "+
+			"You can have 5 waiting at most. The user sees them among their automations and may delete them.",
+		object(props{
+			"title": str("A short name the user will see among their automations, in their language.", MaxTitle),
+			"at":    str("When, like 2026-12-25 09:00, in the user's own time.", 16),
+			"what":  str("What to look at then, and what to do with it. You read only this when it comes due, so write it to stand alone.", MaxPrompt),
+		}, "title", "at", "what"),
+		func(ctx context.Context, c Caller, a struct {
+			Title string `json:"title"`
+			At    string `json:"at"`
+			What  string `json:"what"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.text("title", &a.Title, MaxTitle, true)
+			v.text("what", &a.What, MaxPrompt, true)
+			at := v.time("at", a.At, s.cfg.Location)
+			if v.err != nil {
+				return "", v.err
+			}
+			r, err := s.cfg.Backend.FollowUp(ctx, c, FollowUp{Title: a.Title, What: a.What, At: at})
+			if err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Set follow-up #%d for %s. You are woken then in this chat with what you wrote.", r.ID, s.minute(r.Next)), nil
+		})
+
 	add(s, OnDemand, "routine_propose",
 		"Use when the user keeps asking for the same thing, or does by hand what could come by itself: suggests to make it an automation, on a small card.\n"+
 			"It sets up nothing. The user sees what and when, and either takes it, after changing what they like, or says no thanks. "+

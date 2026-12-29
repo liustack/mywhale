@@ -26,6 +26,8 @@ type Spec struct {
 	Timezone string        // 空着就用这台电脑的
 	Limit    int64         // 一次最多用多少 token，0 是照设置里的
 	Stale    time.Duration // 错过多久以上就不补了，0 是总要补一次
+	// FollowUp 是鲸鱼给自己定的回头看：到点它在对话里再看一眼 Prompt，不开支线。只做一次，改不成别的样子。
+	FollowUp bool
 }
 
 // Routine 是一件例行任务。
@@ -46,7 +48,10 @@ type Routine struct {
 
 // Called 是一件例行任务什么时候做的说法，是提醒的先说它是提醒。
 func Called(s Spec, when string) string {
-	if s.Remind == "" {
+	switch {
+	case s.FollowUp:
+		return locales.WhenFollowUp(when)
+	case s.Remind == "":
 		return when
 	}
 	return locales.WhenReminder(when)

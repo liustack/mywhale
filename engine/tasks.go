@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -81,6 +82,9 @@ type Task struct {
 	Why *Notice
 	// Evidence is what its latest round was closed with, checked.
 	Evidence []TaskEvidence
+	// Quiet is when the chat looked at what came of a round and told the user
+	// nothing, the oldest first. Only a task the whale follows has it.
+	Quiet []Quieted
 	// WorkDir is the folder it is about: Folder, or one of its own for what it
 	// makes.
 	WorkDir string
@@ -199,6 +203,9 @@ func (e *Engine) viewTask(ctx context.Context, k task.Task) (Task, error) {
 		out.Origin.RoutineID = run.RoutineID
 	}
 	if out.Rounds, err = e.originals.Rounds(ctx, k.ID); err != nil {
+		return out, err
+	}
+	if out.Quiet, err = e.store.quietOf(ctx, k.ID); err != nil {
 		return out, err
 	}
 	out.Rounds = slices.DeleteFunc(out.Rounds, func(r KeptRound) bool {
@@ -376,9 +383,26 @@ func (e *Engine) ContinueTask(ctx context.Context, id, limit int64) error {
 	})
 }
 
-// reconcileTasks tells of the tasks that the last run was still at.
+// reconcileTasks tells of the tasks that the last run was still at. The whale is
+// to hear of them as they are marked.
 func (e *Engine) reconcileTasks(ctx context.Context) error {
-	cut, err := e.tasks.Reconcile(ctx)
+	why := map[int64]*Notice{}
+	cut, err := e.tasks.Reconcile(ctx, func(tx *sql.Tx, cut []task.Task) error {
+		for _, k := range cut {
+			if k.Origin.TrialID != 0 {
+				continue // see below
+			}
+			did, err := e.didIn(k.WhaleID, k.CardID)
+			if err != nil {
+				return err
+			}
+			why[k.ID] = &Notice{Kind: NoticeCutOff, Did: did}
+			if err := addNews(ctx, tx, k.WhaleID, taskNews(outcomeOf(k, why[k.ID])), true); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
@@ -386,7 +410,7 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 		if k.Origin.TrialID != 0 {
 			// It is tried again, and never goes on. What came of it is told by
 			// reconcileTrials.
-			if _, err := e.tasks.Move(ctx, k.ID, task.Stopped); err != nil {
+			if _, err := e.tasks.Move(ctx, k.ID, task.Stopped, nil); err != nil {
 				return err
 			}
 			continue
@@ -400,15 +424,7 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 				return err
 			}
 		}
-		did, err := e.didIn(k)
-		if err != nil {
-			return err
-		}
-		why := &Notice{Kind: NoticeCutOff, Did: did}
-		c.add(outcomeLine(k, why))
-		if err := e.store.addNews(ctx, k.WhaleID, taskNews(outcomeOf(k, why)), true); err != nil {
-			return err
-		}
+		c.add(outcomeLine(k, why[k.ID]))
 	}
 	return nil
 }
@@ -462,7 +478,7 @@ func (b backend) StartTask(ctx context.Context, c tools.Caller, n tools.NewTask)
 		if running := b.e.atWork(c.WhaleID); running >= maxTasks {
 			return refuse("%d long tasks of yours are running, which is the most there can be. Wait for one to end.", running)
 		}
-		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, limit: n.TokenLimit, origin: origin, outside: at.outside})
+		k, err = main.startWork(newTask{title: n.Title, brief: n.Brief, folder: n.Folder, parallel: n.Parallel, follow: n.WakeMe, limit: n.TokenLimit, origin: origin, outside: at.outside})
 		return err
 	})
 	return toolTask(k, 0), err
@@ -641,6 +657,9 @@ func (e *Engine) mayWorkIn(ctx context.Context, whaleID int64, folder string) (s
 	if err != nil {
 		return "", refuse("There is no folder %s. Leave folder out to work in one of its own.", folder)
 	}
+	if e.inWorkingFolder(whaleID, real) {
+		return "", refuse(workingFolder, folder)
+	}
 	if _, err := e.usable(real); errors.Is(err, ErrOwnFolder) {
 		return "", refuse("%s holds the records of this app, which no task may change.", folder)
 	} else if err != nil {
@@ -674,10 +693,21 @@ func (e *Engine) canWrite(ctx context.Context, whaleID int64, real string) (bool
 	case whale.PermissionReadOnly:
 		return false, nil
 	}
-	if own, err := realFolder(e.whaleDir(whaleID)); err == nil && within(real, own) {
+	if e.inWorkingFolder(whaleID, real) {
 		return true, nil
 	}
 	return e.ownFolder(w, real), nil
+}
+
+// workingFolder is what a whale is told that hands on its own working folder,
+// most often to have new files made.
+const workingFolder = "%s is your own working folder, and no task works in it. " +
+	"To have files made, start the task with folder left out: the task makes them in a folder of its own, and they come back to you."
+
+// inWorkingFolder says whether a path is in the working folder of a whale.
+func (e *Engine) inWorkingFolder(whaleID int64, real string) bool {
+	own, err := realFolder(e.whaleDir(whaleID))
+	return err == nil && within(real, own)
 }
 
 // ownFolder says whether a path is in one of the folders added for a whale.
@@ -869,7 +899,7 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		var done task.Task
 		var err error
 		if f.Failed {
-			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary)
+			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary, w.toldOf(nil))
 		} else {
 			done, err = w.closeWith(f, seen, found)
 		}
@@ -904,7 +934,7 @@ func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen, found []
 			return task.Task{}, err
 		}
 	}
-	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence, found...)
+	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence, found, c.toldOf(nil))
 }
 
 // realFolder gives a folder without links on the way to it.

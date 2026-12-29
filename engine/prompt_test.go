@@ -126,6 +126,10 @@ func TestContinueIsPinned(t *testing.T) { pinned(t, "continue.txt", engine.Conti
 
 func TestSilentIsPinned(t *testing.T) { pinned(t, "silent.txt", engine.SilentText) }
 
+func TestDoorIsPinned(t *testing.T) {
+	pinned(t, "door.txt", strings.Join([]string{engine.DoorText(0), engine.DoorText(1), engine.DoorText(3), engine.SilentDoorText}, "---\n"))
+}
+
 func TestApprovedLateIsPinned(t *testing.T) {
 	pinned(t, "approved_late.txt", engine.ApprovedLateText("bash", `{"command":"rm -r build"}`))
 }

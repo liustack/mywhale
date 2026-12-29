@@ -25,12 +25,19 @@ func (t Task) steps(now time.Time) []Step {
 }
 
 // Top 是任务那一页顶上的一小块：从哪来的一行，做了好一会儿的再有最近几步，各写着什么时候。
-// 点来处就 back 回那一处，点一步就 look 到经过里那一条。两样都没有就什么都不画。
+// 鲸鱼看过结果、没出声的，最后一行灰字说为什么。点来处就 back 回那一处，点一步就 look 到经过里
+// 那一条。三样都没有就什么都不画。
 func Top(task func() Task, now func() time.Time, back func(From), look func(entry int64)) {
 	from := ui.NewMemoFunc(func() From { return task().From }, func(a, b From) bool { return a == b })
 	steps := ui.NewMemoFunc(func() []Step { return task().steps(now()) }, slices.Equal)
+	quiet := ui.NewMemoFunc(func() Quiet {
+		if q := task().Quiet; q != nil {
+			return *q
+		}
+		return Quiet{}
+	}, func(a, b Quiet) bool { return a == b })
 	open := ui.NewSignal(false)
-	ui.Show(func() bool { return from.Get().Kind != "" || len(steps.Get()) > 0 }, func() {
+	ui.Show(func() bool { return from.Get().Kind != "" || len(steps.Get()) > 0 || quiet.Get().Text != "" }, func() {
 		kit.Card(func() {
 			ui.DynamicOn(from.Get, func(f From) {
 				if f.Kind != "" {
@@ -50,6 +57,11 @@ func Top(task func() Task, now func() time.Time, back func(From), look func(entr
 				})
 			})
 			list(func() []Step { all := steps.Get(); return all[max(0, len(all)-few):] }, now, look)
+			ui.DynamicOn(quiet.Get, func(q Quiet) {
+				if q.Text != "" {
+					hushed(q, now)
+				}
+			})
 		}).Role(ui.RoleGroup).Label(locales.TaskTop)
 	})
 }
@@ -62,6 +74,25 @@ func list(steps func() []Step, now func() time.Time, look func(entry int64)) {
 			ui.Text(at).Style(theme.Note, theme.Figures, s.Shrink(0))
 		})
 	})
+}
+
+// hushed 是没出声的那一行，只给人看，点不了。
+func hushed(q Quiet, now func() time.Time) {
+	at := kit.When(q.At, now())
+	height := theme.Row
+	if q.Said != "" {
+		height = theme.RowTall
+	}
+	kit.Entry(height, func() {}, func() {
+		kit.Two(func() {
+			ui.Text(q.Text).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
+		}, func() {
+			if q.Said != "" {
+				ui.Text(q.Said).Style(theme.Note, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
+			}
+		})
+		ui.Text(at).Style(theme.Note, theme.Figures, s.Shrink(0))
+	}).Label(kit.Say(q.Text, q.Said, at))
 }
 
 // sources 是每一种来处的图标，和对话里那一处用的一样。

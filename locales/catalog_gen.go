@@ -11081,6 +11081,104 @@ func (msgs Messages) StepFinishDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepFinishDid", map[string]any{"count": count})
 }
 
+// StepQuiet says "Decide not to bother you"
+// in the language the app shows.
+//
+// A whale looked at what came in while you were away and keeps it to
+// itself.
+func StepQuiet() string {
+	return Catalog.Say("stepQuiet", nil)
+}
+
+// StepQuiet says "Decide not to bother you"
+// in the language of msgs.
+//
+// A whale looked at what came in while you were away and keeps it to
+// itself.
+func (msgs Messages) StepQuiet() string {
+	return Catalog.Format(msgs.locale, "stepQuiet", nil)
+}
+
+// StepQuietNow says "Deciding not to bother you {what}"
+// in the language the app shows.
+//
+// what is what it says.
+func StepQuietNow(what string) string {
+	return Catalog.Say("stepQuietNow", map[string]any{"what": what})
+}
+
+// StepQuietNow says "Deciding not to bother you {what}"
+// in the language of msgs.
+//
+// what is what it says.
+func (msgs Messages) StepQuietNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepQuietNow", map[string]any{"what": what})
+}
+
+// StepQuietDid says "{count, plural, one {Decided once not to bother you} other {Decided # times not to bother you}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepQuietDid(count int) string {
+	return Catalog.Say("stepQuietDid", map[string]any{"count": count})
+}
+
+// StepQuietDid says "{count, plural, one {Decided once not to bother you} other {Decided # times not to bother you}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepQuietDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepQuietDid", map[string]any{"count": count})
+}
+
+// StepFollowUp says "Set a follow-up"
+// in the language the app shows.
+//
+// A whale sets itself a time to look at something again.
+func StepFollowUp() string {
+	return Catalog.Say("stepFollowUp", nil)
+}
+
+// StepFollowUp says "Set a follow-up"
+// in the language of msgs.
+//
+// A whale sets itself a time to look at something again.
+func (msgs Messages) StepFollowUp() string {
+	return Catalog.Format(msgs.locale, "stepFollowUp", nil)
+}
+
+// StepFollowUpNow says "Setting a follow-up {what}"
+// in the language the app shows.
+//
+// what is what it says.
+func StepFollowUpNow(what string) string {
+	return Catalog.Say("stepFollowUpNow", map[string]any{"what": what})
+}
+
+// StepFollowUpNow says "Setting a follow-up {what}"
+// in the language of msgs.
+//
+// what is what it says.
+func (msgs Messages) StepFollowUpNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepFollowUpNow", map[string]any{"what": what})
+}
+
+// StepFollowUpDid says "{count, plural, one {Set a follow-up} other {Set # follow-ups}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepFollowUpDid(count int) string {
+	return Catalog.Say("stepFollowUpDid", map[string]any{"count": count})
+}
+
+// StepFollowUpDid says "{count, plural, one {Set a follow-up} other {Set # follow-ups}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepFollowUpDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepFollowUpDid", map[string]any{"count": count})
+}
+
 // StepRoutineNew says "Set up an automation"
 // in the language the app shows.
 //
@@ -17071,6 +17169,74 @@ func (msgs Messages) TaskEarlier(count int) string {
 	return Catalog.Format(msgs.locale, "taskEarlier", map[string]any{"count": count})
 }
 
+// TaskQuietNothing says "The whale looked at the result and stayed quiet: it checks out, nothing to add"
+// in the language the app shows.
+//
+// At the top of a thread, after a round ended and the whale decided not to
+// bother you.
+func TaskQuietNothing() string {
+	return Catalog.Say("taskQuietNothing", nil)
+}
+
+// TaskQuietNothing says "The whale looked at the result and stayed quiet: it checks out, nothing to add"
+// in the language of msgs.
+//
+// At the top of a thread, after a round ended and the whale decided not to
+// bother you.
+func (msgs Messages) TaskQuietNothing() string {
+	return Catalog.Format(msgs.locale, "taskQuietNothing", nil)
+}
+
+// TaskQuietTold says "The whale looked at the result and stayed quiet: you’ve heard about it already"
+// in the language the app shows.
+//
+// As taskQuietNothing.
+func TaskQuietTold() string {
+	return Catalog.Say("taskQuietTold", nil)
+}
+
+// TaskQuietTold says "The whale looked at the result and stayed quiet: you’ve heard about it already"
+// in the language of msgs.
+//
+// As taskQuietNothing.
+func (msgs Messages) TaskQuietTold() string {
+	return Catalog.Format(msgs.locale, "taskQuietTold", nil)
+}
+
+// TaskQuietAsked says "The whale looked at the result and stayed quiet: you asked not to hear about this"
+// in the language the app shows.
+//
+// As taskQuietNothing.
+func TaskQuietAsked() string {
+	return Catalog.Say("taskQuietAsked", nil)
+}
+
+// TaskQuietAsked says "The whale looked at the result and stayed quiet: you asked not to hear about this"
+// in the language of msgs.
+//
+// As taskQuietNothing.
+func (msgs Messages) TaskQuietAsked() string {
+	return Catalog.Format(msgs.locale, "taskQuietAsked", nil)
+}
+
+// TaskQuietHolding says "The whale looked at the result and stayed quiet: it’s waiting on something else first"
+// in the language the app shows.
+//
+// As taskQuietNothing: another thread it follows is still at work, or a
+// card waits for you.
+func TaskQuietHolding() string {
+	return Catalog.Say("taskQuietHolding", nil)
+}
+
+// TaskQuietHolding says "The whale looked at the result and stayed quiet: it’s waiting on something else first"
+// in the language of msgs.
+//
+// As taskQuietNothing: another thread it follows is still at work, or a
+// card waits for you.
+func (msgs Messages) TaskQuietHolding() string {
+	return Catalog.Format(msgs.locale, "taskQuietHolding", nil)
+}
+
 // TaskPull says "PR #{number}"
 // in the language the app shows.
 //
@@ -20365,6 +20531,24 @@ func (msgs Messages) WhenReminder(when string) string {
 	return Catalog.Format(msgs.locale, "whenReminder", map[string]any{"when": when})
 }
 
+// WhenFollowUp says "Follow-up · {when}"
+// in the language the app shows.
+//
+// When a whale looks at something again by itself, as it set for itself.
+// when is such as “Once on Mon 9:00 AM”.
+func WhenFollowUp(when string) string {
+	return Catalog.Say("whenFollowUp", map[string]any{"when": when})
+}
+
+// WhenFollowUp says "Follow-up · {when}"
+// in the language of msgs.
+//
+// When a whale looks at something again by itself, as it set for itself.
+// when is such as “Once on Mon 9:00 AM”.
+func (msgs Messages) WhenFollowUp(when string) string {
+	return Catalog.Format(msgs.locale, "whenFollowUp", map[string]any{"when": when})
+}
+
 // WhenRaw says "On the schedule “{text}”"
 // in the language the app shows.
 //
@@ -20539,6 +20723,22 @@ func RunReminded() string {
 // State of a run of a reminder.
 func (msgs Messages) RunReminded() string {
 	return Catalog.Format(msgs.locale, "runReminded", nil)
+}
+
+// RunLookedAgain says "The whale looked at it again"
+// in the language the app shows.
+//
+// How a follow-up the whale set for itself went, when it came due.
+func RunLookedAgain() string {
+	return Catalog.Say("runLookedAgain", nil)
+}
+
+// RunLookedAgain says "The whale looked at it again"
+// in the language of msgs.
+//
+// How a follow-up the whale set for itself went, when it came due.
+func (msgs Messages) RunLookedAgain() string {
+	return Catalog.Format(msgs.locale, "runLookedAgain", nil)
 }
 
 // RunNothingCame says "No file came in time"
@@ -24499,6 +24699,154 @@ func NoticeOverDay(used string, limit string, parts string) string {
 // noticeOverPart.
 func (msgs Messages) NoticeOverDay(used string, limit string, parts string) string {
 	return Catalog.Format(msgs.locale, "noticeOverDay", map[string]any{"used": used, "limit": limit, "parts": parts})
+}
+
+// NoticeWakeHeldDay says "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with …"
+// in the language the app shows.
+//
+// In the chat, after a thread the whale follows ended. used and limit are
+// amounts with their unit.
+func NoticeWakeHeldDay(used string, limit string) string {
+	return Catalog.Say("noticeWakeHeldDay", map[string]any{"used": used, "limit": limit})
+}
+
+// NoticeWakeHeldDay says "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with …"
+// in the language of msgs.
+//
+// In the chat, after a thread the whale follows ended. used and limit are
+// amounts with their unit.
+func (msgs Messages) NoticeWakeHeldDay(used string, limit string) string {
+	return Catalog.Format(msgs.locale, "noticeWakeHeldDay", map[string]any{"used": used, "limit": limit})
+}
+
+// NoticeWakeHeldTurns says "{count, plural, one {It went on by itself once since you last spoke, so it’s waiting for you now.} other {It went o…"
+// in the language the app shows.
+//
+// In the chat.
+func NoticeWakeHeldTurns(count int) string {
+	return Catalog.Say("noticeWakeHeldTurns", map[string]any{"count": count})
+}
+
+// NoticeWakeHeldTurns says "{count, plural, one {It went on by itself once since you last spoke, so it’s waiting for you now.} other {It went o…"
+// in the language of msgs.
+//
+// In the chat.
+func (msgs Messages) NoticeWakeHeldTurns(count int) string {
+	return Catalog.Format(msgs.locale, "noticeWakeHeldTurns", map[string]any{"count": count})
+}
+
+// WakeLostTitle says "Didn’t get to go on with {title}"
+// in the language the app shows.
+//
+// A card: a thread the whale follows ended, and the app could not have the
+// whale go on by itself. title is the thread.
+func WakeLostTitle(title string) string {
+	return Catalog.Say("wakeLostTitle", map[string]any{"title": title})
+}
+
+// WakeLostTitle says "Didn’t get to go on with {title}"
+// in the language of msgs.
+//
+// A card: a thread the whale follows ended, and the app could not have the
+// whale go on by itself. title is the thread.
+func (msgs Messages) WakeLostTitle(title string) string {
+	return Catalog.Format(msgs.locale, "wakeLostTitle", map[string]any{"title": title})
+}
+
+// WakeLostTitleNone says "Didn’t get to go on by itself"
+// in the language the app shows.
+//
+// As wakeLostTitle, when it is not about a thread.
+func WakeLostTitleNone() string {
+	return Catalog.Say("wakeLostTitleNone", nil)
+}
+
+// WakeLostTitleNone says "Didn’t get to go on by itself"
+// in the language of msgs.
+//
+// As wakeLostTitle, when it is not about a thread.
+func (msgs Messages) WakeLostTitleNone() string {
+	return Catalog.Format(msgs.locale, "wakeLostTitleNone", nil)
+}
+
+// WakeLostWhy says "The result is there, but the whale never got to it. It’ll see it with your next message anyway."
+// in the language the app shows.
+//
+// On the card of wakeLostTitle.
+func WakeLostWhy() string {
+	return Catalog.Say("wakeLostWhy", nil)
+}
+
+// WakeLostWhy says "The result is there, but the whale never got to it. It’ll see it with your next message anyway."
+// in the language of msgs.
+//
+// On the card of wakeLostTitle.
+func (msgs Messages) WakeLostWhy() string {
+	return Catalog.Format(msgs.locale, "wakeLostWhy", nil)
+}
+
+// WakeLostGoOn says "Let It Go On"
+// in the language the app shows.
+//
+// Button on the card of wakeLostTitle: the whale goes on by itself now.
+func WakeLostGoOn() string {
+	return Catalog.Say("wakeLostGoOn", nil)
+}
+
+// WakeLostGoOn says "Let It Go On"
+// in the language of msgs.
+//
+// Button on the card of wakeLostTitle: the whale goes on by itself now.
+func (msgs Messages) WakeLostGoOn() string {
+	return Catalog.Format(msgs.locale, "wakeLostGoOn", nil)
+}
+
+// WakeLostLeave says "Not Now"
+// in the language the app shows.
+//
+// Button on the card of wakeLostTitle.
+func WakeLostLeave() string {
+	return Catalog.Say("wakeLostLeave", nil)
+}
+
+// WakeLostLeave says "Not Now"
+// in the language of msgs.
+//
+// Button on the card of wakeLostTitle.
+func (msgs Messages) WakeLostLeave() string {
+	return Catalog.Format(msgs.locale, "wakeLostLeave", nil)
+}
+
+// WakeLostWentOn says "Went on"
+// in the language the app shows.
+//
+// What came of the card of wakeLostTitle, in front of the title.
+func WakeLostWentOn() string {
+	return Catalog.Say("wakeLostWentOn", nil)
+}
+
+// WakeLostWentOn says "Went on"
+// in the language of msgs.
+//
+// What came of the card of wakeLostTitle, in front of the title.
+func (msgs Messages) WakeLostWentOn() string {
+	return Catalog.Format(msgs.locale, "wakeLostWentOn", nil)
+}
+
+// WakeLostLeft says "Left for your next message"
+// in the language the app shows.
+//
+// As wakeLostWentOn.
+func WakeLostLeft() string {
+	return Catalog.Say("wakeLostLeft", nil)
+}
+
+// WakeLostLeft says "Left for your next message"
+// in the language of msgs.
+//
+// As wakeLostWentOn.
+func (msgs Messages) WakeLostLeft() string {
+	return Catalog.Format(msgs.locale, "wakeLostLeft", nil)
 }
 
 // NoticeOverTask says "This thread reached its limit, so it’s on hold. Used {used} (limit {limit}): {parts}"

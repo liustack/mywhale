@@ -56,6 +56,9 @@ func (s *Store) StartTrial(ctx context.Context, routineID int64) (Trial, error) 
 		if r.Remind != "" {
 			return ErrReminder
 		}
+		if r.FollowUp {
+			return ErrFollowUp
+		}
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM routine_trials WHERE whale_id = ? AND status = ?`, r.WhaleID, StatusRunning).Scan(&n); err != nil {
 			return err

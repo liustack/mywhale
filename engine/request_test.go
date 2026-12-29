@@ -3,6 +3,7 @@ package engine_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -258,6 +259,29 @@ func TestAFolderAroundTheApplicationIsRefused(t *testing.T) {
 		w.Sleep(5 * time.Second)
 		if len(w.Dsh.Starts()) != starts || names(w) != "小蓝" {
 			t.Errorf("whales %s, dsh started %d times more", names(w), len(w.Dsh.Starts())-starts)
+		}
+	})
+}
+
+// A whale often hands its own working folder on, to have new files made. It
+// is told that none is needed.
+func TestItsOwnWorkingFolderIsNotToBeHandedOn(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		data, err := filepath.EvalSymlinks(w.Dir)
+		w.Must(err)
+		own := filepath.Join(data, "whales", fmt.Sprint(id))
+		var started, asked string
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			started, _ = t.Ours("task_start", args{"title": "写", "brief": "写 hello.txt", "folder": own})
+			asked, _ = t.Ours("folder_request", args{"path": own, "reason": "写 hello.txt"})
+			t.Say("好")
+		})
+		w.Say(id, "写 hello.txt")
+		for tool, answer := range map[string]string{"task_start": started, "folder_request": asked} {
+			if !strings.Contains(answer, "start the task with folder left out") {
+				t.Errorf("%s answered %q", tool, answer)
+			}
 		}
 	})
 }

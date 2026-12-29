@@ -40,7 +40,7 @@ func (d *Desk) Page(whale, id int64, top func() float32, look func(task int64), 
 		err  error
 	}
 	past := kit.Follow(d.Book.Watch, func() history { r, err := d.Book.Runs(id); return history{r, err} })
-	work := func() bool { return now().Spec.Remind == "" } // 不是提醒
+	work := func() bool { return now().Spec.Remind == "" && !now().Spec.FollowUp } // 不是提醒，也不是回头看
 	busy := func() bool {
 		return slices.ContainsFunc(past.Get().runs, func(r Run) bool { return r.Status == Running || r.Status == Waiting })
 	}

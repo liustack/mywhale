@@ -31,6 +31,7 @@ type live struct {
 	who
 	running bool
 	byUser  bool // the user set the turn off, or has spoken in it
+	woke    bool // the app set the turn off for the inbox, see answerDoor
 	outside bool
 	// afar is outside, but for the files on this computer: what was read since
 	// came from a page, a connector, a skill, a command or a session of before.
@@ -108,6 +109,7 @@ type coming struct {
 	outside   bool
 	cause     cause // of one of the application
 	unwatched bool  // see outgoing
+	woke      bool  // see live
 }
 
 // send notes a message before it goes out.
@@ -124,6 +126,7 @@ func (l *live) read(request string) {
 	m, ok := l.coming[request]
 	delete(l.coming, request)
 	l.byUser = l.byUser || messageOf(request) != 0 || ok && !m.unwatched
+	l.woke = l.woke || ok && m.woke
 	switch {
 	case !ok: // of an earlier process, or a round of tidying up
 	case m.message != 0:
@@ -149,7 +152,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	}
 	switch w := sig.What.(type) {
 	case TurnStarted:
-		l.running, l.byUser, l.heard = true, false, nil // see read, dsh begins turns by itself as well
+		l.running, l.byUser, l.woke, l.heard = true, false, false, nil // see read, dsh begins turns by itself as well
 	case TurnEnded:
 		l.running = false
 		clear(l.foreign)

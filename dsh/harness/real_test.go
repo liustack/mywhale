@@ -151,6 +151,10 @@ func (r refusing) FinishTask(context.Context, tools.Caller, tools.TaskFinish) (t
 	return tools.Task{}, r.no("FinishTask")
 }
 
+func (r refusing) FollowUp(context.Context, tools.Caller, tools.FollowUp) (tools.Routine, error) {
+	return tools.Routine{}, r.no("FollowUp")
+}
+
 func (r refusing) CreateRoutine(context.Context, tools.Caller, tools.RoutineSpec) (tools.Routine, error) {
 	return tools.Routine{}, r.no("CreateRoutine")
 }
@@ -216,6 +220,10 @@ func (r refusing) RequestFolder(context.Context, tools.Caller, tools.FolderReque
 }
 func (r refusing) OfferConnection(context.Context, tools.Caller, string) (tools.Connection, error) {
 	return "", r.no("OfferConnection")
+}
+
+func (r refusing) StayQuiet(context.Context, tools.Caller, tools.Quiet) error {
+	return r.no("StayQuiet")
 }
 
 func (r refusing) Hold(_ context.Context, _ tools.Caller, h tools.Held) error {
