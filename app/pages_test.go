@@ -3,6 +3,7 @@ package app_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -24,14 +25,22 @@ import (
 
 // runs is a page that is made to say things.
 type runs struct {
-	path   string
-	hear   pages.Hear
-	muted  bool
-	closed int
+	path    string
+	hear    pages.Hear
+	muted   bool
+	closed  int
+	picture []byte // what it shows now, nil for a page that cannot be pictured
 }
 
 func (r *runs) Mute(on bool) { r.muted = on }
 func (r *runs) Close()       { r.closed++ }
+
+func (r *runs) Picture() ([]byte, error) {
+	if r.picture == nil {
+		return nil, errors.New("no picture")
+	}
+	return r.picture, nil
+}
 
 // seer stands for what the app saw of pages.
 type seer struct {

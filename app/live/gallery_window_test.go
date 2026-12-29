@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"errors"
 	"image"
 	"os"
 	"path/filepath"
@@ -24,6 +25,8 @@ type ran struct{}
 
 func (ran) Mute(bool) {}
 func (ran) Close()    {}
+
+func (ran) Picture() ([]byte, error) { return nil, errors.New("不真的跑，没有画面") }
 
 // browse 让看文件走画廊，像真应用那样。每个文件都是一张白图，不碰系统的视图。
 func browse(w *app.Window) {

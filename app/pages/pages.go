@@ -7,9 +7,14 @@
 package pages
 
 import (
+	"bytes"
+	"image"
+	_ "image/jpeg" // what a page's picture is
+	_ "image/png"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -35,6 +40,10 @@ type Running interface {
 	Mute(on bool)
 	// Close ends it and its process at once.
 	Close()
+	// Picture is what it shows now, as many pixels as it has in the window, an
+	// image of a format package image reads. It waits for the main thread, and
+	// is called away from it.
+	Picture() ([]byte, error)
 }
 
 // Hear is told what a page does, on any goroutine.
@@ -69,7 +78,34 @@ type Viewer struct {
 	front *ui.Signal[*visit]  // the one in front, there or in the gallery: only it runs
 	foot  *ui.Signal[float32] // how high the field to talk in is
 	quit  bool                // nothing is looked at any more
+	shots []shot              // of the pages that drew last, the latest first
 	c     *ui.Context
+}
+
+// shot is a picture of a page as it drew in the window, and how large it was laid
+// out there. Only one of the size the page is laid out at now lies over it as it
+// comes in: the page draws itself anew for every size, so one of another lies
+// elsewhere than it draws.
+type shot struct {
+	path     string
+	size     int64 // of the file it is of
+	modified time.Time
+	room     ui.Size
+	picture  *ui.Bitmap
+}
+
+// keptShots is how many pages keep their shot: one is as large as the window.
+const keptShots = 2
+
+// of reports whether the shot is of the file as o opened it.
+func (s shot) of(o files.Opening) bool {
+	return s.picture != nil && s.path == o.Local() && s.size == o.Size && s.modified.Equal(o.Modified)
+}
+
+// fits reports whether the shot is of a page laid out as large as room.
+func (s shot) fits(room ui.Size) bool {
+	near := func(a, b float32) bool { return a-b < 0.5 && b-a < 0.5 }
+	return s.picture != nil && near(s.room.Width, room.Width) && near(s.room.Height, room.Height)
 }
 
 // New makes a viewer with nothing in it.
@@ -95,7 +131,9 @@ type visit struct {
 	ran  bool // since what hangs on it was settled
 	drew bool
 
-	picture *ui.Signal[*ui.Bitmap]
+	picture *ui.Signal[*ui.Bitmap]   // the app's, of a window of its own: the card's
+	shot    *ui.Signal[shot]         // as it drew here
+	room    func() ui.Size           // how large it is laid out, as screen has it
 	text    *ui.Signal[gallery.Page] // what it is written in, nil when that is no text
 	source  *ui.Signal[bool]         // the user wants to see that
 	fill    *ui.Signal[bool]         // it has all of the window
@@ -110,8 +148,15 @@ type visit struct {
 	swift   bool         // it takes the place of another, and is just there
 }
 
-func (o opened) visit() *visit {
-	return &visit{Opening: o.Opening, picture: ui.NewSignal(o.Picture), text: ui.NewSignal[gallery.Page](nil), source: ui.NewSignal(o.source), fill: ui.NewSignal(false),
+// visit makes a page that is open, with the shot kept of it, if there is one.
+func (v *Viewer) visit(o opened) *visit {
+	var kept shot
+	for _, s := range v.shots {
+		if s.of(o.Opening) {
+			kept = s
+		}
+	}
+	return &visit{Opening: o.Opening, picture: ui.NewSignal(o.Picture), shot: ui.NewSignal(kept), text: ui.NewSignal[gallery.Page](nil), source: ui.NewSignal(o.source), fill: ui.NewSignal(false),
 		web: ui.NewSignal[ui.NativeWebView](nil), state: ui.NewSignal(coming), leads: ui.NewSignal(""),
 		sounds: ui.NewSignal(false), muted: ui.NewSignal(false), leaving: ui.NewSignal(false), back: func() {}}
 }
@@ -137,7 +182,7 @@ func (v *Viewer) Open(o files.Opening) {
 	if was != nil {
 		v.end(was)
 	}
-	it := opened{Opening: o}.visit()
+	it := v.visit(opened{Opening: o})
 	it.swift = was != nil
 	v.start(it)
 	v.now.Set(it)
@@ -289,6 +334,7 @@ func (v *Viewer) start(it *visit) {
 			on(func() {
 				it.drew = true
 				it.state.Set(drawn)
+				v.picture(it)
 			})
 		},
 		Failed: func() {
@@ -325,6 +371,40 @@ func (v *Viewer) start(it *visit) {
 	if it.muted.Peek() {
 		it.run.Mute(true)
 	}
+}
+
+// picture keeps a shot of the page as it drew, away from the UI thread: the next
+// time it comes in, that lies over it until it draws. A page that cannot be
+// pictured, or went, or was laid out anew meanwhile keeps what it had: nothing
+// lies over it then, which is all that comes of it.
+func (v *Viewer) picture(it *visit) {
+	if it.room == nil {
+		return
+	}
+	run, turn, room, scale := it.run, it.turn, ui.Untrack(it.room), v.c.Scale().Peek()
+	v.Peek.Beside(func() {
+		data, err := run.Picture()
+		var img image.Image
+		if err == nil {
+			img, _, err = image.Decode(bytes.NewReader(data))
+		}
+		v.c.Post(func() {
+			if err != nil || it.turn != turn || v.quit {
+				return
+			}
+			b := img.Bounds()
+			if d := float32(b.Dx()) - room.Width*scale; d > 1 || d < -1 {
+				return
+			}
+			if d := float32(b.Dy()) - room.Height*scale; d > 1 || d < -1 {
+				return
+			}
+			s := shot{path: it.Local(), size: it.Size, modified: it.Modified, room: room, picture: ui.NewBitmap(img)}
+			it.shot.Set(s)
+			v.shots = append([]shot{s}, slices.DeleteFunc(v.shots, func(o shot) bool { return o.path == s.path })...)
+			v.shots = v.shots[:min(len(v.shots), keptShots)]
+		})
+	})
 }
 
 // end stops the page, if it runs.
@@ -444,6 +524,7 @@ func (v *Viewer) over(it *visit) {
 func (v *Viewer) changed(it *visit) {
 	it.Seen, it.drew = false, false
 	it.picture.Set(nil)
+	it.shot.Set(shot{})
 	v.reload(it)
 }
 
