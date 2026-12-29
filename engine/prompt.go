@@ -628,6 +628,7 @@ How it goes:
 - If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
 - When the job is done, check the result yourself, then call task_finish with task_id %d, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.
 - Hand over files the user should have with present.
+- If you found out something the next task on the same job would need, such as a path, a command or a pitfall, end the result with it in one short line. Leave it out when there is nothing.
 `, b.ID, b.ID)
 	if b.Note != "" || len(b.Recent) > 0 {
 		p("\nThis task was begun before and your context of it is gone. Look at what is there already before you do anything a second time.\n")
