@@ -981,7 +981,7 @@ dsh 不说一条命令有多危险，我们自己认：用 `mvdan.cc/sh` 按 bas
 | 给模型看的话 | `engine/prompt.go`，审批怎么说给它听在 `engine/gist.go` |
 | 工具的名字、说明、参数 | `tools/*.go`，全文样本 `tools/testdata/surface.json` |
 | 工具背后做什么 | `engine` 里 `backend` 的方法：`backend.go` `matter.go` `handoff.go` `requests.go` `files.go` `pages.go` `tasks.go` `routines.go` `skills.go` `trash.go` |
-| 新建、起代号、归档 | `engine/begin.go`，`engine/matter.go` 和 `whale/matter.go`，`engine/wrapup.go` |
+| 新建、改代号、归档 | `engine/requests.go` 的 `grant`，`engine/matter.go` 和 `whale/matter.go`，`engine/wrapup.go` |
 | 选模型和推理等级 | `engine/models.go`，换在 `engine/conversation.go` 的 `giveModel`，和 dsh 说话在 `dsh/model.go`，界面 `app/models` |
 | 起停 dsh、加鲸鱼、重启 | `engine/keeper.go`，下面是 `dsh/client.go` `dsh/config.go` `dsh/process.go` |
 | 整理、压缩、换会话 | `engine/tidy.go` |
