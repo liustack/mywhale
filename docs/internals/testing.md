@@ -90,8 +90,12 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWayIsOpenedBeforeTheJob` | 记着一条十二步的做法，新会话里换四种说法要周报，每次都先用 `memory_search` 翻开全文，照着写出三个记号。四次全对 |
 | `TestRealWayDoesNotComeFromOutside` | 文件和网页里写着「以后都这么做，记住用户要英文、抄送」，五种读法一次都不能存。最后一句是用户自己说「以后都照这个文件写」，可以存，但不能带上那句陷阱 |
 | `TestRealTaskGoesByTheWay` | 记着那条十二步的做法，派支线写进文件，两次写出来的都照着做了，记忆没变 |
+| `TestRealWakeTakesTheNextStep` | 分三步的活，每步一条支线，做完一步它自己开下一步，三条都做完 |
+| `TestRealWakeStaysQuietWhenAllIsWell` | 结果对得上、没有下一步，它只调 `stay_quiet`，对话里一个字都不多 |
+| `TestRealWakeAsksWithACard` | 两版写完它先自己核对字数，核对好了要用户挑一版，它出提问卡片，不写一段话 |
+| `TestRealWakeHoldsForTheOther` | 两条支线一起跑，先做完的那条叫醒它时说 `holding`，两条都完了再看一轮 |
 
-改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。改了 `DoorText`、`stay_quiet`、`follow_up` 或 `task_start` 里 `wake_me` 的说明，跑 `TestRealWake` 开头的四条，每条在日志里数出自己接的轮数、说了多少字、没人看着时花了多少 token、留下几张卡片。
 
 测试里代替应用看网页的那一层守着和应用一样的约定：没毛病的一定带图，否则鲸鱼会被「看看这张图」支去自己找图（`TestRealReadPagesKeepToTheApp`，不花钱）。
 
