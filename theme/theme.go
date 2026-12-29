@@ -512,6 +512,9 @@ func SettingsWide(text float32) float32 { return SettingsWidth * text / SizeBody
 // FocusWidth 是焦点环有多宽。
 const FocusWidth float32 = 3
 
+// FieldFocusWidth 是输入框聚焦时那条强调色的边有多宽：1 宽太细（用户 12-29 说），系统那圈 3 宽又太粗（12-27 说）。
+const FieldFocusWidth float32 = 2
+
 // Parked 是列表里选中的一行的灰底：左栏一直用它，连接器窗口的左列在键盘在别处时用它。和窗口退到后面时是同一个灰。
 var Parked = resting
 

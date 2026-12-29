@@ -107,7 +107,7 @@ func TestUnfinishedWorkIsNotOver(t *testing.T) {
 	}
 }
 
-// 在对话里找用的是全应用那一种搜索框，聚焦时那条边变成强调色，外面不加圈。
+// 在对话里找用的是全应用那一种搜索框，聚焦时那条边变成强调色，宽 FieldFocusWidth，不画系统那圈 3 宽的。
 func TestTheFindFieldHasTheSameEdge(t *testing.T) {
 	d := calm(t, setup{still: true}, fake.Main)
 	d.press(ui.Cmd, ui.KeyF)
@@ -126,8 +126,12 @@ func TestTheFindFieldHasTheSameEdge(t *testing.T) {
 	if c := img.RGBAAt(x, int(f.Bounds.Y*2)); int(c.B) < int(c.R)+20 {
 		t.Errorf("聚焦了，边没有变成强调色，是 %v", c)
 	}
-	if c := img.RGBAAt(x, int((f.Bounds.Y-1)*2)); int(c.B) >= int(c.R)+20 {
-		t.Errorf("聚焦了，外面还有一圈强调色，是 %v", c)
+	// 边宽 FieldFocusWidth：框外贴着的那一点也是强调色，再往外就不是了（不画系统那圈 3 宽的）。
+	if c := img.RGBAAt(x, int((f.Bounds.Y-theme.FieldFocusWidth+theme.Line)*2)); int(c.B) < int(c.R)+20 {
+		t.Errorf("聚焦了，边只有一点宽，框外贴着的是 %v", c)
+	}
+	if c := img.RGBAAt(x, int((f.Bounds.Y-theme.FieldFocusWidth)*2)-1); int(c.B) >= int(c.R)+20 {
+		t.Errorf("聚焦了，边比 %v 还宽，外面是 %v", theme.FieldFocusWidth, c)
 	}
 }
 
