@@ -22,7 +22,7 @@ When two ideas pull against each other, MyWhale decides in this order: never get
 
 Each goal gets its own whale: one for shipping 1.4, one for the Tokyo trip, one for the monthly books. A whale has one chat that never ends, its own memory, and one goal. It knows only its own thing: the whale doing your books knows nothing about Tokyo. The first whale, Little Whale, looks after you: your everyday things, and whatever has no place yet. When you're not sure where something goes, tell it.
 
-A whale's chat is the main line: you and the whale set the direction there and check the results. For a piece of work, the whale starts a thread, a side line with one job. You can open a thread, talk to it, and wake it up later for more. You keep your mind on goals, and the whale does its work in threads.
+A whale's chat is the main line: you and the whale set the direction there and check the results. For a piece of work, the whale starts a thread, a side line with one job. You can open a thread, talk to it, and have it go on later. You keep your mind on goals, and the whale does its work in threads.
 
 **Why.** One model can already write, count, translate and code, so there is no point splitting whales by skill. What a model runs short of is context: mix ten unrelated things into one chat and it starts to confuse and drop them. A goal draws a clean line around one context. Writing the release notes, fixing the code and answering feedback for 1.4 all belong to the same whale, because they share the same story.
 
@@ -96,7 +96,7 @@ You get:
 
 ## It works while you're away, and stays quiet {#quiet}
 
-A whale moves without you. Automations run when they're due or when a new file lands in a folder. Threads run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Need You.
+A whale moves without you. Automations run when they're due or when a new file lands in a folder. Threads run on their own and report back. When a thread finishes, the whale reads the result and takes the next step itself. If there is nothing worth telling you, it stays quiet and leaves a grey line on the thread saying why. It can also set itself a time to look at something again, at most two weeks ahead, and you see it under automations. If you are typing to it, it waits for you to finish. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Need You.
 
 **Why.** If it pings you to show it's busy, you're managing it again.
 
@@ -104,6 +104,7 @@ You get:
 
 - A normal day where nothing shouts.
 - One list to go through when you have a minute, instead of a stream of alerts.
+- Work that keeps moving between your messages, without you checking in to push it.
 
 ## It asks before it touches what's yours {#asks-first}
 
@@ -166,7 +167,7 @@ The line between a thread and a new goal is one question: will you come back and
 | Whale | Keeps one goal. Has a name, a face and its own memory. The first one, Little Whale, looks after you |
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
-| Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can be woken up later |
+| Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can go on later |
 | Need You | Everything any whale needs your decision on: approve a step, answer a question |
 | Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
