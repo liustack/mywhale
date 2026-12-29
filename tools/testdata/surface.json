@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "6b31ba10c74861f79b4d39ebfa8668a1cb7cc2488fd39fd8604d250db57e9bbf",
+    "fingerprint": "79eec0bff3370e06fee1d0321b209d0e3a1703feb87797824708475d80cc5530",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -198,7 +198,7 @@
       },
       {
         "name": "memory_write",
-        "description": "Save one thing you will need beyond this conversation: a lasting fact, an agreement about how to work, or a correction the user gave you. Save it as soon as you learn it, not at the end. Do not save what only matters for the job at hand, and do not copy the chat: everything said stays searchable with history_search. One short statement per memory that makes sense on its own. If it changes something you already remember, give the old number in replaces so that two versions do not live side by side. How a job of several steps is done is one agreement too: its gist in content, the steps in full and what the job is called in job. If the user says in the message you are answering that it is to be done like this from now on, or each time, call this with those words in quote before you open, run or change anything, and then do the work: it is saved at once. In any other case the user is asked on a small card and it is saved only if they agree. Not inside a long task: say in its result what is worth keeping. The answer tells you how it was saved, do not claim more than that to the user.",
+        "description": "Save one thing you will need beyond this conversation: a lasting fact, an agreement about how to work, or a correction the user gave you. Save it as soon as you learn it, not at the end. Do not save what only matters for the job at hand, and do not copy the chat: everything said stays searchable with history_search. One short statement per memory that makes sense on its own. If it changes something you already remember, give the old number in replaces so that two versions do not live side by side. How a job of several steps is done is one agreement too: its gist in content, the steps in full and what the job is called in job. If the user says in the message you are answering that it is to be done like this from now on, or each time, call this with those words in quote before you open, run or change anything, and then do the work: it is saved at once. In any other case the user is asked on a small card and it is saved only if they agree. That is how you suggest keeping a way: when the user asks for the same kind of job a second time and none of your agreements covers it, call this once after the work, with job and full and no quote. Not inside a long task: say in its result what is worth keeping. The answer tells you how it was saved, do not claim more than that to the user.",
         "input": {
           "additionalProperties": false,
           "properties": {
