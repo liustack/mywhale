@@ -38,7 +38,7 @@ Your attention is limited, and so is a whale's. Jumping between things wears you
 
 So MyWhale gathers things by goal, not by role. Everything about one goal, its story, files, memory and threads, sits with one whale. Whales side by side work like an index for you: open one, and you're back in that goal, with no need to agree first on what you're talking about.
 
-You don't manage sessions or tasks either. Most agents open one session per task, and tying them into one goal is left to your memory or to yet another tool. In MyWhale, a task becomes a thread under a goal. A thread never comes to you on its own: when it needs an approval, an answer, or a word on whether to go on after it was cut off, that becomes a card in the goal's chat and an item in Need You in the sidebar. The card brings its background along, so you decide right there. You can step into a thread to look or talk to it any time, but that's your choice, never a must. Attention goes from something you have to spend to something you spend when you want to.
+You don't manage sessions or tasks either. Most agents open one session per task, and tying them into one goal is left to your memory or to yet another tool. In MyWhale, a task becomes a thread under a goal. A thread never comes to you on its own: it asks its whale first, and only what the whale can't answer, an approval, or a word on whether to go on after it was cut off becomes a card in the goal's chat and an item in Need You in the sidebar. The card brings its background along, so you decide right there. You can step into a thread to look or talk to it any time, but that's your choice, never a must. Attention goes from something you have to spend to something you spend when you want to.
 
 ```mermaid
 flowchart LR
