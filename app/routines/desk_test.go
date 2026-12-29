@@ -394,13 +394,13 @@ func TestRoutineDetail(t *testing.T) {
 	if a, _ := tt.AccessNamed("现在做一次"); len(b.run) != 1 || !tt.HasText("正在做") || !a.Disabled {
 		t.Errorf("点了现在做一次，叫了 %v，屏幕上是 %q", b.run, tt.Texts())
 	}
-	tap(t, tt, "删掉自动化…")
+	tap(t, tt, "删除自动化…")
 	tap(t, tt, "取消")
 	if len(b.deleted) != 0 {
 		t.Fatal("取消了还是删了")
 	}
-	tap(t, tt, "删掉自动化…")
-	tap(t, tt, "删掉")
+	tap(t, tt, "删除自动化…")
+	tap(t, tt, "删除")
 	if !slices.Equal(b.deleted, []int64{report}) {
 		t.Errorf("删了 %v", b.deleted)
 	}

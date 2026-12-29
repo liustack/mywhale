@@ -233,7 +233,7 @@ func TestAFormGoesWithItsWindow(t *testing.T) {
 	t.Run("delete", func(t *testing.T) {
 		d := connectorsIn(t, prefsSetup{still: true, h: 900})
 		d.pick(t, "待办清单")
-		d.do(t, "删掉连接器…")
+		d.do(t, "删除连接器…")
 		if !d.asked() {
 			t.Fatalf("没问要不要删：%q", d.Texts())
 		}

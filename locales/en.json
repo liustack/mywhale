@@ -443,10 +443,6 @@
   "@menuNewWhale": {
     "description": "Menu item and command."
   },
-  "menuEditWhale": "Edit Whale…",
-  "@menuEditWhale": {
-    "description": "Menu item, opens the dialog that changes a whale."
-  },
   "menuPin": "Pin",
   "@menuPin": {
     "description": "Menu item that keeps a whale at the top of the list."
@@ -483,9 +479,9 @@
   "@menuAllFiles": {
     "description": "Menu item that shows every file this whale made."
   },
-  "menuDeleteWhale": "Delete…",
-  "@menuDeleteWhale": {
-    "description": "Menu item, asks before it deletes the whale."
+  "menuDelete": "Delete…",
+  "@menuDelete": {
+    "description": "Menu item and item of the shortcut menu of a whale, an automation or a connector. Asks first. Names no one: the row clicked or the whale in view says which, the question names it."
   },
   "menuStop": "Stop",
   "@menuStop": {
@@ -1174,15 +1170,6 @@
       }
     }
   },
-  "whaleDeleteNamed": "Delete {name}…",
-  "@whaleDeleteNamed": {
-    "description": "Item of the shortcut menu of a whale.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "whaleNotMoved": "Couldn’t move it",
   "@whaleNotMoved": {
     "description": "Title of the message shown when the order of the whales could not be saved."
@@ -1776,7 +1763,7 @@
   },
   "connectorsDelete": "Delete Connector…",
   "@connectorsDelete": {
-    "description": "Button and menu item. Asks first."
+    "description": "Button at the bottom of its page. Asks first."
   },
   "connectorsTryFailed": "Couldn’t test it",
   "@connectorsTryFailed": {
@@ -6543,7 +6530,7 @@
   },
   "routineDelete": "Delete Automation…",
   "@routineDelete": {
-    "description": "Button and menu item. Asks first."
+    "description": "Button at the bottom of its page. Asks first."
   },
   "routineDeleteDetail": "Its past runs are deleted too, and you can’t get them back. A run that has already started will finish.",
   "@routineDeleteDetail": {

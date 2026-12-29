@@ -1353,22 +1353,6 @@ func (msgs Messages) MenuNewWhale() string {
 	return Catalog.Format(msgs.locale, "menuNewWhale", nil)
 }
 
-// MenuEditWhale says "Edit Whale…"
-// in the language the app shows.
-//
-// Menu item, opens the dialog that changes a whale.
-func MenuEditWhale() string {
-	return Catalog.Say("menuEditWhale", nil)
-}
-
-// MenuEditWhale says "Edit Whale…"
-// in the language of msgs.
-//
-// Menu item, opens the dialog that changes a whale.
-func (msgs Messages) MenuEditWhale() string {
-	return Catalog.Format(msgs.locale, "menuEditWhale", nil)
-}
-
 // MenuPin says "Pin"
 // in the language the app shows.
 //
@@ -1517,20 +1501,24 @@ func (msgs Messages) MenuAllFiles() string {
 	return Catalog.Format(msgs.locale, "menuAllFiles", nil)
 }
 
-// MenuDeleteWhale says "Delete…"
+// MenuDelete says "Delete…"
 // in the language the app shows.
 //
-// Menu item, asks before it deletes the whale.
-func MenuDeleteWhale() string {
-	return Catalog.Say("menuDeleteWhale", nil)
+// Menu item and item of the shortcut menu of a whale, an automation or a
+// connector. Asks first. Names no one: the row clicked or the whale in view
+// says which, the question names it.
+func MenuDelete() string {
+	return Catalog.Say("menuDelete", nil)
 }
 
-// MenuDeleteWhale says "Delete…"
+// MenuDelete says "Delete…"
 // in the language of msgs.
 //
-// Menu item, asks before it deletes the whale.
-func (msgs Messages) MenuDeleteWhale() string {
-	return Catalog.Format(msgs.locale, "menuDeleteWhale", nil)
+// Menu item and item of the shortcut menu of a whale, an automation or a
+// connector. Asks first. Names no one: the row clicked or the whale in view
+// says which, the question names it.
+func (msgs Messages) MenuDelete() string {
+	return Catalog.Format(msgs.locale, "menuDelete", nil)
 }
 
 // MenuStop says "Stop"
@@ -3811,22 +3799,6 @@ func (msgs Messages) WhaleDescribed(summary string, line string) string {
 	return Catalog.Format(msgs.locale, "whaleDescribed", map[string]any{"summary": summary, "line": line})
 }
 
-// WhaleDeleteNamed says "Delete {name}…"
-// in the language the app shows.
-//
-// Item of the shortcut menu of a whale.
-func WhaleDeleteNamed(name string) string {
-	return Catalog.Say("whaleDeleteNamed", map[string]any{"name": name})
-}
-
-// WhaleDeleteNamed says "Delete {name}…"
-// in the language of msgs.
-//
-// Item of the shortcut menu of a whale.
-func (msgs Messages) WhaleDeleteNamed(name string) string {
-	return Catalog.Format(msgs.locale, "whaleDeleteNamed", map[string]any{"name": name})
-}
-
 // WhaleNotMoved says "Couldn’t move it"
 // in the language the app shows.
 //
@@ -5744,7 +5716,7 @@ func (msgs Messages) ConnectorsNotTried() string {
 // ConnectorsDelete says "Delete Connector…"
 // in the language the app shows.
 //
-// Button and menu item. Asks first.
+// Button at the bottom of its page. Asks first.
 func ConnectorsDelete() string {
 	return Catalog.Say("connectorsDelete", nil)
 }
@@ -5752,7 +5724,7 @@ func ConnectorsDelete() string {
 // ConnectorsDelete says "Delete Connector…"
 // in the language of msgs.
 //
-// Button and menu item. Asks first.
+// Button at the bottom of its page. Asks first.
 func (msgs Messages) ConnectorsDelete() string {
 	return Catalog.Format(msgs.locale, "connectorsDelete", nil)
 }
@@ -18560,7 +18532,7 @@ func (msgs Messages) RoutineRaise() string {
 // RoutineDelete says "Delete Automation…"
 // in the language the app shows.
 //
-// Button and menu item. Asks first.
+// Button at the bottom of its page. Asks first.
 func RoutineDelete() string {
 	return Catalog.Say("routineDelete", nil)
 }
@@ -18568,7 +18540,7 @@ func RoutineDelete() string {
 // RoutineDelete says "Delete Automation…"
 // in the language of msgs.
 //
-// Button and menu item. Asks first.
+// Button at the bottom of its page. Asks first.
 func (msgs Messages) RoutineDelete() string {
 	return Catalog.Format(msgs.locale, "routineDelete", nil)
 }

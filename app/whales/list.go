@@ -328,7 +328,7 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 	if can(1) {
 		m.Item(locales.MenuMoveDown()).Icon(kit.MenuIcon(kit.SymDown)).OnClick(func() { r.Move(k.ID, 1) })
 	}
-	m.Item(locales.MenuEditWhale()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { do.Edit(k) })
+	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { do.Edit(k) })
 	if !k.Main {
 		m.Separator()
 		if k.Archived {
@@ -339,6 +339,6 @@ func menu(m *ui.Menu, r *Roster, k Whale, do Actions) {
 			}
 			m.Item(locales.MenuArchive()).Icon(kit.MenuIcon(kit.SymArchive)).OnClick(func() { do.Archive(k) })
 		}
-		m.Item(kit.Named(locales.WhaleDeleteNamed, k.Name)).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { do.Delete(k) })
+		m.Item(locales.MenuDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { do.Delete(k) })
 	}
 }

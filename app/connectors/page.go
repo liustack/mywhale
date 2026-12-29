@@ -207,7 +207,7 @@ func (k *Sockets) menu(id int64, m *ui.Menu) {
 		return
 	}
 	m.Item(locales.CommonEdit()).Icon(kit.MenuIcon(kit.SymEdit)).OnClick(func() { k.edit(id) })
-	m.Item(locales.ConnectorsDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { k.doom(id) })
+	m.Item(locales.MenuDelete()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { k.doom(id) })
 }
 
 func (k *Sockets) edit(id int64) {
