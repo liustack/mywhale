@@ -3554,6 +3554,28 @@
       }
     }
   },
+  "stepFollowUp": "Set a follow-up",
+  "@stepFollowUp": {
+    "description": "A whale sets itself a time to look at something again."
+  },
+  "stepFollowUpNow": "Setting a follow-up {what}",
+  "@stepFollowUpNow": {
+    "description": "what is what it says.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepFollowUpDid": "{count, plural, one {Set a follow-up} other {Set # follow-ups}}",
+  "@stepFollowUpDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stepRoutineNew": "Set up an automation",
   "@stepRoutineNew": {
     "description": "A routine."
@@ -7167,6 +7189,15 @@
       }
     }
   },
+  "whenFollowUp": "Follow-up · {when}",
+  "@whenFollowUp": {
+    "description": "When a whale looks at something again by itself, as it set for itself. when is such as “Once on Mon 9:00 AM”.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "whenRaw": "On the schedule “{text}”",
   "@whenRaw": {
     "description": "A schedule the app can’t put into words.",
@@ -7223,6 +7254,10 @@
   "runReminded": "Reminded you",
   "@runReminded": {
     "description": "State of a run of a reminder."
+  },
+  "runLookedAgain": "The whale looked at it again",
+  "@runLookedAgain": {
+    "description": "How a follow-up the whale set for itself went, when it came due."
   },
   "runNothingCame": "No file came in time",
   "@runNothingCame": {

@@ -701,6 +701,16 @@ func remindedText(def routine.Routine, r routine.Run, loc *time.Location) string
 	return fmt.Sprintf("- %s: the app reminded the user of the words below.%s That was %s. %s\n%s", at, late, from, often, quoted(def.Remind))
 }
 
+// laterText tells the whale that a follow-up it set came due.
+func laterText(def routine.Routine, r routine.Run, loc *time.Location) string {
+	late := ""
+	if r.Trigger == routine.TriggerCatchUp {
+		late = " That came late, once the app was open and the computer awake again."
+	}
+	return fmt.Sprintf("- %s: your follow-up #%d, %q, came due.%s You set it to look at this again:\n%s",
+		r.DueAt.In(loc).Format("Mon 2006-01-02 15:04"), def.ID, oneLine(def.Title), late, quoted(def.Prompt))
+}
+
 // barredHow is what a whale does once macOS has kept it from the computer.
 const barredHow = "The user has to allow that before it can go on, and saw where. The same again ends the same way: first ask connector_offer with computer whether macOS allows it by now. As long as it does not, say what is missing and stop there. What is on a website does not need it: use the browser for that."
 

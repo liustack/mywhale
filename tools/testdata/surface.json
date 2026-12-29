@@ -672,6 +672,36 @@
       }
     },
     {
+      "name": "follow_up",
+      "description": "Use when you want to look at something again yourself later in this chat, such as whether a reply came: once, at most 14 days ahead.\nNothing is run and nobody is told when it comes due: you are woken here with what you wrote, and decide then. It is for what you look after. For something the user wants done or told at a time, use routine_create. You can have 5 waiting at most. The user sees them among their automations and may delete them.",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "When, like 2026-12-25 09:00, in the user's own time.",
+            "maxLength": 16,
+            "type": "string"
+          },
+          "title": {
+            "description": "A short name the user will see among their automations, in their language.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "what": {
+            "description": "What to look at then, and what to do with it. You read only this when it comes due, so write it to stand alone.",
+            "maxLength": 4000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "at",
+          "what"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "goal_missed",
       "description": "Use when what you keep has not held: tells the user what slipped. Only for a goal of kind keep.\nSay what did not hold, and what you need from them if anything. Then go on with what you can do.",
       "input": {

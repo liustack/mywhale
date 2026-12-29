@@ -147,6 +147,10 @@ func (r refusing) FinishTask(context.Context, tools.Caller, tools.TaskFinish) (t
 	return tools.Task{}, r.no("FinishTask")
 }
 
+func (r refusing) FollowUp(context.Context, tools.Caller, tools.FollowUp) (tools.Routine, error) {
+	return tools.Routine{}, r.no("FollowUp")
+}
+
 func (r refusing) CreateRoutine(context.Context, tools.Caller, tools.RoutineSpec) (tools.Routine, error) {
 	return tools.Routine{}, r.no("CreateRoutine")
 }

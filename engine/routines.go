@@ -65,6 +65,8 @@ type Run struct {
 	// files came, for one that tells that. Either is all there is to the run.
 	Remind string `json:"remind,omitempty"`
 	Folder string `json:"folder,omitempty"`
+	// FollowUp is for a follow-up the whale set for itself: the whale was woken.
+	FollowUp bool `json:"follow_up,omitempty"`
 }
 
 // Routines lists the routines of a whale, the oldest first.
@@ -115,6 +117,8 @@ func (e *Engine) viewRun(ctx context.Context, def routine.Routine, r routine.Run
 	case r.TaskID != 0: // a task is on it, or was before the user made the routine a reminder
 	case r.Trigger == routine.TriggerNothing:
 		out.Folder = def.Trigger.Watch.Path
+	case def.FollowUp:
+		out.FollowUp = true
 	default:
 		out.Remind = def.Remind
 	}
@@ -460,7 +464,13 @@ func (e *Engine) reconcileRoutines(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := e.byWhale[def.WhaleID].remind(def, r); err != nil {
+		c := e.byWhale[def.WhaleID]
+		if def.FollowUp {
+			err = c.followedUp(def, r)
+		} else {
+			err = c.remind(def, r)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -528,6 +538,12 @@ func routineRefusal(err error) error {
 		return refuse("That time has passed. Give one in the future.")
 	case errors.Is(err, routine.ErrTimezone):
 		return refuse("timezone is not a known IANA name. Leave it out for the user's own.")
+	case errors.Is(err, routine.ErrFar):
+		return refuse("A follow-up is at most 14 days ahead. For later than that, ask the user whether they want a routine.")
+	case errors.Is(err, routine.ErrFollowUps):
+		return refuse("You have %d follow-ups waiting already, which is the most there can be. Look at routine_list, and wait for one to come or ask the user to delete one.", routine.MaxFollowUps)
+	case errors.Is(err, routine.ErrFollowUp):
+		return refuse("A follow-up is for one time, with what to look at.")
 	case errors.Is(err, routine.ErrTooMany):
 		return refuse("You have as many routines as there can be. Delete one the user no longer needs first.")
 	case errors.Is(err, routine.ErrReminder):

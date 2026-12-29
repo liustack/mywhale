@@ -117,7 +117,7 @@ func (s *Store) Check(ctx context.Context, now time.Time) (start, skipped []Run,
 			if _, err := tx.ExecContext(ctx, `UPDATE routines SET cursor_ms = ? WHERE id = ?`, latest.UnixMilli(), r.ID); err != nil {
 				return err
 			}
-			if r.Remind != "" && r.Trigger.Cron == "" {
+			if (r.Remind != "" || r.FollowUp) && r.Trigger.Cron == "" {
 				if err := s.over(ctx, tx, r.ID); err != nil {
 					return err
 				}
@@ -346,6 +346,20 @@ func (s *Store) Finish(ctx context.Context, runID int64, status Status, note str
 	return s.write(ctx, func(tx *sql.Tx) error { return s.finish(ctx, tx, runID, status, note) })
 }
 
+// FinishWith is Finish with also in the same transaction: the run is over only
+// once also is done as well.
+func (s *Store) FinishWith(ctx context.Context, runID int64, status Status, note string, also func(*sql.Tx) error) error {
+	if status == StatusRunning {
+		return fmt.Errorf("%w: use Start", ErrTransition)
+	}
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := s.finish(ctx, tx, runID, status, note); err != nil {
+			return err
+		}
+		return also(tx)
+	})
+}
+
 func (s *Store) finish(ctx context.Context, tx *sql.Tx, runID int64, status Status, note string) error {
 	return moveRun(ctx, tx, runID, status,
 		`UPDATE routine_runs SET status = ?, note = ?, ended_at = ? WHERE id = ?`,
@@ -416,7 +430,7 @@ func moveRun(ctx context.Context, tx *sql.Tx, runID int64, to Status, update str
 // whether the user has heard of them.
 func (s *Store) Reconcile(ctx context.Context) (cut, untold []Run, err error) {
 	err = s.write(ctx, func(tx *sql.Tx) error {
-		const toTell = `(cause = 'nothing_came' OR routine_id IN (SELECT id FROM routines WHERE remind <> ''))`
+		const toTell = `(cause = 'nothing_came' OR routine_id IN (SELECT id FROM routines WHERE remind <> '' OR follow_up = 1))`
 		var err error
 		if untold, err = selectRuns(ctx, tx, `WHERE status = 'waiting' AND `+toTell+` ORDER BY id`); err != nil {
 			return err

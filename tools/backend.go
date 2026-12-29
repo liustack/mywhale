@@ -64,6 +64,8 @@ type Backend interface {
 	FinishTask(ctx context.Context, c Caller, f TaskFinish) (Task, error)
 
 	CreateRoutine(ctx context.Context, c Caller, r RoutineSpec) (Routine, error)
+	// FollowUp has the whale woken in its chat at a time, see follow_up.
+	FollowUp(ctx context.Context, c Caller, f FollowUp) (Routine, error)
 	ListRoutines(ctx context.Context, c Caller) ([]Routine, error)
 	UpdateRoutine(ctx context.Context, c Caller, r RoutineChange) (Routine, error)
 	DeleteRoutine(ctx context.Context, c Caller, id int64) error
@@ -331,6 +333,12 @@ type Routine struct {
 	Paused   bool
 	Finished bool      // paused as it did what it was for
 	Next     time.Time // zero when nothing is scheduled
+}
+
+// FollowUp is what a whale wants to look at again itself, and when.
+type FollowUp struct {
+	Title, What string
+	At          time.Time
 }
 
 // RoutineProposal is a routine a whale suggests. Exactly one of Prompt and

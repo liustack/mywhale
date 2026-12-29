@@ -11005,6 +11005,54 @@ func (msgs Messages) StepQuietDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepQuietDid", map[string]any{"count": count})
 }
 
+// StepFollowUp says "Set a follow-up"
+// in the language the app shows.
+//
+// A whale sets itself a time to look at something again.
+func StepFollowUp() string {
+	return Catalog.Say("stepFollowUp", nil)
+}
+
+// StepFollowUp says "Set a follow-up"
+// in the language of msgs.
+//
+// A whale sets itself a time to look at something again.
+func (msgs Messages) StepFollowUp() string {
+	return Catalog.Format(msgs.locale, "stepFollowUp", nil)
+}
+
+// StepFollowUpNow says "Setting a follow-up {what}"
+// in the language the app shows.
+//
+// what is what it says.
+func StepFollowUpNow(what string) string {
+	return Catalog.Say("stepFollowUpNow", map[string]any{"what": what})
+}
+
+// StepFollowUpNow says "Setting a follow-up {what}"
+// in the language of msgs.
+//
+// what is what it says.
+func (msgs Messages) StepFollowUpNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepFollowUpNow", map[string]any{"what": what})
+}
+
+// StepFollowUpDid says "{count, plural, one {Set a follow-up} other {Set # follow-ups}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepFollowUpDid(count int) string {
+	return Catalog.Say("stepFollowUpDid", map[string]any{"count": count})
+}
+
+// StepFollowUpDid says "{count, plural, one {Set a follow-up} other {Set # follow-ups}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepFollowUpDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepFollowUpDid", map[string]any{"count": count})
+}
+
 // StepRoutineNew says "Set up an automation"
 // in the language the app shows.
 //
@@ -20225,6 +20273,24 @@ func (msgs Messages) WhenReminder(when string) string {
 	return Catalog.Format(msgs.locale, "whenReminder", map[string]any{"when": when})
 }
 
+// WhenFollowUp says "Follow-up · {when}"
+// in the language the app shows.
+//
+// When a whale looks at something again by itself, as it set for itself.
+// when is such as “Once on Mon 9:00 AM”.
+func WhenFollowUp(when string) string {
+	return Catalog.Say("whenFollowUp", map[string]any{"when": when})
+}
+
+// WhenFollowUp says "Follow-up · {when}"
+// in the language of msgs.
+//
+// When a whale looks at something again by itself, as it set for itself.
+// when is such as “Once on Mon 9:00 AM”.
+func (msgs Messages) WhenFollowUp(when string) string {
+	return Catalog.Format(msgs.locale, "whenFollowUp", map[string]any{"when": when})
+}
+
 // WhenRaw says "On the schedule “{text}”"
 // in the language the app shows.
 //
@@ -20399,6 +20465,22 @@ func RunReminded() string {
 // State of a run of a reminder.
 func (msgs Messages) RunReminded() string {
 	return Catalog.Format(msgs.locale, "runReminded", nil)
+}
+
+// RunLookedAgain says "The whale looked at it again"
+// in the language the app shows.
+//
+// How a follow-up the whale set for itself went, when it came due.
+func RunLookedAgain() string {
+	return Catalog.Say("runLookedAgain", nil)
+}
+
+// RunLookedAgain says "The whale looked at it again"
+// in the language of msgs.
+//
+// How a follow-up the whale set for itself went, when it came due.
+func (msgs Messages) RunLookedAgain() string {
+	return Catalog.Format(msgs.locale, "runLookedAgain", nil)
 }
 
 // RunNothingCame says "No file came in time"

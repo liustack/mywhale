@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/liustack/mywhale/routine"
 	"github.com/liustack/mywhale/task"
 	"github.com/liustack/mywhale/tools"
 	"github.com/liustack/mywhale/tools/toolname"
@@ -371,5 +372,46 @@ func (e *Engine) reconcileWakes(ctx context.Context) error {
 		}
 		c.rung = len(waiting) > 0
 	}
+	return nil
+}
+
+// FollowUp sets a follow-up: the whale is woken in its chat at a time. It is
+// set in a turn of the user, and in one the inbox began, where the whale may
+// want to look again later at what came in. Not in a long task, and not for
+// another whale.
+func (b backend) FollowUp(ctx context.Context, c tools.Caller, f tools.FollowUp) (tools.Routine, error) {
+	at, err := b.e.locate(ctx, c, "follow_up")
+	if err != nil {
+		return tools.Routine{}, err
+	}
+	if at.task != 0 {
+		return tools.Routine{}, chatOnly
+	}
+	if at.handoff != 0 || !at.byUser && !at.woke {
+		return tools.Routine{}, refuse("A follow-up is set only in a turn of the user, or in one the app began for what came in. Say in your answer what you would look at again, and when.")
+	}
+	spec := RoutineSpec{Title: f.Title, Prompt: f.What, Trigger: RoutineTrigger{At: f.At}, FollowUp: true}
+	made, err := b.e.createRoutine(ctx, c.WhaleID, at.message, spec, b.e.routines.Create)
+	return toolRoutine(made), routineRefusal(err)
+}
+
+// followedUp is a follow-up that came due: the run ends with the news of it and
+// a doorbell, in one transaction. No task, no line in the chat, no
+// notification: the whale decides in the turn that the inbox begins.
+func (c *conversation) followedUp(def routine.Routine, r routine.Run) error {
+	ctx, e := c.e.ctx, c.e
+	text := laterText(def, r, e.cfg.Location)
+	err := e.routines.FinishWith(ctx, r.ID, routine.StatusDone, "", func(tx *sql.Tx) error {
+		news, err := newsIn(ctx, tx, c.whale, text, false)
+		if err != nil {
+			return err
+		}
+		return e.ring(ctx, tx, doorbell{Whale: c.whale, Kind: wakeLater, Ref: r.ID, News: news}, fmt.Sprintf("wake-later-%d", r.ID))
+	})
+	if err != nil {
+		return err
+	}
+	e.kickInbox()
+	e.routinesChanged(c.whale)
 	return nil
 }

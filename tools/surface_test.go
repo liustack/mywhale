@@ -51,7 +51,7 @@ func TestPromptSurface(t *testing.T) {
 		"folder_request", "history_read", "history_search", "memory_search", "memory_update", "memory_write", "present",
 		"routine_delete", "routine_list", "routine_run_now", "stay_quiet",
 		"task_continue", "task_finish", "task_list", "task_progress", "task_start", "whale_ask", "whale_list", "whale_take_on")
-	look(kit, tools.OnDemand, "connector_offer", "goal_missed", "goal_reached", "goal_stuck", "page_check", "routine_create", "routine_propose", "routine_update", "trash_put", "whale_propose")
+	look(kit, tools.OnDemand, "connector_offer", "follow_up", "goal_missed", "goal_reached", "goal_stuck", "page_check", "routine_create", "routine_propose", "routine_update", "trash_put", "whale_propose")
 	for _, tool := range surface[tools.OnDemand] {
 		// Until it is loaded this is all there is of it.
 		first, rest, _ := strings.Cut(tool.Description, "\n")

@@ -71,6 +71,16 @@ func TestCreateRejectsBadDefinitions(t *testing.T) {
 		}, routine.ErrReminder},
 		{"reminder with a token cap", func(s *routine.Spec) { s.Prompt, s.Remind, s.TokenCap = "", "call", 1 }, routine.ErrReminder},
 		{"reminder that goes stale", func(s *routine.Spec) { s.Prompt, s.Remind, s.StaleAfter = "", "call", time.Hour }, routine.ErrReminder},
+		{"follow-up by cron", func(s *routine.Spec) { s.FollowUp = true }, routine.ErrFollowUp},
+		{"follow-up with a reminder", func(s *routine.Spec) {
+			s.FollowUp, s.Prompt, s.Remind, s.Trigger = true, "", "call", routine.Trigger{At: start.Add(time.Hour)}
+		}, routine.ErrFollowUp},
+		{"follow-up with a token cap", func(s *routine.Spec) {
+			s.FollowUp, s.TokenCap, s.Trigger = true, 1, routine.Trigger{At: start.Add(time.Hour)}
+		}, routine.ErrFollowUp},
+		{"follow-up past two weeks", func(s *routine.Spec) {
+			s.FollowUp, s.Trigger = true, routine.Trigger{At: start.Add(routine.FollowUpAhead + time.Minute)}
+		}, routine.ErrFar},
 		{"once by the clock", func(s *routine.Spec) { s.Trigger.Once = true }, routine.ErrWatchOnly},
 		{"until by the clock", func(s *routine.Spec) { s.Trigger.Until = start.Add(time.Hour) }, routine.ErrWatchOnly},
 		{"until without once", func(s *routine.Spec) {
@@ -304,5 +314,43 @@ func TestStoppingAllUntilTheUserDecides(t *testing.T) {
 	want(0, false, true, false)
 	if due, err := e.s.Due(e.ctx, e.now); err != nil || len(due) != 0 {
 		t.Fatalf("made up for %v, %v", due, err)
+	}
+}
+
+// A whale has at most five follow-ups waiting. One that came is over and makes
+// room, and an edit does not turn it into another kind.
+func TestFollowUpsAreFew(t *testing.T) {
+	e := newEnv(t)
+	spec := routine.Spec{Title: "look", Prompt: "look again", Timezone: "UTC", FollowUp: true}
+	var first routine.Routine
+	for i := range routine.MaxFollowUps {
+		spec.Trigger = routine.Trigger{At: start.Add(time.Duration(i+1) * time.Hour)}
+		r := e.create(spec)
+		if i == 0 {
+			first = r
+		}
+	}
+	spec.Trigger = routine.Trigger{At: start.Add(10 * time.Hour)}
+	if _, err := e.s.Create(e.ctx, 1, 7, spec, nil); !errors.Is(err, routine.ErrFollowUps) {
+		t.Fatalf("a sixth: %v", err)
+	}
+	if _, err := e.s.Create(e.ctx, 2, 7, spec, nil); err != nil {
+		t.Errorf("another whale: %v", err)
+	}
+	e.now = start.Add(time.Hour + time.Minute)
+	if _, err := e.s.Due(e.ctx, e.now); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.s.Get(e.ctx, first.ID)
+	if err != nil || !got.Finished || !got.FollowUp {
+		t.Fatalf("after it came: %+v, %v", got, err)
+	}
+	if _, err := e.s.Create(e.ctx, 1, 7, spec, nil); err != nil {
+		t.Errorf("once one came: %v", err)
+	}
+	edit := cronSpec("0 9 * * *")
+	edit.Title = "look"
+	if _, err := e.s.Update(e.ctx, first.ID, edit, nil); !errors.Is(err, routine.ErrFollowUp) {
+		t.Errorf("made into a routine: %v", err)
 	}
 }

@@ -223,6 +223,24 @@ func TestEditingKeepsWhatYouDidNotTouch(t *testing.T) {
 	}
 }
 
+// 鲸鱼给自己定的回头看，看得出是回头看。到点只是它自己再看一眼，没有上限，也没有现在做一次。
+func TestAFollowUpIsNotWork(t *testing.T) {
+	const flat = 992
+	b := &book{}
+	tt, _ := stand(t, b, fake.Tokyo, flat, func(sp *routines.Spec) {
+		sp.Title, sp.Remind, sp.Prompt, sp.FollowUp = "客户回信", "", "看客户回信了没有", true
+		sp.Trigger = routines.Trigger{At: now.Add(48 * time.Hour)}
+	})
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "回头看 · ") {
+		t.Errorf("没说是回头看：%q", tt.Texts())
+	}
+	for _, not := range []string{"一次最多", "现在做一次"} {
+		if tt.HasText(not) {
+			t.Errorf("回头看的详情里有「%s」", not)
+		}
+	}
+}
+
 // 提醒看得出是提醒，不花钱的事一样都不问：没有上限，也没有现在做一次。改完还是提醒。
 func TestAReminderIsNotWork(t *testing.T) {
 	const flat = 992

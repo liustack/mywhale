@@ -95,6 +95,10 @@ func (f *fake) CreateRoutine(_ context.Context, c tools.Caller, r tools.RoutineS
 	return f.routine, f.record("CreateRoutine", c, r)
 }
 
+func (f *fake) FollowUp(_ context.Context, c tools.Caller, x tools.FollowUp) (tools.Routine, error) {
+	return f.routine, f.record("FollowUp", c, x)
+}
+
 func (f *fake) ListRoutines(_ context.Context, c tools.Caller) ([]tools.Routine, error) {
 	return f.routines, f.record("ListRoutines", c, nil)
 }

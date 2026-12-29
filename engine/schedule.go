@@ -152,6 +152,9 @@ func (s *schedule) begin(r routine.Run, why string) {
 		why = runWhy(def, r, s.e.cfg.Location)
 	}
 	err = main.call(s.e.ctx, func() error {
+		if def.FollowUp {
+			return main.followedUp(def, r)
+		}
 		if def.Tells(r) {
 			return main.remind(def, r)
 		}

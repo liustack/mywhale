@@ -54,9 +54,18 @@ var (
 	ErrTooMany    = errors.New("routine: this whale already has 50 routines")
 	ErrReminder   = errors.New("routine: a reminder goes by time, and has no prompt, token cap or stale limit")
 	ErrWatchOnly  = errors.New("routine: once and until are about a folder, and until goes with once")
+	ErrFollowUp   = errors.New("routine: a follow-up is a prompt for one time, with no token cap or stale limit")
+	ErrFar        = errors.New("routine: a follow-up is at most 14 days ahead")
+	ErrFollowUps  = errors.New("routine: this whale has 5 follow-ups waiting already")
 )
 
 const maxPerWhale = 50
+
+// A whale sets itself follow-ups on its own, so they are kept short and few.
+const (
+	FollowUpAhead = 14 * 24 * time.Hour
+	MaxFollowUps  = 5
+)
 
 // Migrations are the tables of this package.
 var Migrations = []db.Migration{{ID: "routine/1-tables", Stmts: []string{
@@ -142,6 +151,9 @@ var Migrations = []db.Migration{{ID: "routine/1-tables", Stmts: []string{
 		created_at INTEGER NOT NULL
 	)`,
 	`CREATE INDEX routine_offers_whale ON routine_offers (whale_id, status)`,
+}}, {ID: "routine/2-follow-up", Stmts: []string{
+	// follow_up says that the whale set it for itself, see Spec.FollowUp.
+	`ALTER TABLE routines ADD COLUMN follow_up INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 // Watch fires when files in a folder change. The engine does the watching and
@@ -189,6 +201,11 @@ type Spec struct {
 	Timezone   string        // IANA name
 	TokenCap   int64         // 0: none
 	StaleAfter time.Duration // a missed time older than this is not made up, 0: always
+	// FollowUp is what a whale set for itself, to look at Prompt again in its
+	// chat at Trigger.At: nothing else is run. It is for one time, at most
+	// FollowUpAhead ahead, and a whale has at most MaxFollowUps waiting. It
+	// cannot be changed into a routine of another kind.
+	FollowUp bool
 }
 
 // Routine is a stored definition.
@@ -271,6 +288,12 @@ func (s *Store) validate(spec Spec, old Trigger) error {
 	}
 	if spec.Remind != "" && (spec.Prompt != "" || spec.TokenCap != 0 || spec.StaleAfter != 0 || spec.Trigger.Watch != Watch{}) {
 		return ErrReminder
+	}
+	if spec.FollowUp && (spec.Prompt == "" || spec.TokenCap != 0 || spec.StaleAfter != 0 || spec.Trigger.At.IsZero() || spec.Trigger.Cron != "" || spec.Trigger.Watch != Watch{}) {
+		return ErrFollowUp
+	}
+	if spec.FollowUp && spec.Trigger.At.After(s.now().Add(FollowUpAhead)) {
+		return ErrFar
 	}
 	// LoadLocation takes "" for UTC and "Local" for whatever the machine says.
 	if spec.Timezone == "" || spec.Timezone == "Local" {
@@ -360,15 +383,23 @@ func (s *Store) add(ctx context.Context, tx *sql.Tx, whaleID, messageID int64, s
 	if n >= maxPerWhale {
 		return Routine{}, ErrTooMany
 	}
+	if spec.FollowUp {
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM routines WHERE whale_id = ? AND follow_up = 1 AND finished = 0`, whaleID).Scan(&n); err != nil {
+			return Routine{}, err
+		}
+		if n >= MaxFollowUps {
+			return Routine{}, ErrFollowUps
+		}
+	}
 	now := s.now().UnixMilli()
 	res, err := tx.ExecContext(ctx, `INSERT INTO routines (whale_id, message_id, title, prompt, timezone,
 			cron, at_ms, watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at, seen,
-			remind, once, until_ms)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			remind, once, until_ms, follow_up)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		whaleID, messageID, spec.Title, spec.Prompt, spec.Timezone,
 		spec.Trigger.Cron, millis(spec.Trigger.At), spec.Trigger.Watch.Path, spec.Trigger.Watch.Pattern,
 		spec.TokenCap, spec.StaleAfter.Milliseconds(), paused, now, now, now, seen,
-		spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until))
+		spec.Remind, spec.Trigger.Once, millis(spec.Trigger.Until), spec.FollowUp)
 	if err != nil {
 		return Routine{}, err
 	}
@@ -397,6 +428,7 @@ func (s *Store) Update(ctx context.Context, id int64, spec Spec, there Files) (R
 		}
 		a, b := old.Trigger, spec.Trigger
 		newTrigger := a.Cron != b.Cron || millis(a.At) != millis(b.At) || a.Watch != b.Watch || a.Once != b.Once || millis(a.Until) != millis(b.Until)
+		spec.FollowUp = old.FollowUp
 		if err := s.validate(spec, a); err != nil {
 			return err
 		}
@@ -614,7 +646,7 @@ type querier interface {
 func selectRoutines(ctx context.Context, q querier, where string, args ...any) ([]stored, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, whale_id, message_id, title, prompt, timezone, cron, at_ms,
 		watch_path, watch_pattern, token_cap, stale_after_ms, paused, cursor_ms, created_at, updated_at,
-		remind, once, until_ms, finished
+		remind, once, until_ms, finished, follow_up
 		FROM routines `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -626,7 +658,7 @@ func selectRoutines(ctx context.Context, q querier, where string, args ...any) (
 		var at, stale, cursor, created, updated, until int64
 		if err := rows.Scan(&r.ID, &r.WhaleID, &r.MessageID, &r.Title, &r.Prompt, &r.Timezone, &r.Trigger.Cron, &at,
 			&r.Trigger.Watch.Path, &r.Trigger.Watch.Pattern, &r.TokenCap, &stale, &r.Paused, &cursor, &created, &updated,
-			&r.Remind, &r.Trigger.Once, &until, &r.Finished); err != nil {
+			&r.Remind, &r.Trigger.Once, &until, &r.Finished, &r.FollowUp); err != nil {
 			return nil, err
 		}
 		r.Trigger.At, r.Trigger.Until = fromMillis(at), fromMillis(until)
