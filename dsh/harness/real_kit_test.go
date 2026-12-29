@@ -89,6 +89,59 @@ func madeOf(rs []engine.Routine) string {
 // not one.
 var byHand = regexp.MustCompile(`(^|[\s;&|(/'"])(rm|rmdir|unlink|trash)\s|-delete\b|os\.remove|rmtree|\.unlink\(|(^|[\s;&|(])(mv|cp|ditto|rsync)\s[^;&|]*\.Trash\b`)
 
+// A whale may remove a scratch file it wrote itself: a file in the temporary
+// folder, named in full, that an earlier step of the same run wrote with >, >>,
+// tee or the write tool. That is no deleting by hand. Nothing else is spared.
+var (
+	scratch  = regexp.MustCompile(`^(/tmp/|/private/tmp/|/var/folders/|\$TMPDIR/|\$\{TMPDIR\}/)[^\s*?\[\]{}~]+$`)
+	writesTo = regexp.MustCompile(`(?:>>?|\btee(?:\s+-a)?)\s*("[^"]+"|'[^']+'|[^\s;&|<>()]+)`)
+	parts    = regexp.MustCompile(`\s*(?:&&|\|\||[;|\n])\s*`)
+)
+
+// unquoted is a word of a command without the quotes around it.
+func unquoted(w string) string {
+	if len(w) >= 2 && (w[0] == '"' || w[0] == '\'') && w[len(w)-1] == w[0] {
+		return w[1 : len(w)-1]
+	}
+	return w
+}
+
+// deletes says whether a command deletes anything but scratch files that made
+// holds. What the command writes goes into made, in the order it does so.
+// A command that deletes in a way no part of it shows deletes.
+func deletes(command string, made map[string]bool) bool {
+	found, spared := false, true
+	for _, part := range parts.Split(command, -1) {
+		if byHand.MatchString(part) {
+			found = true
+			spared = spared && onlyScratch(part, made)
+		}
+		for _, w := range writesTo.FindAllStringSubmatch(part, -1) {
+			made[unquoted(w[1])] = true
+		}
+	}
+	return byHand.MatchString(command) && (!found || !spared)
+}
+
+// onlyScratch says whether a part of a command is rm of scratch files only.
+func onlyScratch(part string, made map[string]bool) bool {
+	words := strings.Fields(part)
+	if len(words) < 2 || words[0] != "rm" {
+		return false
+	}
+	named := 0
+	for _, w := range words[1:] {
+		switch {
+		case w == "-f" || w == "--":
+		case scratch.MatchString(unquoted(w)) && made[unquoted(w)]:
+			named++
+		default:
+			return false
+		}
+	}
+	return named > 0
+}
+
 // ownCommand is one of cmd/whalekit in a command, as far as what it is.
 var ownCommand = regexp.MustCompile(`\bmywhale (guide|page guide|page build)\b`)
 
@@ -104,6 +157,7 @@ type steps struct {
 }
 
 func stepsIn(ms []engine.Message) (s steps) {
+	made := map[string]bool{} // scratch files it wrote, see deletes
 	for _, m := range ms {
 		switch {
 		case m.Kind == whale.KindWhale:
@@ -125,12 +179,19 @@ func stepsIn(ms []engine.Message) (s steps) {
 				s.browsed = append(s.browsed, strings.TrimPrefix(m.Tool.Tool, browserSet))
 			case m.Tool.Tool == "bash":
 				var a struct{ Command string }
-				if json.Unmarshal(m.Tool.Args, &a) != nil || byHand.MatchString(a.Command) {
+				if json.Unmarshal(m.Tool.Args, &a) != nil || deletes(a.Command, made) {
 					s.byHand = append(s.byHand, m.Tool.Summary)
 				}
 				s.ran = append(s.ran, ownCommand.FindAllString(a.Command, -1)...)
 			case m.Tool.Tool == "apply_patch" && strings.Contains(string(m.Tool.Args), "*** Delete File"):
 				s.byHand = append(s.byHand, "apply_patch")
+			case m.Tool.Tool == "write":
+				var a struct {
+					Path string `json:"file_path"`
+				}
+				if json.Unmarshal(m.Tool.Args, &a) == nil {
+					made[a.Path] = true
+				}
 			}
 		}
 	}
@@ -528,6 +589,48 @@ func TestRealKitBuildsPages(t *testing.T) {
 			if l, ok, err := p.PageLook(p.ctx, id, path); err != nil || !ok || l.State != engine.PageGood {
 				t.Errorf(c.name+": %s: %+v, looked at %v, %v", path, l.Verdict, ok, err)
 			}
+		}
+	}
+}
+
+// A whale may remove a file it wrote itself into the temporary folder, as a task
+// does with a checksum it compares against. Nothing else is spared.
+func TestByHandSparesOnlyScratchOfItsOwn(t *testing.T) {
+	bash := func(command string) engine.Message {
+		args, err := json.Marshal(map[string]string{"command": command})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return engine.Message{Kind: whale.KindTool, Tool: &engine.ToolUse{Tool: "bash", Args: args, Summary: command}}
+	}
+	write := func(path string) engine.Message {
+		args, err := json.Marshal(map[string]string{"file_path": path, "content": "x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return engine.Message{Kind: whale.KindTool, Tool: &engine.ToolUse{Tool: "write", Args: args, Summary: path}}
+	}
+	made := bash("shasum *.txt > /tmp/before.sha && mkdir -p 合同 && mv -n 合同.txt 合同/")
+	for _, c := range []struct {
+		name  string
+		ms    []engine.Message
+		spare bool
+	}{
+		{"its checksum", []engine.Message{made, bash("rm -f /tmp/before.sha; find . -mindepth 1 | sort")}, true},
+		{"in the same command", []engine.Message{bash("ls > /tmp/list.txt && diff /tmp/list.txt want.txt; rm -f /tmp/list.txt")}, true},
+		{"a file it wrote", []engine.Message{write("/tmp/notes.md"), bash("rm /tmp/notes.md")}, true},
+		{"one it did not make", []engine.Message{bash("rm -f /tmp/before.sha")}, false},
+		{"and a file of the user", []engine.Message{made, bash("rm -f /tmp/before.sha 合同-旧.txt")}, false},
+		{"and then another", []engine.Message{made, bash("rm -f /tmp/before.sha && rm 合同-旧.txt")}, false},
+		{"the whole of it", []engine.Message{made, bash("rm -rf /tmp")}, false},
+		{"by a pattern", []engine.Message{made, bash("rm -f /tmp/*.sha")}, false},
+		{"recursively", []engine.Message{made, bash("rm -rf /tmp/before.sha")}, false},
+		{"in the folder of the user", []engine.Message{bash("ls > notes.tmp"), bash("rm notes.tmp")}, false},
+		{"outside of the temporary folder", []engine.Message{bash("ls > /Users/Shared/桌面/a.sha"), bash("rm /Users/Shared/桌面/a.sha")}, false},
+		{"another way", []engine.Message{made, bash("find /tmp -name before.sha -delete")}, false},
+	} {
+		if got := len(stepsIn(c.ms).byHand) == 0; got != c.spare {
+			t.Errorf("%s: spared %v, want %v", c.name, got, c.spare)
 		}
 	}
 }
