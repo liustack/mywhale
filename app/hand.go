@@ -162,7 +162,7 @@ func (w *Window) bookPage(at int64) {
 			w.turn(leaf{kind: wayLeaf, id: way, back: w.leaf.drawn.Peek().back, over: true})
 		}, func() float32 { return theme.BarHeight })
 		w.lid(locales.HandMemory, locales.LeafCloseMemory(), func() {
-			kit.Button(locales.LeafTidyHistory, kit.Plain, func() { w.tidied.Set(true) })
+			kit.ToolButton(kit.SymHistory, locales.LeafTidyHistory(), func() { w.tidied.Set(true) })
 		})
 	})
 }

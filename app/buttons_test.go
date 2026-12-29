@@ -71,13 +71,9 @@ func TestButtonsInOneRowAreOneSize(t *testing.T) {
 		}, []string{"取消", "存储"}, theme.HeightRegular, theme.RadiusControl},
 		"技能窗口顶上": {in(skillsIn, nil, "meeting-notes"), []string{"在访达中显示"}, theme.HeightRegular, theme.RadiusControl},
 		"窗口的一行里": {in(connectorsIn, (*fake.World).LoseChrome, ""), []string{"再试一次", "去下载"}, theme.HeightRegular, theme.RadiusControl},
-		"一条记忆底下": {talk(fake.Main, func(t *testing.T, d *desk) {
-			d.tap(t, "记忆")
-			d.tap(t, "预算上限 ¥12,000，超出要重新批")
-		}), []string{"没错", "忘掉"}, theme.HeightSmall, theme.RadiusSmall},
-		"删鲸鱼":   {talk(fake.Accounts, func(t *testing.T, d *desk) { d.command(t, "delete") }), []string{"取消", "删掉"}, theme.HeightLarge, theme.HeightLarge / 2},
-		"编辑鲸鱼":  {talk(fake.Release, func(t *testing.T, d *desk) { d.command(t, "rename") }), []string{"归档", "取消", "存储"}, theme.HeightLarge, theme.HeightLarge / 2},
-		"新建连接器": {in(connectorsIn, nil, "", "新建连接器…"), []string{"取消", "创建并连接"}, theme.HeightLarge, theme.HeightLarge / 2},
+		"删鲸鱼":    {talk(fake.Accounts, func(t *testing.T, d *desk) { d.command(t, "delete") }), []string{"取消", "删掉"}, theme.HeightLarge, theme.HeightLarge / 2},
+		"编辑鲸鱼":   {talk(fake.Release, func(t *testing.T, d *desk) { d.command(t, "rename") }), []string{"归档", "取消", "存储"}, theme.HeightLarge, theme.HeightLarge / 2},
+		"新建连接器":  {in(connectorsIn, nil, "", "新建连接器…"), []string{"取消", "创建并连接"}, theme.HeightLarge, theme.HeightLarge / 2},
 		"有新版": {func(t *testing.T) *desk {
 			u := &updater{}
 			u.set(func(s *update.Status) {

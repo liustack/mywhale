@@ -55,8 +55,17 @@ func dated(el ui.Element) ui.Element {
 
 // QuietIcon 是内容旁边的小图标按钮：小一号，灰的，不和内容抢。
 func QuietIcon(symbol, label string, do func()) ui.Element {
-	b := ui.ButtonBase().Label(label).Tooltip(label).OnClick(do).Style(
-		s.Size(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Shrink(0),
+	return quietly(ui.ButtonBase().Label(label).Tooltip(label).OnClick(do), symbol)
+}
+
+// QuietMore 是行尾一颗灰的「更多」，样子和 QuietIcon 一样。点开的菜单就是这一行的右键菜单，
+// 一行能做的几件事收在这里，窄了也不挤。label 是读屏念的名字，带上是哪一行。
+func QuietMore(label string, build func(m *ui.Menu)) ui.Element {
+	return quietly(ui.ButtonBase().Label(label).Tooltip(locales.CommonMore()).Menu(build), SymActions)
+}
+
+func quietly(b ui.Element, symbol string) ui.Element {
+	b.Style(s.Size(theme.Pt(theme.HeightRegular)), s.Radius(theme.RadiusControl), s.Shrink(0),
 		s.Hover(s.Background(theme.Hover)), s.Pressed(s.Background(theme.Held)))
 	b.Children(func() { Icon(symbol, theme.IconNote, theme.Secondary) })
 	return b

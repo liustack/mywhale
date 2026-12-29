@@ -159,16 +159,28 @@ func (p *Pages) Page(whale, id int64, top func() float32) {
 				passage(func() { ui.Text(kit.NextTalk).Style(theme.Note, s.LineHeight(theme.LeadPassage)) })
 			})
 		})
-		// 时时记着会自己变，重画的话拨到一半的开关就跳了。
+		// 时时记着只有菜单要它，打开菜单时再看，不为它重画。
 		ui.DynamicOn(func() Memory { m := now(); m.Resident = false; return m }, func(m Memory) {
-			kit.Panel(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Padding(theme.MD)).Children(func() {
-					about(m, p.Book, func() bool { return now().Resident }, p.Now(), func(entry int64) { p.Show(whale, entry) }, func() { forget(m, p.Book) })
-				})
-			})
+			kit.Panel(func() { p.origin(whale, m, func() bool { return now().Resident }) })
 		})
 		p.before(now, func() bool { return editing() != nil })
 	})
+}
+
+// origin 是一篇从哪来：你那句原话，哪天谁记的。能做的几件事在行尾的「更多」里，和列表里那一行是同一张菜单。
+func (p *Pages) origin(whale int64, m Memory, resident func() bool) {
+	menu := actions(m, p.Book, resident, func(entry int64) { p.Show(whale, entry) })
+	when := func() { ui.Text(from(m, p.Now())).Style(theme.Note, theme.Figures) }
+	kit.Still(theme.Row, func() {
+		if m.Source == "" {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(when)
+		} else {
+			kit.Two(func() {
+				ui.Text(locales.MemoryQuote(m.Source)).Style(theme.Note, s.TextColor(theme.Label)).Selectable()
+			}, when)
+		}
+		kit.QuietMore(locales.MemoryMoreOf(m.Text), menu)
+	}).Style(kit.TallWhen(func() bool { return m.Source != "" })).ContextMenu(menu)
 }
 
 // passage 是一页里不装框的一段字，和组里的行左对齐。

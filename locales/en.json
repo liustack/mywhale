@@ -897,7 +897,7 @@
   },
   "leafTidyHistory": "Cleanup History…",
   "@leafTidyHistory": {
-    "description": "Button on the memory page."
+    "description": "Tooltip and VoiceOver name of the icon button at the top of the memory page. It opens the cleanup history."
   },
   "inspectorAbout": "About this whale",
   "@inspectorAbout": {
@@ -7787,13 +7787,13 @@
   "@memoryForget": {
     "description": "Button and menu item."
   },
-  "memoryAlways": "Always in mind",
-  "@memoryAlways": {
-    "description": "Switch: the whale has this memory at hand in every chat."
+  "memoryAlwaysItem": "Always in Mind",
+  "@memoryAlwaysItem": {
+    "description": "Menu item with a checkmark: the whale has this memory at hand in every chat."
   },
-  "memoryAlwaysOf": "Always in mind: {text}",
-  "@memoryAlwaysOf": {
-    "description": "VoiceOver name of that switch.",
+  "memoryMoreOf": "More: {text}",
+  "@memoryMoreOf": {
+    "description": "VoiceOver name of the More button at the end of a memory. It opens the same menu as a right-click on it.",
     "placeholders": {
       "text": {
         "type": "String"
@@ -7850,6 +7850,18 @@
     "description": "Added to one of the lines before: every whale knows it.",
     "placeholders": {
       "line": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryQuoted": "{line} · “{text}”",
+  "@memoryQuoted": {
+    "description": "The line under a memory the user said, with their words at the end. line is memoryFromYou and what follows it.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "text": {
         "type": "String"
       }
     }

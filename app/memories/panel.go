@@ -1,7 +1,6 @@
 package memories
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -19,15 +18,13 @@ type row struct {
 	first, last bool
 }
 
-// Page 是一头鲸鱼记住的全部，上面能搜。点开一条看是你哪句话让它记的，记对了说一声没错，
-// 记错了当场改掉或忘掉，忘掉的能撤销。at 是先点开哪一条，show 去那句话，top 是上面被盖住多高。
-// 记着一件活怎么做的，点了用 way 打开那一篇。
+// Page 是一头鲸鱼记住的全部，上面能搜。一条是正文加一行灰字，说从哪来、哪天记的。
+// 行尾的「更多」和右键是同一张菜单：记对了说一声没错，时时记着，去看那句原话，记错了忘掉，忘掉的能撤销。
+// at 是先滚到哪一条，show 去那句话，top 是上面被盖住多高。记着一件活怎么做的，点了用 way 打开那一篇。
 func Page(whale, at int64, book Book, now func() time.Time, show, way func(id int64), top func() float32) {
 	ms := kit.Follow(book.Watch, func() []Memory { return book.Memories(whale) })
 	query := ui.NewSignal("")
-	// 各开各的。点开一条就收起上面那条，这一条会从鼠标底下跑掉。
-	open := ui.NewSignalFunc(map[int64]bool{at: true}, nil)
-	// 时时记着会自己变，不放进行里：行一重画，拨到一半的开关就跳了。
+	// 时时记着会自己变，不放进行里：只有菜单要它，打开菜单时再看。
 	rows := ui.NewMemoFunc(func() []row {
 		var out []row
 		q := strings.ToLower(strings.TrimSpace(query.Get()))
@@ -53,7 +50,7 @@ func Page(whale, at int64, book Book, now func() time.Time, show, way func(id in
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 			list := ui.List(rows, func(r row) int64 { return r.ID }, func(r row, _ ui.ListRow) {
-				line(r, open, book, func() bool { return resident(r.ID) }, now, show, way)
+				line(r, book, func() bool { return resident(r.ID) }, now, show, way)
 			}).EstimatedRowHeight(theme.Row).Label(locales.HandMemory)
 			list.AlwaysBounce()
 			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.PanelInset, theme.LG, theme.PanelInset))
@@ -72,9 +69,10 @@ func Page(whale, at int64, book Book, now func() time.Time, show, way func(id in
 	})
 }
 
-// line 是一条，点开就地展开。
-func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() bool, now func() time.Time, show, way func(id int64)) {
-	m, opened := r.Memory, func() bool { return open.Get()[r.ID] }
+// line 是一条：正文，底下一行灰字。记着一件活怎么做的整行是一颗按钮，去那一篇，行尾是箭头。
+// 别的行尾是「更多」，键盘和读屏从它走到每一件能做的事。
+func line(r row, book Book, resident func() bool, now func() time.Time, show, way func(id int64)) {
+	m := r.Memory
 	corner := func(on bool) float32 {
 		if on {
 			return theme.RadiusCard
@@ -82,41 +80,29 @@ func line(r row, open *ui.Signal[map[int64]bool], book Book, resident func() boo
 		return 0
 	}
 	a, b := corner(r.first), corner(r.last)
+	menu := actions(m, book, resident, show)
 	ui.Column().Style(s.Width(s.Fill), s.Background(theme.Group), s.Radius(a, a, b, b), s.Overflow(s.Clip)).Children(func() {
-		menu := func(menu *ui.Menu) {
-			if m.Entry != 0 {
-				menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon(kit.SymVisit)).OnClick(func() { show(m.Entry) })
-			}
-			if !m.Confirmed {
-				menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon(kit.SymApprove)).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
-			}
-			menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { forget(m, book) })
-		}
-		if m.Full != "" { // 有全文的不就地展开，去它自己的那一篇
-			kit.EntryButton(theme.Row, m.Text, func() { way(m.ID) }, func() { kit.Icon(kit.SymText, theme.IconRow, theme.Secondary) }, func() {
-				ui.Text(m.Text).Style(theme.Body, s.MaxLines(2), s.Grow(1), s.MinWidth(0))
+		under := func() { ui.Text(said(m, now())).Style(theme.Note, theme.Figures, theme.OneLine).TooltipTruncated() }
+		if m.Full != "" { // 有全文的去它自己的那一篇
+			kit.EntryButton(theme.RowTall, m.Text, func() { way(m.ID) }, func() { kit.Icon(kit.SymText, theme.IconRow, theme.Secondary) }, func() {
+				kit.Two(func() { ui.Text(m.Text).Style(theme.Body, s.MaxLines(2)) }, under)
 				kit.Arrow()
 			}).ContextMenu(menu)
 			return
 		}
-		kit.Opener(m.Text, opened, func() {
-			now := maps.Clone(open.Peek())
-			now[m.ID] = !now[m.ID]
-			open.Set(now)
-		}, func() {
-			ui.Text(m.Text).Style(theme.Body, s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr {
-				if opened() {
-					return s.MaxLines(0)
-				}
-				return s.MaxLines(2)
-			}))
+		kit.Still(theme.RowTall, func() {
+			kit.Two(func() { ui.Text(m.Text).Style(theme.Body) }, under)
+			kit.QuietMore(locales.MemoryMoreOf(m.Text), menu)
 		}).ContextMenu(menu)
-		kit.Reveal(opened, func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.Padding(0, theme.MD, theme.MD, 0), s.PaddingLeft(kit.Start(theme.Lead))).Children(func() {
-				about(m, book, resident, now(), show, func() { forget(m, book) })
-			})
-		})
 	})
+}
+
+// said 是列表里正文底下那一行灰字：从哪来、哪天，你说的后面跟着那句原话。
+func said(m Memory, now time.Time) string {
+	if m.Source == "" {
+		return from(m, now)
+	}
+	return locales.MemoryQuoted(from(m, now), m.Source)
 }
 
 // from 是一条记忆从哪来的一句话。不是你说的不能写成你说的。
@@ -147,31 +133,21 @@ func from(m Memory, now time.Time) string {
 	return out
 }
 
-// about 是一条记忆的来由和能对它做的事：那句原话、哪天说的，对不对，要不要时时记着。
-func about(m Memory, book Book, resident func() bool, now time.Time, show func(int64), forget func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.Hair)).Children(func() {
-		if m.Source != "" {
-			ui.Text(locales.MemoryQuote(m.Source)).Style(theme.Note, s.TextColor(theme.Label))
+// actions 是能对一条记忆做的事，行尾的「更多」和右键菜单都是它。不一定是你说的，「没错」和时时记着都不会成，
+// 不给。它自己推断的还没确认，时时记着也不会成，「没错」就是让它时时记着。
+func actions(m Memory, book Book, resident func() bool, show func(int64)) func(*ui.Menu) {
+	return func(menu *ui.Menu) {
+		if m.Origin != External && !m.Confirmed {
+			menu.Item(locales.MemoryRight()).Icon(kit.MenuIcon(kit.SymApprove)).OnClick(func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
 		}
-		ui.Text(from(m, now)).Style(theme.Note, theme.Figures)
-	})
-	ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-		ui.Text(locales.MemoryAlways).Style(theme.Body, s.Grow(1))
-		on := kit.Mirror(resident)
-		kit.Toggle(on, locales.MemoryAlwaysOf(m.Text), func() {
-			if err := book.SetResident(m.ID, on.Peek()); err != nil {
-				on.Set(!on.Peek())
-				kit.Tell(locales.CommonNotChanged(), err)
-			}
-		})
-	})
-	ui.Row().Style(s.Gap(theme.SM)).Children(func() {
-		if !m.Confirmed {
-			kit.SmallButton(locales.MemoryRight(), func() { kit.Tell(locales.MemoryNotRight(), book.Confirm(m.ID)) })
+		if m.Origin == Said || m.Confirmed {
+			on := resident()
+			menu.Item(locales.MemoryAlwaysItem()).Checked(on).OnClick(func() { kit.Tell(locales.CommonNotChanged(), book.SetResident(m.ID, !on)) })
 		}
 		if m.Entry != 0 {
-			kit.SmallButton(locales.CommonSeeOriginal(), func() { show(m.Entry) })
+			menu.Item(locales.CommonSeeOriginal()).Icon(kit.MenuIcon(kit.SymVisit)).OnClick(func() { show(m.Entry) })
 		}
-		kit.SmallButton(locales.MemoryForget(), forget)
-	})
+		menu.Separator()
+		menu.Item(locales.MemoryForget()).Icon(kit.MenuIcon(kit.SymDelete)).Danger().OnClick(func() { forget(m, book) })
+	}
 }

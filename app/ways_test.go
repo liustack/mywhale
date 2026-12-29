@@ -278,7 +278,11 @@ func TestAWayChangedMeanwhileIsNotOverwritten(t *testing.T) {
 // 忘掉了就离开那一篇，能撤销。
 func TestForgettingAWay(t *testing.T) {
 	d := written(t)
-	d.tap(t, "忘掉")
+	d.tap(t, locales.MemoryMoreOf(fake.Weekly.Text))
+	if err := d.ChooseMenuItem(locales.MemoryForget()); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
 	if len(d.learned(fake.Tokyo)) != 0 || d.HasText(firstWay) {
 		t.Fatalf("忘掉以后是 %q", d.Texts())
 	}
