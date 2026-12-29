@@ -10,7 +10,7 @@ import (
 
 // ourNumber is how a number of ours is written: a whale, thread, automation or
 // memory, as #2.
-var ourNumber = regexp.MustCompile(`[#＃][0-9]+`)
+var ourNumber = regexp.MustCompile(`[#\x{FF03}][0-9]+`) // FF03 is the full-width #
 
 // readable refuses a memory text with one of our numbers in it. The user reads
 // every memory in the app, where those numbers mean nothing, and they go stale.
