@@ -94,7 +94,12 @@ func TestScreensInEveryLanguage(t *testing.T) {
 				r.send(id, "Go on")
 				return id
 			}, func(d *desk) {
-				d.shows(d.sv.Pending.Items()[0].Request.Title)
+				r := d.sv.Pending.Items()[0].Request
+				if r.Goal != nil { // 新目标的卡片上是两格，写着它的是左栏那一行
+					d.shows(r.Label())
+				} else {
+					d.shows(r.Title)
+				}
 				d.shoot("live-asks-" + name + "-" + tag)
 			})
 		}
