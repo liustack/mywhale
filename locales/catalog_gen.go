@@ -10763,23 +10763,25 @@ func (msgs Messages) StepTaskDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepTaskDid", map[string]any{"count": count})
 }
 
-// StepWake says "Wake a thread"
+// StepWake says "Go on with a thread"
 // in the language the app shows.
 //
-// A thread of its own that was done, for more of the same job.
+// A thread of its own: woken for more of the same job, taken up again after
+// it was cut off, or told what the user wants of it now.
 func StepWake() string {
 	return Catalog.Say("stepWake", nil)
 }
 
-// StepWake says "Wake a thread"
+// StepWake says "Go on with a thread"
 // in the language of msgs.
 //
-// A thread of its own that was done, for more of the same job.
+// A thread of its own: woken for more of the same job, taken up again after
+// it was cut off, or told what the user wants of it now.
 func (msgs Messages) StepWake() string {
 	return Catalog.Format(msgs.locale, "stepWake", nil)
 }
 
-// StepWakeNow says "Waking a thread {what}"
+// StepWakeNow says "Going on with a thread {what}"
 // in the language the app shows.
 //
 // what is the number of the thread.
@@ -10787,7 +10789,7 @@ func StepWakeNow(what string) string {
 	return Catalog.Say("stepWakeNow", map[string]any{"what": what})
 }
 
-// StepWakeNow says "Waking a thread {what}"
+// StepWakeNow says "Going on with a thread {what}"
 // in the language of msgs.
 //
 // what is the number of the thread.
@@ -10795,7 +10797,7 @@ func (msgs Messages) StepWakeNow(what string) string {
 	return Catalog.Format(msgs.locale, "stepWakeNow", map[string]any{"what": what})
 }
 
-// StepWakeDid says "{count, plural, one {Woke # thread} other {Woke # threads}}"
+// StepWakeDid says "{count, plural, one {Went on with # thread} other {Went on with # threads}}"
 // in the language the app shows.
 //
 // Sums up.
@@ -10803,12 +10805,60 @@ func StepWakeDid(count int) string {
 	return Catalog.Say("stepWakeDid", map[string]any{"count": count})
 }
 
-// StepWakeDid says "{count, plural, one {Woke # thread} other {Woke # threads}}"
+// StepWakeDid says "{count, plural, one {Went on with # thread} other {Went on with # threads}}"
 // in the language of msgs.
 //
 // Sums up.
 func (msgs Messages) StepWakeDid(count int) string {
 	return Catalog.Format(msgs.locale, "stepWakeDid", map[string]any{"count": count})
+}
+
+// StepStopTask says "Stop a thread"
+// in the language the app shows.
+//
+// A thread of its own, as the user asked in the chat.
+func StepStopTask() string {
+	return Catalog.Say("stepStopTask", nil)
+}
+
+// StepStopTask says "Stop a thread"
+// in the language of msgs.
+//
+// A thread of its own, as the user asked in the chat.
+func (msgs Messages) StepStopTask() string {
+	return Catalog.Format(msgs.locale, "stepStopTask", nil)
+}
+
+// StepStopTaskNow says "Stopping a thread {what}"
+// in the language the app shows.
+//
+// what is the number of the thread.
+func StepStopTaskNow(what string) string {
+	return Catalog.Say("stepStopTaskNow", map[string]any{"what": what})
+}
+
+// StepStopTaskNow says "Stopping a thread {what}"
+// in the language of msgs.
+//
+// what is the number of the thread.
+func (msgs Messages) StepStopTaskNow(what string) string {
+	return Catalog.Format(msgs.locale, "stepStopTaskNow", map[string]any{"what": what})
+}
+
+// StepStopTaskDid says "{count, plural, one {Stopped # thread} other {Stopped # threads}}"
+// in the language the app shows.
+//
+// Sums up.
+func StepStopTaskDid(count int) string {
+	return Catalog.Say("stepStopTaskDid", map[string]any{"count": count})
+}
+
+// StepStopTaskDid says "{count, plural, one {Stopped # thread} other {Stopped # threads}}"
+// in the language of msgs.
+//
+// Sums up.
+func (msgs Messages) StepStopTaskDid(count int) string {
+	return Catalog.Format(msgs.locale, "stepStopTaskDid", map[string]any{"count": count})
 }
 
 // StepTasks says "Check its threads"

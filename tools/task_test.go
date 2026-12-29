@@ -121,6 +121,17 @@ func TestTaskContinue(t *testing.T) {
 	)
 }
 
+func TestTaskStop(t *testing.T) {
+	e := newEnv(t)
+	s := e.kit(1)
+	e.ok(s, "task_stop", args{"id": 6}, "StopTask", tools.Caller{WhaleID: 1}, int64(6),
+		"Long task #6 is being stopped. Its line in the chat says so once everything it started has ended.")
+	e.fake.ended = "verified"
+	e.ok(s, "task_stop", args{"id": 6}, "StopTask", tools.Caller{WhaleID: 1}, int64(6),
+		"Long task #6 had already ended, as done and checked, so there was nothing to stop.")
+	e.rejects(s, bad{"task_stop", args{}, "id is required"})
+}
+
 // A task is told what is wrong with the pages it changed, and stays open.
 func TestTaskFinishWithPagesToFix(t *testing.T) {
 	e := newEnv(t)

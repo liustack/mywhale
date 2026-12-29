@@ -54,6 +54,9 @@ type Backend interface {
 	// WakeTask takes a long task of the whale that is done up again, for more of
 	// the same job.
 	WakeTask(ctx context.Context, c Caller, w TaskWake) (Task, error)
+	// StopTask ends a long task of the whale, as the user asked in the chat.
+	// ended is the phase it had ended as before, empty when it is being stopped.
+	StopTask(ctx context.Context, c Caller, id int64) (ended string, err error)
 	// ListTasks returns the whale's long tasks.
 	ListTasks(ctx context.Context, c Caller) ([]Task, error)
 	// ReportProgress and FinishTask act on c.TaskID, which is never 0 here.

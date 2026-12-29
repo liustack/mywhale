@@ -135,17 +135,12 @@ func TestATaskWhoseSessionIsLostWakesFromItsRecord(t *testing.T) {
 func TestWhatCannotBeWoken(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id, other := w.NewWhale("小蓝", ""), w.NewWhale("小绿", "")
-		running := w.StartTask(id, "一", long)
 		stopped := w.StartTask(id, "二", long)
 		w.Must(w.StopTask(ctx, stopped.ID))
 		phase(t, w, stopped.ID, engine.TaskStopped)
-		cut := w.StartTask(id, "三", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
-		phase(t, w, cut.ID, engine.TaskInterrupted)
 		theirs := w.StartTask(other, "四", func(t *enginetest.Turn) { t.Done("好了") })
 		phase(t, w, theirs.ID, engine.TaskClaimed)
-		for want, taskID := range map[string]int64{
-			"still at work": running.ID, "stopped": stopped.ID, "interrupted": cut.ID, "You have no task": theirs.ID,
-		} {
+		for want, taskID := range map[string]int64{"stopped": stopped.ID, "You have no task": theirs.ID} {
 			answer, refused := wake(w, id, taskID, "接着", "接着")
 			if !refused {
 				t.Errorf("task %d was woken: %s", taskID, answer)

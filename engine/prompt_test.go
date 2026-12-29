@@ -134,6 +134,7 @@ func TestTaskPromptsArePinned(t *testing.T) {
 	}, "---\n"))
 	pinned(t, "task_nudge.txt", engine.NudgeText(7, nil)+"\n"+engine.NudgeText(7, []string{"make all"}))
 	pinned(t, "task_continue.txt", engine.ContinueTaskText)
+	pinned(t, "task_passed_on.txt", engine.PassedOnText("那条先只做第一章，\n别的先放着", "先只写第一章，写完交差。别的章节先不动", false)+"---\n"+engine.PassedOnText("网好了，接着做吧", "网络恢复了，从断开的地方接着整理", true))
 }
 
 func TestTrialPromptIsPinned(t *testing.T) {

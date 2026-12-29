@@ -56,9 +56,11 @@ func (s *Server) addTaskTools() {
 		})
 
 	add(s, Standing, "task_continue",
-		"Wake a long task that is done for more of the same job: a follow-up, a fix, the next part. "+
+		"Take one of your long tasks further. "+
+			"One that is done you wake for more of the same job: a follow-up, a fix, the next part. "+
 			"It goes on where it worked before, with what it did and said. "+
 			"Use it instead of task_start when the new work is about what that task made, and start a new task for a different job. "+
+			"One that was cut off goes on, and one at work is given what the user wants of it now, but only when the user has just asked for that. "+
 			"Returns at once. The result comes back to the chat later and you will be told.",
 		object(props{
 			"id": number("Number of the task, from task_list or its result."),
@@ -82,6 +84,33 @@ func (s *Server) addTaskTools() {
 				return "", err
 			}
 			return fmt.Sprintf("Long task #%d goes on. The result comes back on its own, do not wait for it or start it again.", t.ID), nil
+		})
+
+	add(s, OnDemand, "task_stop",
+		"Use when the user asks you to stop one of your long tasks, or to give up one that was cut off.\n"+
+			"It ends the task and every command it started. What it did so far stays where it is, and a stopped task cannot be woken again. "+
+			"Only the user's own word counts: if they did not just ask for it, or it is not clear which task they mean, ask them first.",
+		object(props{
+			"id":      number("Number of the task, from task_list or its result."),
+			"task_id": taskArg(),
+		}, "id"),
+		func(ctx context.Context, c Caller, a struct {
+			ID int64 `json:"id"`
+			inTask
+		}) (string, error) {
+			var v check
+			v.id("id", a.ID)
+			if v.err != nil {
+				return "", v.err
+			}
+			ended, err := s.cfg.Backend.StopTask(ctx, c, a.ID)
+			if err != nil {
+				return "", err
+			}
+			if ended != "" {
+				return fmt.Sprintf("Long task #%d had already ended, as %s, so there was nothing to stop.", a.ID, phase(ended)), nil
+			}
+			return fmt.Sprintf("Long task #%d is being stopped. Its line in the chat says so once everything it started has ended.", a.ID), nil
 		})
 
 	add(s, Standing, "task_list",

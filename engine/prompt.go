@@ -723,6 +723,22 @@ func NudgeText(id int64, jobs []string) string {
 	return noteOpen + "\n" + text + "\n" + noteClose
 }
 
+// PassedOnText is what the user wants of a long task now, as they said it in the
+// chat and as their whale passes it on. cutOff is for one that was cut off and
+// goes on with it.
+func PassedOnText(words, brief string, cutOff bool) string {
+	var s strings.Builder
+	p := func(format string, a ...any) { fmt.Fprintf(&s, format, a...) }
+	p("%s\n", noteOpen)
+	if cutOff {
+		p("This task was cut off, and the user now wants it to go on. Commands that were running have ended. Check what is already done before you do anything a second time.\n")
+	}
+	p("In the chat with your whale, the user said this about the job, word for word:\n%s\n", quoted(words))
+	p("Your whale passes it on to you like this:\n%s\n", quoted(brief))
+	p("Take it into the job and go on to the end.\n%s\n", noteClose)
+	return s.String()
+}
+
 // ContinueTaskText is for a task the user takes up again.
 const ContinueTaskText = noteOpen + `
 This task was cut off, and the user now wants it to go on. Commands that were running have ended. Check what is already done before you do anything a second time, then go on to the end.
@@ -733,7 +749,7 @@ func taskNews(o Outcome) string {
 	how, ok := map[task.Phase]string{
 		task.Verified: "is done and checked by the app", task.Claimed: "is not known to be done: it says so, but the app could not check that",
 		task.Failed: "could not be done", task.Stopped: "was stopped by the user",
-		task.Interrupted: "was cut off, and goes on only if the user says so in the app",
+		task.Interrupted: "was cut off, and goes on only once the user says so: on its line in the app, or to you, and then you let it go on with task_continue",
 	}[o.Phase]
 	if !ok {
 		how = "ended as " + strconv.Quote(string(o.Phase))
