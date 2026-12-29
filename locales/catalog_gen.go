@@ -9227,22 +9227,6 @@ func (msgs Messages) OfferLeftOut() string {
 	return Catalog.Format(msgs.locale, "offerLeftOut", nil)
 }
 
-// OfferSwitch says "Turn On…"
-// in the language the app shows.
-//
-// Button of that card. It opens the page with the switch.
-func OfferSwitch() string {
-	return Catalog.Say("offerSwitch", nil)
-}
-
-// OfferSwitch says "Turn On…"
-// in the language of msgs.
-//
-// Button of that card. It opens the page with the switch.
-func (msgs Messages) OfferSwitch() string {
-	return Catalog.Format(msgs.locale, "offerSwitch", nil)
-}
-
 // OfferCalendarReady says "Whales can use your calendar now"
 // in the language the app shows.
 //
@@ -9323,6 +9307,26 @@ func OfferReadyAgain() string {
 // has to ask it once more.
 func (msgs Messages) OfferReadyAgain() string {
 	return Catalog.Format(msgs.locale, "offerReadyAgain", nil)
+}
+
+// OfferWentOn says "It’s carrying on"
+// in the language the app shows.
+//
+// Beside any of the lines above, in grey, when the person turned the switch
+// on right on that card: the whale was told and goes on with what it needed
+// it for.
+func OfferWentOn() string {
+	return Catalog.Say("offerWentOn", nil)
+}
+
+// OfferWentOn says "It’s carrying on"
+// in the language of msgs.
+//
+// Beside any of the lines above, in grey, when the person turned the switch
+// on right on that card: the whale was told and goes on with what it needed
+// it for.
+func (msgs Messages) OfferWentOn() string {
+	return Catalog.Format(msgs.locale, "offerWentOn", nil)
 }
 
 // FoldersAdd says "Add Folder…"

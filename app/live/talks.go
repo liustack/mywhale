@@ -199,6 +199,10 @@ func (t talks) ChangeBack(_, entry int64) error {
 	return t.l.using(func() error { return t.l.eng.RevertMatter(t.l.ctx, entry) })
 }
 
+func (t talks) Connected(whaleID int64, which string) error {
+	return t.l.using(func() error { return t.l.eng.Connected(t.l.ctx, whaleID, which) })
+}
+
 func (t talks) Stop(whaleID int64) error {
 	return t.l.using(func() error { return t.l.eng.Stop(t.l.ctx, whaleID) })
 }

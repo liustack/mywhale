@@ -285,7 +285,7 @@ func (d diary) why(l Leave) string {
 }
 
 // Offer 是鲸鱼要用日历或提醒事项，却用不了的那张卡片。
-func Offer(rack Rack, all Diaries, kind Diary, whale int64, open func()) {
+func Offer(rack Rack, all Diaries, kind Diary, whale int64, open func(), goOn func() error) {
 	d := kind.of()
 	beat := kit.NewBeat()
 	beat.Follow(rack.Watch)
@@ -298,12 +298,12 @@ func Offer(rack Rack, all Diaries, kind Diary, whale int64, open func()) {
 		case has && u.Leave == LeaveAll:
 			return kit.Lack{}
 		case !u.On:
-			return kit.Lack{Why: d.off(), Act: locales.OfferSwitch()}
+			return kit.Lack{Why: d.off(), Flip: true}
 		case !has:
 			return kit.Lack{Why: locales.OfferLeftOut(), Act: locales.NoticesLook()}
 		case u.Leave == LeaveAddOnly:
 			return kit.Lack{Why: locales.OfferAddOnly(), Act: locales.ComputerAllow()}
 		}
 		return kit.Lack{Why: locales.OfferBarred(), Act: locales.ComputerAllow()}
-	}, open)
+	}, open, kit.Turn{On: func() error { return all.Set(kind, true) }, GoOn: goOn})
 }

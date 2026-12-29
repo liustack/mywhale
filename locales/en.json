@@ -2827,10 +2827,6 @@
   "@offerLeftOut": {
     "description": "On that card when the switch is on and the user left this whale out."
   },
-  "offerSwitch": "Turn On…",
-  "@offerSwitch": {
-    "description": "Button of that card. It opens the page with the switch."
-  },
   "offerCalendarReady": "Whales can use your calendar now",
   "@offerCalendarReady": {
     "description": "What that card becomes when nothing is missing any more."
@@ -2850,6 +2846,10 @@
   "offerReadyAgain": "Ask again",
   "@offerReadyAgain": {
     "description": "Beside any of the lines above, in grey: the whale stopped, so the person has to ask it once more."
+  },
+  "offerWentOn": "It’s carrying on",
+  "@offerWentOn": {
+    "description": "Beside any of the lines above, in grey, when the person turned the switch on right on that card: the whale was told and goes on with what it needed it for."
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {

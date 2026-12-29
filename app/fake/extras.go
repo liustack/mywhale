@@ -13,6 +13,7 @@ import (
 	"github.com/liustack/mywhale/app/computer"
 	"github.com/liustack/mywhale/app/connectors"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 )
 
@@ -581,4 +582,25 @@ func (w *World) Offer(whale int64, which string) {
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 	w.changed()
+}
+
+// Connected 记下叫它接着做了，它就忙起来。
+func (t talks) Connected(whale int64, which string) error {
+	w := t.w
+	w.mu.Lock()
+	if w.wentOn == nil {
+		w.wentOn = map[int64][]string{}
+	}
+	w.wentOn[whale] = append(w.wentOn[whale], which)
+	w.whale(whale).State = whales.Thinking
+	w.mu.Unlock()
+	w.changed()
+	return nil
+}
+
+// WentOn 是在卡片上拨开以后，叫这头鲸鱼接着做过的那几样。
+func (w *World) WentOn(whale int64) []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.wentOn[whale])
 }

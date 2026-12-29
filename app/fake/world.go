@@ -68,7 +68,8 @@ type World struct {
 	files       map[int64][]artifacts.File
 	folders     []folders.Folder
 	limits      spending.Limits
-	held        int // 到了今天的上限停下、等着放宽的有几件
+	held        int                // 到了今天的上限停下、等着放宽的有几件
+	wentOn      map[int64][]string // 卡片上拨开以后叫它接着做的，按鲸鱼
 	muted       map[notices.Kind]bool
 	models      models.List
 	problem     health.Problem

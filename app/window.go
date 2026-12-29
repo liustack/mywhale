@@ -225,16 +225,17 @@ func NewWindow(sv Services, saved Saved) *Window {
 		CanPoint: func() bool { return true },
 		Widen:    func() { spending.Widen(sv.Spending, w.inbox.Day, kit.Plain) },
 		Connect: func(whale int64, which string) {
+			goOn := func() error { return w.sv.Conversations.Connected(whale, which) }
 			switch which {
 			case computer.Name:
-				computer.Offer(sv.Computer, whale, func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) })
+				computer.Offer(sv.Computer, whale, func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) }, goOn)
 				return
 			case connectors.BrowserName:
-				connectors.OfferBrowser(sv.Connectors, whale, func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) })
+				connectors.OfferBrowser(sv.Connectors, whale, func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) }, goOn)
 				return
 			}
 			d := connectors.Diary(which)
-			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) })
+			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) }, goOn)
 		},
 		Keep: func(k tasks.Task) { w.learn(k.Whale, k.Card, k.Title) },
 		Repeat: func(k tasks.Task) {

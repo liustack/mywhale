@@ -240,6 +240,9 @@ type Conversations interface {
 	Undo(whale, entry int64) error
 	// ChangeBack 把鲸鱼给自己改的名字、目标改回去，那一行的 Matter.Back 是真的才能叫。
 	ChangeBack(whale, entry int64) error
+	// Connected 告诉鲸鱼它要用的那一样能用了，它接着做。which 是 Entry.Connect 那几样，
+	// 只在卡片上拨开、什么都不差了以后叫。还用不了就是错。
+	Connected(whale int64, which string) error
 	Stop(whale int64) error
 	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
 	Draft(whale int64) string
