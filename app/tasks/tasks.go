@@ -64,6 +64,7 @@ type Step struct {
 type Quiet struct {
 	At   time.Time
 	Text string
+	Said string // 鲸鱼定了不出声以后还写下的话，原样
 }
 
 // FromKind 是一个任务的来处是哪一种。

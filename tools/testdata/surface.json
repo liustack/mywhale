@@ -1,5 +1,5 @@
 {
-  "fingerprint": "976224852dc51563fc52e8d52393bfdccbbcff87f77f0504af05a1ab82f3bf99",
+  "fingerprint": "a132b4a000377d22c454ca4217f5daee63320206a8e36d353118fd2f52804b51",
   "instructions": [
     "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
     "",
@@ -360,7 +360,7 @@
     },
     {
       "name": "stay_quiet",
-      "description": "Only in a turn the app began by itself, with no word of the user, as for a long task you follow that ended: tell the user nothing this time, and say why. They see no message of this turn. Call it instead of writing that there is nothing to say.",
+      "description": "Only in a turn the app began by itself, with no word of the user, as for a long task you follow that ended: tell the user nothing this time, and say why. Call it instead of writing that there is nothing to say, and write nothing before it: words before it are shown to the user, words after it are not.",
       "input": {
         "additionalProperties": false,
         "properties": {

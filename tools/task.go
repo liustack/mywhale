@@ -63,7 +63,7 @@ func (s *Server) addTaskTools() {
 
 	add(s, Standing, "stay_quiet",
 		"Only in a turn the app began by itself, with no word of the user, as for a long task you follow that ended: tell the user nothing this time, and say why. "+
-			"They see no message of this turn. Call it instead of writing that there is nothing to say.",
+			"Call it instead of writing that there is nothing to say, and write nothing before it: words before it are shown to the user, words after it are not.",
 		object(props{
 			"reason": choice("nothing_to_add: it came out as it should, and there is no next step to tell of. "+
 				"already_told: you told the user this before, or they are looking at it themselves. "+
@@ -81,7 +81,7 @@ func (s *Server) addTaskTools() {
 			if err := s.cfg.Backend.StayQuiet(ctx, c, Quiet(a.Reason)); err != nil {
 				return "", err
 			}
-			return "Noted. The user sees nothing of this turn. Write nothing more in it.", nil
+			return "Noted. Nothing more of this turn is shown to the user: end it now.", nil
 		})
 
 	add(s, Standing, "task_continue",

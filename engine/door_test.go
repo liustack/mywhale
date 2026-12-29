@@ -249,6 +249,35 @@ func TestAWokenWhaleMayStayQuiet(t *testing.T) {
 	})
 }
 
+// A model ends a turn with words even when it has nothing to say. What it
+// writes once it chose to keep quiet goes with the trace on the task page.
+func TestWordsAfterQuietGoWithTheTrace(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := startFollowed(w, id, "初稿", inAnHour)
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			t.Say("看了一眼。")
+			if answer, refused := t.Ours("stay_quiet", args{"reason": "nothing_to_add"}); refused {
+				w.T.Errorf("refused: %s", answer)
+			}
+			t.Say("已完成，没有需要补充的。")
+		})
+		was := len(w.Lines(id))
+		w.Sleep(2 * time.Hour)
+		lines := w.Lines(id)
+		if len(lines) != was+2 || !strings.Contains(lines[was+1], "看了一眼。") {
+			t.Errorf("the chat has:\n%s", strings.Join(lines[was:], "\n"))
+		}
+		got := w.TaskNow(k.ID)
+		if len(got.Quiet) != 1 || got.Quiet[0].Said != "已完成，没有需要补充的。" {
+			t.Errorf("the task shows %+v", got.Quiet)
+		}
+		if n := w.Notifications(); len(n) != 1 {
+			t.Errorf("notified of %+v", n)
+		}
+	})
+}
+
 func TestQuietIsOnlyForAWake(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

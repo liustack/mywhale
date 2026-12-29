@@ -27,20 +27,24 @@ type turn struct {
 	attended bool // the user set it off
 	woke     bool // the app began it for the inbox, see answerDoor
 	quiet    bool // and the whale says nothing of it
-	hidden   bool // a round of tidying up
-	cause    cause
-	said     string   // the last reply in it
-	final    bool     // nothing was done after that reply
-	answer   string   // the last reply before another message was read, if final
-	why      noAnswer // it was put an end to, for whoever waits for an answer
-	reply    *reply
-	calls    map[string]*call
-	order    []*call
-	calling  bool  // the model is being asked, and there is no bill for it yet
-	heard    int64 // characters of its answer
-	retry    Retry
-	gates    []string        // calls to connectors that were asked about, see closeGates
-	sites    map[string]bool // see agreedTo
+	// hushed is what it wrote after it chose to keep quiet, which goes with the
+	// trace of the task and not into the chat. hushing is the reply being written.
+	hushed  []string
+	hushing string
+	hidden  bool // a round of tidying up
+	cause   cause
+	said    string   // the last reply in it
+	final   bool     // nothing was done after that reply
+	answer  string   // the last reply before another message was read, if final
+	why     noAnswer // it was put an end to, for whoever waits for an answer
+	reply   *reply
+	calls   map[string]*call
+	order   []*call
+	calling bool  // the model is being asked, and there is no bill for it yet
+	heard   int64 // characters of its answer
+	retry   Retry
+	gates   []string        // calls to connectors that were asked about, see closeGates
+	sites   map[string]bool // see agreedTo
 	// forwards got where they were to go in this turn. Their lines come after
 	// the reply, which says why.
 	forwards []handoffRow
@@ -301,6 +305,10 @@ func (c *conversation) textGrew(t *turn, text string) {
 		c.round.text += text
 		return
 	}
+	if t.quiet && t.reply == nil {
+		t.hushing += text
+		return
+	}
 	if t.reply == nil {
 		id, ok := c.add(whale.NewMessage{Kind: whale.KindWhale, State: whale.StateStreaming, Body: text})
 		if !ok {
@@ -323,6 +331,13 @@ func (c *conversation) textSettled(t *turn, text string) {
 		c.round.text = text
 		return
 	}
+	if t.quiet && t.reply == nil {
+		if text != "" {
+			t.hushed = append(t.hushed, text)
+		}
+		t.hushing = ""
+		return
+	}
 	if t.reply == nil {
 		c.textGrew(t, text)
 	}
@@ -335,6 +350,10 @@ func (c *conversation) textSettled(t *turn, text string) {
 func (c *conversation) textDropped(t *turn) {
 	if t.hidden {
 		c.round.text = ""
+		return
+	}
+	if t.quiet && t.reply == nil {
+		t.hushing = ""
 		return
 	}
 	if r := t.reply; r != nil {
@@ -506,6 +525,7 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 		state = whale.StateStopped
 	}
 	c.closeTurn(t, state)
+	c.keepHushed(t)
 	switch w.End {
 	case EndCompleted:
 		c.errors = 0

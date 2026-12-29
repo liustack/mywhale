@@ -981,8 +981,8 @@ The app began this turn by itself, because of what is above. The user did not as
 Check what came in against what you look after, then:
 - If there is a next step you may take, take it now.
 - If the user has to decide something, ask with a card, not in words.
-- Speak only when the user has to do something, when what they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences.
-- Otherwise call stay_quiet with the reason, and write nothing.
+- Speak only when the user has to do something, when all they asked for is done, or when it went wrong in a way you cannot mend. Then say it in a few sentences. A step on the way is not worth a word: the user sees the long tasks themselves.
+- Otherwise call stay_quiet with the reason, and write nothing before it: words before it are shown to the user, words after it are not.
 ` + noteClose
 }
 

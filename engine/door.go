@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/routine"
@@ -36,6 +38,8 @@ type (
 	Quieted struct {
 		At  time.Time
 		Why Quiet
+		// Said is what it wrote in the turn after it chose to keep quiet.
+		Said string
 	}
 )
 
@@ -219,6 +223,17 @@ func (c *conversation) quietNow(why Quiet) error {
 	return err
 }
 
+// keepHushed puts what a woken whale wrote after it chose to keep quiet with
+// the trace of its turn.
+func (c *conversation) keepHushed(t *turn) {
+	said := strings.Join(slices.DeleteFunc(append(t.hushed, t.hushing), func(s string) bool { return s == "" }), "\n\n")
+	if !t.quiet || said == "" {
+		return
+	}
+	_, err := c.e.store.d.ExecContext(c.e.ctx, `UPDATE engine_wake SET said = ? WHERE whale_id = ? AND status = ? AND quiet != ''`, said, c.whale, wakeStarted)
+	c.check(err)
+}
+
 // holdsFor says whether there is something for a woken whale to hold for: a task
 // it follows that is still at work, or a card that waits for the user.
 func (c *conversation) holdsFor() (bool, error) {
@@ -238,7 +253,7 @@ func (c *conversation) holdsFor() (bool, error) {
 
 // quietOf gives what the whale kept quiet of a task.
 func (s store) quietOf(ctx context.Context, taskID int64) ([]Quieted, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT started_at, quiet FROM engine_wake
+	rows, err := s.d.QueryContext(ctx, `SELECT started_at, quiet, said FROM engine_wake
 		WHERE kind = ? AND ref = ? AND quiet != '' ORDER BY id`, wakeTask, taskID)
 	if err != nil {
 		return nil, err
@@ -248,7 +263,7 @@ func (s store) quietOf(ctx context.Context, taskID int64) ([]Quieted, error) {
 	for rows.Next() {
 		var q Quieted
 		var at int64
-		if err := rows.Scan(&at, &q.Why); err != nil {
+		if err := rows.Scan(&at, &q.Why, &q.Said); err != nil {
 			return nil, err
 		}
 		q.At = time.UnixMilli(at)

@@ -139,7 +139,7 @@ func TestStayQuiet(t *testing.T) {
 	e := newEnv(t)
 	s := e.session(1)
 	e.ok(s, "stay_quiet", args{"reason": "nothing_to_add"}, "StayQuiet", tools.Caller{WhaleID: 1}, tools.Quiet("nothing_to_add"),
-		"Noted. The user sees nothing of this turn. Write nothing more in it.")
+		"Noted. Nothing more of this turn is shown to the user: end it now.")
 	e.rejects(s,
 		bad{"stay_quiet", args{}, "reason is required"},
 		bad{"stay_quiet", args{"reason": "bored"}, "reason must be one of"},

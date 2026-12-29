@@ -95,6 +95,15 @@ func TestWhereATaskCameFrom(t *testing.T) {
 }
 
 // 鲸鱼看过这一轮的结果、没出声的，顶上最后一行灰字说它看过了、为什么没说，写着什么时候，点不了。
+func TestAQuietLookShowsWhatTheWhaleWrote(t *testing.T) {
+	k := tasks.Task{ID: 1, Phase: tasks.Verified, From: tasks.From{Kind: tasks.FromSaid, Text: "写初稿"},
+		Quiet: &tasks.Quiet{At: noon.Add(-6 * time.Minute), Text: "鲸鱼看过结果，没出声：对得上，没什么要补的", Said: "已完成，没有需要补充的。"}}
+	tt, _, _, _ := top(t, k)
+	if !tt.HasText("已完成，没有需要补充的。") {
+		t.Errorf("写着 %q", tt.Texts())
+	}
+}
+
 func TestAQuietLookShowsLast(t *testing.T) {
 	k := tasks.Task{ID: 1, Phase: tasks.Verified, From: tasks.From{Kind: tasks.FromSaid, Text: "写初稿"},
 		Quiet: &tasks.Quiet{At: noon.Add(-6 * time.Minute), Text: "鲸鱼看过结果，没出声：对得上，没什么要补的"}}

@@ -237,7 +237,7 @@ func (l *Live) task(k engine.Task) tasks.Task {
 		out.Trail = append(out.Trail, tasks.Step{Entry: s.MessageID, At: s.At, Text: s.Text})
 	}
 	if n := len(k.Quiet); n > 0 && out.Phase.Over() && !k.Quiet[n-1].At.Before(k.EndedAt) {
-		out.Quiet = &tasks.Quiet{At: k.Quiet[n-1].At, Text: hushedFor(k.Quiet[n-1].Why)}
+		out.Quiet = &tasks.Quiet{At: k.Quiet[n-1].At, Text: hushedFor(k.Quiet[n-1].Why), Said: k.Quiet[n-1].Said}
 	}
 	for _, a := range k.Asks {
 		if a.Kind == approval.KindApproval {

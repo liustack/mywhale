@@ -79,10 +79,20 @@ func list(steps func() []Step, now func() time.Time, look func(entry int64)) {
 // hushed 是没出声的那一行，只给人看，点不了。
 func hushed(q Quiet, now func() time.Time) {
 	at := kit.When(q.At, now())
-	kit.Entry(theme.Row, func() {}, func() {
-		ui.Text(q.Text).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+	height := theme.Row
+	if q.Said != "" {
+		height = theme.RowTall
+	}
+	kit.Entry(height, func() {}, func() {
+		kit.Two(func() {
+			ui.Text(q.Text).Style(theme.Body, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
+		}, func() {
+			if q.Said != "" {
+				ui.Text(q.Said).Style(theme.Note, theme.OneLine, s.TextColor(theme.Secondary), s.MinWidth(0))
+			}
+		})
 		ui.Text(at).Style(theme.Note, theme.Figures, s.Shrink(0))
-	}).Label(kit.Say(q.Text, at))
+	}).Label(kit.Say(q.Text, q.Said, at))
 }
 
 // sources 是每一种来处的图标，和对话里那一处用的一样。
