@@ -77,6 +77,10 @@ type Handoff struct {
 	// Forward is words of the user passed on as they are. To answers the user
 	// in its own chat, and only a failure comes back to From.
 	Forward bool `json:"forward,omitempty"`
+	// Opening is a forward of what From wrote for a whale it proposed, for that
+	// one to begin with once the user agreed. They are From's words, not the
+	// user's, though To answers the user just the same.
+	Opening bool `json:"opening,omitempty"`
 }
 
 // HandoffSide is one of the two whales, by the name it had at the time.
@@ -450,7 +454,10 @@ func (c *conversation) takeRequest(h handoffRow) noAnswer {
 		return c.e.turnAway(h, noAnswer{HandoffTurnedAway, ""})
 	}
 	text := HandoffText(h.From.Name, h.Text)
-	if h.Forward {
+	switch {
+	case h.Opening:
+		text = OpeningText(h.From.Name, h.Text)
+	case h.Forward:
 		text = ForwardText(h.From.Name, h.Text)
 	}
 	c.outbox = append(c.outbox, outgoing{

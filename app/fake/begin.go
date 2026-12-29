@@ -111,15 +111,22 @@ func (w *World) Propose() {
 	w.changed()
 }
 
-// accept 照提议建一头，该对它说的话放进它的输入框。
+// accept 照提议建一头，小鲸写的开头交给它，它开工。两边的对话里各一行。
 func (w *World) accept(id int64) {
 	w.mu.Lock()
-	defer w.mu.Unlock()
-	if p := w.proposals[id]; p != nil && p.whale == 0 {
-		k := w.enrol(p.name, p.duty)
-		p.whale = k.ID
-		w.drafts[k.ID] = p.message
+	p := w.proposals[id]
+	if p == nil || p.whale != 0 {
+		w.mu.Unlock()
+		return
 	}
+	k := w.enrol(p.name, p.duty)
+	p.whale, k.State = k.ID, whales.Thinking
+	h := chat.Handover{From: Main, To: k.ID, FromName: w.whale(Main).Name, ToName: k.Name, What: p.message, Forward: true, Opening: true, Status: chat.HandoverDone}
+	there := w.add(k.ID, chat.Entry{Kind: chat.Handoff, Handover: &h})
+	here := w.add(Main, chat.Entry{Kind: chat.Handoff, Handover: &h})
+	w.mu.Unlock()
+	w.emit(k.ID, chat.Event{What: chat.Added, Entry: there})
+	w.emit(Main, chat.Event{What: chat.Added, Entry: here})
 }
 
 func (d desk) Proposed(id int64) int64 {

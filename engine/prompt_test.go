@@ -141,13 +141,14 @@ func TestHandoffsArePinned(t *testing.T) {
 	got += "\n" + engine.AnswerText(h)
 	h.Forward, h.Text = true, "上个月房租交了 3200"
 	got += "\n" + engine.ForwardText("小蓝", h.Text) + "\n" + engine.AnswerText(h)
+	got += "\n" + engine.OpeningText("小蓝", "排一下三月底去东京的五天行程")
 	pinned(t, "handoff.txt", got+"\n"+engine.NotForwardedText("阿白", "the user had stopped that whale")+"\n")
 }
 
 func TestDecisionsArePinned(t *testing.T) {
 	pinned(t, "decisions.txt", strings.Join([]string{
 		engine.FolderText("/a/发票", true, false), engine.FolderText("/a/发票", true, true), engine.FolderText("/a/发票", false, false),
-		engine.WhaleMadeText(2, "阿白"), engine.WhaleTurnedDownText("阿白"),
+		engine.WhaleMadeText(2, "阿白", true), engine.WhaleMadeText(2, "阿白", false), engine.WhaleTurnedDownText("阿白"),
 	}, "\n")+"\n")
 }
 

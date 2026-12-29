@@ -284,7 +284,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	case engine.AskNewWhale:
 		var name, duty, message string
 		take("name", &name)
-		take("message", &message) // 建好以后在它的输入框里，发不发由你
+		take("message", &message) // 同意以后交给它开工
 		take("duty", &duty)       // 就是理由那一段
 		r.Title, r.NewWhale = locales.ApprovalNewWhale(name), true
 	case engine.AskReached:

@@ -85,6 +85,8 @@ type Handover struct {
 	Back bool
 	// Forward 是转发：What 是你在 From 那里说的原话，回答在 To 那头，不回来。
 	Forward bool
+	// Opening 是 From 提议了 To 这头新鲸鱼，你同意以后交给它开工的那段开头。也是转发，只是 What 是 From 写的，不是你的话。
+	Opening bool
 	Status  HandoverStatus
 	Reason  string // 没回成是为什么
 }

@@ -277,7 +277,8 @@ func TestAPressForWhatIsOverDoesNothing(t *testing.T) {
 	})
 }
 
-// A proposal waits through a restart, and so does its button.
+// A proposal waits through a restart, and so does its button. Agreed to there,
+// the new whale begins at once, as it does when agreed to in the app.
 func TestAWhaleIsAgreedToOnItsNotification(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
@@ -297,8 +298,12 @@ func TestAWhaleIsAgreedToOnItsNotification(t *testing.T) {
 		if made == 0 {
 			t.Fatal("there is no whale")
 		}
-		if got := w.Lines(made); len(got) != 0 {
-			t.Errorf("it was told something already: %q", got)
+		w.Sleep(5 * time.Second)
+		if got := w.Lines(made); !slices.Equal(got, []string{"forward done: 记一笔", "whale done: ok"}) {
+			t.Errorf("its chat holds %q", got)
+		}
+		if chat := w.Dsh.Chat(made); len(chat) != 1 || !strings.Contains(chat[0].Text, "记一笔") {
+			t.Errorf("it was told %+v", chat)
 		}
 	})
 }

@@ -415,7 +415,7 @@ func (w *Window) home() {
 }
 
 // deciding 是窗口里定事情用的 Desk，对话、「需要你的」、快捷键都走它。定完了把人放到接下来该在的地方：
-// 同意了一头新鲸鱼就去它那里，该说的话已经在它的输入框里，别的回到输入框。
+// 在对话里同意了一头新鲸鱼就去它那里看它开工，在「需要你的」里同意的留在这一页接着过，别的回到输入框。
 type deciding struct {
 	approvals.Desk
 	w *Window
@@ -428,7 +428,9 @@ func (d deciding) Approve(id int64) error {
 	}
 	if made := d.Proposed(id); made != 0 {
 		d.w.Roster.Refresh()
-		d.w.Go(made)
+		if d.w.at.Peek() != inbox {
+			d.w.Go(made)
+		}
 		return nil
 	}
 	d.w.home()

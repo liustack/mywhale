@@ -4305,6 +4305,36 @@
       }
     }
   },
+  "openingTo": "Handed to {name} to begin",
+  "@openingTo": {
+    "description": "In the chat of the whale that proposed a new one, a line to the chat of the new one once the user agreed: it got what this whale wrote and began. The avatar goes in front of name, which is also what VoiceOver reads.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "openingFrom": "{name} wrote this to begin",
+  "@openingFrom": {
+    "description": "At the top of the chat of a whale the user agreed to, a line to the chat of the whale that proposed it. The avatar goes in front of name. What it wrote follows, as its words and not the user's.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "openingFromLabel": "{from} wrote this to begin: {text}",
+  "@openingFromLabel": {
+    "description": "VoiceOver reads this. text is what the whale that proposed this one wrote for it.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "approvalLabel": "Waiting for approval: {what}",
   "@approvalLabel": {
     "description": "VoiceOver name of a card, and a line in the list of whales.",

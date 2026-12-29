@@ -471,7 +471,7 @@ func (t talks) InsideEntries(taskID, before int64, n int) []chat.Entry {
 
 func handover(h engine.Handoff) *chat.Handover {
 	from, to := h.From, h.To
-	out := &chat.Handover{What: h.Text, Status: chat.HandoverStatus(h.Status), Back: h.IsAnswer, Forward: h.Forward}
+	out := &chat.Handover{What: h.Text, Status: chat.HandoverStatus(h.Status), Back: h.IsAnswer, Forward: h.Forward, Opening: h.Opening}
 	if h.Status == engine.HandoffFailed {
 		out.Reason = whySilent(h)
 	}

@@ -610,9 +610,15 @@ func (v *Stage) tried(e Entry) {
 // forwarded 是转发：说的那头在鲸鱼那句话底下一行，写转发到了哪头。你的话就在上面，不再写一遍。
 // 转去的那头一行写从哪头转发来，底下是你的原话，和你在这里说的一样。两行都点了去另一头。
 // 没转发成的没有这一行，鲸鱼自己说为什么。
+// 新鲸鱼开工的那段开头也走这里：提议的那头写「已交给」，新的那头写是谁替你写的开头，底下是那头鲸鱼的话，不画成你的。
 func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
 	icon, other, say, label := kit.HandOut, to, locales.ForwardTo, locales.ForwardTo(to.Name)
-	if h.To == here {
+	switch {
+	case h.Opening && h.To == here:
+		icon, other, say, label = kit.HandIn, from, locales.OpeningFrom, locales.OpeningFromLabel(from.Name, h.What)
+	case h.Opening:
+		say, label = locales.OpeningTo, locales.OpeningTo(to.Name)
+	case h.To == here:
 		icon, other, say, label = kit.HandIn, from, locales.ForwardFrom, locales.ForwardFromLabel(from.Name, h.What)
 	}
 	before, after := around(say)
@@ -629,7 +635,10 @@ func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
 			}
 			kit.Arrow()
 		})
-		if h.To == here {
+		switch {
+		case h.To == here && h.Opening:
+			ui.Text(h.What).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill)).Selectable()
+		case h.To == here:
 			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() {
 				ui.Text(h.What).Style(bubble).Selectable()
 			})

@@ -12677,6 +12677,64 @@ func (msgs Messages) ForwardFromLabel(from string, text string) string {
 	return Catalog.Format(msgs.locale, "forwardFromLabel", map[string]any{"from": from, "text": text})
 }
 
+// OpeningTo says "Handed to {name} to begin"
+// in the language the app shows.
+//
+// In the chat of the whale that proposed a new one, a line to the chat of
+// the new one once the user agreed: it got what this whale wrote and began.
+// The avatar goes in front of name, which is also what VoiceOver reads.
+func OpeningTo(name string) string {
+	return Catalog.Say("openingTo", map[string]any{"name": name})
+}
+
+// OpeningTo says "Handed to {name} to begin"
+// in the language of msgs.
+//
+// In the chat of the whale that proposed a new one, a line to the chat of
+// the new one once the user agreed: it got what this whale wrote and began.
+// The avatar goes in front of name, which is also what VoiceOver reads.
+func (msgs Messages) OpeningTo(name string) string {
+	return Catalog.Format(msgs.locale, "openingTo", map[string]any{"name": name})
+}
+
+// OpeningFrom says "{name} wrote this to begin"
+// in the language the app shows.
+//
+// At the top of the chat of a whale the user agreed to, a line to the chat
+// of the whale that proposed it. The avatar goes in front of name. What it
+// wrote follows, as its words and not the user's.
+func OpeningFrom(name string) string {
+	return Catalog.Say("openingFrom", map[string]any{"name": name})
+}
+
+// OpeningFrom says "{name} wrote this to begin"
+// in the language of msgs.
+//
+// At the top of the chat of a whale the user agreed to, a line to the chat
+// of the whale that proposed it. The avatar goes in front of name. What it
+// wrote follows, as its words and not the user's.
+func (msgs Messages) OpeningFrom(name string) string {
+	return Catalog.Format(msgs.locale, "openingFrom", map[string]any{"name": name})
+}
+
+// OpeningFromLabel says "{from} wrote this to begin: {text}"
+// in the language the app shows.
+//
+// VoiceOver reads this. text is what the whale that proposed this one wrote
+// for it.
+func OpeningFromLabel(from string, text string) string {
+	return Catalog.Say("openingFromLabel", map[string]any{"from": from, "text": text})
+}
+
+// OpeningFromLabel says "{from} wrote this to begin: {text}"
+// in the language of msgs.
+//
+// VoiceOver reads this. text is what the whale that proposed this one wrote
+// for it.
+func (msgs Messages) OpeningFromLabel(from string, text string) string {
+	return Catalog.Format(msgs.locale, "openingFromLabel", map[string]any{"from": from, "text": text})
+}
+
 // ApprovalLabel says "Waiting for approval: {what}"
 // in the language the app shows.
 //
