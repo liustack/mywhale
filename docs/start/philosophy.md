@@ -1,5 +1,5 @@
 ---
-summary: 'Why MyWhale is this way: one whale for each goal, done means proof or your yes, quiet unless it needs you, memory you can read'
+summary: 'Why MyWhale is this way: one whale for each goal, fewer switches, done means proof or your yes, quiet unless it needs you, memory you can read'
 description: 'Learn the few ideas behind MyWhale, so you know what to hand to which whale, what to expect back, and why there is no new chat or group chat.'
 audience: user
 order: 2
@@ -31,6 +31,21 @@ You get:
 - No retelling. Go back to the whale, and it remembers where things stand.
 - Picking a whale in the sidebar is picking what it knows. There are no projects or workspaces to set up.
 - One whale is enough if you want it. Tell Little Whale everything and it works like a single assistant. Most people end up wanting several, because keeping contexts and memories apart matters, unless all you ask about is the weather and what's for dinner.
+
+## Fewer switches {#fewer-switches}
+
+Your attention is limited, and so is a whale's. Jumping between things wears you out most: every switch means remembering where this one stands and where you left off. A whale is the same. Mix unrelated things into one context, and it answers worse and spends more.
+
+So MyWhale gathers things by goal, not by role. Everything about one goal, its story, files, memory and threads, sits with one whale. Whales side by side work like an index for you: open one, and you're back in that goal, with no need to agree first on what you're talking about.
+
+**Why not one assistant that does everything.** With one assistant, every time you speak you both have to line up first: which thing is this about? The more you have going on, the more often you line up, until you both wear out. Splitting by role doesn't help either: hand one goal to a writer, a translator and a manager, and you end up passing messages and making calls between them.
+
+You get:
+
+- Switching goals is one click in the sidebar.
+- Not sure where something belongs? Tell Little Whale. It passes it to the right whale, so you don't have to sort it.
+- What needs you doesn't make you go looking. In Need You, each item says which goal it's from, what you need to decide and what happens next, so you decide it right there and move to the next. Open a thread's page when you want to look inside, not because you have to.
+- One-off work goes to a thread, not a new goal. Goals that are done get archived. The sidebar keeps only what's still on your mind.
 
 ## You say it, the whale writes the goal down {#you-say-it}
 
