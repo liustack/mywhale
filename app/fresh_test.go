@@ -213,7 +213,7 @@ func TestFirstLaunchLandsInTheChat(t *testing.T) {
 		world := make(func() time.Time { return noon })
 		d := open(t, setup{world: world})
 		if late {
-			if d.HasText(asks) || d.HasText("待处理") && d.HasText("都办完了") {
+			if d.HasText(asks) || d.HasText("需要你的") && d.HasText("都办完了") {
 				t.Errorf("还没有鲸鱼时露出了别的页：%q", d.Texts())
 			}
 			world.Hatch()
@@ -283,13 +283,13 @@ func TestTheBlankPageByKeyboard(t *testing.T) {
 }
 
 // 小鲸提议把一件事交给一头新鲸鱼。同意以后人就在新鲸鱼那里，该说的话已经在输入框里，回车就开始。
-// 在对话里点、在「待处理」里点、按快捷键，三条路都一样。
+// 在对话里点、在「需要你的」里点、按快捷键，三条路都一样。
 func TestAgreeingToANewWhaleTakesYouThere(t *testing.T) {
 	const said = "想学会做天然酵种面包，从养酵种开始，家里只有一个小烤箱"
 	for name, agree := range map[string]func(t *testing.T, d *desk){
-		"对话里": func(t *testing.T, d *desk) { d.tap(t, "批准") },
-		"快捷键": func(t *testing.T, d *desk) { d.press(ui.Cmd, ui.KeyEnter) },
-		"待处理": func(t *testing.T, d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI); d.tap(t, "批准") },
+		"对话里":  func(t *testing.T, d *desk) { d.tap(t, "批准") },
+		"快捷键":  func(t *testing.T, d *desk) { d.press(ui.Cmd, ui.KeyEnter) },
+		"需要你的": func(t *testing.T, d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI); d.tap(t, "批准") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := open(t, setup{world: fake.Empty(func() time.Time { return noon })})

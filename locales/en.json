@@ -563,7 +563,7 @@
   "@menuJump": {
     "description": "Menu item that opens the search panel."
   },
-  "menuInbox": "Pending",
+  "menuInbox": "Need You",
   "@menuInbox": {
     "description": "Menu item that opens the list of everything that waits for the user."
   },
@@ -605,11 +605,11 @@
   "@sidebarSearch": {
     "description": "The search button in the sidebar, and the placeholder of the search panel."
   },
-  "sidebarInbox": "Pending",
+  "sidebarInbox": "Need You",
   "@sidebarInbox": {
     "description": "Row in the sidebar that gathers everything the user has to decide or answer."
   },
-  "sidebarInboxCount": "Pending, {count, plural, one {# item} other {# items}}",
+  "sidebarInboxCount": "Need You, {count, plural, one {# item} other {# items}}",
   "@sidebarInboxCount": {
     "description": "VoiceOver name of that row.",
     "placeholders": {
@@ -970,15 +970,15 @@
   },
   "doubtFile": "Says it’s done, file not confirmed",
   "@doubtFile": {
-    "description": "A line in Pending about a thread whose proof failed."
+    "description": "A line in Need You about a thread whose proof failed."
   },
   "doubtCommand": "Says it’s done, command not confirmed",
   "@doubtCommand": {
-    "description": "A line in Pending about a thread whose proof failed."
+    "description": "A line in Need You about a thread whose proof failed."
   },
   "doubtLink": "Says it’s done, link not confirmed",
   "@doubtLink": {
-    "description": "A line in Pending about a thread whose proof failed."
+    "description": "A line in Need You about a thread whose proof failed."
   },
   "handTitle": "Memory and More",
   "@handTitle": {
@@ -1135,7 +1135,7 @@
   "@whaleDeleting": {
     "description": "Under a whale in the sidebar."
   },
-  "whaleWaiting": "{count, plural, one {# pending} other {# pending}}",
+  "whaleWaiting": "{count, plural, one {# thing needs you} other {# things need you}}",
   "@whaleWaiting": {
     "description": "VoiceOver reads this of a whale.",
     "placeholders": {
@@ -1243,7 +1243,7 @@
   "@whaleStateWorking": {
     "description": "What a whale is at."
   },
-  "whaleStateWaiting": "Pending",
+  "whaleStateWaiting": "Needs you",
   "@whaleStateWaiting": {
     "description": "What a whale is at."
   },
@@ -1436,7 +1436,7 @@
   "@noticesDetail": {
     "description": "Below the heading."
   },
-  "noticesNeedsYou": "Something is pending",
+  "noticesNeedsYou": "Something needs you",
   "@noticesNeedsYou": {
     "description": "Switch."
   },
@@ -4413,7 +4413,7 @@
   "@reachedWhyTask": {
     "description": "Why a whale was not archived."
   },
-  "reachedWhyAsking": "something is still pending",
+  "reachedWhyAsking": "something still needs you",
   "@reachedWhyAsking": {
     "description": "Why a whale was not archived."
   },
@@ -6296,7 +6296,7 @@
       }
     }
   },
-  "inboxEmpty": "Nothing pending",
+  "inboxEmpty": "Nothing needs you",
   "@inboxEmpty": {
     "description": "On the empty page."
   },
@@ -6320,13 +6320,13 @@
   },
   "inboxGoChat": "Open Chat",
   "@inboxGoChat": {
-    "description": "At the right of a line on the Pending page: where clicking goes."
+    "description": "At the right of a line on the Need You page: where clicking goes."
   },
   "inboxGoTask": "Open Thread",
   "@inboxGoTask": {
     "description": "The same, when it is about a thread."
   },
-  "inboxWaiting": "Pending: {line}",
+  "inboxWaiting": "Needs you: {line}",
   "@inboxWaiting": {
     "description": "VoiceOver name of the card of a whale that needs something from the user. line says what.",
     "placeholders": {
@@ -8987,7 +8987,7 @@
       }
     }
   },
-  "busyTaskAsking": "“{title}” from {name} is pending",
+  "busyTaskAsking": "“{title}” from {name} needs you",
   "@busyTaskAsking": {
     "description": "name is a whale, title a thread.",
     "placeholders": {
@@ -8999,7 +8999,7 @@
       }
     }
   },
-  "busyAsking": "{name} has something pending",
+  "busyAsking": "{name} needs you",
   "@busyAsking": {
     "description": "name is a whale.",
     "placeholders": {
@@ -9072,7 +9072,7 @@
       }
     }
   },
-  "notifyNeedsYou": "{count, plural, one {# thing pending} other {# things pending}}",
+  "notifyNeedsYou": "{count, plural, one {# thing needs you} other {# things need you}}",
   "@notifyNeedsYou": {
     "description": "Several of several whales.",
     "placeholders": {
@@ -9553,7 +9553,7 @@
   "@readCleanups": {
     "description": "Goes into readFailed."
   },
-  "readInbox": "what’s pending",
+  "readInbox": "what needs you",
   "@readInbox": {
     "description": "Goes into readFailed."
   },

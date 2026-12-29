@@ -1,4 +1,4 @@
-// Package pending 是待处理：所有鲸鱼要你批准、回答、验收的事，收在一处。
+// Package pending 是「需要你的」：所有鲸鱼要你批准、回答、验收的事，收在一处。
 package pending
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/liustack/mywhale/app/tasks"
 )
 
-// Item 是待处理的一件事。Request、Question、Task 三个里只有一个不是 nil。
+// Item 是「需要你的」里的一件事。Request、Question、Task 三个里只有一个不是 nil。
 type Item struct {
 	ID       int64
 	Whale    int64
@@ -20,7 +20,7 @@ type Item struct {
 	Task     *tasks.Task
 }
 
-// Tray 是待处理的全部事情，等得最久的在前。
+// Tray 是要你处理的全部事情，等得最久的在前。
 type Tray interface {
 	Items() []Item
 	Watch(fn func()) (stop func())

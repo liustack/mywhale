@@ -281,7 +281,7 @@ func TestTheCardOfAConnectorHidesNothing(t *testing.T) {
 		r.send(id, "记一笔")
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].Request == nil {
-			t.Fatalf("待处理的是 %+v", items)
+			t.Fatalf("「需要你的」里是 %+v", items)
 		}
 		q := items[0].Request
 		if q.Title != "用「账本」里的 write" || q.Why != "" || q.Opaque {

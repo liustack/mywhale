@@ -66,7 +66,7 @@ func TestLaterFoldsACard(t *testing.T) {
 	d.tidy(t)
 }
 
-// 「待处理」里推迟一张，它就不在这里了，说一声什么时候回来，能反悔。
+// 「需要你的」里推迟一张，它就不在这里了，说一声什么时候回来，能反悔。
 func TestLaterLeavesThePendingPage(t *testing.T) {
 	d := open(t, setup{})
 	d.press(ui.Cmd|ui.Shift, ui.KeyI)

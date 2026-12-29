@@ -31,7 +31,7 @@ func TestWhatBecomesOfAGoalIsACard(t *testing.T) {
 		r.Sleep(5 * time.Second)
 		items := r.sv.Pending.Items()
 		if len(items) != 1 || items[0].Request == nil || items[0].Request.Stuck == nil {
-			t.Fatalf("待处理里是 %+v", items)
+			t.Fatalf("「需要你的」里是 %+v", items)
 		}
 		q := items[0].Request
 		if g := q.Stuck; q.Title != "卡住了：签名" || q.Label() != q.Title || q.Answers() || g.Need != "另一台电脑上的证书" || !g.Outside || g.Goal != "把 1.4 发出去" || q.Raw != "" {

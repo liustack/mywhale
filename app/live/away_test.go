@@ -13,7 +13,7 @@ import (
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
-// 你不在时出的事照种类数，头一件就是对话里的那一条，等你定的和「待处理」里的是同一件。只说一次。
+// 你不在时出的事照种类数，头一件就是对话里的那一条，等你定的和「需要你的」里的是同一件。只说一次。
 func TestWhatWasMissedIsToldOnce(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -42,7 +42,7 @@ func TestWhatWasMissedIsToldOnce(t *testing.T) {
 			t.Errorf("头一件不是对话里的那一条：%+v", v.all())
 		}
 		if items := r.sv.Pending.Items(); len(items) != 1 || !slices.Equal(got[0].Waiting, []int64{items[0].ID}) {
-			t.Errorf("等你定的是 %v，待处理里是 %+v", got[0].Waiting, items)
+			t.Errorf("等你定的是 %v，「需要你的」里是 %+v", got[0].Waiting, items)
 		}
 		if got := seen(); len(got) != 0 {
 			t.Errorf("又说了一次：%+v", got)

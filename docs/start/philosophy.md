@@ -64,7 +64,7 @@ You get:
 
 ## It works while you're away, and stays quiet {#quiet}
 
-A whale moves without you. Automations run when they're due or when a new file lands in a folder. Threads run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Pending.
+A whale moves without you. Automations run when they're due or when a new file lands in a folder. Threads run on their own and report back. It only comes to you for two reasons: it needs your decision, or something you asked for has a result. It says it once. Everything that needs you waits in one place, Need You.
 
 **Why.** If it pings you to show it's busy, you're managing it again.
 
@@ -135,7 +135,7 @@ The line between a thread and a new goal is one question: will you come back and
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
 | Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can be woken up later |
-| Pending | Everything any whale needs your decision on: approve a step, answer a question |
+| Need You | Everything any whale needs your decision on: approve a step, answer a question |
 | Automation | Something a whale does on its own at a time, or when a folder gets a new file |
 | Artifacts | Files a whale made or changed |
 | Memory | What this whale learned from you: facts, agreements, how a job is to be done. You can read, change or delete it, and see where each one came from |

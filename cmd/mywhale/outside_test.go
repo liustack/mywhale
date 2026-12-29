@@ -60,7 +60,7 @@ func TestNotifyingNeverKeepsTheEngineWaiting(t *testing.T) {
 			t.Errorf("点了去 %+v", at)
 		}
 		if len(shown[0].Actions) != 0 {
-			t.Errorf("待处理的事上有按钮 %+v", shown[0].Actions)
+			t.Errorf("要你处理的事上有按钮 %+v", shown[0].Actions)
 		}
 		if as := shown[1].Actions; len(as) != 1 || as[0].Title != locales.NoticesOffTaskDone() || as[0].Foreground || as[0].Destructive {
 			t.Errorf("做完的那条上，按钮是 %+v", as)

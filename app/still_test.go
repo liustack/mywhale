@@ -27,7 +27,7 @@ func TestPressingNeverMovesWhatYouPressed(t *testing.T) {
 		{name: "两边收着", saved: app.Saved{Whale: fake.Main, HideSidebar: true, HideInspector: true}, w: theme.WindowWidth},
 		{name: "中等窗口", saved: app.Saved{Whale: fake.Main}, w: 900},
 		{name: "最窄", saved: app.Saved{Whale: fake.Main}, w: theme.WindowMinWidth},
-		{name: "待处理", saved: app.Saved{Whale: fake.Main}, w: theme.WindowWidth, inbox: true},
+		{name: "需要你的", saved: app.Saved{Whale: fake.Main}, w: theme.WindowWidth, inbox: true},
 	} {
 		start := func() *desk {
 			d := open(t, setup{saved: c.saved, w: c.w, h: theme.WindowHeight})

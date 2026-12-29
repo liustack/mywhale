@@ -381,7 +381,7 @@ func (w *Window) modal(groups []Group) []Group {
 // digitKeys 是 1 到 9，按次序数前九个。
 var digitKeys = [...]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
 
-// places 是能去的地方：搜索、待处理、前九头鲸鱼。
+// places 是能去的地方：搜索、「需要你的」、前九头鲸鱼。
 func (w *Window) places() []Command {
 	out := []Command{
 		{ID: "jump", Icon: kit.SymSearch, Title: locales.MenuJump, Key: key(ui.Cmd, ui.KeyK), Do: func() { w.jump.open.Set(true) }},
@@ -447,7 +447,7 @@ func (w *Window) digits() {
 		})
 	}
 	ui.Shortcut(0, ui.KeyEnter, func() { // 勾好了就交
-		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.pushed) { // 「待处理」自己管
+		if q, ok := asking(w.thread()); ok && w.at.Peek() != inbox && !ui.Untrack(w.pushed) { // 「需要你的」自己管
 			w.replies.Submit(q)
 		}
 	})

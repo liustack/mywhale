@@ -119,7 +119,7 @@ type Task struct {
 	Stays string
 	// Resumes 是接着做时它还记得做到哪。不然它从头看起，只有交代的话和自己说过的话。
 	Resumes bool
-	// Requests 和 Questions 是它这会儿等着你定的事，和「待处理」里的是同一批。
+	// Requests 和 Questions 是它这会儿等着你定的事，和「需要你的」里的是同一批。
 	Requests  []approvals.Request
 	Questions []approvals.Question
 

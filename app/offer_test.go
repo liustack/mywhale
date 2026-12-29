@@ -56,7 +56,7 @@ func TestTakingASuggestionOpensTheFormFilledIn(t *testing.T) {
 		t.Errorf("设成了 %+v", got)
 	}
 	if n := len(d.world.Services().Pending.Items()); n != waiting || !d.HasText("设成了自动化") {
-		t.Errorf("待处理从 %d 件变成 %d 件，窗口里是 %q", waiting, n, d.Texts())
+		t.Errorf("「需要你的」从 %d 件变成 %d 件，窗口里是 %q", waiting, n, d.Texts())
 	}
 	d.tidy(t)
 }
