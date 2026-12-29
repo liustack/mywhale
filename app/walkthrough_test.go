@@ -283,6 +283,19 @@ func TestFormLabelsFitInEveryLanguage(t *testing.T) {
 	}
 }
 
+// 编辑鲸鱼的小窗口里，左边那一列的格名每种语言都放得下，不截断。
+func TestWhaleFormLabelsFitInEveryLanguage(t *testing.T) {
+	for _, tag := range apptest.Languages {
+		apptest.In(t, tag)
+		ui.NewTester(func() {}, 1, 1).Close() // 上一个画面定过的语言还记着，清掉
+		for _, say := range []func() string{locales.CommonFieldName, locales.WhaleJob, locales.GoalCountsField} {
+			if w := bodyWidth(say()); w == 0 || w > theme.FormLabel {
+				t.Errorf("%s：「%s」要 %v 宽，那一列只有 %v", tag, say(), w, theme.FormLabel)
+			}
+		}
+	}
+}
+
 // 画廊的简介左边那一列名字每种语言都放得下，不截断。自动化的一页同样的一列在 routines 里量。
 func TestInfoNamesFitInEveryLanguage(t *testing.T) {
 	for _, tag := range apptest.Languages {

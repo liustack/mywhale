@@ -224,19 +224,38 @@ func TestWaysToArchive(t *testing.T) {
 		t.Error("放回来以后也该问一次自动化")
 	}
 
-	d.command(t, "rename")
-	d.Advance(time.Second)
-	d.press(ui.Cmd, ui.KeyA)
-	d.Type("夜班")
-	d.tap(t, "归档")
-	if k := d.whale(fake.Builds); !k.Archived || k.Name != "夜班" || d.HasText("编辑「夜里的构建」") {
-		t.Errorf("在编辑窗口里归档：%+v", k)
+}
+
+// 编辑窗口只改这头鲸鱼和它的目标，归档和取消归档不在里面：左栏右键、菜单栏、⌃⌘A 和发一句话都够得着。
+func TestTheEditWindowHasNoArchive(t *testing.T) {
+	d := calm(t, setup{}, fake.Builds)
+	look := func(when string) {
+		t.Helper()
+		d.command(t, "rename")
+		d.Advance(time.Second)
+		for _, no := range []string{"归档", "取消归档", "做成并归档"} {
+			if _, ok := d.AccessByRole(ui.RoleButton, no); ok {
+				t.Errorf("%s，编辑窗口里有「%s」", when, no)
+			}
+		}
+		d.press(0, ui.KeyEscape)
+		d.Advance(time.Second)
 	}
-	d.press(ui.Cmd, ui.Key1)
-	d.command(t, "rename")
+	look("还在左栏")
+	d.press(ui.Cmd|ui.Ctrl, ui.KeyA)
+	d.Advance(8 * time.Second)
+	d.win.Go(fake.Builds)
 	d.Advance(time.Second)
-	if _, ok := d.starts("归档"); ok {
-		t.Error("小鲸的编辑窗口里有归档")
+	look("归档了")
+	if err := d.RightClick("夜里的构建"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ChooseMenuItem("取消归档"); err != nil {
+		t.Fatalf("归档了的那一行右键没有取消归档：%v", err)
+	}
+	d.Advance(time.Second)
+	if d.whale(fake.Builds).Archived {
+		t.Error("右键取消归档以后还归档着")
 	}
 }
 

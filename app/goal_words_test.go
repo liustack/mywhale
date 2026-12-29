@@ -141,7 +141,7 @@ func TestTheWayToTheLatestLeavesTheEditCardAlone(t *testing.T) {
 	d := calm(t, narrow(), fake.Release)
 	d.world.Counts(fake.Release, whales.Proven, "v1.4.0 的 tag 打好，安装包在 GitHub Releases 上")
 	d.Advance(time.Second)
-	d.tap(t, "How you’ll know:")
+	d.tap(t, "Finish line:")
 	save, ok := d.starts("Save")
 	if !ok {
 		t.Fatalf("没打开那张卡片：%q", d.Texts())

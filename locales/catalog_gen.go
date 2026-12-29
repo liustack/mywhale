@@ -2974,8 +2974,8 @@ func (msgs Messages) InspectorJobEmpty() string {
 // GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
 // in the language the app shows.
 //
-// In the inspector, under How You’ll Know, once the user agreed that the
-// goal is done. when picks the case, day is a weekday or a date.
+// In the inspector, under Finish Line, once the user agreed that the goal
+// is done. when picks the case, day is a weekday or a date.
 func GoalReachedOn(when string, day string) string {
 	return Catalog.Say("goalReachedOn", map[string]any{"when": when, "day": day})
 }
@@ -2983,13 +2983,13 @@ func GoalReachedOn(when string, day string) string {
 // GoalReachedOn says "{when, select, today {Done today} yesterday {Done yesterday} other {Done on {day}}}"
 // in the language of msgs.
 //
-// In the inspector, under How You’ll Know, once the user agreed that the
-// goal is done. when picks the case, day is a weekday or a date.
+// In the inspector, under Finish Line, once the user agreed that the goal
+// is done. when picks the case, day is a weekday or a date.
 func (msgs Messages) GoalReachedOn(when string, day string) string {
 	return Catalog.Format(msgs.locale, "goalReachedOn", map[string]any{"when": when, "day": day})
 }
 
-// GoalCounts says "How You’ll Know"
+// GoalCounts says "Finish Line"
 // in the language the app shows.
 //
 // Folded part of the Goal group in the inspector: what kind of goal it is
@@ -2998,7 +2998,7 @@ func GoalCounts() string {
 	return Catalog.Say("goalCounts", nil)
 }
 
-// GoalCounts says "How You’ll Know"
+// GoalCounts says "Finish Line"
 // in the language of msgs.
 //
 // Folded part of the Goal group in the inspector: what kind of goal it is
@@ -3007,56 +3007,78 @@ func (msgs Messages) GoalCounts() string {
 	return Catalog.Format(msgs.locale, "goalCounts", nil)
 }
 
-// GoalKind says "Kind"
+// GoalCountsField says "Finish line"
 // in the language the app shows.
 //
-// Label of the pop-up in the whale editor, under More: what kind of goal it
-// is.
-func GoalKind() string {
-	return Catalog.Say("goalKind", nil)
+// Label of the pop-up in the whale editor, right under the goal: which of
+// the three kinds of goal it is. Same words as Finish Line in the
+// inspector, in sentence case for a row. Short, it fits the label column.
+func GoalCountsField() string {
+	return Catalog.Say("goalCountsField", nil)
 }
 
-// GoalKind says "Kind"
+// GoalCountsField says "Finish line"
 // in the language of msgs.
 //
-// Label of the pop-up in the whale editor, under More: what kind of goal it
-// is.
-func (msgs Messages) GoalKind() string {
-	return Catalog.Format(msgs.locale, "goalKind", nil)
+// Label of the pop-up in the whale editor, right under the goal: which of
+// the three kinds of goal it is. Same words as Finish Line in the
+// inspector, in sentence case for a row. Short, it fits the label column.
+func (msgs Messages) GoalCountsField() string {
+	return Catalog.Format(msgs.locale, "goalCountsField", nil)
 }
 
-// GoalDoneWhen says "Done when"
+// GoalDoneProof says "What proof shows it’s done"
 // in the language the app shows.
 //
-// Label of the field in the whale editor, under More: what shows the goal
-// is done.
-func GoalDoneWhen() string {
-	return Catalog.Say("goalDoneWhen", nil)
+// Hint in the empty field under Finish line, and its VoiceOver name, for a
+// goal that ends once there is proof.
+func GoalDoneProof() string {
+	return Catalog.Say("goalDoneProof", nil)
 }
 
-// GoalDoneWhen says "Done when"
+// GoalDoneProof says "What proof shows it’s done"
 // in the language of msgs.
 //
-// Label of the field in the whale editor, under More: what shows the goal
-// is done.
-func (msgs Messages) GoalDoneWhen() string {
-	return Catalog.Format(msgs.locale, "goalDoneWhen", nil)
+// Hint in the empty field under Finish line, and its VoiceOver name, for a
+// goal that ends once there is proof.
+func (msgs Messages) GoalDoneProof() string {
+	return Catalog.Format(msgs.locale, "goalDoneProof", nil)
 }
 
-// GoalKeptWhen says "Kept when"
+// GoalDoneLooks says "What done looks like"
 // in the language the app shows.
 //
-// Label of the same field for a goal that is kept: what shows it holds.
-func GoalKeptWhen() string {
-	return Catalog.Say("goalKeptWhen", nil)
+// Hint in the same field, and its VoiceOver name, for a goal that ends once
+// the user says so.
+func GoalDoneLooks() string {
+	return Catalog.Say("goalDoneLooks", nil)
 }
 
-// GoalKeptWhen says "Kept when"
+// GoalDoneLooks says "What done looks like"
 // in the language of msgs.
 //
-// Label of the same field for a goal that is kept: what shows it holds.
-func (msgs Messages) GoalKeptWhen() string {
-	return Catalog.Format(msgs.locale, "goalKeptWhen", nil)
+// Hint in the same field, and its VoiceOver name, for a goal that ends once
+// the user says so.
+func (msgs Messages) GoalDoneLooks() string {
+	return Catalog.Format(msgs.locale, "goalDoneLooks", nil)
+}
+
+// GoalKeptLooks says "What keeping it looks like"
+// in the language the app shows.
+//
+// Hint in the same field, and its VoiceOver name, for a goal with no end
+// that is to hold.
+func GoalKeptLooks() string {
+	return Catalog.Say("goalKeptLooks", nil)
+}
+
+// GoalKeptLooks says "What keeping it looks like"
+// in the language of msgs.
+//
+// Hint in the same field, and its VoiceOver name, for a goal with no end
+// that is to hold.
+func (msgs Messages) GoalKeptLooks() string {
+	return Catalog.Format(msgs.locale, "goalKeptLooks", nil)
 }
 
 // GoalKindEvidence says "When there’s proof"
@@ -3075,6 +3097,22 @@ func (msgs Messages) GoalKindEvidence() string {
 	return Catalog.Format(msgs.locale, "goalKindEvidence", nil)
 }
 
+// GoalKindEvidenceDetail says "It ends once there’s proof that checks out"
+// in the language the app shows.
+//
+// Second line of that kind in the pop-up menu.
+func GoalKindEvidenceDetail() string {
+	return Catalog.Say("goalKindEvidenceDetail", nil)
+}
+
+// GoalKindEvidenceDetail says "It ends once there’s proof that checks out"
+// in the language of msgs.
+//
+// Second line of that kind in the pop-up menu.
+func (msgs Messages) GoalKindEvidenceDetail() string {
+	return Catalog.Format(msgs.locale, "goalKindEvidenceDetail", nil)
+}
+
 // GoalKindUserSays says "When you say so"
 // in the language the app shows.
 //
@@ -3091,6 +3129,22 @@ func (msgs Messages) GoalKindUserSays() string {
 	return Catalog.Format(msgs.locale, "goalKindUserSays", nil)
 }
 
+// GoalKindUserSaysDetail says "It ends once you say it’s done"
+// in the language the app shows.
+//
+// Second line of that kind in the pop-up menu.
+func GoalKindUserSaysDetail() string {
+	return Catalog.Say("goalKindUserSaysDetail", nil)
+}
+
+// GoalKindUserSaysDetail says "It ends once you say it’s done"
+// in the language of msgs.
+//
+// Second line of that kind in the pop-up menu.
+func (msgs Messages) GoalKindUserSaysDetail() string {
+	return Catalog.Format(msgs.locale, "goalKindUserSaysDetail", nil)
+}
+
 // GoalKindKeep says "Ongoing"
 // in the language the app shows.
 //
@@ -3105,6 +3159,22 @@ func GoalKindKeep() string {
 // Kind of goal: it has no end, something is to stay true.
 func (msgs Messages) GoalKindKeep() string {
 	return Catalog.Format(msgs.locale, "goalKindKeep", nil)
+}
+
+// GoalKindKeepDetail says "It has no end, it just has to hold"
+// in the language the app shows.
+//
+// Second line of that kind in the pop-up menu.
+func GoalKindKeepDetail() string {
+	return Catalog.Say("goalKindKeepDetail", nil)
+}
+
+// GoalKindKeepDetail says "It has no end, it just has to hold"
+// in the language of msgs.
+//
+// Second line of that kind in the pop-up menu.
+func (msgs Messages) GoalKindKeepDetail() string {
+	return Catalog.Format(msgs.locale, "goalKindKeepDetail", nil)
 }
 
 // GoalKindNone says "Not set"
@@ -27679,7 +27749,7 @@ func (msgs Messages) OneThingLooksAfter(text string) string {
 	return Catalog.Format(msgs.locale, "oneThingLooksAfter", map[string]any{"text": text})
 }
 
-// OneThingCounts says "How you’ll know: {kind}"
+// OneThingCounts says "Finish line: {kind}"
 // in the language the app shows.
 //
 // In the chat, below the line where a whale wrote down its goal: the kind
@@ -27688,7 +27758,7 @@ func OneThingCounts(kind string) string {
 	return Catalog.Say("oneThingCounts", map[string]any{"kind": kind})
 }
 
-// OneThingCounts says "How you’ll know: {kind}"
+// OneThingCounts says "Finish line: {kind}"
 // in the language of msgs.
 //
 // In the chat, below the line where a whale wrote down its goal: the kind

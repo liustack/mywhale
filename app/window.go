@@ -1322,7 +1322,7 @@ func (w *Window) askDelete(k whales.Whale) {
 
 // overlays 是浮在窗口上的：编辑鲸鱼、删鲸鱼、搜索和跳转。
 func (w *Window) overlays() {
-	whales.EditDialog(w.editing, w.Roster, w.actions())
+	whales.EditDialog(w.editing, w.Roster)
 	kit.Dialog(w.asking, theme.SheetWidth, w.farewell)
 	w.chores.Dialogs()
 	kit.Dialog(w.tidied, theme.EditorWidth, func(panel ui.Element) {

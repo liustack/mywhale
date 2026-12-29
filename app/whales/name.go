@@ -13,14 +13,13 @@ import (
 )
 
 // form 是改一头鲸鱼的两格：名字，目标。小窗口里和对话里那一行都用它。
-// 小窗口里目标底下还收着「更多」：目标是哪一种，怎么算成。小鲸的目标一直守着，没有「更多」。
+// 小窗口里目标底下还有它怎么才算，挑了哪一种，再底下一格写那一种的样子。小鲸的目标一直守着，没有这两格。
 type form struct {
 	r            *Roster
 	was          Whale // 打开时的样子，存好一样换一样
 	name, duty   *ui.Signal[string]
 	kind         *ui.Signal[Kind]
 	doneWhen     *ui.Signal[string]
-	more         *ui.Signal[bool] // nil 是没有「更多」
 	wrong        *ui.Signal[string]
 	done, cancel func()
 }
@@ -90,6 +89,23 @@ func beside(what string, fn func()) { kit.Slot(what, "", fn) }
 
 // fields 是那两格，回车都是存。asked 说格名摆在哪，onDuty 是光标先落在目标那一格。
 func (f *form) fields(asked func(what string, fn func()), onDuty bool) {
+	f.named(asked, onDuty)
+	f.goal(asked, onDuty)
+}
+
+// sheet 是小窗口里的格子，分两组：名字是这头鲸鱼的。隔开一段，目标和它怎么才算是一组。
+func (f *form) sheet(onDuty, main bool) {
+	f.named(beside, onDuty)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.MD), s.PaddingTop(theme.LG-theme.MD)).Children(func() {
+		f.goal(beside, onDuty)
+		if !main {
+			f.howItCounts(beside)
+		}
+	})
+}
+
+// named 是名字那一格，回车就是存。
+func (f *form) named(asked func(what string, fn func()), onDuty bool) {
 	asked(locales.CommonFieldName(), func() {
 		in := kit.Field(f.name, "").MaxLength(engine.MaxName).OnSubmit(f.save)
 		in.Label(locales.CommonFieldName()).Style(s.Width(s.Fill))
@@ -97,6 +113,10 @@ func (f *form) fields(asked func(what string, fn func()), onDuty bool) {
 			in.AutoFocus()
 		}
 	})
+}
+
+// goal 是目标那一句，一句话的事，回车就是写完了。
+func (f *form) goal(asked func(what string, fn func()), onDuty bool) {
 	asked(locales.WhaleJob(), func() {
 		in := kit.Area(f.duty, "", theme.AreaShort).OnTextKey(func(k ui.TextKey) bool {
 			if k.Key == ui.KeyEnter && k.Mods == 0 { // 一句话的事，回车就是写完了
@@ -112,34 +132,45 @@ func (f *form) fields(asked func(what string, fn func()), onDuty bool) {
 			in.AutoFocus()
 		}
 	})
-	if f.more != nil {
-		kit.More(f.more, func() { f.counts(asked) })
-	}
 }
 
-// counts 是「更多」里的两格：哪一种，怎么算成。一直守着的那一格叫「怎么算守住」。
-func (f *form) counts(asked func(what string, fn func())) {
-	asked(locales.GoalKind(), func() {
-		kit.PopUp(locales.GoalKind(), func() string { return f.kind.Get().Name() }, func(m *ui.Menu) {
+// howItCounts 是目标底下的两格：怎么才算（三种里挑一种，菜单里第二行写有没有终点），挑了以后底下一格写那一种的样子。
+// 那一格没有自己的格名，和怎么才算的菜单对齐，看得出是它底下的。空着时框里写要填什么，读屏念的也是这一句。
+// 没定、也没写过的，没有那一格。
+func (f *form) howItCounts(asked func(what string, fn func())) {
+	asked(locales.GoalCountsField(), func() {
+		kit.PopUp(locales.GoalCountsField(), func() string { return f.kind.Get().Name() }, func(m *ui.Menu) {
 			for _, k := range Kinds {
-				kit.Pick(m, k.Name(), f.kind.Peek() == k, func() { f.kind.Set(k) })
+				it := kit.Pick(m, k.Name(), f.kind.Peek() == k, func() { f.kind.Set(k) })
+				if d := k.Detail(); d != "" {
+					it.Subtitle(d)
+				}
 			}
 		})
 	})
-	label := func() string {
-		if f.kind.Get() == Kept {
-			return locales.GoalKeptWhen()
+	looks := func() string {
+		k := f.kind.Get()
+		if k == Unknown && f.doneWhen.Get() == "" {
+			return ""
 		}
-		return locales.GoalDoneWhen()
+		if k == Unknown { // 写过却没定是哪一种：照有终点的说
+			k = YouSay
+		}
+		return k.looks()
 	}
-	ui.DynamicOn(label, func(what string) {
-		asked(what, func() {
-			kit.Area(f.doneWhen, "", theme.AreaShort).MaxLength(engine.MaxDoneWhen).Label(what)
+	ui.DynamicOn(looks, func(what string) {
+		if what == "" {
+			return
+		}
+		ui.Column().Style(s.Width(s.Fill), kit.Grow).Children(func() {
+			asked("", func() {
+				kit.Area(f.doneWhen, what, theme.AreaShort).MaxLength(engine.MaxDoneWhen).Label(what)
+			})
 		})
 	})
 }
 
-// Editing 是「编辑鲸鱼…」那个小窗口。
+// Editing 是编辑一头鲸鱼的那个小窗口，菜单里叫「编辑…」。
 type Editing struct {
 	Open   *ui.Signal[bool]
 	id     int64
@@ -158,34 +189,18 @@ func (e *Editing) start(k Whale, onDuty bool) {
 	e.Open.Set(true)
 }
 
-// EditDialog 画这个窗口。
-// 左下角是归档，改了一半的先存好。
-func EditDialog(e *Editing, r *Roster, do Actions) {
+// EditDialog 画这个窗口。只改这头鲸鱼和它的目标，归档在左栏右键和菜单栏里。
+func EditDialog(e *Editing, r *Roster) {
 	kit.Dialog(e.Open, theme.EditorWidth, func(panel ui.Element) {
 		k := r.Peek(e.id)
 		f := newForm(r, e.id, func() { e.Open.Set(false) })
-		if !k.Main {
-			f.more = ui.NewSignal(k.Kind != Unknown || k.DoneWhen != "")
-		}
 		title := locales.CommonEditTitle(k.Name)
 		panel.Label(title)
 		ui.Text(title).Style(theme.Headline).Role(ui.RoleHeading)
-		kit.Fields(panel, title, f.save, func() { f.fields(beside, e.onDuty) })
+		kit.Fields(panel, title, f.save, func() { f.sheet(e.onDuty, k.Main) })
 		kit.Wrong(f.wrong)
 		kit.Choices(func(big kit.Large) {
-			if !k.Main {
-				put, away := do.Archive, locales.MenuArchive()
-				if k.Archived {
-					put, away = do.Unarchive, locales.MenuUnarchive()
-				}
-				big.Button(away, kit.Plain, func() {
-					if f.keep() {
-						f.done()
-						put(r.Peek(k.ID))
-					}
-				}).Disabled(func() bool { return !f.ready() })
-				ui.Spacer()
-			}
+			ui.Spacer()
 			f.choices(big.Button)
 		})
 	})
