@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "79eec0bff3370e06fee1d0321b209d0e3a1703feb87797824708475d80cc5530",
+    "fingerprint": "9caa66b7a1e2d2cf0e24db7e0cd3f4437f90a3f024de2cee386b3e817a653c52",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -430,7 +430,7 @@
               "type": "string"
             },
             "folder": {
-              "description": "Absolute path of the folder of the user to change. The task works there, and may change files there and nowhere else. Leave out to work in a folder of its own.",
+              "description": "Absolute path of the folder of the user to change, one they gave you. The task works there, and may change files there and nowhere else. Leave it out for anything else, also to have new files made: the task then starts in your own working folder, where your commands start, and may write there and in a folder of its own. So never give your working folder here.",
               "maxLength": 1024,
               "type": "string"
             },
@@ -439,7 +439,7 @@
               "type": "integer"
             },
             "parallel": {
-              "description": "Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. Set it only if the user asked for both at once, or the two jobs clearly touch different files. Otherwise, and in a folder without git, the task waits until the other is done.",
+              "description": "Only with folder. Tasks without a folder never wait for each other, so leave it out for them. Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. Set it only if the user asked for both at once, or the two jobs clearly touch different files. Otherwise, and in a folder without git, the task waits until the other is done.",
               "type": "boolean"
             },
             "task_id": {

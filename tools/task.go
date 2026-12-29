@@ -19,9 +19,11 @@ func (s *Server) addTaskTools() {
 			"title": str("A short name for the card the user sees, in the user's language.", MaxTitle),
 			"brief": str("Everything needed to do the job without having read the chat: the goal and why, inputs with absolute paths, "+
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
-			"folder":      str("Absolute path of the folder of the user to change. The task works there, and may change files there and nowhere else. Leave out to work in a folder of its own.", MaxPath),
+			"folder": str("Absolute path of the folder of the user to change, one they gave you. The task works there, and may change files there and nowhere else. "+
+				"Leave it out for anything else, also to have new files made: the task then starts in your own working folder, where your commands start, and may write there and in a folder of its own. So never give your working folder here.", MaxPath),
 			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
-			"parallel": boolean("Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
+			"parallel": boolean("Only with folder. Tasks without a folder never wait for each other, so leave it out for them. " +
+				"Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
 				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
 				"Otherwise, and in a folder without git, the task waits until the other is done."),
 			"wake_me": boolean("True when you are to do something yourself once it ends: check its result, take the next step, or tell the user. " +
