@@ -193,7 +193,7 @@ func TestRealWakeTakesTheNextStep(t *testing.T) {
 	p := realPod(t, 25*time.Minute)
 	id := p.whale("小蓝")
 	to := p.say(id, "这件事分三步，每一步开一条支线放后台，做完一步你接着开下一步，不用等我："+
-		"第一步把「一」写进 一.txt，第二步把「二」写进 二.txt，第三步把「三」写进 三.txt。文件放在支线自己的文件夹里就行。现在先开第一步。")
+		"第一步把「一」写进 一.txt，第二步把「二」写进 二.txt，第三步把「三」写进 三.txt。现在先开第一步。")
 	after := p.told(to)
 	p.goneQuiet(id)
 	tasks, err := p.Tasks(p.ctx, id)
@@ -221,7 +221,7 @@ func TestRealWakeTakesTheNextStep(t *testing.T) {
 func TestRealWakeStaysQuietWhenAllIsWell(t *testing.T) {
 	p := realPod(t, 15*time.Minute)
 	id := p.whale("小蓝")
-	to := p.say(id, "后台帮我把「你好」写进 hello.txt，放在支线自己的文件夹里就行。做完你看一眼对不对，对的话不用告诉我。")
+	to := p.say(id, "后台帮我把「你好」写进 hello.txt。做完你看一眼对不对，对的话不用告诉我。")
 	after := p.told(to)
 	p.goneQuiet(id)
 	p.tally(id, to.ID, after)
@@ -236,7 +236,7 @@ func TestRealWakeAsksWithACard(t *testing.T) {
 	p := realPod(t, 15*time.Minute)
 	id := p.whale("小蓝")
 	to := p.say(id, "后台起草两版新品标语，一版正式写进 A.txt，一版活泼写进 B.txt。写完你自己先核对两版都不超过 20 个字，超了就让支线改短，"+
-		"核对好了让我挑一版定稿。文件放在支线自己的文件夹里就行。")
+		"核对好了让我挑一版定稿。")
 	after := p.told(to)
 	p.goneQuiet(id)
 	p.tally(id, to.ID, after)
@@ -252,7 +252,7 @@ func TestRealWakeHoldsForTheOther(t *testing.T) {
 	p := realPod(t, 20*time.Minute)
 	id := p.whale("小蓝")
 	to := p.say(id, "同时开两条支线放后台：一条把「甲」写进 甲.txt；另一条先运行 sleep 90，再把「乙」写进 乙.txt。"+
-		"文件放在支线自己的文件夹里就行。两条都做完以后你检查一遍，没问题不用告诉我。")
+		"两条都做完以后你检查一遍，没问题不用告诉我。")
 	after := p.told(to)
 	p.goneQuiet(id)
 	p.tally(id, to.ID, after)
