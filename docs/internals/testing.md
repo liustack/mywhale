@@ -198,6 +198,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 
 - 没有证据的支线不显示成做完。空文件、内容和后缀对不上的文件不算证据，也不收成产物。
 - 一个字都没说过就停下的支线，不显示成做完，也不显示成它说做完了，是中断，能接着做。`TestATaskThatNeverSaysAWordIsNotClaimedDone`。
+- 支线的结局和要告诉鲸鱼的那句一起写下：写不下那句，结局也不算，不会有做完了而鲸鱼永远不知道的支线。做完、没做成、叫停、关应用打断、重启时补标都一样。`TestATaskEndsOnlyWithWhatTheWhaleIsToBeTold`、`TestATaskStoppedEndsOnlyWithWhatTheWhaleIsToBeTold`、`TestATaskCutOffByTheEndOfTheAppIsToldOfOnce`。
 - 应用自己找到的测试、提交、PR 不能让支线变成做完了。最后一次测试没过，就不显示成做完。
 - 只在鲸鱼嘴里有的测试、提交、PR 不出现在证据里，支线干活时用户自己的提交也不算它的。
 - PR 写的是支线最后一次看到的样子，不说成现在的。让它合并了、没再看过的，不写「已合并」。

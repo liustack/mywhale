@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -375,9 +376,26 @@ func (e *Engine) ContinueTask(ctx context.Context, id, limit int64) error {
 	})
 }
 
-// reconcileTasks tells of the tasks that the last run was still at.
+// reconcileTasks tells of the tasks that the last run was still at. The whale is
+// to hear of them as they are marked.
 func (e *Engine) reconcileTasks(ctx context.Context) error {
-	cut, err := e.tasks.Reconcile(ctx)
+	why := map[int64]*Notice{}
+	cut, err := e.tasks.Reconcile(ctx, func(tx *sql.Tx, cut []task.Task) error {
+		for _, k := range cut {
+			if k.Origin.TrialID != 0 {
+				continue // see below
+			}
+			did, err := e.didIn(k.WhaleID, k.CardID)
+			if err != nil {
+				return err
+			}
+			why[k.ID] = &Notice{Kind: NoticeCutOff, Did: did}
+			if err := addNews(ctx, tx, k.WhaleID, taskNews(outcomeOf(k, why[k.ID])), true); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
@@ -385,7 +403,7 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 		if k.Origin.TrialID != 0 {
 			// It is tried again, and never goes on. What came of it is told by
 			// reconcileTrials.
-			if _, err := e.tasks.Move(ctx, k.ID, task.Stopped); err != nil {
+			if _, err := e.tasks.Move(ctx, k.ID, task.Stopped, nil); err != nil {
 				return err
 			}
 			continue
@@ -399,15 +417,7 @@ func (e *Engine) reconcileTasks(ctx context.Context) error {
 				return err
 			}
 		}
-		did, err := e.didIn(k)
-		if err != nil {
-			return err
-		}
-		why := &Notice{Kind: NoticeCutOff, Did: did}
-		c.add(outcomeLine(k, why))
-		if err := e.store.addNews(ctx, k.WhaleID, taskNews(outcomeOf(k, why)), true); err != nil {
-			return err
-		}
+		c.add(outcomeLine(k, why[k.ID]))
 	}
 	return nil
 }
@@ -759,7 +769,7 @@ func (b backend) FinishTask(ctx context.Context, c tools.Caller, f tools.TaskFin
 		var done task.Task
 		var err error
 		if f.Failed {
-			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary)
+			done, err = b.e.tasks.Fail(b.e.ctx, w.work.id, f.Summary, w.toldOf(nil))
 		} else {
 			done, err = w.closeWith(f, seen, found)
 		}
@@ -794,7 +804,7 @@ func (c *conversation) closeWith(f tools.TaskFinish, seen []*task.Seen, found []
 			return task.Task{}, err
 		}
 	}
-	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence, found...)
+	return c.e.tasks.Finish(c.e.ctx, c.work.id, f.Summary, evidence, found, c.toldOf(nil))
 }
 
 // realFolder gives a folder without links on the way to it.

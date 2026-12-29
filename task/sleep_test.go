@@ -39,7 +39,7 @@ func TestEvidenceCountsFromTheWaking(t *testing.T) {
 	s, c := open(t)
 	k := create(t, s, 1)
 	before := c.t
-	if _, err := s.Finish(ctx, k.ID, "first", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 3}}); err != nil {
+	if _, err := s.Finish(ctx, k.ID, "first", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 3}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	c.tick()
@@ -47,7 +47,7 @@ func TestEvidenceCountsFromTheWaking(t *testing.T) {
 		t.Fatal(err)
 	}
 	files(s, map[string]time.Time{"/w/old": before, "/w/new": c.t})
-	got, err := s.Finish(ctx, k.ID, "second", []task.Evidence{{Kind: task.EvidenceFile, Path: "/w/old"}, {Kind: task.EvidenceFile, Path: "/w/new"}})
+	got, err := s.Finish(ctx, k.ID, "second", []task.Evidence{{Kind: task.EvidenceFile, Path: "/w/old"}, {Kind: task.EvidenceFile, Path: "/w/new"}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

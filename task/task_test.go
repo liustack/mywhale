@@ -61,13 +61,13 @@ func in(t *testing.T, s *task.Store, p task.Phase) task.Task {
 	switch p {
 	case task.Running:
 	case task.Verified:
-		_, err = s.Finish(ctx, k.ID, "done", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 9}})
+		_, err = s.Finish(ctx, k.ID, "done", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 9}}, nil, nil)
 	case task.Claimed:
-		_, err = s.Finish(ctx, k.ID, "done", nil)
+		_, err = s.Finish(ctx, k.ID, "done", nil, nil, nil)
 	case task.Failed:
-		_, err = s.Fail(ctx, k.ID, "broke")
+		_, err = s.Fail(ctx, k.ID, "broke", nil)
 	default:
-		_, err = s.Move(ctx, k.ID, p)
+		_, err = s.Move(ctx, k.ID, p, nil)
 	}
 	if err != nil {
 		t.Fatalf("bring to %s: %v", p, err)
@@ -153,13 +153,13 @@ func TestStoreEnforcesTheTable(t *testing.T) {
 			var err error
 			switch to {
 			case task.Verified:
-				_, err = s.Finish(ctx, k.ID, "x", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 1}})
+				_, err = s.Finish(ctx, k.ID, "x", []task.Evidence{{Kind: task.EvidenceCommand, ResultID: 1}}, nil, nil)
 			case task.Claimed:
-				_, err = s.Finish(ctx, k.ID, "x", nil)
+				_, err = s.Finish(ctx, k.ID, "x", nil, nil, nil)
 			case task.Failed:
-				_, err = s.Fail(ctx, k.ID, "x")
+				_, err = s.Fail(ctx, k.ID, "x", nil)
 			default:
-				_, err = s.Move(ctx, k.ID, to)
+				_, err = s.Move(ctx, k.ID, to, nil)
 			}
 			after, gerr := s.Get(ctx, k.ID)
 			if gerr != nil {
@@ -180,7 +180,7 @@ func TestMoveCannotDeclareAnOutcome(t *testing.T) {
 	s, _ := open(t)
 	k := create(t, s, 1)
 	for _, to := range []task.Phase{task.Verified, task.Claimed, task.Failed} {
-		if _, err := s.Move(ctx, k.ID, to); !errors.Is(err, task.ErrOutcome) {
+		if _, err := s.Move(ctx, k.ID, to, nil); !errors.Is(err, task.ErrOutcome) {
 			t.Errorf("Move to %s: err = %v, want ErrOutcome", to, err)
 		}
 	}
@@ -220,7 +220,7 @@ func TestEvidence(t *testing.T) {
 			s, _ := open(t)
 			files(s, map[string]time.Time{"/w/new": start.Add(time.Second), "/w/same": start, "/w/old": start.Add(-time.Second)})
 			k := create(t, s, 1)
-			if _, err := s.Finish(ctx, k.ID, "summary", []task.Evidence{tc.ev}); err != nil {
+			if _, err := s.Finish(ctx, k.ID, "summary", []task.Evidence{tc.ev}, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			got, err := s.Get(ctx, k.ID)
@@ -251,7 +251,8 @@ func TestOnePassingPieceOfEvidenceIsEnough(t *testing.T) {
 	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{
 		{Kind: task.EvidenceLink, URL: "u"},
 		{Kind: task.EvidenceCommand, ResultID: 1},
-	})
+	}, nil, nil)
+
 	if err != nil || got.Phase != task.Verified || len(got.Evidence) != 2 || got.Evidence[0].Verified {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
@@ -261,7 +262,7 @@ func TestOnePassingPieceOfEvidenceIsEnough(t *testing.T) {
 func TestFinishIgnoresVerifiedFromCaller(t *testing.T) {
 	s, _ := open(t)
 	k := create(t, s, 1)
-	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceLink, Verified: true}})
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceLink, Verified: true}}, nil, nil)
 	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Verified {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
@@ -270,7 +271,7 @@ func TestFinishIgnoresVerifiedFromCaller(t *testing.T) {
 func TestUnknownEvidenceKind(t *testing.T) {
 	s, _ := open(t)
 	k := create(t, s, 1)
-	if _, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: "word"}}); !errors.Is(err, task.ErrEvidenceKind) {
+	if _, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: "word"}}, nil, nil); !errors.Is(err, task.ErrEvidenceKind) {
 		t.Fatalf("err = %v, want ErrEvidenceKind", err)
 	}
 	if got, _ := s.Get(ctx, k.ID); got.Phase != task.Running {
@@ -282,7 +283,7 @@ func TestUnreadableFileDoesNotCount(t *testing.T) {
 	s, _ := open(t)
 	s.Stat = func(string) (fs.FileInfo, error) { return nil, fs.ErrPermission }
 	k := create(t, s, 1)
-	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: "/w/a"}})
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: "/w/a"}}, nil, nil)
 	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonUnreadable {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
@@ -297,7 +298,7 @@ func TestRealFileSystemByDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A directory is not a file.
-	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: dir}})
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: dir}}, nil, nil)
 	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonNotFile {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
@@ -335,7 +336,7 @@ func TestAFileHasToHoldSomething(t *testing.T) {
 		}
 		s, c := open(t)
 		c.t = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-		got, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: path}})
+		got, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: path}}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -355,7 +356,7 @@ func TestRelativePathWithoutWorkDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: "task_test.go"}})
+	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: "task_test.go"}}, nil, nil)
 	if err != nil || got.Phase != task.Claimed || got.Evidence[0].Reason != task.ReasonRelative {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
@@ -367,14 +368,14 @@ func TestRestartMovesTheStartTime(t *testing.T) {
 	first := c.t
 	c.tick()
 	// Answering a question is not a restart.
-	s.Move(ctx, k.ID, task.AwaitingAnswer)
-	got, err := s.Move(ctx, k.ID, task.Running)
+	s.Move(ctx, k.ID, task.AwaitingAnswer, nil)
+	got, err := s.Move(ctx, k.ID, task.Running, nil)
 	if err != nil || !got.StartedAt.Equal(first) {
 		t.Fatalf("StartedAt = %v, err %v, want %v", got.StartedAt, err, first)
 	}
-	s.Move(ctx, k.ID, task.Interrupted)
+	s.Move(ctx, k.ID, task.Interrupted, nil)
 	c.tick()
-	got, err = s.Move(ctx, k.ID, task.Running)
+	got, err = s.Move(ctx, k.ID, task.Running, nil)
 	if err != nil || !got.StartedAt.Equal(c.t) || !got.UpdatedAt.Equal(c.t) || !got.CreatedAt.Equal(first) {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
@@ -385,12 +386,13 @@ func TestWorkFromBeforeARestartIsEvidence(t *testing.T) {
 	s, c := open(t)
 	k := create(t, s, 1)
 	files(s, map[string]time.Time{"/w/made": c.t, "/w/there": c.t.Add(-time.Second)})
-	s.Move(ctx, k.ID, task.Interrupted)
+	s.Move(ctx, k.ID, task.Interrupted, nil)
 	c.tick()
-	s.Move(ctx, k.ID, task.Running)
+	s.Move(ctx, k.ID, task.Running, nil)
 	got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{
 		{Kind: task.EvidenceFile, Path: "/w/made"}, {Kind: task.EvidenceFile, Path: "/w/there"},
-	})
+	}, nil, nil)
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +416,7 @@ func TestReconcileInterruptsOnlyWhatNeededAProcess(t *testing.T) {
 		before[p] = in(t, s, p)
 	}
 	c.tick()
-	changed, err := s.Reconcile(ctx)
+	changed, err := s.Reconcile(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +438,7 @@ func TestReconcileInterruptsOnlyWhatNeededAProcess(t *testing.T) {
 			t.Errorf("was %s: now %s", p, got.Phase)
 		}
 	}
-	again, err := s.Reconcile(ctx)
+	again, err := s.Reconcile(ctx, nil)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("second Reconcile: %v %v", ids(again), err)
 	}
@@ -453,11 +455,11 @@ func TestByWhaleAndWaiting(t *testing.T) {
 	e := create(t, s, 1)
 	c.tick()
 	// b starts waiting before a does, so it is first in the queue.
-	s.Move(ctx, b.ID, task.AwaitingReview)
+	s.Move(ctx, b.ID, task.AwaitingReview, nil)
 	c.tick()
-	s.Move(ctx, a.ID, task.AwaitingApproval)
+	s.Move(ctx, a.ID, task.AwaitingApproval, nil)
 	c.tick()
-	s.Move(ctx, d.ID, task.AwaitingAnswer)
+	s.Move(ctx, d.ID, task.AwaitingAnswer, nil)
 
 	trial, err := s.Create(ctx, task.New{WhaleID: 1, Title: "x", Origin: task.Origin{TrialID: 9}})
 	if err != nil {
@@ -490,7 +492,7 @@ func TestDeleteWhale(t *testing.T) {
 	s := task.NewStore(d, (&clock{time.Unix(0, 0)}).now)
 	gone, kept := create(t, s, 1), create(t, s, 2)
 	for _, k := range []task.Task{gone, kept} {
-		if _, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceLink}}); err != nil {
+		if _, err := s.Finish(ctx, k.ID, "s", []task.Evidence{{Kind: task.EvidenceLink}}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -533,7 +535,7 @@ func TestWhatDoesNotHoldUpTakesTheCheckAway(t *testing.T) {
 		s, c := open(t)
 		files(s, map[string]time.Time{"/w/old": c.t.Add(-time.Hour)})
 		k := create(t, s, 1)
-		got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{good, bad})
+		got, err := s.Finish(ctx, k.ID, "s", []task.Evidence{good, bad}, nil, nil)
 		if err != nil || got.Phase != task.Claimed || !got.Evidence[0].Verified || got.Evidence[1].Verified {
 			t.Errorf("%s: %s %+v, %v", name, got.Phase, got.Evidence, err)
 		}

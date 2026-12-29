@@ -231,6 +231,12 @@ func (s store) addNews(ctx context.Context, whaleID int64, text string, outside 
 	return err
 }
 
+// addNews is store.addNews in a transaction.
+func addNews(ctx context.Context, tx *sql.Tx, whaleID int64, text string, outside bool) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO engine_news (whale_id, text, outside) VALUES (?, ?, ?)`, whaleID, text, outside)
+	return err
+}
+
 // addReminded is addNews for what a routine told the user itself. It takes the
 // place of what the same one told before, so that a daily reminder does not
 // pile up while the user is away, and one that is told again after a crash is

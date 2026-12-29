@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -258,7 +259,7 @@ func (c *conversation) startWork(n newTask) (task.Task, error) {
 		return k, err
 	}
 	fail := func(err error) (task.Task, error) {
-		_, failErr := c.e.tasks.Fail(ctx, k.ID, err.Error())
+		_, failErr := c.e.tasks.Fail(ctx, k.ID, err.Error(), nil)
 		return k, errors.Join(err, failErr)
 	}
 	dir := c.e.taskDir(k)
@@ -438,7 +439,11 @@ func within(path, folder string) bool {
 
 // moveTo changes the phase on record. Two things to wait for never follow each
 // other directly.
-func (c *conversation) moveTo(to task.Phase) {
+func (c *conversation) moveTo(to task.Phase) { c.moveWith(to, nil) }
+
+// moveWith is moveTo with more to write along: what the end of a round comes
+// with, see toldOf.
+func (c *conversation) moveWith(to task.Phase, also task.Also) {
 	k := c.work
 	if c.looks() && to == task.Interrupted {
 		to = task.Stopped // it is tried again, and never goes on
@@ -449,7 +454,7 @@ func (c *conversation) moveTo(to task.Phase) {
 	if !task.CanMove(k.phase, to) {
 		c.moveTo(task.Running)
 	}
-	_, err := c.e.tasks.Move(c.e.ctx, k.id, to)
+	_, err := c.e.tasks.Move(c.e.ctx, k.id, to, also)
 	c.check(err)
 	k.phase = to
 }
@@ -590,7 +595,7 @@ func (c *conversation) nudge() {
 		c.check(err)
 		return
 	}
-	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil, found...)
+	done, err := c.e.tasks.Finish(c.e.ctx, k.id, cut(strings.TrimSpace(k.last), 2000), nil, found, c.toldOf(nil))
 	if err != nil {
 		c.check(err)
 		return
@@ -740,8 +745,12 @@ func (c *conversation) settleWork() {
 	e := k.ending
 	k.ending, k.left = nil, nil
 	c.cancelAsks()
-	c.moveTo(e.to)
-	c.parted(e.why)
+	why := e.why
+	if why.Kind == NoticeStopped {
+		why.Apps = c.work.touched
+	}
+	c.moveWith(e.to, c.toldOf(&why))
+	c.parted(why)
 }
 
 // parted tells how a task that did not get to its end was left.
@@ -750,9 +759,6 @@ func (c *conversation) parted(why Notice) {
 	if err != nil {
 		c.check(err)
 		return
-	}
-	if why.Kind == NoticeStopped {
-		why.Apps = c.work.touched
 	}
 	c.outcome(k, &why)
 	if c.work.over() {
@@ -824,8 +830,8 @@ func (c *conversation) shelve() {
 	if !k.atWork() {
 		return
 	}
-	left := c.jobNames()
-	c.moveTo(task.Interrupted)
+	why := &Notice{Kind: NoticeQuit, Left: c.jobNames()}
+	c.moveWith(task.Interrupted, c.toldOf(why))
 	// What it changed is counted from the note of its start once it goes on.
 	c.leftWork(false)
 	now, err := c.e.tasks.Get(c.e.ctx, k.id)
@@ -833,25 +839,34 @@ func (c *conversation) shelve() {
 		c.check(err)
 		return
 	}
-	c.outcome(now, &Notice{Kind: NoticeQuit, Left: left})
+	c.outcome(now, why)
 }
 
-// outcome tells the chat how a task ended, and the whale with the next
-// message. why is nil when the task was closed, and gets what was done until
-// then.
+// toldOf is what the end of a round of a task is written with: the news of it
+// for the whale, which hears of it with the next message. why is nil when the
+// task was closed, and gets what was done until then. A look tells nobody.
+func (c *conversation) toldOf(why *Notice) task.Also {
+	if c.looks() {
+		return nil
+	}
+	if why != nil {
+		did, err := c.e.didIn(c.whale, c.work.card)
+		c.check(err)
+		why.Did = did
+	}
+	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
+	return func(tx *sql.Tx, k task.Task) error {
+		return addNews(c.e.ctx, tx, c.whale, taskNews(outcomeOf(k, why)), outside)
+	}
+}
+
+// outcome tells the chat how a task ended, once that is on record with toldOf.
 func (c *conversation) outcome(k task.Task, why *Notice) {
 	if c.looks() {
 		c.trialOver(k, *why)
 		return
 	}
-	if why != nil {
-		did, err := c.e.didIn(k)
-		c.check(err)
-		why.Did = did
-	}
 	o := outcomeOf(k, why)
-	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
-	c.check(c.e.store.addNews(c.e.ctx, c.whale, taskNews(o), outside))
 	run, status := c.work.run, routine.StatusInterrupted
 	if run != 0 {
 		status = runStatus(k.Phase, why)
@@ -930,10 +945,10 @@ func (e *Engine) eachTool(whaleID, card int64, f func(m whale.Message, d toolDat
 	}
 }
 
-// didIn lists what a task that was left has done.
-func (e *Engine) didIn(k task.Task) ([]string, error) {
+// didIn lists what a task that was left has done, by its whale and its card.
+func (e *Engine) didIn(whaleID, card int64) ([]string, error) {
 	var did []string
-	err := e.eachTool(k.WhaleID, k.CardID, func(_ whale.Message, d toolData) bool {
+	err := e.eachTool(whaleID, card, func(_ whale.Message, d toolData) bool {
 		// Of our own tools only this one changes what is the user's.
 		if name, ours := toolname.Ours(d.Tool); (!ours && !toolname.Loads(d.Tool) || name == "trash_put") && !d.Failed {
 			did = append(did, (&call{tool: d.Tool, args: rawArgs(d.Args)}).String())
@@ -1046,7 +1061,7 @@ func (c *conversation) goAgain(kind, text string, limit int64) error {
 		err = c.e.tasks.SetTokenLimit(ctx, k.id, limit)
 	}
 	if err == nil {
-		_, err = c.e.tasks.Move(ctx, k.id, task.Running)
+		_, err = c.e.tasks.Move(ctx, k.id, task.Running, nil)
 	}
 	if err != nil {
 		k.limit = was

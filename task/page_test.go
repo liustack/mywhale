@@ -26,7 +26,7 @@ func TestAWebPageHasToBeSeen(t *testing.T) {
 	} {
 		s, _ := open(t)
 		files(s, map[string]time.Time{"/w/a.html": at, "/w/A.HTM": at, "/w/a.txt": at})
-		got, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: c.path, Seen: c.seen}})
+		got, err := s.Finish(ctx, create(t, s, 1).ID, "s", []task.Evidence{{Kind: task.EvidenceFile, Path: c.path, Seen: c.seen}}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +61,7 @@ func TestSeeAgain(t *testing.T) {
 		files(s, map[string]time.Time{"/w/a.html": at})
 		k := create(t, s, 1)
 		clock.tick()
-		was, err := s.Finish(ctx, k.ID, "s", c.evidence)
+		was, err := s.Finish(ctx, k.ID, "s", c.evidence, nil, nil)
 		if err != nil || was.Phase != task.Claimed {
 			t.Fatalf("%s: %+v, %v", name, was, err)
 		}
