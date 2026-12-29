@@ -68,7 +68,7 @@ func (p *sheet) View(h gallery.Here) {
 			return k.Mods == 0 && !v.c.FocusTakesText() && k.Key != ui.KeyEscape && k.Key != ui.KeyLeft && k.Key != ui.KeyRight
 		})
 	size := pane.Size()
-	pane.Children(func() { v.screen(it, cover, size.Get, nil) })
+	pane.Children(func() { v.screen(it, cover, size.Get, nil, nil) })
 }
 
 func (p *sheet) Says()  { p.v.says(p.visit()) }

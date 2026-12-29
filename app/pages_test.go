@@ -127,6 +127,8 @@ func shot(t *testing.T, w, h int) image.Image {
 }
 
 func (v *viewing) draws(t *testing.T) *ui.TestWebView {
+	t.Helper()
+	v.waitFor(t, "网页跑起来", func() bool { return len(v.ran) > 0 && v.last().closed == 0 })
 	web := &ui.TestWebView{Page: shot(t, 640, 770)}
 	v.last().hear.View(web)
 	v.Frame()
@@ -141,8 +143,8 @@ func TestPageOpensAndGoesBack(t *testing.T) {
 	card := "快速查看 " + lantern
 	was, _ := v.AccessNamed(card)
 	v.press1(t)
-	if len(v.ran) != 1 || filepath.Base(v.last().path) != lantern || !v.here() {
-		t.Fatalf("%d pages run, a page is open: %v", len(v.ran), v.here())
+	if len(v.ran) != 0 || !v.here() {
+		t.Fatalf("%d pages run on the way out of the card, a page is open: %v", len(v.ran), v.here())
 	}
 	for _, a := range v.AccessAll() { // the one in the right column stays
 		if a.Name == card && a.Bounds.X < 700 {
@@ -153,6 +155,9 @@ func TestPageOpensAndGoesBack(t *testing.T) {
 	v.shoot(t, "page-growing")
 	v.Advance(settle)
 	v.shoot(t, "page-coming")
+	if len(v.ran) != 1 || filepath.Base(v.last().path) != lantern {
+		t.Fatalf("%d pages run once it came in", len(v.ran))
+	}
 	web := v.draws(t)
 	v.shoot(t, "page-drawn")
 	if v.WebViewAt(ui.Point{X: 620, Y: 500}) != ui.NativeWebView(web) {
@@ -236,8 +241,8 @@ func TestPageTurnsRoundOnItsWay(t *testing.T) {
 		t.Errorf("%.0f%% of the window jumped", d*100)
 	}
 	v.Advance(settle)
-	if v.here() || v.last().closed != 1 {
-		t.Errorf("a page is open: %v, closed %d times", v.here(), v.last().closed)
+	if v.here() || len(v.ran) != 0 {
+		t.Errorf("a page is open: %v, %d ran", v.here(), len(v.ran))
 	}
 	// Pressing the card while the page is on its way back to it opens it again.
 	v.press1(t)
@@ -246,7 +251,7 @@ func TestPageTurnsRoundOnItsWay(t *testing.T) {
 	v.Advance(200 * time.Millisecond)
 	v.press1(t)
 	v.Advance(settle)
-	if !v.here() || len(v.ran) != 3 || v.last().closed != 0 {
+	if !v.here() || len(v.ran) != 2 || v.last().closed != 0 {
 		t.Errorf("a page is open: %v, %d ran", v.here(), len(v.ran))
 	}
 }
@@ -283,6 +288,7 @@ func TestPageSeenAtLast(t *testing.T) {
 			if c.drawn {
 				v.draws(t)
 			} else {
+				v.Advance(settle)
 				v.last().hear.View(&ui.TestWebView{})
 				v.last().hear.Failed()
 				v.Advance(settle)
@@ -302,8 +308,8 @@ func TestPageSeenAtLast(t *testing.T) {
 func TestPageInTrouble(t *testing.T) {
 	v := atLantern(t, setup{}, nil)
 	v.press1(t)
-	first := v.last()
 	v.draws(t)
+	first := v.last()
 	first.hear.Stuck(true)
 	v.Advance(settle)
 	v.shoot(t, "page-stuck")
@@ -435,6 +441,7 @@ func TestPageOverTheConversation(t *testing.T) {
 		t.Error("the window stays when there is no page")
 	}
 	v.press1(t)
+	v.Advance(settle)
 	if v.win.Shut(false) || v.last().closed != 1 {
 		t.Error("the page outlives its window")
 	}
