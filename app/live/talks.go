@@ -101,6 +101,24 @@ func (t talks) Send(whaleID int64, d chat.Draft) error {
 	})
 }
 
+// ReplyOnCard 的话记在那张卡片自己的号下，和鲸鱼、任务的都分开。
+func (t talks) ReplyOnCard(whaleID, entry int64, d chat.Draft) error {
+	m, err := t.l.eng.Message(t.l.ctx, entry)
+	if err != nil {
+		return plain(err)
+	}
+	if m.Handoff == nil || m.WhaleID != whaleID {
+		return plain(engine.ErrNoCard)
+	}
+	return t.l.sendIn(cardSlot-entry, m.Handoff.To.ID, d, func(o engine.Outgoing) error {
+		_, err := t.l.eng.ReplyOnCard(t.l.ctx, entry, o)
+		return err
+	})
+}
+
+// cardSlot 是回复卡的号从哪里往下数，碰不到任务的号（负的任务号）。
+const cardSlot = -1 << 48
+
 // send 把一句话交给引擎。
 func (l *Live) send(whaleID int64, d chat.Draft, give func(engine.Outgoing) error) error {
 	return l.sendIn(whaleID, whaleID, d, give)

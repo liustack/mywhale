@@ -242,6 +242,14 @@ const (
 	FaceText  float32 = 18 // 句子里
 	FaceBig   float32 = 64 // 新建和空页
 
+	// 点别的鲸鱼的头像弹出来的概览：多宽，指着头像的那个箭头多宽多高。照「邮件」点发件人那张估的，没在本机量。
+	PeekWidth   float32 = 280
+	PeekArrow   float32 = 18
+	PeekArrowUp float32 = 8
+	PeekThreads         = 3 // 概览里最多列几条在跑的支线
+	// 回复卡上那头的回答先露几行，多的点「展开」。
+	ReplyLines = 3
+
 	SheetWidth  float32 = 360
 	JumpWidth   float32 = 560
 	JumpRow     float32 = 36

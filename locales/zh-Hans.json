@@ -1722,5 +1722,17 @@
   "filesAnswering": "{name}正在回你",
   "filesAnswered": "{name}回你了",
   "menuOverview": "缩略图总览",
-  "menuGalleryInfo": "显示简介"
+  "menuGalleryInfo": "显示简介",
+  "replyComing": "{name}正在回",
+  "replyNone": "没回成：{reason}",
+  "replyGone": "{name}已删除，回答也跟着没了",
+  "replyArchived": "{name}已归档，回一句就回来",
+  "replyField": "回复{name}",
+  "replyGoThere": "去那边",
+  "replyGoThereLabel": "去{name}那边",
+  "replyMore": "展开",
+  "replyLabel": "{name}的回答：{text}",
+  "peekLabel": "{name}，看一眼",
+  "peekOpen": "打开",
+  "peekThreads": "支线"
 }

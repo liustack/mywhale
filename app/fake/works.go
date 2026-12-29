@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/liustack/mywhale/app/approvals"
@@ -265,6 +266,12 @@ func (w *World) origin(t tasks.Task) tasks.From {
 		switch e := es[i]; {
 		case e.Kind == chat.User:
 			return tasks.From{Kind: tasks.FromSaid, Whale: t.Whale, Entry: e.ID, At: e.At, Text: e.Text}
+		case e.Kind == chat.Handoff && e.Handover.To == t.Whale && e.Handover.Forward: // 指到你在那头说的那句
+			for _, said := range w.talks[e.Handover.From] {
+				if said.Kind == chat.User && strings.Contains(said.Text, e.Handover.What) {
+					return tasks.From{Kind: tasks.FromForward, Whale: e.Handover.From, Entry: said.ID, At: said.At, Text: e.Handover.What, Name: w.whale(e.Handover.From).Name}
+				}
+			}
 		case e.Kind == chat.Handoff && e.Handover.To == t.Whale:
 			for _, asked := range w.talks[e.Handover.From] {
 				if h := asked.Handover; asked.Kind == chat.Handoff && h.What == e.Handover.What {

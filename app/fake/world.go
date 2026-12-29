@@ -48,6 +48,7 @@ type World struct {
 	drafting map[int64]chat.Step // 正写着、写完才动手的那一步
 	drafts   map[int64]string
 	replies  map[int64]*reply
+	cards    map[int64]spot // 一头鲸鱼下一条回复要放上去的那张回复卡
 	tasks    []tasks.Task
 	plans    map[int64][]tasks.Change // 后台任务改过、还没放回的文件
 	put      map[int64][]tasks.Change // 放回了的
@@ -108,9 +109,13 @@ type forgotten struct {
 type reply struct {
 	entry int64
 	rest  []rune
-	wait  int // 还要等几步才开始写，这期间是「在想」
-	stop  int // 大于 0 是正在停，数到 0 就停下
+	wait  int  // 还要等几步才开始写，这期间是「在想」
+	stop  int  // 大于 0 是正在停，数到 0 就停下
+	card  spot // 它回的是一张回复卡上写的话，回完了那张卡片跟着换。零值是没有
 }
+
+// spot 是哪头鲸鱼对话里的哪一条。
+type spot struct{ whale, entry int64 }
 
 // New 用 now 当时钟造一个世界，各种状态都凑齐了，给测试和样图用。平常的一天是 Calm。history 是主鲸鱼的旧消息条数。
 func New(now func() time.Time, history int) *World { return NewIn(shared(), now, history) }
@@ -128,7 +133,7 @@ func NewIn(dir string, now func() time.Time, history int) *World {
 func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
-		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{},
+		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{}, cards: map[int64]spot{},
 		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
@@ -247,6 +252,9 @@ func (w *World) Step() {
 					outs = append(outs, out{id, chat.Event{What: chat.Changed, Entry: *e}})
 				}
 			}
+			if e := w.card(r.card, chat.Reply{State: chat.ReplyNone, Why: locales.HandoffWhyHalted()}); e != nil {
+				outs = append(outs, out{r.card.whale, chat.Event{What: chat.Changed, Entry: *e}})
+			}
 			n := w.add(id, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeStopped, Text: "已停", Detail: "停之前读了 3 个文件，没有改动"})
 			outs = append(outs, out{id, chat.Event{What: chat.Added, Entry: n}}, out{id, chat.Event{What: chat.Paced, Pace: chat.Resting}})
 			w.state(id, whales.Idle, "")
@@ -270,6 +278,9 @@ func (w *World) Step() {
 				w.state(id, whales.Idle, "")
 				w.last(id, e.Text)
 				outs = append(outs, out{id, chat.Event{What: chat.Changed, Entry: *e}}, out{id, chat.Event{What: chat.Paced, Pace: chat.Resting}})
+				if c := w.card(r.card, chat.Reply{State: chat.ReplyGiven, Text: e.Text, At: w.now()}); c != nil {
+					outs = append(outs, out{r.card.whale, chat.Event{What: chat.Changed, Entry: *c}})
+				}
 				podChanged = true
 			}
 		}
@@ -604,6 +615,36 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	return nil
 }
 
+// ReplyOnCard 把话送到转发去的那头，像在它那里说的一样。那头回完，卡片换成这一次的回答。
+func (t talks) ReplyOnCard(whale, entry int64, d chat.Draft) error {
+	w := t.w
+	w.mu.Lock()
+	e := w.entry(whale, entry)
+	if e == nil || e.Handover == nil || e.Handover.Reply == nil {
+		w.mu.Unlock()
+		return errNotFound
+	}
+	to := e.Handover.To
+	at := spot{whale, entry}
+	w.cards[to] = at
+	ch := w.card(at, chat.Reply{State: chat.ReplyComing})
+	w.mu.Unlock()
+	w.emit(whale, chat.Event{What: chat.Changed, Entry: *ch})
+	return t.Send(to, d)
+}
+
+// card 把一张回复卡换成 r，给回改好的那一条。at 是零值或者找不到就是 nil。要拿着锁调用。
+func (w *World) card(at spot, r chat.Reply) *chat.Entry {
+	e := w.entry(at.whale, at.entry)
+	if at.entry == 0 || e == nil || e.Handover == nil {
+		return nil
+	}
+	h := *e.Handover
+	h.Reply = &r
+	e.Handover = &h
+	return e
+}
+
 // Keep 说应用自己的东西在 dir 里。
 func (w *World) Keep(dir string) { w.own = dir }
 
@@ -643,7 +684,8 @@ func (w *World) Reply(whale int64, text string) {
 		return
 	}
 	e := w.add(whale, chat.Entry{Kind: chat.Whale, Writing: true})
-	w.replies[whale] = &reply{entry: e.ID, rest: []rune(text), wait: 20}
+	w.replies[whale] = &reply{entry: e.ID, rest: []rune(text), wait: 20, card: w.cards[whale]}
+	delete(w.cards, whale)
 	w.paces[whale] = chat.Busy
 	w.state(whale, whales.Thinking, "在想")
 	w.mu.Unlock()

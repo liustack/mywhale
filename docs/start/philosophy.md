@@ -60,7 +60,7 @@ You get:
 
 - Switching goals is one click in the sidebar.
 - Not sure where something belongs? Tell Little Whale. It passes it to the right whale, so you don't have to sort it.
-- Mention another goal's business, and the whale forwards your words to that whale, with a line on both sides you can click through. You don't switch over and say it again, and you can see at a glance which goal it ties to.
+- Mention another goal's business, and the whale forwards your words to that whale. Its answer comes back where you said it, on a card you can reply on. You don't switch over and say it again, and you can see at a glance which goal it ties to.
 - What needs you doesn't make you go looking. In Need You, each item says which goal it's from, what you need to decide and what happens next, so you decide it right there and move to the next. Open a thread's page when you want to look inside, not because you have to.
 - One-off work goes to a thread, not a new goal. Goals that are done get archived. The sidebar keeps only what's still on your mind.
 

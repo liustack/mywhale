@@ -264,7 +264,8 @@ func TestWindowHandover(t *testing.T) {
 	})
 }
 
-// 转发以后界面不自己跳，点那一行才去那头。那头一行从哪转发来，底下是你的原话，点它回来。
+// 转发以后界面不自己跳。那头的回答回到这边的卡片上，卡片上回一句直接到那头，那头再答就换掉卡片上的。
+// 「去那边」去那头，那头一行从哪转发来，底下是你的原话，点它回来。
 func TestWindowForward(t *testing.T) {
 	window(t, func(d *desk) {
 		one := d.main()
@@ -280,14 +281,68 @@ func TestWindowForward(t *testing.T) {
 		d.shows("已转发到")
 		d.shows("跟小鲸说")
 		d.hides("转发来")
-		d.press("已转发到 每月对账")
+		d.shows("记进三月的账了")
+
+		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Say("改成四月的了") })
+		d.must(d.ui.Focus("回复每月对账"))
+		d.say("记到四月")
+		d.pass(time.Minute)
+		d.shows("跟小鲸说")
+		d.shows("改成四月的了")
+		d.hides("记进三月的账了")
+		if said := d.mine(one); len(said) != 1 {
+			t.Errorf("卡片上回的那句不该经过小鲸，小鲸听到的是 %q", said)
+		}
+		if said := d.mine(two); len(said) != 2 {
+			t.Errorf("每月对账该听到转发来的和卡片上回的两句，听到的是 %q", said)
+		}
+
+		d.press("去每月对账那边")
 		d.pass(time.Second)
 		d.shows("转发来")
-		d.shows("记进三月的账了")
-		d.press("从小鲸转发来：房租交了 3200")
+		d.shows("记到四月")
+		d.pressEdge("从小鲸转发来：房租交了 3200")
 		d.pass(time.Second)
 		d.shows("跟小鲸说")
 		d.shows("已转发到")
+	})
+}
+
+// pressEdge 点按钮靠左头的地方。转发那一行中间是鲸鱼的名字，点名字是看一眼，点别处才是跳过去。
+func (d *desk) pressEdge(name string) {
+	d.T.Helper()
+	at := slices.DeleteFunc(d.ui.AccessAll(), func(a ui.AccessInfo) bool { return a.Role != ui.RoleButton || a.Name != name })
+	if len(at) == 0 {
+		d.T.Fatalf("没有「%s」这个按钮，窗口里是 %q", name, d.ui.Texts())
+	}
+	b := at[len(at)-1].Bounds
+	d.ui.ClickAt(ui.Point{X: b.X + b.H/2, Y: b.Y + b.H/2})
+	d.pass(50 * time.Millisecond)
+}
+
+// 点别的鲸鱼的头像先看一眼，看完点「打开」才去那头。
+func TestWindowPeek(t *testing.T) {
+	window(t, func(d *desk) {
+		one := d.main()
+		two := d.begin("每月对账")
+		d.back()
+		d.Dsh.Play(one, func(t *enginetest.Turn) {
+			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "房租交了 3200", "forward": true})
+			t.Say("转发过去了")
+		})
+		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Say("记进三月的账了") })
+		d.say("房租交了 3200")
+		d.pass(5 * time.Minute)
+		d.hides("打开")
+		d.press("每月对账，看一眼")
+		d.pass(time.Second)
+		d.shows("打开")
+		d.shows("跟小鲸说")
+		d.press("打开")
+		d.pass(time.Second)
+		d.shows("接着说")
+		d.hides("跟小鲸说")
+		d.hides("打开")
 	})
 }
 
@@ -322,7 +377,8 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 				t.Errorf("点了%s，文件夹 %d 个，鲸鱼 %d 头，应当是 %d 和 %d", c.press, f, w, c.folders, c.whales)
 			}
 		}
-		d.shows("跟每月对账说") // 点头以后人就在它那里
+		d.shows("接着说")
+		d.hides("跟小鲸说") // 点头以后人就在它那里
 	})
 }
 

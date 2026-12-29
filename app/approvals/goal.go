@@ -62,7 +62,10 @@ func StuckCard(r Request, desk Desk, reply func(text string) bool) {
 }
 
 // replyLine 是卡片上回一句的那一格，和提问卡片上自己写一句的是同一种。写了字，右边才有「发送」。
-func replyLine(reply func(text string) bool) {
+func replyLine(reply func(text string) bool) { ReplyLine(locales.StuckReply(), reply) }
+
+// ReplyLine 同 replyLine，hint 是格子里的占位字，读屏也念它。回复卡上的那一格也是它。reply 交出去了才清空。
+func ReplyLine(hint string, reply func(text string) bool) {
 	own := ui.NewSignal("")
 	wrote := func() bool { return strings.TrimSpace(own.Get()) != "" }
 	give := func() {
@@ -71,7 +74,7 @@ func replyLine(reply func(text string) bool) {
 		}
 	}
 	kit.Entry(theme.Row, func() {}, func() {
-		f := kit.Field(own, locales.StuckReply()).OnSubmit(give).Label(locales.StuckReply)
+		f := kit.Field(own, hint).OnSubmit(give).Label(hint)
 		f.Style(s.Grow(1), s.MinWidth(0), s.MarginLeft(-theme.SM))
 		ui.Show(wrote, func() { kit.Button(locales.ChatSend(), kit.Plain, give) })
 	})
