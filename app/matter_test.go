@@ -372,7 +372,7 @@ func TestAStuckCardWaitsForYourWords(t *testing.T) {
 	d.tidy(t)
 }
 
-// 编辑窗口分两组：上面是这头鲸鱼的名字，隔开一段，下面是目标那一句和它怎么才算。怎么才算不再收进「更多」，
+// 编辑窗口改的是目标：代号、目标那一句和它怎么才算是一组，挨着排。怎么才算不再收进「更多」，
 // 挑了哪一种，底下才多一格写那一种的样子，空着时框里写着要填什么。小鲸的目标一直守着，没有怎么才算。
 func TestHowAGoalCountsIsEdited(t *testing.T) {
 	d := calm(t, setup{}, fake.Release)
@@ -387,8 +387,8 @@ func TestHowAGoalCountsIsEdited(t *testing.T) {
 	if !ok {
 		t.Fatalf("目标底下没有怎么才算：%q", d.Texts())
 	}
-	if apart, close := goal.Bounds.Y-(name.Bounds.Y+name.Bounds.H), counts.Bounds.Y-(goal.Bounds.Y+goal.Bounds.H); !(counts.Bounds.Y > goal.Bounds.Y && apart > close) {
-		t.Errorf("名字和目标之间 %v，目标和怎么才算之间 %v：目标那一组没和名字分开", apart, close)
+	if apart, close := goal.Bounds.Y-(name.Bounds.Y+name.Bounds.H), counts.Bounds.Y-(goal.Bounds.Y+goal.Bounds.H); !(counts.Bounds.Y > goal.Bounds.Y && apart == close) {
+		t.Errorf("代号和目标之间 %v，目标和怎么才算之间 %v：代号没和目标排成一组", apart, close)
 	}
 	for _, no := range []string{"做成是什么样", "什么证据算做成", "守住是什么样"} {
 		if _, ok := d.AccessByRole(ui.RoleTextField, no); ok {
