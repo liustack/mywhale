@@ -11,6 +11,7 @@ import (
 	"github.com/liustack/mywhale/app/files"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
@@ -32,6 +33,9 @@ type Page struct {
 	Work func(task int64)
 	// Stopped 画一件被停用了的例行任务，和对话里的是同一张卡片。
 	Stopped func(r approvals.Request, desk approvals.Desk)
+	// Purse 和 Day 是花费：今天的上限到了、停下了几件时，这里多一张就地放宽的卡片。Day 是 nil 就没有它。
+	Purse spending.Purse
+	Day   func() spending.Today
 	// Say 替你在一头鲸鱼的对话里说一句，和在它的输入框里发出去是同一条路。没交出去就说一声，返回 false。
 	Say func(whale int64, text string) bool
 	// Halts 是挡住一头停住了的鲸鱼的那个毛病，它自己说了被什么卡住的是 None。
@@ -54,10 +58,11 @@ func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replie
 	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal(spot{}), keys: ui.NewSignal(false), blocks: map[spot]ui.Element{}, seen: ui.NewScrollState()}
 }
 
-// spot 认得出这一页上的一件：要你定的那一件，或者被卡住的那头鲸鱼。
+// spot 认得出这一页上的一件：要你定的那一件，被卡住的那头鲸鱼，或者今天的上限。
 type spot struct {
 	Key
 	stuck int64
+	day   bool
 }
 
 // errand 是这一页上的一件事：要你定的，或者一头被卡住的鲸鱼，那时三样都是 nil。
@@ -72,6 +77,11 @@ func (e errand) stuck() bool { return e.key.stuck != 0 }
 // 但要去它的对话里办，所以排在能当场定的后面。
 func (p *Page) errands() []errand {
 	var out []errand
+	if p.Day != nil {
+		if t := p.Day(); t.Over() && t.Held > 0 { // 一天只有一道，挡着好几件，排在最前
+			out = append(out, errand{key: spot{day: true}})
+		}
+	}
 	for _, it := range p.Items.Get() {
 		out = append(out, errand{spot{Key: it.Key()}, it})
 	}
@@ -250,7 +260,9 @@ func (p *Page) errand(key spot) {
 	ui.OnCleanup(func() { delete(p.blocks, key) })
 	block.Children(func() {
 		from := ui.Untrack(it.Get)
-		p.source(from.Item)
+		if !key.day { // 今天的上限不是哪头鲸鱼的事
+			p.source(from.Item)
+		}
 		card := ui.Column().Style(s.Width(s.Fill), s.Radius(theme.RadiusCard))
 		card.OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerPress {
@@ -271,6 +283,8 @@ func (p *Page) errand(key spot) {
 					approvals.QuestionCard(*e.Question, p.Replies, false)
 				case e.Task != nil:
 					p.halted(e.Task.ID)
+				case e.key.day:
+					p.day()
 				default:
 					p.stuck(e.Whale)
 				}
@@ -327,6 +341,19 @@ func (p *Page) source(it Item) {
 			kit.Arrow()
 		})
 	})
+}
+
+// day 是今天没人看着时的上限到了，停下了几件：用了多少，上限多少，就在这里放宽，停下的自己接着做。
+func (p *Page) day() {
+	held := func() string {
+		t := p.Day()
+		return locales.InboxDayHeld(t.Held, kit.Tokens(t.Spent), kit.Tokens(t.Limit))
+	}
+	kit.Card(func() {
+		kit.Ask(kit.Halted, "day", locales.InboxDayTitle(), nil)
+		kit.Entry(theme.Row, func() {}, func() { ui.Text(held).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
+		kit.Foot(func() { spending.Widen(p.Purse, p.Day, kit.Prominent) })
+	}).Role(ui.RoleGroup).Label(func() string { return locales.JoinColon(locales.InboxDayTitle(), held()) })
 }
 
 // halted 是一条停在半路的支线：为什么停在这里，和它那一页、对话里那一行一样的按钮。

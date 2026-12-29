@@ -1630,6 +1630,41 @@
       }
     }
   },
+  "spendingWidenToday": "Raise Today’s Limit",
+  "@spendingWidenToday": {
+    "description": "Menu button on the line that says today's limit was reached, and on the card about it in Need You. Its items are the amounts to raise it to."
+  },
+  "spendingWidened": "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things went on}}",
+  "@spendingWidened": {
+    "description": "Toast after the user raised today's limit. count is how many threads and routines that the limit had stopped went on by themselves.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxDayTitle": "Today’s Limit Reached",
+  "@inboxDayTitle": {
+    "description": "Title of the card in Need You when what may be spent today with nobody watching is used up and some work stopped at it."
+  },
+  "inboxDayHeld": "{count, plural, one {Today, {used} of {limit} was spent with nobody watching, and # thing stopped. Raise the limit and it goes on by itself.} other {Today, {used} of {limit} was spent with nobody watching, and # things stopped. Raise the limit and they go on by themselves.}}",
+  "@inboxDayHeld": {
+    "description": "Line on that card. count is how many threads and routines stopped at the limit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
   "spendingPlaceTask": "Working",
   "@spendingPlaceTask": {
     "description": "What the usage of a thread went to."

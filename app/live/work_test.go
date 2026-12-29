@@ -850,3 +850,43 @@ func TestWhereATaskCameFromAndWhatItDid(t *testing.T) {
 		b.same()
 	})
 }
+
+// 今天的上限到了，停下的支线算在「今天」里，说到了的那一行能就地放宽。放宽了它自己接着做。
+func TestTheDayOverItsLimitGoesOn(t *testing.T) {
+	run(t, func(r *rig) {
+		id := r.NewWhale("小鲸", "")
+		v, b := r.watch(id, 100), r.board(id)
+		r.must(r.Engine.SetLimits(context.Background(), engine.Limits{Day: 1_000, Task: 1_000_000, Run: 1_000}))
+		r.StartTask(id, "翻译", func(t *enginetest.Turn) {
+			t.Pause(time.Second)
+			t.Spend(2_000, 0, 2_000, 100_000)
+			t.Hang()
+		}, func(t *enginetest.Turn) { t.Done("译好了") })
+		r.Sleep(5 * time.Second)
+		if got := b.one(); got.Phase != tasks.Interrupted {
+			t.Fatalf("到上限以后是 %+v", got)
+		}
+		widen := false
+		v.mu.Lock()
+		for _, e := range v.entries {
+			widen = widen || e.Widen
+		}
+		v.mu.Unlock()
+		if !widen {
+			t.Errorf("说到了上限的那一行放宽不了：%q", v.lines())
+		}
+		today, err := r.sv.Spending.Today()
+		if err != nil || !today.Over() || today.Held != 1 {
+			t.Fatalf("今天是 %+v，%v", today, err)
+		}
+		gone, err := r.sv.Spending.Widen(100_000)
+		r.must(err)
+		r.Sleep(5 * time.Second)
+		if got := b.one(); gone != 1 || got.Phase != tasks.Claimed {
+			t.Errorf("放宽了接着做了 %d 件，它是 %+v", gone, got)
+		}
+		if l, _ := r.sv.Spending.Limits(); l.Day != 100_000 {
+			t.Errorf("一天的上限是 %d", l.Day)
+		}
+	})
+}

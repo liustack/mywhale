@@ -5311,6 +5311,78 @@ func (msgs Messages) SpendingEnough(count int) string {
 	return Catalog.Format(msgs.locale, "spendingEnough", map[string]any{"count": count})
 }
 
+// SpendingWidenToday says "Raise Today’s Limit"
+// in the language the app shows.
+//
+// Menu button on the line that says today's limit was reached, and on the
+// card about it in Need You. Its items are the amounts to raise it to.
+func SpendingWidenToday() string {
+	return Catalog.Say("spendingWidenToday", nil)
+}
+
+// SpendingWidenToday says "Raise Today’s Limit"
+// in the language of msgs.
+//
+// Menu button on the line that says today's limit was reached, and on the
+// card about it in Need You. Its items are the amounts to raise it to.
+func (msgs Messages) SpendingWidenToday() string {
+	return Catalog.Format(msgs.locale, "spendingWidenToday", nil)
+}
+
+// SpendingWidened says "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things…"
+// in the language the app shows.
+//
+// Toast after the user raised today's limit. count is how many threads and
+// routines that the limit had stopped went on by themselves.
+func SpendingWidened(count int, tokens string) string {
+	return Catalog.Say("spendingWidened", map[string]any{"count": count, "tokens": tokens})
+}
+
+// SpendingWidened says "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things…"
+// in the language of msgs.
+//
+// Toast after the user raised today's limit. count is how many threads and
+// routines that the limit had stopped went on by themselves.
+func (msgs Messages) SpendingWidened(count int, tokens string) string {
+	return Catalog.Format(msgs.locale, "spendingWidened", map[string]any{"count": count, "tokens": tokens})
+}
+
+// InboxDayTitle says "Today’s Limit Reached"
+// in the language the app shows.
+//
+// Title of the card in Need You when what may be spent today with nobody
+// watching is used up and some work stopped at it.
+func InboxDayTitle() string {
+	return Catalog.Say("inboxDayTitle", nil)
+}
+
+// InboxDayTitle says "Today’s Limit Reached"
+// in the language of msgs.
+//
+// Title of the card in Need You when what may be spent today with nobody
+// watching is used up and some work stopped at it.
+func (msgs Messages) InboxDayTitle() string {
+	return Catalog.Format(msgs.locale, "inboxDayTitle", nil)
+}
+
+// InboxDayHeld says "{count, plural, one {Today, {used} of {limit} was spent with nobody watching, and # thing stopped. Raise the limit an…"
+// in the language the app shows.
+//
+// Line on that card. count is how many threads and routines stopped at the
+// limit.
+func InboxDayHeld(count int, used string, limit string) string {
+	return Catalog.Say("inboxDayHeld", map[string]any{"count": count, "used": used, "limit": limit})
+}
+
+// InboxDayHeld says "{count, plural, one {Today, {used} of {limit} was spent with nobody watching, and # thing stopped. Raise the limit an…"
+// in the language of msgs.
+//
+// Line on that card. count is how many threads and routines stopped at the
+// limit.
+func (msgs Messages) InboxDayHeld(count int, used string, limit string) string {
+	return Catalog.Format(msgs.locale, "inboxDayHeld", map[string]any{"count": count, "used": used, "limit": limit})
+}
+
 // SpendingPlaceTask says "Working"
 // in the language the app shows.
 //

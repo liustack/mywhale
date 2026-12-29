@@ -100,7 +100,15 @@ func (p purse) Today() (spending.Today, error) {
 	for _, on := range s.On {
 		out.Parts = append(out.Parts, spending.Part{What: spentPlace(on), Spent: on.Tokens, Whale: on.WhaleID, Task: on.TaskID})
 	}
+	if err == nil && out.Over() { // 没到上限就不会有停着等它的，不去数
+		out.Held, err = p.l.eng.HeldToday(p.l.ctx)
+	}
 	return out, plain(reading(locales.ReadUsage, err))
+}
+
+func (p purse) Widen(n int64) (gone int, err error) {
+	defer p.l.purseW.tell()
+	return gone, p.l.using(func() (err error) { gone, err = p.l.eng.WidenToday(p.l.ctx, n); return err })
 }
 
 // choice 是有哪些模型，和给所有鲸鱼选的那个。

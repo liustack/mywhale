@@ -284,6 +284,7 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		}
 	case engine.RoutinesChanged:
 		d.routines[ev.WhaleID] = true
+		d.spent = true // 一次没跑成，可能是今天的上限挡的，「需要你的」要数它
 	case engine.ArtifactsChanged:
 		d.files[ev.WhaleID] = true
 		delete(l.handed, ev.WhaleID)

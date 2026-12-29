@@ -405,6 +405,7 @@ func outcome(e *chat.Entry, o engine.Outcome) {
 		}
 	case o.Why != nil:
 		e.Notice, e.Text, e.Detail = chat.NoticeError, locales.OutcomeOther(o.Title, sentence(*o.Why)), ""
+		e.Widen = o.Why.Kind == engine.NoticeOverLimit && o.Why.Over != nil && o.Why.Over.Limit == engine.LimitDay
 		if len(o.Why.Did) > 0 {
 			e.Detail = deeds(o.Why.Did, locales.NoticeBeforeThat, locales.NoticeBeforeThatLast)
 		}

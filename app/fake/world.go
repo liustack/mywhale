@@ -68,6 +68,7 @@ type World struct {
 	files       map[int64][]artifacts.File
 	folders     []folders.Folder
 	limits      spending.Limits
+	held        int // 到了今天的上限停下、等着放宽的有几件
 	muted       map[notices.Kind]bool
 	models      models.List
 	problem     health.Problem

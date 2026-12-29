@@ -25,6 +25,7 @@ import (
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
@@ -188,6 +189,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.inbox.Visit, w.inbox.Work, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.halted, w.Peek
 	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
 	w.inbox.Say = func(whale int64, text string) bool { return w.threadOf(whale).Tell(text) }
+	w.inbox.Purse = sv.Spending
 	w.leaf = newSheaf()
 	w.work = work{id: ui.NewSignal[int64](0)}
 	at := saved.Whale
@@ -221,6 +223,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 			memories.Card(o, sv.Memories, fresh, func(id int64) { w.recall(whale, id) }, still)
 		}, Recall: w.recall, Due: w.due, Settle: w.settle, Halts: w.halts, SettleTask: w.settleTask,
 		CanPoint: func() bool { return true },
+		Widen:    func() { spending.Widen(sv.Spending, w.inbox.Day, kit.Plain) },
 		Connect: func(whale int64, which string) {
 			switch which {
 			case computer.Name:
@@ -486,6 +489,7 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
+	w.inbox.Day = spending.Following(w.sv.Spending)
 	w.chores.PickFolder = w.PickFolder
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
