@@ -17,7 +17,9 @@ func (e *env) looks(whale int64) map[tools.Set]*mcp.ClientSession {
 	e.t.Helper()
 	token := e.srv.GrantLook(whale)
 	out := map[tools.Set]*mcp.ClientSession{}
-	for set, url := range map[tools.Set]string{tools.Standing: e.url, tools.OnDemand: tools.KitURL(e.url)} {
+	// It stands for a long task, and is given what one is.
+	for _, set := range tools.Sets {
+		url := tools.URL(e.url, tools.ForTask, set)
 		s, err := e.dialAt(url, token, "")
 		if err != nil {
 			e.t.Fatalf("connect: %v", err)
@@ -101,12 +103,6 @@ func TestALookIsToldWhatWasNotDone(t *testing.T) {
 		// About the trial itself, which has its own end.
 		{tools.Standing, "task_progress", args{"task_id": 1, "note": "x"}, false, false, "trial run"},
 		{tools.Standing, "task_finish", args{"task_id": 1, "summary": "x", "evidence": []any{}}, false, false, "last message"},
-		// What no long task can do is no part of what would have happened.
-		{tools.Standing, "task_start", args{"title": "x", "brief": "x"}, false, false, "long task"},
-		{tools.Standing, "memory_write", args{"kind": "fact", "content": "x"}, false, false, "long task"},
-		{tools.Standing, "memory_update", args{"id": 1, "action": "delete"}, false, false, "long task"},
-		{tools.OnDemand, "routine_create", args{"title": "x", "prompt": "x", "cron": "0 9 * * *"}, false, false, "long task"},
-		{tools.OnDemand, "routine_propose", args{"title": "x", "prompt": "x", "cron": "0 9 * * *"}, false, false, "long task"},
 	} {
 		e.fake.calls = nil
 		answer, _ := invoke(t, s[c.set], c.tool, c.in)
@@ -125,6 +121,14 @@ func TestALookIsToldWhatWasNotDone(t *testing.T) {
 		}
 		if h := e.fake.calls[0].Arg.(tools.Held); h.Tool != c.tool || h.Asks != c.asks || len(h.Args) == 0 {
 			t.Errorf("%s is noted as %+v", c.tool, h)
+		}
+	}
+	// What no long task can do is no part of what would have happened.
+	for set, names := range map[tools.Set][]string{tools.Standing: {"task_start", "memory_write", "memory_update"}, tools.OnDemand: {"routine_create", "routine_propose"}} {
+		for _, name := range names {
+			if slices.Contains(served(t, s[set]), name) {
+				t.Errorf("a look is shown %s", name)
+			}
 		}
 	}
 	if answer, failed := invoke(t, s[tools.Standing], "would_do", args{"kind": "email", "what": "x"}); !failed || !strings.Contains(answer, "kind must be one of") {

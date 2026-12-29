@@ -33,6 +33,9 @@ type live struct {
 	byUser  bool // the user set the turn off, or has spoken in it
 	woke    bool // the app set the turn off for the inbox, see answerDoor
 	outside bool
+	// afar is outside, but for the files on this computer: what was read since
+	// came from a page, a connector, a skill, a command or a session of before.
+	afar    bool
 	message int64                // of the chat, that it is answering
 	heard   []int64              // messages of the user it has read in this turn
 	handoff int64                // the request of another whale it is answering, 0 for none
@@ -127,12 +130,12 @@ func (l *live) read(request string) {
 	switch {
 	case !ok: // of an earlier process, or a round of tidying up
 	case m.message != 0:
-		l.message, l.handoff, l.root, l.outside = m.message, 0, 0, m.outside
+		l.message, l.handoff, l.root, l.outside, l.afar = m.message, 0, 0, m.outside, m.outside
 		l.heard = append(l.heard, m.message)
 	default:
 		// What was read stays read, whoever speaks but the user. A message with
 		// no cause goes on with what there was.
-		l.outside = l.outside || m.outside
+		l.outside, l.afar = l.outside || m.outside, l.afar || m.outside
 		if m.cause.root != 0 {
 			l.message, l.handoff, l.root = m.cause.message, m.cause.handoff, m.cause.root
 		}
@@ -165,18 +168,19 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 			// dsh answers loading itself and says no more than the names. What
 			// comes back from a question is what the user answered on our card.
 			l.outside, l.foreign[w.CallID] = true, &openCall{tool: w.Tool, args: plain(w.Args)}
+			l.afar = l.afar || !slices.Contains(FileTools, w.Tool)
 		}
 		close(s.called)
 		s.called = make(chan struct{})
 	case ToolEnded:
 		delete(l.own, w.CallID)
 		// The user may have spoken while it ran, and the result comes after.
-		if l.foreign[w.CallID] != nil {
-			l.outside = true
+		if f := l.foreign[w.CallID]; f != nil {
+			l.outside, l.afar = true, l.afar || !slices.Contains(FileTools, f.tool)
 			delete(l.foreign, w.CallID)
 		}
 	case JobEnded:
-		l.outside = true // dsh tells the model what the command printed
+		l.outside, l.afar = true, true // dsh tells the model what the command printed
 	}
 	return l.who, true
 }
@@ -190,7 +194,7 @@ func (s *sessions) using(c tools.Caller, tool, args string) (at live, ok bool, a
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var all, alike []*live
-	outside := false
+	outside, afar := false, false
 	for _, l := range s.byID {
 		if l.whale != c.WhaleID || l.look != c.Look {
 			continue
@@ -203,7 +207,7 @@ func (s *sessions) using(c tools.Caller, tool, args string) (at live, ok bool, a
 		}
 		if uses {
 			all = append(all, l)
-			outside = outside || l.outside
+			outside, afar = outside || l.outside, afar || l.afar
 		}
 		if gave {
 			alike = append(alike, l)
@@ -219,7 +223,7 @@ func (s *sessions) using(c tools.Caller, tool, args string) (at live, ok bool, a
 		return live{}, false, s.called
 	}
 	at = *all[0]
-	at.outside = outside
+	at.outside, at.afar = outside, afar
 	return at, true, s.called
 }
 

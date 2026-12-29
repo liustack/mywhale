@@ -46,6 +46,10 @@ func (d desk) Proposed(ask int64) (whaleID int64) {
 	return id
 }
 
+func (d desk) Trust(id int64) error {
+	return d.l.using(func() error { return d.l.eng.TrustTool(d.l.ctx, id) })
+}
+
 func (d desk) Deny(id int64) error {
 	return d.l.using(func() error { return d.l.eng.Deny(d.l.ctx, id) })
 }
@@ -284,7 +288,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	case engine.AskNewWhale:
 		var name, duty, message string
 		take("name", &name)
-		take("message", &message) // 建好以后在它的输入框里，发不发由你
+		take("message", &message) // 同意以后交给它开工
 		take("duty", &duty)       // 就是理由那一段
 		r.Title, r.NewWhale = locales.ApprovalNewWhale(name), true
 	case engine.AskReached:
@@ -328,6 +332,7 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 	default:
 		if strings.HasPrefix(a.Tool, "mcp__") {
 			r.Title, r.Why, outside = locales.ApprovalTool(plug(a.Tool)), "", true
+			r.Trust = a.Trustable
 			server, name, _ := strings.Cut(strings.TrimPrefix(a.Tool, "mcp__"), "__")
 			switch {
 			case a.Browser != nil:

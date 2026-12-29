@@ -2,6 +2,7 @@ package approvals
 
 import (
 	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -36,7 +37,9 @@ type Stuck struct {
 }
 
 // StuckCard 画卡住、没守住的那张卡片。没有行不行的按钮：你回一句话或拖进文件，它就接着做。
-func StuckCard(r Request, desk Desk) {
+// reply 不是 nil，卡片上就有回一句的那一格，交出去等于在它的对话里说了这句，交出去了返回 true。
+// 「需要你的」里用它，那一页没有输入框。对话里是 nil，回一句用底下的输入框。
+func StuckCard(r Request, desk Desk, reply func(text string) bool) {
 	g := r.Stuck
 	kit.Card(func() {
 		kit.Ask(kit.Goal, about(r), r.Title, nil)
@@ -46,12 +49,35 @@ func StuckCard(r Request, desk Desk) {
 		if g.Need != "" {
 			line(func() { ui.Text(locales.StuckNeeds(g.Need)).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
-		line(func() { kit.Plainly(locales.StuckHow) })
+		if reply != nil {
+			replyLine(reply)
+		} else {
+			line(func() { kit.Plainly(locales.StuckHow) })
+		}
 		if g.Outside {
 			line(func() { kit.Plainly(locales.GoalReadOutside) })
 		}
 		kit.Foot(func() { Later(r.ID, desk) })
 	}).Role(ui.RoleGroup).Label(r.Label())
+}
+
+// replyLine 是卡片上回一句的那一格，和提问卡片上自己写一句的是同一种。写了字，右边才有「发送」。
+func replyLine(reply func(text string) bool) { ReplyLine(locales.StuckReply(), reply) }
+
+// ReplyLine 同 replyLine，hint 是格子里的占位字，读屏也念它。回复卡上的那一格也是它。reply 交出去了才清空。
+func ReplyLine(hint string, reply func(text string) bool) {
+	own := ui.NewSignal("")
+	wrote := func() bool { return strings.TrimSpace(own.Get()) != "" }
+	give := func() {
+		if t := strings.TrimSpace(own.Peek()); t != "" && reply(t) {
+			own.Set("")
+		}
+	}
+	kit.Entry(theme.Row, func() {}, func() {
+		f := kit.Field(own, hint).OnSubmit(give).Label(hint)
+		f.Style(s.Grow(1), s.MinWidth(0), s.MarginLeft(-theme.SM))
+		ui.Show(wrote, func() { kit.Button(locales.ChatSend(), kit.Plain, give) })
+	})
 }
 
 // ReachedCard 画鲸鱼说做成了的那张卡片。底下是「还没有」和「做成了」，都没有默认按钮。

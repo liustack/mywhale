@@ -195,46 +195,57 @@ func TestTheCalendarNotAllowedShowsInHand(t *testing.T) {
 	d.tidy(t)
 }
 
-// 鲸鱼要用日历，开关关着：对话里的卡片只带你去那个开关，自己什么都不打开。什么都不差了收成一行。
-func TestACardLeadsToTheCalendarSwitch(t *testing.T) {
+// 鲸鱼要用日历，开关关着：开关就在卡片上，拨的就是连接器窗口里那一个。还差系统那一步就带你去，
+// 什么都不差了，它自己接着做。不是在卡片上拨开的，照旧叫你再跟它说一声。
+func TestTheCalendarIsSwitchedOnFromItsCard(t *testing.T) {
 	d := calm(t, setup{still: true}, fake.Tokyo)
 	sv := d.world.Services()
 	went := connectors.At{}
 	d.win.Connectors = func(at connectors.At) { went = at }
+	d.world.Diary(connectors.Calendar, func(u *connectors.DiaryUse) { u.Leave = connectors.LeaveAddOnly })
 	d.world.Offer(fake.Tokyo, string(connectors.Calendar))
 	d.Advance(time.Second)
-	if !d.HasText(calendarSwitch) || !d.HasText("现在关着。打开以后它看得到你的日程，要加要改先问你。") {
+	if !d.HasText(calendarSwitch) || !d.HasText("现在关着。打开以后它看得到你的日程，要加要改先问你。") || d.HasText("去打开…") {
 		t.Fatalf("没有卡片：%q", d.Texts())
 	}
-	d.tap(t, "去打开…")
-	if went.ID != connectors.CalendarID || sv.Diaries.Diary(connectors.Calendar).On {
-		t.Errorf("去了 %+v，开着 %v", went, sv.Diaries.Diary(connectors.Calendar).On)
+	d.flip(t, calendarSwitch)
+	if !sv.Diaries.Diary(connectors.Calendar).On {
+		t.Fatal("拨了卡片上的开关，日历没开")
 	}
-	d.world.Diary(connectors.Calendar, func(u *connectors.DiaryUse) { u.Leave = connectors.LeaveAddOnly })
-	if err := sv.Diaries.Set(connectors.Calendar, true); err != nil {
-		t.Fatal(err)
+	if !d.HasText("开着，不过你选了只能加日程，它看不到已有的。") || !d.HasText(allow) || len(d.world.WentOn(fake.Tokyo)) != 0 {
+		t.Errorf("只让加的时候写着 %q，叫它接着做了 %v", d.Texts(), d.world.WentOn(fake.Tokyo))
 	}
-	d.Advance(time.Second)
-	if !d.HasText("开着，不过你选了只能加日程，它看不到已有的。") || !d.HasText(allow) {
-		t.Errorf("只让加的时候写着 %q", d.Texts())
+	if d.tap(t, allow); went.ID != connectors.CalendarID {
+		t.Errorf("「%s」去了 %+v", allow, went)
 	}
 	d.world.Diary(connectors.Calendar, func(u *connectors.DiaryUse) { u.Leave = connectors.LeaveAll })
 	d.Advance(time.Second)
-	if !d.HasText("能用你的日历了") || !d.HasText("再跟它说一声") || d.HasText(calendarSwitch) || d.HasText(allow) {
+	if !d.HasText("能用你的日历了") || !d.HasText("它接着做了") || d.HasText("再跟它说一声") || d.HasText(calendarSwitch) {
 		t.Errorf("都好了还写着 %q", d.Texts())
 	}
-	if err := sv.Connectors.SetForWhale(sv.Diaries.Diary(connectors.Calendar).Connector, fake.Tokyo, false); err != nil {
+	if got := d.world.WentOn(fake.Tokyo); !slices.Equal(got, []string{string(connectors.Calendar)}) {
+		t.Errorf("叫它接着做的是 %v", got)
+	}
+	cal := sv.Diaries.Diary(connectors.Calendar).Connector
+	if err := sv.Connectors.SetForWhale(cal, fake.Tokyo, false); err != nil {
 		t.Fatal(err)
 	}
 	d.Advance(time.Second)
-	if !d.HasText("开着，没给这头鲸鱼。谁能用由你定。") || !d.HasText("去看看") || d.HasText("去打开…") {
+	if !d.HasText("开着，没给这头鲸鱼。谁能用由你定。") || !d.HasText("去看看") {
 		t.Errorf("开着，没给这一头，写着 %q", d.Texts())
+	}
+	if err := sv.Connectors.SetForWhale(cal, fake.Tokyo, true); err != nil {
+		t.Fatal(err)
+	}
+	d.Advance(time.Second)
+	if !d.HasText("再跟它说一声") || len(d.world.WentOn(fake.Tokyo)) != 1 {
+		t.Errorf("在别处给了它，写着 %q，叫它接着做了 %v", d.Texts(), d.world.WentOn(fake.Tokyo))
 	}
 	d.tidy(t)
 }
 
-// 鲸鱼要用浏览器也是这张卡片，变的是写着的那一句。
-func TestACardLeadsToTheBrowserSwitch(t *testing.T) {
+// 鲸鱼要用浏览器也是这张卡片，变的是写着的那一句。卡片上拨开的，中间差过几步，能用了它照样接着做。
+func TestTheBrowserIsSwitchedOnFromItsCard(t *testing.T) {
 	d := calm(t, setup{still: true}, fake.Tokyo)
 	rack := d.world.Services().Connectors
 	browser := func() connectors.Browser { return rack.Browser(fake.Tokyo) }
@@ -260,12 +271,15 @@ func TestACardLeadsToTheBrowserSwitch(t *testing.T) {
 	}
 	must(rack.SetBrowser(false))
 	d.world.Offer(fake.Tokyo, connectors.BrowserName)
-	shows("现在关着。打开以后它在自己的窗口里看网页，要动手先问你。", "去打开…")
-	if browser().On {
-		t.Error("点了卡片，浏览器自己开了")
+	d.Advance(time.Second)
+	if !d.HasText("现在关着。打开以后它在自己的窗口里看网页，要动手先问你。") || d.HasText("去打开…") {
+		t.Fatalf("关着的时候写着 %q", d.Texts())
 	}
-	must(rack.SetBrowser(true))
 	d.world.LoseChrome()
+	d.flip(t, "让鲸鱼用浏览器")
+	if !browser().On {
+		t.Fatal("拨了卡片上的开关，浏览器没开")
+	}
 	shows("这台电脑没装 Google Chrome 或 Microsoft Edge", "去看看")
 	id := slices.IndexFunc(rack.Connectors(), func(c connectors.Connector) bool { return c.Browser })
 	must(rack.Try(rack.Connectors()[id].ID))
@@ -274,8 +288,11 @@ func TestACardLeadsToTheBrowserSwitch(t *testing.T) {
 		d.world.Step()
 	}
 	d.Advance(time.Second)
-	if !d.HasText("能用浏览器了") || !d.HasText("再跟它说一声") || d.HasText("让鲸鱼用浏览器") {
+	if !d.HasText("能用浏览器了") || !d.HasText("它接着做了") || d.HasText("让鲸鱼用浏览器") {
 		t.Errorf("都好了还写着 %q", d.Texts())
+	}
+	if got := d.world.WentOn(fake.Tokyo); !slices.Equal(got, []string{connectors.BrowserName}) {
+		t.Errorf("叫它接着做的是 %v", got)
 	}
 	must(rack.SetForWhale(rack.Connectors()[id].ID, fake.Tokyo, false))
 	shows("开着，没给这头鲸鱼。谁能用由你定。", "去看看")

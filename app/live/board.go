@@ -408,6 +408,7 @@ func outcome(e *chat.Entry, o engine.Outcome) {
 		}
 	case o.Why != nil:
 		e.Notice, e.Text, e.Detail = chat.NoticeError, locales.OutcomeOther(o.Title, sentence(*o.Why)), ""
+		e.Widen = o.Why.Kind == engine.NoticeOverLimit && o.Why.Over != nil && o.Why.Over.Limit == engine.LimitDay
 		if len(o.Why.Did) > 0 {
 			e.Detail = deeds(o.Why.Did, locales.NoticeBeforeThat, locales.NoticeBeforeThatLast)
 		}
@@ -474,7 +475,7 @@ func (t talks) InsideEntries(taskID, before int64, n int) []chat.Entry {
 
 func handover(h engine.Handoff) *chat.Handover {
 	from, to := h.From, h.To
-	out := &chat.Handover{What: h.Text, Status: chat.HandoverStatus(h.Status), Back: h.IsAnswer, Forward: h.Forward}
+	out := &chat.Handover{What: h.Text, Status: chat.HandoverStatus(h.Status), Back: h.IsAnswer, Forward: h.Forward, Opening: h.Opening}
 	if h.Status == engine.HandoffFailed {
 		out.Reason = whySilent(h)
 	}
@@ -483,6 +484,15 @@ func handover(h engine.Handoff) *chat.Handover {
 		out.What = reply(h)
 	}
 	out.From, out.FromName, out.To, out.ToName = from.ID, from.Name, to.ID, to.Name
+	return out
+}
+
+// replied 是一张回复卡上那头的回答，引擎现读的。
+func replied(r engine.Reply) *chat.Reply {
+	out := &chat.Reply{State: chat.ReplyState(r.State), Text: r.Text, At: r.At, Gone: r.Gone}
+	if r.State == engine.ReplyNone {
+		out.Why = whySilent(engine.Handoff{Reason: r.Reason, Problem: r.Problem})
+	}
 	return out
 }
 

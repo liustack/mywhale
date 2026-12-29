@@ -85,9 +85,31 @@ type Handover struct {
 	Back bool
 	// Forward 是转发：What 是你在 From 那里说的原话，回答在 To 那头，不回来。
 	Forward bool
+	// Opening 是 From 提议了 To 这头新鲸鱼，你同意以后交给它开工的那段开头。也是转发，只是 What 是 From 写的，不是你的话。
+	Opening bool
 	Status  HandoverStatus
 	Reason  string // 没回成是为什么
+	// Reply 是转发在说话这头的那张回复卡：那头的回答此刻是什么样。只有说话这头的那一行有，以前的转发没有。
+	Reply *Reply
 }
+
+// Reply 是一张回复卡上那头的回答。回答只存在那头的对话里，这里是引擎现读给界面的，不进这头鲸鱼的上下文。
+type Reply struct {
+	State ReplyState
+	Text  string    // 上一次的回答：在回、没回成的时候是再上一次的，没有就空着
+	At    time.Time // 回答是什么时候的
+	Why   string    // 没回成是为什么，接在一句话中间
+	Gone  bool      // 那头删了，回答跟着没了
+}
+
+// ReplyState 是回答到哪一步了。取值和 engine 包一致。
+type ReplyState string
+
+const (
+	ReplyComing ReplyState = "coming" // 那头在回，或者马上就回
+	ReplyGiven  ReplyState = "given"
+	ReplyNone   ReplyState = "none"
+)
 
 // HandoverStatus 是请求到哪一步了。取值和 engine 包一致。
 type HandoverStatus string
@@ -152,6 +174,7 @@ type Entry struct {
 	Recalls  int64          // 提示说的是记住了怎么做一件活，是哪一条记忆，能打开看
 	Connect  string         // 提示说的是鲸鱼要用这样东西，开关却关着，或者系统没让。浏览器、日历、提醒事项，还是操作电脑
 	Cut      bool           // 上面那段话写到长度上限被截断了，说一声就接着写
+	Widen    bool           // 提示说的是今天的上限到了，还没放宽就能就地放宽
 }
 
 // Pace 是鲸鱼这会儿在不在干活，输入区的按钮照着它变。
@@ -227,6 +250,9 @@ type Conversations interface {
 	TellInside(task int64, d Draft) error
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
+	// ReplyOnCard 把你在一张回复卡上写的话交给转发去的那头，像你在它那里说的一样，不经过这头鲸鱼。
+	// entry 是 whale 的对话里那张卡片。和 Send 一样交出去就返回，那头的回答到了，卡片跟着换。
+	ReplyOnCard(whale, entry int64, d Draft) error
 	Retry(whale, entry int64) error
 	// Begin 用第一句话建一头鲸鱼，返回时它和这句话都有了。出错就是两样都没有，
 	// 同一份再给一次是再试一次，不会变成两头。
@@ -237,6 +263,9 @@ type Conversations interface {
 	Undo(whale, entry int64) error
 	// ChangeBack 把鲸鱼给自己改的名字、目标改回去，那一行的 Matter.Back 是真的才能叫。
 	ChangeBack(whale, entry int64) error
+	// Connected 告诉鲸鱼它要用的那一样能用了，它接着做。which 是 Entry.Connect 那几样，
+	// 只在卡片上拨开、什么都不差了以后叫。还用不了就是错。
+	Connected(whale int64, which string) error
 	Stop(whale int64) error
 	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
 	Draft(whale int64) string

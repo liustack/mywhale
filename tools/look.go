@@ -25,9 +25,6 @@ const (
 	looks
 	// ofTask is about the long task itself. A look has an end of its own.
 	ofTask
-	// chatOnly is refused in any long task, so it is no part of what would have
-	// happened.
-	chatOnly
 )
 
 var manners = map[string]manner{
@@ -35,16 +32,10 @@ var manners = map[string]manner{
 	"task_list": looks, "routine_list": looks, "whale_list": looks,
 	"connector_offer": looks, // the card it brings up only leads the user somewhere
 
-	"folder_request": heldAsks, "whale_propose": heldAsks,
+	"folder_request": heldAsks,
 
 	// There is no page to open, as none was written.
 	"task_progress": ofTask, "task_finish": ofTask, "page_check": ofTask,
-
-	// What a task learns it puts in its result, see WriteMemory of the engine.
-	"memory_write": chatOnly, "memory_update": chatOnly,
-	"task_start": chatOnly, "task_continue": chatOnly, "whale_take_on": chatOnly,
-	"routine_create": chatOnly, "routine_propose": chatOnly, "routine_update": chatOnly, "routine_delete": chatOnly, "routine_run_now": chatOnly,
-	"goal_reached": chatOnly, "goal_stuck": chatOnly, "goal_missed": chatOnly,
 }
 
 // Looks says that a tool of ours changes nothing.
@@ -59,8 +50,6 @@ func (s *Server) hold(ctx context.Context, c Caller, tool string, args json.RawM
 	switch m := manners[tool]; m {
 	case ofTask:
 		return "This is a trial run, so there is nothing to report or to close. It ends with your last message.", nil
-	case chatOnly:
-		return "", refuse("This cannot be done in a long task, and this trial run stands for one. Say in your last message what you would want.")
 	default:
 		if tool == WouldDo {
 			var w Would
@@ -118,8 +107,10 @@ func (s *Server) addLookTool() {
 			"detail": str("What would be in the file or change in it, or what the command is for. A few sentences in the user's language.", MaxWould),
 		}, "kind", "what"),
 	}
-	serve(s, Standing, def, func(_ context.Context, _ Caller, _ Would) (string, []byte, error) {
-		// One that looks never gets here, see hold.
-		return "", nil, refuse("This is no trial run. Do it.")
-	})
+	for _, k := range Everyone {
+		serve(s, s.services[route{k, Standing}], def, func(_ context.Context, _ Caller, _ Would) (string, []byte, error) {
+			// One that looks never gets here, see hold.
+			return "", nil, refuse("This is no trial run. Do it.")
+		})
+	}
 }

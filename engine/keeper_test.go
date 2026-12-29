@@ -564,7 +564,7 @@ func TestAWhaleThatIsDeletedWhileItJoins(t *testing.T) {
 		w.Must(err)
 		w.Must(w.DeleteWhale(ctx, made.ID))
 		w.Sleep(5 * time.Second)
-		if s := w.Dsh.Starts(); len(s[len(s)-1].Presets) != 1 {
+		if s := w.Dsh.Starts(); len(s[len(s)-1].Presets) != 2 { // the chat of the one left, and its tasks
 			t.Errorf("dsh has %+v", s[len(s)-1].Presets)
 		}
 		w.Say(a, "还好吗")
@@ -638,7 +638,7 @@ func TestDeletingAWhale(t *testing.T) {
 			}
 		}
 		starts := w.Dsh.Starts()
-		if last := starts[len(starts)-1]; len(last.Presets) != 1 {
+		if last := starts[len(starts)-1]; len(last.Presets) != 2 { // the chat of the one left, and its tasks
 			t.Errorf("dsh still has %d presets", len(last.Presets))
 		}
 		if _, err := w.Send(ctx, id, engine.Outgoing{Key: "k", Text: "x"}); !errors.Is(err, whale.ErrWhaleNotFound) {

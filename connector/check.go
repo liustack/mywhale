@@ -109,7 +109,10 @@ func (s *Store) try(ctx context.Context, c Connector, secrets map[string]string)
 		if slices.ContainsFunc(tools, func(have Tool) bool { return have.Name == t.Name }) {
 			return nil, fmt.Errorf("it offers two tools named %s, which dsh refuses", t.Name)
 		}
-		tools = append(tools, Tool{Name: t.Name, Description: t.Description, ReadOnly: t.Annotations != nil && t.Annotations.ReadOnlyHint || c.Builtin == browserKey && slices.Contains(looks, t.Name)})
+		says := cmp.Or(t.Annotations, &mcp.ToolAnnotations{})
+		no := func(hint *bool) bool { return hint != nil && !*hint }
+		tools = append(tools, Tool{Name: t.Name, Description: t.Description, ReadOnly: says.ReadOnlyHint || c.Builtin == browserKey && slices.Contains(looks, t.Name),
+			Keeps: no(says.DestructiveHint) && no(says.OpenWorldHint)})
 	}
 	slices.SortFunc(tools, func(a, b Tool) int { return strings.Compare(a.Name, b.Name) })
 	return tools, nil

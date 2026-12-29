@@ -198,27 +198,35 @@ func TestComputerNotAllowedShowsInHand(t *testing.T) {
 	d.tidy(t)
 }
 
-// 鲸鱼要操作电脑，却用不了：对话里的卡片说差哪一步，只带你去那一页。都好了收成一行，查不到就说查不到。
-func TestACardLeadsToTheComputerSwitch(t *testing.T) {
+// 鲸鱼要操作电脑，却用不了：对话里的卡片说差哪一步。关着就在卡片上拨开，别的带你去那一页。
+// 都好了收成一行，在卡片上拨开的它自己接着做。查不到就说查不到。
+func TestTheComputerIsSwitchedOnFromItsCard(t *testing.T) {
 	d := calm(t, setup{still: true}, fake.Tokyo)
-	went := connectors.At{}
+	went, offered := connectors.At{}, false
 	d.win.Connectors = func(at connectors.At) { went = at }
 	for _, c := range []struct {
 		set      func(*computer.Use)
 		why, act string
 	}{
-		{func(u *computer.Use) { u.On = false }, "现在关着。打开以后它能在你的应用里点击和打字，每个应用先问你。", "去打开…"},
-		{func(u *computer.Use) { u.On, u.Everyone, u.Except = true, true, []int64{fake.Tokyo} }, "开着，没给这头鲸鱼。谁能用由你定。", "去看看"},
+		{func(u *computer.Use) { u.On, u.Everyone, u.Except = false, true, []int64{fake.Tokyo} }, "现在关着。打开以后它能在你的应用里点击和打字，每个应用先问你。", ""},
+		{func(u *computer.Use) {}, "开着，没给这头鲸鱼。谁能用由你定。", "去看看"},
 		{func(u *computer.Use) { u.Except, u.Control, u.Screen = nil, computer.All, computer.None }, "开着，系统设置里还没允许全。", "去允许…"},
 		{func(u *computer.Use) { u.Screen = computer.Unknown }, "这会儿查不到你允许了没有。", "去看看"},
 	} {
 		d.world.Operate(c.set)
-		if went.ID == 0 {
+		if !offered {
+			offered = true
 			d.world.Offer(fake.Tokyo, computer.Name)
 		}
 		d.Advance(time.Second)
 		if !d.HasText("让鲸鱼操作这台电脑") || !d.HasText(c.why) {
 			t.Fatalf("没写「%s」：%q", c.why, d.Texts())
+		}
+		if c.act == "" {
+			if d.flip(t, "让鲸鱼操作这台电脑"); !d.world.Services().Computer.Computer().On {
+				t.Fatal("拨了卡片上的开关，没开")
+			}
+			continue
 		}
 		went = connectors.At{}
 		d.tap(t, c.act)
@@ -228,8 +236,11 @@ func TestACardLeadsToTheComputerSwitch(t *testing.T) {
 	}
 	d.world.Operate(func(u *computer.Use) { u.Screen = computer.All })
 	d.Advance(time.Second)
-	if !d.HasText("能操作这台电脑了") || !d.HasText("再跟它说一声") || d.HasText("去允许…") {
+	if !d.HasText("能操作这台电脑了") || !d.HasText("它接着做了") || d.HasText("去允许…") {
 		t.Errorf("都好了还写着 %q", d.Texts())
+	}
+	if got := d.world.WentOn(fake.Tokyo); !slices.Equal(got, []string{computer.Name}) {
+		t.Errorf("叫它接着做的是 %v", got)
 	}
 	d.tidy(t)
 }

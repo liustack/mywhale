@@ -25,6 +25,7 @@ import (
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/skills"
+	"github.com/liustack/mywhale/app/spending"
 	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/updates"
 	"github.com/liustack/mywhale/app/whales"
@@ -96,6 +97,7 @@ type Window struct {
 	updates  *updates.Desk
 	replies  *approvals.Replies
 	inbox    *pending.Page
+	peeks    *whales.Peeks // 点别的鲸鱼的头像弹出来的概览
 	chores   *routines.Desk
 	ways     *memories.Pages
 	learnt   struct{ whale, entry int64 } // 刚让哪头鲸鱼记住哪一条
@@ -186,6 +188,11 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Work, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.halted, w.Peek
+	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
+	w.inbox.Say = func(whale int64, text string) bool { return w.threadOf(whale).Tell(text) }
+	w.inbox.Purse = sv.Spending
+	w.peeks = &whales.Peeks{Roster: w.Roster, Here: func() int64 { return w.at.Get() }, Threads: w.running, Open: w.Go, Need: w.needYou}
+	w.inbox.Peeks = w.peeks
 	w.leaf = newSheaf()
 	w.work = work{id: ui.NewSignal[int64](0)}
 	at := saved.Whale
@@ -214,22 +221,24 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{sv.Desk, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
-		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
+		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Peeks: w.peeks, Asks: w.asks, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
 		Look: w.openWork, Learn: func(whale, entry int64) { w.learn(whale, entry, "") }, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Way: func(whale int64, o memories.Offer, fresh bool, still func()) {
 			memories.Card(o, sv.Memories, fresh, func(id int64) { w.recall(whale, id) }, still)
 		}, Recall: w.recall, Due: w.due, Settle: w.settle, Halts: w.halts, SettleTask: w.settleTask,
 		CanPoint: func() bool { return true },
+		Widen:    func() { spending.Widen(sv.Spending, w.inbox.Day, kit.Plain) },
 		Connect: func(whale int64, which string) {
+			goOn := func() error { return w.sv.Conversations.Connected(whale, which) }
 			switch which {
 			case computer.Name:
-				computer.Offer(sv.Computer, whale, func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) })
+				computer.Offer(sv.Computer, whale, func() { w.toConnectors(connectors.At{ID: connectors.ComputerID}) }, goOn)
 				return
 			case connectors.BrowserName:
-				connectors.OfferBrowser(sv.Connectors, whale, func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) })
+				connectors.OfferBrowser(sv.Connectors, whale, func() { w.toConnectors(connectors.At{ID: connectors.BrowserID}) }, goOn)
 				return
 			}
 			d := connectors.Diary(which)
-			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) })
+			connectors.Offer(sv.Connectors, sv.Diaries, d, whale, func() { w.toConnectors(connectors.At{ID: d.ID()}) }, goOn)
 		},
 		Keep: func(k tasks.Task) { w.learn(k.Whale, k.Card, k.Title) },
 		Repeat: func(k tasks.Task) {
@@ -245,6 +254,36 @@ func (w *Window) oldest(id int64) (pending.Item, bool) {
 		return all[i], true
 	}
 	return pending.Item{}, false
+}
+
+// running 是一头鲸鱼没完的支线叫什么，新的在前，概览里列。
+func (w *Window) running(whale int64) []string {
+	var out []string
+	for _, k := range w.sv.Tasks.Tasks(whale) {
+		if !k.Phase.Over() {
+			out = append(out, k.Title)
+		}
+	}
+	return out
+}
+
+// needYou 去「需要你的」，停在一头鲸鱼等得最久的那件上。
+func (w *Window) needYou(whale int64) {
+	it, ok := w.oldest(whale)
+	w.Go(inbox)
+	if ok {
+		w.inbox.Show(it.Key())
+	}
+}
+
+// asks 是一头鲸鱼的对话里等你定的那一件，支线里的不算，settle 去对话里那张卡片定它。回复卡上写的是它。
+func (w *Window) asks(whale int64) (string, func()) {
+	for _, it := range w.items.Get() {
+		if it.Whale == whale && it.In == 0 && it.Task == nil {
+			return wants(it), func() { w.settleAt(it) }
+		}
+	}
+	return "", nil
 }
 
 // need 说一头鲸鱼在等你做什么，取等得最久的那一件。
@@ -413,7 +452,7 @@ func (w *Window) home() {
 }
 
 // deciding 是窗口里定事情用的 Desk，对话、「需要你的」、快捷键都走它。定完了把人放到接下来该在的地方：
-// 同意了一头新鲸鱼就去它那里，该说的话已经在它的输入框里，别的回到输入框。
+// 在对话里同意了一头新鲸鱼就去它那里看它开工，在「需要你的」里同意的留在这一页接着过，别的回到输入框。
 type deciding struct {
 	approvals.Desk
 	w *Window
@@ -426,11 +465,21 @@ func (d deciding) Approve(id int64) error {
 	}
 	if made := d.Proposed(id); made != 0 {
 		d.w.Roster.Refresh()
-		d.w.Go(made)
+		if d.w.at.Peek() != inbox {
+			d.w.Go(made)
+		}
 		return nil
 	}
 	d.w.home()
 	return nil
+}
+
+func (d deciding) Trust(id int64) error {
+	err := d.Desk.Trust(id)
+	if err == nil {
+		d.w.home()
+	}
+	return err
 }
 
 func (d deciding) Deny(id int64) error {
@@ -482,6 +531,7 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 func (w *Window) View() {
 	c := ui.Current()
 	w.c = c
+	w.inbox.Day = spending.Following(w.sv.Spending)
 	w.chores.PickFolder = w.PickFolder
 	theme.ApplyAt(c, w.Text.Get)
 	w.follow()
@@ -734,6 +784,22 @@ func (w *Window) fix(p health.Problem) {
 	}
 }
 
+// fixFor 是「需要你的」里一头停住了的鲸鱼卡片上那颗按钮。换模型要在它那里挑，别的就在这一页上做完。
+func (w *Window) fixFor(whale int64, p health.Problem) {
+	if p == health.ModelGone {
+		w.Go(whale)
+	}
+	w.fix(p)
+}
+
+// haltedBy 是挡住这头停住了的鲸鱼的那个毛病。它自己说了被什么卡住的，不是应用的毛病，是 None。
+func (w *Window) haltedBy(whale int64) health.Problem {
+	if k := w.Roster.Find(whale); k.State != whales.Blocked || k.Doing != "" {
+		return health.None
+	}
+	return w.ailing(whale)
+}
+
 // look 说你正看着这头鲸鱼，它的未读清零。窗口在后面时不算看过。
 func (w *Window) look() {
 	if id := w.at.Peek(); w.c.WindowActive().Peek() && news(w.Roster.Peek(id)) {
@@ -945,16 +1011,22 @@ func (w *Window) trouble(whale int64) {
 }
 
 // ailing 是在一头鲸鱼的对话里要说的问题，「需要你的」是 0。只关一头鲸鱼的，只在它那里说。
+// 「需要你的」里停住了的鲸鱼卡片上已经带着它的，底下不再说一遍。
 func (w *Window) ailing(whale int64) health.Problem {
 	p := w.sick.Get()
+	blocked := func(k whales.Whale) bool { return k.State == whales.Blocked }
 	switch {
 	case p == health.NoSearch && w.unsearched.Get():
 		return health.None
 	case p.Alone():
-		blocked := func(k whales.Whale) bool { return k.State == whales.Blocked }
 		if slices.ContainsFunc(w.Roster.All.Get(), blocked) && !blocked(w.Roster.Find(whale)) {
 			return health.None
 		}
+	}
+	if whale == 0 && health.Next(p) != "" && slices.ContainsFunc(w.Roster.All.Get(), func(k whales.Whale) bool {
+		return blocked(k) && k.Waiting == 0 && k.Doing == "" && w.Roster.Wants(k)
+	}) {
+		return health.None
 	}
 	return p
 }

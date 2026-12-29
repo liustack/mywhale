@@ -327,21 +327,22 @@ func TestALongTaskSavesNothing(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		learns(w, id, fromNow, way(fromNow, nil))
-		var opened, line, full, gone heard
+		var opened heard
+		var shown []string
 		w.StartTask(id, "写周报", func(t *enginetest.Turn) {
 			opened.text, opened.refused = t.Ours("memory_search", args{"open": 1})
-			line.text, line.refused = t.Ours("memory_write", args{"kind": "fact", "content": "支线记的", "task_id": t.Task()})
-			full.text, full.refused = t.Ours("memory_write", way(fromNow, args{"job": "别的", "content": "别的怎么做"}))
-			gone.text, gone.refused = t.Ours("memory_update", args{"id": 1, "action": "delete"})
+			for _, tool := range []string{"memory_write", "memory_update"} {
+				if t.Offered(tool) {
+					shown = append(shown, tool)
+				}
+			}
 			t.Done("写好了")
 		})
 		if opened.refused || !strings.Contains(opened.text, waySteps) {
 			t.Errorf("opened: %+v", opened)
 		}
-		for what, got := range map[string]heard{"a line": line, "a way": full, "a deletion": gone} {
-			if !got.refused || !strings.Contains(got.text, "saves no memories") {
-				t.Errorf("%s: %+v", what, got)
-			}
+		if len(shown) != 0 {
+			t.Errorf("a long task is offered %q", shown)
 		}
 		if ms := memories(t, w, id); len(ms) != 1 || ms[0].ID != 1 {
 			t.Errorf("remembers %+v", ms)

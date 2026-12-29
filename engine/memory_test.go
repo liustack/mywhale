@@ -279,7 +279,7 @@ func TestRefusalsSayWhatToDo(t *testing.T) {
 			{"replaced", nil, "memory_update", args{"id": old, "action": "edit", "content": "x"}, []string{fmt.Sprintf("replaced by #%d", replaced.ID)}},
 			{"wrong owner", nil, "memory_write", args{"kind": "fact", "content": "x", "replaces": mine, "about_user": true}, []string{"about_user"}},
 			{"full", nil, "memory_write", args{"kind": "fact", "content": strings.Repeat("长", 60), "quote": "做", "resident": true}, []string{"0 of 50 characters", "needs 60", "Merge or unpin"}},
-			{"not in a task", nil, "task_progress", args{"task_id": 5, "note": "x"}, []string{"not inside a long task"}},
+			{"not in a task", nil, "task_progress", args{"task_id": 5, "note": "x"}, []string{"Tool not found"}},
 			{"no such message", nil, "history_read", args{"id": 9999}, []string{"no message #9999", "history_search"}},
 		} {
 			got, refused := whaleTool(w, id, c.before, c.tool, c.in)

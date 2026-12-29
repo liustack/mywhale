@@ -54,8 +54,12 @@ type Message struct {
 	Way     *WayOffer     // for whale.KindWay, as it stands now
 	Trial   *Trial        // for whale.KindTrial, without Looked and Held
 	Handoff *Handoff      // for whale.KindHandoff
-	Task    *Task         // for whale.KindTask and a Run that has one, as it is now
-	Files   []File        // for whale.KindFile
+	// Reply is the card of a forward, on its line in the chat it was said in.
+	// The answer in it is read from the other chat as it is shown, and never
+	// goes to the whale of this one.
+	Reply *Reply
+	Task  *Task  // for whale.KindTask and a Run that has one, as it is now
+	Files []File // for whale.KindFile
 	// Outcome is for the line at the end of a long task, next to the card it
 	// began with.
 	Outcome *Outcome
@@ -105,6 +109,9 @@ type Ask struct {
 	// Change is what it does to the user's calendar or reminders, nil for anything
 	// else.
 	Change *CalendarChange
+	// Trustable says that the user may have the tool used without asking from
+	// now on, right from the card, see TrustTool. Only for a pending card.
+	Trustable bool
 	// App is the application a question is about, when dsh asks whether the whale
 	// may operate it. It has no Text then, and its Choices are AppOnce and so on.
 	//
@@ -241,6 +248,9 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		a, err := viewAsk(r)
+		if err == nil {
+			err = e.trusts(ctx, &a, r)
+		}
 		if err != nil {
 			return out, err
 		}
@@ -304,6 +314,13 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		out.Text = ""
 		if err := json.Unmarshal(m.Data, &out.Handoff); err != nil {
 			return out, err
+		}
+		if h := out.Handoff; h.carded() && h.Card != nil && m.WhaleID == h.From.ID {
+			r, err := e.reply(ctx, *h)
+			if err != nil {
+				return out, err
+			}
+			out.Reply = r
 		}
 	case whale.KindTrial:
 		out.Text = ""

@@ -491,6 +491,9 @@ func (e *Engine) Waiting(ctx context.Context) ([]Ask, error) {
 	out := make([]Ask, 0, len(all))
 	for _, r := range all {
 		a, err := viewAsk(r)
+		if err == nil {
+			err = e.trusts(ctx, &a, r)
+		}
 		if err != nil {
 			return nil, err
 		}

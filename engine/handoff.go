@@ -77,6 +77,13 @@ type Handoff struct {
 	// Forward is words of the user passed on as they are. To answers the user
 	// in its own chat, and only a failure comes back to From.
 	Forward bool `json:"forward,omitempty"`
+	// Opening is a forward of what From wrote for a whale it proposed, for that
+	// one to begin with once the user agreed. They are From's words, not the
+	// user's, though To answers the user just the same.
+	Opening bool `json:"opening,omitempty"`
+	// Card is where the answer to a forward stands, for its card in the chat
+	// of From. See ReplyCard.
+	Card *ReplyCard `json:"card,omitempty"`
 }
 
 // HandoffSide is one of the two whales, by the name it had at the time.
@@ -293,7 +300,12 @@ func (e *Engine) turnAway(h handoffRow, why noAnswer) noAnswer {
 // forwarded is a forward that is there: it is done, and the chat it was said
 // in gets its line, under the reply of the turn that forwarded it.
 func (e *Engine) forwarded(h handoffRow) {
-	done, ok := e.closeHandoff(h.ID, func(x *Handoff) { x.Status = HandoffDone }, false)
+	done, ok := e.closeHandoff(h.ID, func(x *Handoff) {
+		x.Status = HandoffDone
+		if x.carded() {
+			x.Card = &ReplyCard{Asked: x.GivenIn, State: ReplyComing}
+		}
+	}, false)
 	if main := e.of(who{whale: h.From.ID}); ok && main != nil {
 		main.post(func() {
 			if t := main.turn; t != nil {
@@ -399,6 +411,15 @@ func (c *conversation) showHandoff(h handoffRow, text string) {
 	if h.IsAnswer || !ok {
 		return
 	}
+	if h.Forward && h.Status != HandoffOpen && c.whale == h.From.ID {
+		// It is done once it is there, and its card goes on changing.
+		now, err := c.e.store.amendHandoff(c.e.ctx, h.ID, func(x *Handoff) { x.AskedIn = id })
+		c.check(err)
+		if err == nil {
+			c.e.showCards(now.Handoff)
+		}
+		return
+	}
 	now, open, err := c.e.store.changeHandoff(c.e.ctx, h.ID, func(x *Handoff) {
 		if c.whale == x.From.ID {
 			x.AskedIn = id
@@ -450,7 +471,10 @@ func (c *conversation) takeRequest(h handoffRow) noAnswer {
 		return c.e.turnAway(h, noAnswer{HandoffTurnedAway, ""})
 	}
 	text := HandoffText(h.From.Name, h.Text)
-	if h.Forward {
+	switch {
+	case h.Opening:
+		text = OpeningText(h.From.Name, h.Text)
+	case h.Forward:
 		text = ForwardText(h.From.Name, h.Text)
 	}
 	c.outbox = append(c.outbox, outgoing{

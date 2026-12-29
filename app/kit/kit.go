@@ -448,23 +448,57 @@ func (e Event) words(selectable bool) {
 	})
 }
 
-// Lack 是一样东西还差哪一步：差在哪，按钮上写什么。零值是什么都不差了。
-type Lack struct{ Why, Act string }
+// Lack 是一样东西还差哪一步：差在哪，按钮上写什么。Flip 是差的就是那个开关，开关放在卡片上，
+// 这时不用 Act。零值是什么都不差了。
+type Lack struct {
+	Why, Act string
+	Flip     bool
+}
 
-// Lead 是对话里那张带你去开关的卡片：鲸鱼要用一样东西，它却用不了。卡片自己什么都不打开。
-// 什么都不差了收成一行 ready，叫你再跟鲸鱼说一声。
-func Lead(icon, title, ready string, lack func() Lack, open func()) {
+// Turn 是卡片上那个开关管的：On 打开它，GoOn 叫鲸鱼接着做。
+type Turn struct {
+	On, GoOn func() error
+}
+
+// Lead 是对话里那张卡片：鲸鱼要用一样东西，它却用不了。关着的开关就在卡片上拨，别的只带你去那一页。
+// 什么都不差了收成一行 ready。是在这张卡片上拨开的，这时叫鲸鱼接着做一次，不然叫你再跟它说一声。
+func Lead(icon, title, ready string, lack func() Lack, open func(), turn Turn) {
+	flipped := false // 在这张卡片上拨开了，还没叫它接着做
 	ui.DynamicOn(lack, func(l Lack) {
 		if l == (Lack{}) {
-			Outcome("", false, ready, locales.OfferReadyAgain(), func() {})
+			detail := locales.OfferReadyAgain()
+			if flipped {
+				flipped = false
+				// 叫不成的，比如引擎看着还差一步，就照旧让你跟它说，不说它接着做了。
+				if turn.GoOn() == nil {
+					detail = locales.OfferWentOn()
+				}
+			}
+			Outcome("", false, ready, detail, func() {})
 			return
 		}
 		Card(func() {
 			Head(icon, title, nil)
 			Entry(theme.Row, func() {}, func() {
 				ui.Text(l.Why).Style(theme.Body, s.TextColor(theme.Secondary), s.Grow(1), s.MinWidth(0))
+				if l.Flip {
+					on := ui.NewSignal(false)
+					Toggle(on, title, func() {
+						if !on.Peek() {
+							return
+						}
+						if err := turn.On(); err != nil {
+							on.Set(false)
+							Tell(locales.CommonNotChanged(), err)
+							return
+						}
+						flipped = true
+					})
+				}
 			})
-			Foot(func() { Button(l.Act, Prominent, open) })
+			if !l.Flip {
+				Foot(func() { Button(l.Act, Prominent, open) })
+			}
 		}).Role(ui.RoleGroup).Label(title)
 	})
 }

@@ -45,7 +45,7 @@ func (c *conversation) checkSession() {
 		return
 	}
 	switch {
-	case s.persona != c.e.fingerprint(c.pass.preset.Persona):
+	case s.persona != c.e.fingerprint(c.pass.preset):
 		c.renew = renewPersona
 	case c.e.now().Sub(s.StartedAt) >= c.e.cfg.SessionAge:
 		c.renew = renewAge

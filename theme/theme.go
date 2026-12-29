@@ -44,9 +44,13 @@ var (
 
 // 控件的底和线。
 var (
-	Fill      = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16))   // 按钮，你的话
-	Held      = s.HighContrast(ink(0.165, 0.165), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
-	Hover     = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
+	Fill  = s.HighContrast(ink(0.08, 0.08), ink(0.14, 0.16))   // 按钮，你的话
+	Held  = s.HighContrast(ink(0.165, 0.165), ink(0.24, 0.26)) // 按着的时候，比 Fill 深一档
+	Hover = s.HighContrast(ink(0.05, 0.05), ink(0.10, 0.12))
+	// Token 是对话里别的鲸鱼的头像加名字那一小块的底，照「邮件」里发件人的名字：指针在它上面、概览开着时才有。
+	// 它常落在一整行能点的上面，那一行悬停是 Hover，它比那一行深一档才分得开。按着是 TokenHeld。
+	Token     = Fill
+	TokenHeld = Held
 	Separator = s.HighContrast(ink(0.10, 0.12), ink(0.25, 0.25))
 	Track     = s.HighContrast(ink(0.10, 0.10), ink(0.24, 0.26))   // 关着的开关
 	Rested    = ink(0.12, 0.12)                                    // 窗口退到后面时，分段里选中的一段，叠在 Fill 上
@@ -241,6 +245,19 @@ const (
 	FaceSmall float32 = 24 // 胶囊、来源行、搜索
 	FaceText  float32 = 18 // 句子里
 	FaceBig   float32 = 64 // 新建和空页
+
+	// 点别的鲸鱼的头像弹出来的概览：多宽，指着头像的那个箭头多宽多高。照「邮件」点发件人那张估的，没在本机量。
+	PeekWidth   float32 = 280
+	PeekArrow   float32 = 18
+	PeekArrowUp float32 = 8
+	PeekThreads         = 3 // 概览里最多列几条在跑的支线
+	// 那一小块的内边距和圆角（胶囊），名字后面那个小箭头的格子多宽。指针不在上面时箭头不画，格子照留，名字后面的字不挪。
+	TokenPadX    float32 = 4
+	TokenPadY    float32 = 1
+	TokenRadius          = RadiusRound
+	TokenChevron float32 = 10
+	// 回复卡上那头的回答先露几行，多的点「展开」。
+	ReplyLines = 3
 
 	SheetWidth  float32 = 360
 	JumpWidth   float32 = 560

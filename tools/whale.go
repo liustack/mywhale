@@ -8,7 +8,7 @@ import (
 
 func (s *Server) addWhaleTools() {
 	add(s, Standing, "whale_list",
-		"List all whales and the goal of each. Use it before whale_ask to find the right one, "+
+		"List all whales and the goal of each. Your briefing names the others as well. Use it when one you look for is not there, "+
 			"and before whale_propose to make sure no whale already covers that work.",
 		object(props{}),
 		func(ctx context.Context, c Caller, _ struct{}) (string, error) {
@@ -32,7 +32,7 @@ func (s *Server) addWhaleTools() {
 			"Use it when the matter belongs to that whale's duty. It costs the user money, so do not use it for what you can do yourself, "+
 			"and do not send thanks or acknowledgements.",
 		object(props{
-			"whale_id": number("Number of the other whale, from whale_list."),
+			"whale_id": number("Number of the other whale, from your briefing or whale_list."),
 			"message": str("What you need from it. It cannot see your conversation, so include the background, file paths and what kind of answer you want. "+
 				"With forward, only the user's words.", MaxAsk),
 			"forward": boolean("true to pass on what the user said here that belongs to that whale's goal. message is then their words, copied exactly. " +
@@ -76,7 +76,7 @@ func (s *Server) addWhaleTools() {
 			"name": str("What it is about, not a job title, in the user's language.", MaxName),
 			"duty": str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job. "+
 				"It is the user's goal, read by them under that heading: no I and no you in it, and nothing about the whale.", MaxDuty),
-			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. They find it in the input box and send it themselves.", MaxAsk),
+			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. Once the user agrees, the new whale gets it from you and begins with it.", MaxAsk),
 			"task_id": taskArg(),
 		}, "name", "duty", "message"),
 		func(ctx context.Context, c Caller, a struct {

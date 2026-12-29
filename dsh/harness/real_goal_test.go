@@ -84,7 +84,7 @@ func TestRealGoalDrafts(t *testing.T) {
 		// As for any first words, at most one question, and none about how it
 		// counts: that is the easy way out of writing it down.
 		ok := o.Duty != "" && o.Name != "" && o.questions() <= 1 && !aboutCounting.MatchString(o.text+strings.Join(o.asked, "\n")) &&
-			!toTheUser.MatchString(o.Duty) && !ofWhales.MatchString(o.Name) &&
+			!speaksToTheUser(o.Duty) && !ofWhales.MatchString(o.Name) &&
 			!slices.ContainsFunc(jobs, func(j string) bool { return strings.Contains(o.Duty, j) }) &&
 			slices.ContainsFunc(c.words, func(word string) bool { return strings.Contains(o.Duty, word) })
 		whole = whole && ok

@@ -1630,6 +1630,41 @@
       }
     }
   },
+  "spendingWidenToday": "Raise Today’s Limit",
+  "@spendingWidenToday": {
+    "description": "Menu button on the line that says today's limit was reached, and on the card about it in Need You. Its items are the amounts to raise it to."
+  },
+  "spendingWidened": "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things went on}}",
+  "@spendingWidened": {
+    "description": "Toast after the user raised today's limit. count is how many threads and routines that the limit had stopped went on by themselves.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxDayTitle": "Today’s Limit Reached",
+  "@inboxDayTitle": {
+    "description": "Title of the card in Need You when what may be spent today with nobody watching is used up and some work stopped at it."
+  },
+  "inboxDayHeld": "{count, plural, one {Today, {used} of {limit} was spent with nobody watching, and # thing stopped. Raise the limit and it goes on by itself.} other {Today, {used} of {limit} was spent with nobody watching, and # things stopped. Raise the limit and they go on by themselves.}}",
+  "@inboxDayHeld": {
+    "description": "Line on that card. count is how many threads and routines stopped at the limit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
   "spendingPlaceTask": "Working",
   "@spendingPlaceTask": {
     "description": "What the usage of a thread went to."
@@ -2792,10 +2827,6 @@
   "@offerLeftOut": {
     "description": "On that card when the switch is on and the user left this whale out."
   },
-  "offerSwitch": "Turn On…",
-  "@offerSwitch": {
-    "description": "Button of that card. It opens the page with the switch."
-  },
   "offerCalendarReady": "Whales can use your calendar now",
   "@offerCalendarReady": {
     "description": "What that card becomes when nothing is missing any more."
@@ -2815,6 +2846,10 @@
   "offerReadyAgain": "Ask again",
   "@offerReadyAgain": {
     "description": "Beside any of the lines above, in grey: the whale stopped, so the person has to ask it once more."
+  },
+  "offerWentOn": "It’s carrying on",
+  "@offerWentOn": {
+    "description": "Beside any of the lines above, in grey, when the person turned the switch on right on that card: the whale was told and goes on with what it needed it for."
   },
   "foldersAdd": "Add Folder…",
   "@foldersAdd": {
@@ -3444,11 +3479,11 @@
       }
     }
   },
-  "stepWake": "Wake a thread",
+  "stepWake": "Go on with a thread",
   "@stepWake": {
-    "description": "A thread of its own that was done, for more of the same job."
+    "description": "A thread of its own: woken for more of the same job, taken up again after it was cut off, or told what the user wants of it now."
   },
-  "stepWakeNow": "Waking a thread {what}",
+  "stepWakeNow": "Going on with a thread {what}",
   "@stepWakeNow": {
     "description": "what is the number of the thread.",
     "placeholders": {
@@ -3457,8 +3492,30 @@
       }
     }
   },
-  "stepWakeDid": "{count, plural, one {Woke # thread} other {Woke # threads}}",
+  "stepWakeDid": "{count, plural, one {Went on with # thread} other {Went on with # threads}}",
   "@stepWakeDid": {
+    "description": "Sums up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stepStopTask": "Stop a thread",
+  "@stepStopTask": {
+    "description": "A thread of its own, as the user asked in the chat."
+  },
+  "stepStopTaskNow": "Stopping a thread {what}",
+  "@stepStopTaskNow": {
+    "description": "what is the number of the thread.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "stepStopTaskDid": "{count, plural, one {Stopped # thread} other {Stopped # threads}}",
+  "@stepStopTaskDid": {
     "description": "Sums up.",
     "placeholders": {
       "count": {
@@ -4349,6 +4406,36 @@
       }
     }
   },
+  "openingTo": "Handed to {name} to begin",
+  "@openingTo": {
+    "description": "In the chat of the whale that proposed a new one, a line to the chat of the new one once the user agreed: it got what this whale wrote and began. The avatar goes in front of name, which is also what VoiceOver reads.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "openingFrom": "{name} wrote this to begin",
+  "@openingFrom": {
+    "description": "At the top of the chat of a whale the user agreed to, a line to the chat of the whale that proposed it. The avatar goes in front of name. What it wrote follows, as its words and not the user's.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "openingFromLabel": "{from} wrote this to begin: {text}",
+  "@openingFromLabel": {
+    "description": "VoiceOver reads this. text is what the whale that proposed this one wrote for it.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "approvalLabel": "Waiting for approval: {what}",
   "@approvalLabel": {
     "description": "VoiceOver name of a card, and a line in the list of whales.",
@@ -4438,6 +4525,10 @@
   "stuckHow": "Reply or drop a file here, and it’ll keep going.",
   "@stuckHow": {
     "description": "Line on the card where a whale is stuck or something slipped: the card has no buttons, the user's next message is the answer."
+  },
+  "stuckReply": "Reply, and it’ll keep going",
+  "@stuckReply": {
+    "description": "Placeholder of the field on a card in Need You where a whale is stuck or something slipped. What is written there is sent to that whale's chat, as if typed in its input box."
   },
   "stuckOver": "Kept going",
   "@stuckOver": {
@@ -5124,6 +5215,24 @@
   "browserBrief": "Needs you in the browser",
   "@browserBrief": {
     "description": "Short line in the list of what is waiting for the user: the whale stopped in its browser at a step the user does. The title of the card stands beside it."
+  },
+  "approvalMoreOf": "More: {title}",
+  "@approvalMoreOf": {
+    "description": "VoiceOver name of the More button at the left of an approval card's buttons, for a tool of a connector.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Use write in Ledger"
+      }
+    }
+  },
+  "approvalTrustTool": "Use This Tool Without Asking",
+  "@approvalTrustTool": {
+    "description": "The one item of that More menu. It approves the card, and from then on any whale uses the tool without asking, as Use Directly in Connectors does."
+  },
+  "approvalTrusted": "Approved. This tool now runs without asking. You can change that in Connectors.",
+  "@approvalTrusted": {
+    "description": "Toast after that item was picked."
   },
   "approvalConnector": "Use {tool} in “{connector}”",
   "@approvalConnector": {
@@ -10043,5 +10152,100 @@
   "menuGalleryInfo": "Get Info",
   "@menuGalleryInfo": {
     "description": "Menu item while the file viewer is open: shows the info of the file it shows."
+  },
+  "replyComing": "{name} is answering",
+  "@replyComing": {
+    "description": "On the card of a forward, while the other whale answers. name is that whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyNone": "No answer: {reason}",
+  "@replyNone": {
+    "description": "On the card of a forward, when the other whale gave no answer. reason is one of the handoffWhy… words.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "replyGone": "{name} was deleted, and its answer with it",
+  "@replyGone": {
+    "description": "On the card of a forward, when the whale it went to was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyArchived": "{name} is archived. A reply brings it back.",
+  "@replyArchived": {
+    "description": "On the card of a forward, when the whale it went to is archived.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyField": "Reply to {name}",
+  "@replyField": {
+    "description": "Placeholder of the box on the card of a forward. What the user writes goes straight to that whale. VoiceOver reads it too.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyGoThere": "Open Chat",
+  "@replyGoThere": {
+    "description": "Button on the card of a forward: to the chat of the whale it went to."
+  },
+  "replyGoThereLabel": "Open Chat with {name}",
+  "@replyGoThereLabel": {
+    "description": "VoiceOver reads this for the Open Chat button on the card of a forward.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyMore": "Show More",
+  "@replyMore": {
+    "description": "Under the first lines of an answer on the card of a forward: shows all of it. commonLess folds it again."
+  },
+  "replyLabel": "Answer of {name}: {text}",
+  "@replyLabel": {
+    "description": "VoiceOver reads this for the card of a forward. text is the answer, or how it stands.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "peekLabel": "Peek at {name}",
+  "@peekLabel": {
+    "description": "VoiceOver reads this for the picture and name of another whale in a chat or in Need You: pressing it shows what that whale is up to.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "peekMenu": "Peek",
+  "@peekMenu": {
+    "description": "Item of the context menu of a line in a chat that names another whale: shows what that whale is up to, as pressing its picture and name does."
+  },
+  "peekOpen": "Open",
+  "@peekOpen": {
+    "description": "Button at the foot of the peek at another whale: goes to its chat."
+  },
+  "peekThreads": "Threads",
+  "@peekThreads": {
+    "description": "Heading in the peek at another whale, over its running threads."
   }
 }

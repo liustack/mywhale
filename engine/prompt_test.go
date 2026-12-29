@@ -53,6 +53,17 @@ func TestPersonaIsPinned(t *testing.T) {
 		t.Error("they differ by more than that line")
 	}
 	pinned(t, "persona_main.txt", main)
+	// A long task is no main whale, and has its own rules.
+	task := engine.TaskPersonaText()
+	pinned(t, "persona_task.txt", task)
+	for _, x := range []string{"main whale", "anything new", "task_start", "task_continue", "memory_write", "whale_propose", "In the chat with the user"} {
+		if strings.Contains(task, x) {
+			t.Errorf("a long task is told %q", x)
+		}
+	}
+	if strings.Contains(engine.PersonaText(true), "Inside a long task") {
+		t.Error("the chat is told how a long task works")
+	}
 }
 
 // What the user said and what a whale made of it must not look the same.
@@ -82,7 +93,29 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		Whale:   []memory.Memory{{ID: 12, Kind: memory.Agreement, Content: "周报用中文", UpdatedAt: at(9, 30)}, {ID: 13, Kind: memory.Agreement, Content: "周报怎么写：先结论", Job: "周报", Full: "1. 结论", UpdatedAt: at(9, 30)}},
 	}
 	pinned(t, "resident.txt", memory.RenderCore(core, zone))
-	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
+	pinned(t, "resident_folders.txt", engine.ResidentText(whale.Whale{Name: "发票", Duty: "今年的发票都归好", Folders: []string{"/Users/me/发票", "/Volumes/盘/2026 报表"}}, nil, memory.Core{}, time.UTC))
+	others := []whale.Whale{
+		{ID: 1, Name: "小鲸", Primary: true, Duty: "日常的事不漏，没想好放哪的事也有着落"},
+		{ID: 2, Name: "发票", Duty: "今年的发票都归好"},
+		{ID: 3, Name: "东京之行", Duty: "三月底和朋友去东京五天，机票酒店都定下来，酒店要能洗衣服、离地铁站走路 8 分钟以内，每天的行程排好，预算一人一万五以内，回来前把伴手礼买齐"},
+		{ID: 4, Name: "排一下三月底…"},
+		{ID: 5, Name: "阿白", Duty: "  ", DutyByUser: true},
+	}
+	pinned(t, "resident_others.txt", engine.ResidentText(others[1], others, memory.Core{}, time.UTC)+"---\n"+engine.ResidentText(others[0], others, memory.Core{}, time.UTC))
+	// A long task is not shown the tools of the chat, so is told nothing about
+	// them, whatever the whale it works for.
+	var tasks strings.Builder
+	for _, w := range []whale.Whale{others[0], others[1], others[3]} {
+		got := engine.TaskResidentText(w, core, time.UTC)
+		tasks.WriteString(got + "---\n")
+		for _, not := range []string{"whale_take_on", "whale_propose", "task_start", "Other whales", "Your folders"} {
+			if strings.Contains(got, not) {
+				t.Errorf("a task of %s is told of %s:\n%s", w.Name, not, got)
+			}
+		}
+	}
+	pinned(t, "resident_task.txt", tasks.String())
+	if got := engine.ResidentText(whale.Whale{Name: "小鲸", Primary: true}, nil, core, time.UTC); !strings.HasPrefix(got, "## You\n") || !strings.HasSuffix(got, "\n\n"+memory.RenderCore(core, time.UTC)) {
 		t.Errorf("with a memory:\n%s", got)
 	}
 }
@@ -129,6 +162,7 @@ func TestTaskPromptsArePinned(t *testing.T) {
 	}, "---\n"))
 	pinned(t, "task_nudge.txt", engine.NudgeText(7, nil)+"\n"+engine.NudgeText(7, []string{"make all"}))
 	pinned(t, "task_continue.txt", engine.ContinueTaskText)
+	pinned(t, "task_passed_on.txt", engine.PassedOnText("那条先只做第一章，\n别的先放着", "先只写第一章，写完交差。别的章节先不动", false)+"---\n"+engine.PassedOnText("网好了，接着做吧", "网络恢复了，从断开的地方接着整理", true))
 }
 
 func TestTrialPromptIsPinned(t *testing.T) {
@@ -145,13 +179,14 @@ func TestHandoffsArePinned(t *testing.T) {
 	got += "\n" + engine.AnswerText(h)
 	h.Forward, h.Text = true, "上个月房租交了 3200"
 	got += "\n" + engine.ForwardText("小蓝", h.Text) + "\n" + engine.AnswerText(h)
+	got += "\n" + engine.OpeningText("小蓝", "排一下三月底去东京的五天行程")
 	pinned(t, "handoff.txt", got+"\n"+engine.NotForwardedText("阿白", "the user had stopped that whale")+"\n")
 }
 
 func TestDecisionsArePinned(t *testing.T) {
 	pinned(t, "decisions.txt", strings.Join([]string{
 		engine.FolderText("/a/发票", true, false), engine.FolderText("/a/发票", true, true), engine.FolderText("/a/发票", false, false),
-		engine.WhaleMadeText(2, "阿白"), engine.WhaleTurnedDownText("阿白"),
+		engine.WhaleMadeText(2, "阿白", true), engine.WhaleMadeText(2, "阿白", false), engine.WhaleTurnedDownText("阿白"),
 	}, "\n")+"\n")
 }
 

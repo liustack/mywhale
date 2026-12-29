@@ -40,7 +40,7 @@ var verbs = map[string]chat.Deed{
 var ourVerbs = map[string]chat.Deed{
 	"memory_search": chat.DeedRecall, "memory_write": chat.DeedRemember, "memory_update": chat.DeedCorrect,
 	"history_search": chat.DeedHistory, "history_read": chat.DeedHistory,
-	"task_start": chat.DeedTask, "task_continue": chat.DeedWake, "task_list": chat.DeedTasks, "task_progress": chat.DeedProgress, "task_finish": chat.DeedFinish, "stay_quiet": chat.DeedQuiet, "follow_up": chat.DeedFollowUp,
+	"task_start": chat.DeedTask, "task_continue": chat.DeedWake, "task_stop": chat.DeedStopTask, "task_list": chat.DeedTasks, "task_progress": chat.DeedProgress, "task_finish": chat.DeedFinish, "stay_quiet": chat.DeedQuiet, "follow_up": chat.DeedFollowUp,
 	"routine_create": chat.DeedRoutineNew, "routine_propose": chat.DeedRoutineOffer, "routine_list": chat.DeedRoutines, "routine_update": chat.DeedRoutineChange,
 	"routine_run_now": chat.DeedRoutineRun, "routine_delete": chat.DeedRoutineDelete,
 	"whale_list": chat.DeedWhales, "whale_ask": chat.DeedAskWhale, "whale_propose": chat.DeedPropose, "whale_take_on": chat.DeedTakeOn,
@@ -268,7 +268,9 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeOverruled(), deed(n.Detail)
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
-	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
+	case engine.NoticeOverLimit:
+		e.Notice, e.Widen = chat.NoticeError, n.Over != nil && n.Over.Limit == engine.LimitDay
+	case engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
 		engine.NoticeNoPermission, engine.NoticeAppLeftOut:
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:

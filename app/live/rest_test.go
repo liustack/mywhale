@@ -286,7 +286,7 @@ func TestApprovalSaysWhatIsLost(t *testing.T) {
 	})
 }
 
-// 要文件夹和要新鲸鱼的卡片，说得清同意了会怎样。
+// 要文件夹和要新鲸鱼的卡片，说得清同意了会怎样。同意了新鲸鱼，它拿着那段开头开工，输入框里不留。
 func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
@@ -312,8 +312,17 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 			t.Errorf("还没同意，建出了第 %d 头", got)
 		}
 		r.must(r.sv.Desk.Approve(whale.ID))
-		if made := r.sv.Desk.Proposed(whale.ID); made == 0 || r.sv.Conversations.Draft(made) != "管发票" {
-			t.Errorf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made))
+		r.Sleep(time.Second)
+		made := r.sv.Desk.Proposed(whale.ID)
+		if made == 0 || r.sv.Conversations.Draft(made) != "" {
+			t.Fatalf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made))
+		}
+		opened := false
+		for _, e := range r.sv.Conversations.Entries(made, 0, 20) {
+			opened = opened || e.Handover != nil && e.Handover.Opening && e.Handover.What == "管发票"
+		}
+		if !opened {
+			t.Errorf("新鲸鱼的对话里没有那段开头：%+v", r.sv.Conversations.Entries(made, 0, 20))
 		}
 	})
 }

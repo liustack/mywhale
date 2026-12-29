@@ -118,7 +118,11 @@ type Tool struct {
 	Description string
 	// ReadOnly is the server's word that the tool changes nothing.
 	ReadOnly bool
-	Tier     Tier `json:"-"`
+	// Keeps is the server's word that the tool destroys nothing and reaches
+	// nobody beyond what the server keeps itself: it says both destructiveHint
+	// and openWorldHint are false. Saying nothing is not that.
+	Keeps bool `json:",omitempty"`
+	Tier  Tier `json:"-"`
 	// Aside says that it was turned off with its group, see SetTiers, and so
 	// comes back with it. One turned off alone does not.
 	Aside bool `json:"-"`

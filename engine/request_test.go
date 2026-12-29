@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
+	"github.com/liustack/mywhale/whale"
 )
 
 func names(w *enginetest.World) string {
@@ -24,8 +26,10 @@ func names(w *enginetest.World) string {
 	return strings.Join(out, " ")
 }
 
-// The answer of the user must lead to a whale they can start with, and to one.
-func TestAWhaleThatIsAgreedToHasItsFirstMessageReady(t *testing.T) {
+// The answer of the user must lead to a whale that is at work, and to one. What
+// the proposer wrote goes to it as the proposer's words, never as the user's,
+// and nothing of it waits in the input box.
+func TestAWhaleThatIsAgreedToBeginsAtOnce(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小鲸", "")
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
@@ -45,16 +49,40 @@ func TestAWhaleThatIsAgreedToHasItsFirstMessageReady(t *testing.T) {
 		if got.Name != "东京之行" || got.Duty != "三月底去东京五天" || got.NameByUser || got.DutyByUser || got.Look.Seed == got.Name {
 			t.Errorf("made %+v", got)
 		}
-		if text, err := w.Draft(ctx, made); err != nil || text != "排一下三月底去东京的五天行程" {
+		w.Sleep(5 * time.Second)
+		if text, err := w.Draft(ctx, made); err != nil || text != "" {
 			t.Errorf("the input box holds %q, %v", text, err)
 		}
-		w.Sleep(5 * time.Second)
-		if n := len(w.Dsh.Chat(made)); n != 0 {
-			t.Errorf("%d messages went out by themselves", n)
+		chat := w.Dsh.Chat(made)
+		if len(chat) != 1 {
+			t.Fatalf("the new whale was told %d things", len(chat))
 		}
-		w.Say(made, "排一下三月底去东京的五天行程")
+		contains(t, "what the new whale begins with", chat[0].Text, "排一下三月底去东京的五天行程", "小鲸", "not the user's own words")
+		lines := func(whaleID int64) (out []engine.Handoff) {
+			all, err := w.Messages(ctx, whaleID, 0, 50)
+			w.Must(err)
+			for _, m := range all {
+				if m.Handoff != nil {
+					out = append(out, *m.Handoff)
+				}
+			}
+			return out
+		}
+		for _, side := range []int64{id, made} {
+			if all := lines(side); len(all) != 1 || !all[0].Opening || all[0].From.ID != id || all[0].To.ID != made || all[0].Text != "排一下三月底去东京的五天行程" {
+				t.Errorf("the line in the chat of whale %d: %+v", side, all)
+			}
+		}
+		all, err := w.Messages(ctx, made, 0, 50)
+		w.Must(err)
+		for _, m := range all {
+			if m.Kind == whale.KindUser {
+				t.Errorf("the opening shows as the user's own: %+v", m)
+			}
+		}
 		contains(t, "what it knows of itself", w.Dsh.Resident(made), "not the user's words", "> 三月底去东京五天")
-		lacks(t, "what it knows of itself", w.Dsh.Resident(made), "not taken anything on")
+		w.Say(id, "好")
+		contains(t, "the proposer is told", w.Dsh.Chat(id)[1].Text, "东京之行", "begun")
 		w.Must(w.DeleteWhale(ctx, made))
 		if m, err := w.Message(ctx, a.MessageID); err != nil || m.Ask.Made != 0 {
 			t.Errorf("the card after it was deleted: %+v, %v", m.Ask, err)
@@ -333,17 +361,18 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")
 		var at time.Time
-		propose := func(name string) enginetest.Scene {
+		propose := func(dir, why string) enginetest.Scene {
 			return func(turn *enginetest.Turn) {
 				turn.Pause(time.Until(at))
-				turn.Call("mcp__mywhale-kit__whale_propose", `{"duty":"x","message":"x","name":"另外一头"}`)
+				turn.Call("mcp__mywhale__folder_request", `{"path":"/tmp","reason":"另外一个"}`)
 				turn.Pause(time.Second)
-				turn.Ours("whale_propose", args{"name": name, "duty": "x", "message": "x"})
+				turn.Ours("folder_request", args{"path": dir, "reason": why})
 			}
 		}
 		at = time.Now().Add(time.Minute)
-		k := w.StartTask(id, "归发票", propose("后台任务里提的"))
-		w.Dsh.Play(id, propose("对话里提的"))
+		inTask, inChat := real(t), real(t)
+		k := w.StartTask(id, "归发票", propose(inTask, "后台任务里提的"))
+		w.Dsh.Play(id, propose(inChat, "对话里提的"))
 		w.Say(id, "提一头")
 		w.Sleep(2 * time.Minute)
 		all, err := w.Waiting(ctx)
@@ -352,7 +381,9 @@ func TestCallsAtTheSameMomentAreNotMixedUp(t *testing.T) {
 			t.Fatalf("%d cards", len(all))
 		}
 		for _, a := range all {
-			if want := strings.Contains(string(a.Args), "后台任务里提的"); want != (a.TaskID == k.ID) {
+			var asked struct{ Path string }
+			w.Must(json.Unmarshal(a.Args, &asked))
+			if want := asked.Path == inTask; want != (a.TaskID == k.ID) {
 				t.Errorf("%s is of task %d", a.Args, a.TaskID)
 			}
 		}

@@ -76,10 +76,11 @@ func (h *Harness) looked() []string {
 // wouldDo is what such a whale has in their place.
 var wouldDo = toolname.In(toolname.Standing, tools.WouldDo)
 
-// allowed are the tools of a set that package tools serves, by the names the model
-// sees. dsh shows no others, so they are never written down a second time.
-func allowed(set tools.Set) []string {
-	names := tools.Names(set)
+// allowed are the tools of a set that package tools serves to the chat or to a
+// task, by the names the model sees. dsh shows no others, so they are never
+// written down a second time.
+func allowed(whom tools.Whom, set tools.Set) []string {
+	names := tools.For(whom, set)
 	for i := range names {
 		names[i] = toolname.In(string(set), names[i])
 	}
@@ -269,10 +270,14 @@ func (h *Harness) whale(p engine.Preset) (dsh.Whale, error) {
 	if err != nil {
 		return dsh.Whale{}, err
 	}
+	whom := tools.ForChat
+	if p.Task {
+		whom = tools.ForTask
+	}
 	w := dsh.Whale{
 		ID: p.Name, Name: p.Name, Persona: p.Persona, Home: filepath.Dir(dir),
-		Tools: slices.Concat(h.cfg.Tools, allowed(tools.Standing)), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
-		Kit:        &dsh.Kit{ToolServer: dsh.ToolServer{URL: p.KitURL, Token: p.ToolsToken}, Tools: allowed(tools.OnDemand)},
+		Tools: slices.Concat(h.cfg.Tools, allowed(whom, tools.Standing)), Optional: may, ToolServer: &dsh.ToolServer{URL: p.ToolsURL, Token: p.ToolsToken},
+		Kit:        &dsh.Kit{ToolServer: dsh.ToolServer{URL: p.KitURL, Token: p.ToolsToken}, Tools: allowed(whom, tools.OnDemand)},
 		Permission: permissions[p.Permission],
 	}
 	if w.Connectors, err = dsh.Connectors(p.Connectors, p.ConnectorTools); err != nil {

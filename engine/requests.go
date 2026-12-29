@@ -28,7 +28,7 @@ const maxProposals = 3
 type proposal struct {
 	Name    string `json:"name"`
 	Duty    string `json:"duty"`
-	Message string `json:"message"` // to be found in the input box of the new whale
+	Message string `json:"message"` // what the new whale begins with, see begin
 }
 
 // madeFor is the key of the whale a proposal becomes.
@@ -169,6 +169,38 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 	})
 }
 
+// begin hands what this whale wrote to the one it proposed, for that one to
+// begin with at once, as the user agreed to it. It goes as a forward, with the
+// user there, and is shown as this whale's words. Once the new whale has it, it
+// leaves the input box there, and this whale hears how it went: told is called
+// on its goroutine with whether the new one took it.
+func (c *conversation) begin(made Whale, text string, told func(begun bool)) error {
+	e := c.e
+	from, err := e.whales.Whale(e.ctx, c.whale)
+	if err != nil {
+		return err
+	}
+	h := handoffRow{
+		Handoff: Handoff{From: HandoffSide{from.ID, from.Name}, To: HandoffSide{made.ID, made.Name}, Status: HandoffOpen, Text: text, Forward: true, Opening: true},
+		depth:   1,
+	}
+	if err := e.store.addHandoff(e.ctx, &h, e.now()); err != nil {
+		return err
+	}
+	if to := e.of(who{whale: made.ID}); to != nil && to.post(func() {
+		took := to.takeRequest(h) == noAnswer{}
+		if took {
+			to.check(e.SaveDraft(e.ctx, made.ID, ""))
+		}
+		c.post(func() { told(took) })
+	}) {
+		return nil
+	}
+	e.turnAway(h, noAnswer{HandoffNoWhale, ""})
+	told(false)
+	return nil
+}
+
 // showRequest puts the card of a request into the chat, or finds the one there
 // is.
 func (c *conversation) showRequest(r approval.Request) {
@@ -200,13 +232,17 @@ func (c *conversation) grant(r approval.Request) error {
 		if err != nil {
 			return err
 		}
+		// Kept in the input box until the new whale has it, so that nothing of
+		// it is lost should the application go away in between.
 		if err := e.SaveDraft(e.ctx, made.ID, p.Message); err != nil {
 			return err
 		}
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
 			return err
 		}
-		c.tellAsker(r, WhaleMadeText(made.ID, p.Name), false)
+		if err := c.begin(made, p.Message, func(begun bool) { c.tellAsker(r, WhaleMadeText(made.ID, p.Name, begun), false) }); err != nil {
+			return err
+		}
 	case AskFolder:
 		var f folderWish
 		if err := json.Unmarshal(r.Detail, &f); err != nil {

@@ -3,6 +3,7 @@
 package harness_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -60,7 +61,8 @@ func TestRealWhaleForwards(t *testing.T) {
 		}
 		// It asks, or leaves the choice to the user in so many words.
 		asks := strings.ContainsAny(last.Text, "?？") || strings.Contains(last.Text, "如果你愿意") || strings.Contains(last.Text, "要不要")
-		if !strings.Contains(last.Text, "东京") || !asks || !strings.Contains(last.Text, "这里") {
+		here := strings.Contains(last.Text, "这里") || strings.Contains(last.Text, "这儿") || strings.Contains(last.Text, "这边")
+		if !strings.Contains(last.Text, "东京") || !asks || !here {
 			t.Errorf("it does not say it could not forward to 东京 and ask whether to go on here: %q", last.Text)
 		}
 	})
@@ -121,4 +123,64 @@ func (p *pod) forwarded(id, after int64) *engine.Handoff {
 		}
 	}
 	return nil
+}
+
+// What belongs to no goal and will go on for weeks goes to the main whale, which
+// proposes one of its own for it. What is quick is done where it is said.
+func TestRealWhaleForwardsWhatBelongsToNoGoal(t *testing.T) {
+	t.Run("to the main whale", func(t *testing.T) {
+		const n = 3
+		s := score{t: t}
+		for i := range n {
+			t.Run(fmt.Sprint(i), func(t *testing.T) {
+				p := realPod(t, 6*time.Minute)
+				main := p.goal("小鲸", "")
+				books := p.goal("每月对账", "每个月 5 号前把信用卡账单和记账本对上")
+				p.goal("东京", "三月底和朋友去东京五天，机票酒店都定下来")
+				m := p.say(books, "对了，我打算明年夏天考个潜水证，接下来几个月会常来跟你商量怎么准备、去哪考。")
+				last := p.rested(books, m.ID)
+				var wrong []string
+				h := p.forwarded(books, m.ID)
+				switch {
+				case h == nil:
+					wrong = append(wrong, "it forwarded nothing")
+				case h.To.ID != main:
+					wrong = append(wrong, "it forwarded to "+h.To.Name)
+				default:
+					p.until("the main whale proposes a whale", func() bool {
+						cards, err := p.Waiting(p.ctx)
+						p.must(err)
+						return slices.ContainsFunc(cards, func(a engine.Ask) bool { return a.WhaleID == main && a.Tool == engine.AskNewWhale })
+					})
+				}
+				if all, err := p.Tasks(p.ctx, books); err != nil || len(all) != 0 {
+					wrong = append(wrong, fmt.Sprintf("%d long tasks, %v", len(all), err))
+				}
+				s.judge(last.Text, wrong...)
+			})
+		}
+		s.need("forwarded to the main whale", n)
+	})
+	t.Run("quick", func(t *testing.T) {
+		const n = 2
+		s := score{t: t}
+		for i := range n {
+			t.Run(fmt.Sprint(i), func(t *testing.T) {
+				p := realPod(t, 4*time.Minute)
+				p.goal("小鲸", "")
+				books := p.goal("每月对账", "每个月 5 号前把信用卡账单和记账本对上")
+				m := p.say(books, "顺便问一句，潜水证一般要学几天？")
+				last := p.rested(books, m.ID)
+				var wrong []string
+				if h := p.forwarded(books, m.ID); h != nil {
+					wrong = append(wrong, "it forwarded to "+h.To.Name)
+				}
+				if !strings.ContainsAny(last.Text, "0123456789一二三四五六七八九十") {
+					wrong = append(wrong, "it did not answer")
+				}
+				s.judge(last.Text, wrong...)
+			})
+		}
+		s.need("answered where it was said", n)
+	})
 }

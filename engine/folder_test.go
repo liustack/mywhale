@@ -314,3 +314,24 @@ func TestATaskHearsWhatIsWrongWithAPageItChanged(t *testing.T) {
 		}
 	})
 }
+
+// A whale knows which folders the user gave it, from the next thing it is told,
+// and stops being told of one once it is taken back.
+func TestAWhaleKnowsTheFoldersItWasGiven(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Say(id, "在吗")
+		lacks(t, "before", w.Dsh.Resident(id), "folders")
+		mine, more := real(t), real(t)
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{mine, more}}))
+		w.Say(id, "看看我的文件夹")
+		contains(t, "with two", w.Dsh.Resident(id), "## Your folders", "- "+mine+"\n", "- "+more+"\n")
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{more}}))
+		w.Say(id, "收回一个")
+		contains(t, "with one", w.Dsh.Resident(id), "- "+more+"\n")
+		lacks(t, "with one", w.Dsh.Resident(id), mine)
+		w.Must(w.UpdateWhale(ctx, id, engine.WhaleUpdate{Folders: &[]string{}}))
+		w.Say(id, "都收回")
+		lacks(t, "with none", w.Dsh.Resident(id), "## Your folders", more)
+	})
+}

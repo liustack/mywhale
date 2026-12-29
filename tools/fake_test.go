@@ -27,6 +27,7 @@ type fake struct {
 	messages []tools.Message
 	task     tools.Task
 	tasks    []tools.Task
+	ended    string
 	routine  tools.Routine
 	routines []tools.Routine
 	whales   []tools.Whale
@@ -73,6 +74,10 @@ func (f *fake) ReadHistory(_ context.Context, c tools.Caller, w tools.HistoryWin
 
 func (f *fake) StartTask(_ context.Context, c tools.Caller, n tools.NewTask) (tools.Task, error) {
 	return f.task, f.record("StartTask", c, n)
+}
+
+func (f *fake) StopTask(_ context.Context, c tools.Caller, id int64) (string, error) {
+	return f.ended, f.record("StopTask", c, id)
 }
 
 func (f *fake) ListTasks(_ context.Context, c tools.Caller) ([]tools.Task, error) {
