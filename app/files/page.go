@@ -38,6 +38,9 @@ type Opening struct {
 	File
 	// Seen says that what became of the page as it is now is known already.
 	Seen bool
+	// Size and Modified are of the file as it was opened.
+	Size     int64
+	Modified time.Time
 	// Picture is of the page as it is now, nil without one.
 	Picture *ui.Bitmap
 	// From says where that picture is drawn, if it is.
@@ -122,7 +125,7 @@ func (k *Peek) look(f File, from ui.Element) {
 				k.reveal(f)
 				return
 			}
-			o := Opening{File: f, Seen: seen, From: func() (ui.Rect, bool) { return k.face(path, from) }, Back: func() {
+			o := Opening{File: f, Seen: seen, Size: s.Size, Modified: s.Modified, From: func() (ui.Rect, bool) { return k.face(path, from) }, Back: func() {
 				if pressed.Valid() {
 					pressed.Focus(ui.FocusOptions{PreventScroll: true, NoRing: true})
 				}

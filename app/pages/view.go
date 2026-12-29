@@ -140,8 +140,26 @@ func (v *Viewer) cover(it *visit, away func() bool, end func(*visit)) *ui.Animat
 // screen is the page itself, as large as size says from the start and moved by
 // pose, which may be nil, so that it never sees a size of the way. Over it are its
 // picture and what it is written in.
+//
+// The picture is the shot of it laid out as large, where there is one. Where there
+// is none, the card's stands in for it over the conversation, where the page grows
+// out of it (pose), and nothing does in the gallery: the card's is of a window of
+// its own, so it lies elsewhere than the page draws. With nothing over it, a
+// spinner comes once the page kept one waiting a while.
 func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose func() s.Transform) {
+	it.room = size
 	over := s.Of(s.Position(s.Absolute), s.Insets(0))
+	late := ui.NewSignal(false)
+	ui.OnCleanup(v.c.After(theme.SpinnerWait, func() { late.Set(true) }))
+	picture := func() *ui.Bitmap {
+		if sh := it.shot.Get(); sh.fits(size()) {
+			return sh.picture
+		}
+		if pose != nil {
+			return it.picture.Get()
+		}
+		return nil
+	}
 	ui.DynamicOn(it.web.Get, func(web ui.NativeWebView) {
 		if web == nil {
 			return
@@ -155,15 +173,19 @@ func (v *Viewer) screen(it *visit, cover *ui.Animated, size func() ui.Size, pose
 	})
 	still := ui.Box().PassThrough(true).AccessHidden(true).Style(over, s.Background(theme.Canvas), ui.LiveOpacity(cover))
 	still.Children(func() {
-		ui.DynamicOn(it.picture.Get, func(pic *ui.Bitmap) {
+		ui.DynamicOn(picture, func(pic *ui.Bitmap) {
 			if pic != nil {
 				ui.Image(pic).Fit(ui.Cover).ObjectPosition(0.5, 0).AccessHidden(true).Style(s.Width(s.Fill), s.Height(s.Fill))
 				return
 			}
+			middle := s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
 			ui.Show(func() bool { return it.state.Get() == failed }, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(middle).Children(func() {
 					kit.Icon(kit.SymBrowser, theme.IconHero, theme.Tertiary)
 				})
+			})
+			ui.Show(func() bool { return it.state.Get() == coming && late.Get() }, func() {
+				ui.Column().Style(middle).Role(ui.RoleStatus).Label(locales.GalleryLoading()).Children(func() { kit.Busy(theme.Spinner) })
 			})
 		})
 	})

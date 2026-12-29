@@ -3,8 +3,11 @@
 package view
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	_ "image/jpeg"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -157,6 +160,41 @@ func TestNeverDrawn(t *testing.T) {
 		p.Kill()
 		g.waits(t, "failed", time.Second)
 	})
+}
+
+// A picture of the page the user has open is of it as it is laid out where it
+// shows, every pixel of it: the app lays it over the page as it comes in again.
+func TestPictureOfAnOpenPage(t *testing.T) {
+	g := setStage(t)
+	g.run(write(t, `<body style="margin:0;background:#f00"><div style="width:50vw;height:100vh;background:#00f"></div>`))
+	if _, err := g.live.Picture(); err == nil {
+		t.Error("a picture of a page that is not there yet")
+	}
+	g.waits(t, "drawn", openTime)
+	data, err := g.live.Picture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := img.Bounds()
+	t.Logf("the picture is %v", b.Size())
+	if b.Dx()*600 != b.Dy()*800 || b.Dx() < 800 {
+		t.Fatalf("the picture is %v of a page laid out 800×600", b.Size())
+	}
+	left, right := img.At(b.Dx()/4, b.Dy()/2), img.At(b.Dx()*3/4, b.Dy()/2)
+	if r, _, bl, _ := left.RGBA(); bl>>8 < 200 || r>>8 > 60 {
+		t.Errorf("its left half is %v, not the page's blue", left)
+	}
+	if r, _, bl, _ := right.RGBA(); r>>8 < 200 || bl>>8 > 60 {
+		t.Errorf("its right half is %v, not the page's red", right)
+	}
+	g.live.Close()
+	if _, err := g.live.Picture(); err == nil {
+		t.Error("a picture of a page that was closed")
+	}
 }
 
 // The user does not wait for a look, which begins again behind him. There is one

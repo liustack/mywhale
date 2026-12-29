@@ -2,6 +2,7 @@ package pages
 
 import (
 	"image"
+	"os"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -17,11 +18,12 @@ import (
 func (v *Viewer) Kind(f files.File) gallery.Kind {
 	return gallery.Kind{Name: "web", Whole: true,
 		Read: func(string) (gallery.Page, error) {
-			img, seen, err := v.Peek.Pictured(f)
-			o := files.Opening{File: f, Seen: seen}
-			if err == nil {
-				o.Picture = ui.NewBitmap(img)
+			info, err := os.Stat(f.Local())
+			if err != nil {
+				return nil, err // the gallery says the file is not there
 			}
+			_, seen, _ := v.Peek.Pictured(f) // its picture is the strip's: one of another window lies elsewhere than the page draws
+			o := files.Opening{File: f, Seen: seen, Size: info.Size(), Modified: info.ModTime()}
 			return &sheet{v: v, opened: opened{Opening: o}}, nil
 		},
 		Still: func(string, int) (image.Image, error) {
@@ -39,7 +41,7 @@ type sheet struct {
 
 func (p *sheet) visit() *visit {
 	if p.on == nil {
-		p.on = p.opened.visit()
+		p.on = p.v.visit(p.opened)
 	}
 	return p.on
 }
