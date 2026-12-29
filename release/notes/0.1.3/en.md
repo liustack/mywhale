@@ -1,0 +1,15 @@
+- This version stores your data a new way and can't open chats and memories from earlier versions. An automatic update from an older version rolls back. To switch, move "~/Library/Application Support/mywhale" somewhere else, then download and install.
+- Everything that needs you is in Need You (once called Pending), and you can settle it there or in the goal's chat. A thread that was cut off, hit its limit or won't stop no longer makes you open the thread.
+- The New Goal page now asks "What's your goal?".
+- Whales use the skills installed on this Mac (`~/.agents/skills`). The Skills window lists them to read.
+- Say "always do it this way", and the whale keeps how the job is done in its memory, where you can read, change or take it back.
+- Each memory is one line, with what you can do under the "⋯" at its end.
+- Pick the model and how hard it thinks in Settings, or for one whale.
+- The browser is on from the start, and websites go through it.
+- When something can't be done in the background, the whale asks to use your mouse and keyboard, and uses them only if you say yes.
+- Files open in the gallery by default. Pictures no longer show jagged edges, and pages no longer jump as they open.
+- In pages a whale makes, text fields take any input method, and pages play sound.
+- The last line of the chat says whether it's thinking or which file it's writing.
+- If a whale answers with nothing at all, it's asked once more, and you're told if it still says nothing.
+- Checking for updates tells you everything, from checking to installed, in one small window.
+- A focused text field shows a clearer edge.
