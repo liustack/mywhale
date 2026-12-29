@@ -576,6 +576,10 @@
   "@sidebarWhales": {
     "description": "VoiceOver name of the list in the sidebar."
   },
+  "sidebarHome": "Home",
+  "@sidebarHome": {
+    "description": "VoiceOver: the one-row list at the top of the sidebar with the first whale, which looks after the user and is no goal."
+  },
   "sidebarRecents": "Recents",
   "@sidebarRecents": {
     "description": "Small heading in the sidebar over the list of whales, the one used last first."

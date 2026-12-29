@@ -1875,6 +1875,24 @@ func (msgs Messages) SidebarWhales() string {
 	return Catalog.Format(msgs.locale, "sidebarWhales", nil)
 }
 
+// SidebarHome says "Home"
+// in the language the app shows.
+//
+// VoiceOver: the one-row list at the top of the sidebar with the first
+// whale, which looks after the user and is no goal.
+func SidebarHome() string {
+	return Catalog.Say("sidebarHome", nil)
+}
+
+// SidebarHome says "Home"
+// in the language of msgs.
+//
+// VoiceOver: the one-row list at the top of the sidebar with the first
+// whale, which looks after the user and is no goal.
+func (msgs Messages) SidebarHome() string {
+	return Catalog.Format(msgs.locale, "sidebarHome", nil)
+}
+
 // SidebarRecents says "Recents"
 // in the language the app shows.
 //

@@ -112,6 +112,7 @@
   "menuInbox": "需要你的",
   "menuNthWhale": "第 {number} 头鲸鱼",
   "sidebarWhales": "鲸鱼",
+  "sidebarHome": "家",
   "sidebarRecents": "最近",
   "sidebarArchived": "已归档",
   "sidebarArchivedCount": "已归档，{count, plural, other {# 头}}",

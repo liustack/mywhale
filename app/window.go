@@ -840,17 +840,20 @@ func (w *Window) depart(id int64) {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行，搜索框，新目标、「需要你的」两行，一行小标题「最近」，鲸鱼。
+// sidebar 是左栏：红绿灯那一行，搜索框，小鲸，「需要你的」、新目标两行，一行小标题「最近」，目标。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
 		w.searchBox()
+		whales.Home(w.Roster, w.at, w.actions())
 		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
-			kit.Hinted(w.sideRow(kit.SymCompose, locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 			w.tray()
+			kit.Hinted(w.sideRow(kit.SymCompose, locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 		})
-		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样
-		ui.Text(locales.SidebarRecents).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
+		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样。还没有目标时没有它
+		ui.Show(func() bool { return len(w.Roster.Everyone()) > 1 }, func() {
+			ui.Text(locales.SidebarRecents).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
+		})
 		whales.List(w.Roster, w.at, w.actions())
 	})
 }

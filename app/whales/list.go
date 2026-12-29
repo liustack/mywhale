@@ -123,7 +123,42 @@ type Actions struct {
 // shelf 是「已归档」那一行在列表里的号，哪头鲸鱼都不会是它。
 const shelf int64 = math.MinInt64
 
-// List 画鲸鱼列表。at 是选中的那头。能拖着换顺序，菜单里也能一格一格挪。
+// Home 画小鲸那一行，在左栏最上面，不在目标那一列里。它守的是你，不是目标之一，所以不随谁最近说话上下挪。
+// 它是只有一行的一列，和目标那一列共用选中的那头，样子、右键、拖文件都和目标的一样。
+func Home(r *Roster, at *ui.Signal[int64], do Actions) {
+	ids := ui.NewMemoFunc(func() []int64 {
+		if i := slices.IndexFunc(r.All.Get(), func(k Whale) bool { return k.Main }); i >= 0 {
+			return []int64{r.All.Get()[i].ID}
+		}
+		return nil
+	}, slices.Equal)
+	var keys func() bool
+	list := ui.List(ids, func(id int64) int64 { return id }, func(id int64, row ui.ListRow) {
+		r.whaleRow(id, row, do, func() bool { return keys() })
+	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).
+		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
+		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
+		Label(locales.SidebarHome())
+	list.FocusRing(false).Style(s.Width(s.Fill), s.Shrink(0), s.Height(func() float32 { return float32(len(ids.Get())) * theme.Pt(theme.WhaleRow)() }))
+	keys = list.FocusVisible
+	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
+}
+
+// whaleRow 是一头鲸鱼的一行：右键菜单，拖文件进来，画出来。
+func (r *Roster) whaleRow(id int64, row ui.ListRow, do Actions, keys func() bool) {
+	k := ui.NewMemo(func() Whale { return r.Find(id) })
+	row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
+	over := ui.NewSignal(false)
+	busy := func() bool { return ui.Untrack(r.Leaving.Get)[id] } // 正在删，不接
+	row.Element().OnFileDragOver(func(on bool) { over.Set(on && !busy()) }).OnFileDrop(func(files []string) {
+		if !busy() {
+			do.Give(id, files)
+		}
+	})
+	r.row(k, row, over.Get, keys)
+}
+
+// List 画目标那一列，小鲸不在里面（见 Home）。at 是选中的那头。能拖着换顺序，菜单里也能一格一格挪。
 // 归档了的跟在最后，一行标题，点了才列出来。标题在上，展开的在它底下，点的那一行不挪窝。
 func List(r *Roster, at *ui.Signal[int64], do Actions) {
 	var keys func() bool // 键盘是从 Tab 和方向键走进这一列的，不是点进来的。列表建好才接上
@@ -131,7 +166,9 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		var out []int64
 		add := func(ks []Whale) {
 			for _, k := range ks {
-				out = append(out, k.ID)
+				if !k.Main {
+					out = append(out, k.ID)
+				}
 			}
 		}
 		add(r.All.Get())
@@ -148,16 +185,7 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 			r.shelf(row)
 			return
 		}
-		k := ui.NewMemo(func() Whale { return r.Find(id) })
-		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
-		over := ui.NewSignal(false)
-		busy := func() bool { return ui.Untrack(r.Leaving.Get)[id] } // 正在删，不接
-		row.Element().OnFileDragOver(func(on bool) { over.Set(on && !busy()) }).OnFileDrop(func(files []string) {
-			if !busy() {
-				do.Give(id, files)
-			}
-		})
-		r.row(k, row, over.Get, func() bool { return keys() })
+		r.whaleRow(id, row, do, func() bool { return keys() })
 	}).Header(func(id int64) bool { return id == shelf }).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string {
 			if id == shelf {
