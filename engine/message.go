@@ -105,6 +105,9 @@ type Ask struct {
 	// Change is what it does to the user's calendar or reminders, nil for anything
 	// else.
 	Change *CalendarChange
+	// Trustable says that the user may have the tool used without asking from
+	// now on, right from the card, see TrustTool. Only for a pending card.
+	Trustable bool
 	// App is the application a question is about, when dsh asks whether the whale
 	// may operate it. It has no Text then, and its Choices are AppOnce and so on.
 	//
@@ -237,6 +240,9 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 			return out, err
 		}
 		a, err := viewAsk(r)
+		if err == nil {
+			err = e.trusts(ctx, &a, r)
+		}
 		if err != nil {
 			return out, err
 		}
