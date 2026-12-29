@@ -10,7 +10,7 @@ Whale 阿白 gave no answer to what you asked it:
 > 上月花了多少
 Why, as the app puts it: it was stopped.
 <mywhale-note>
-The user said this in the chat with whale 小蓝, who passed it on to you as it belongs to what you look after. These are the user's own words. Take it up as if they had said it to you here: what you say goes to them in this chat, and nothing goes back to 小蓝.
+The user said this in the chat with whale 小蓝, who passed it on to you as it belongs to what you look after. These are the user's own words. Take it up as if they had said it to you here: your answer stays in this chat, and the user also sees it on the card of this forward in the chat with 小蓝, but 小蓝 itself does not read it.
 > 上个月房租交了 3200
 </mywhale-note>
 What the user said, which you forwarded to whale 阿白, got no answer there:
