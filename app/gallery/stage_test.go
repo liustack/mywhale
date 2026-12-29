@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,6 +127,27 @@ func picture(string, int) (image.Image, error) {
 	return img, nil
 }
 
+// window is a screenshot of a window, 3164 by 1800 pixels, as large as px on
+// its longer side: light, in a dark line a pixel thin, with the corners one
+// sees through, as the window's are.
+func window(_ string, px int) (image.Image, error) {
+	w, h := px, int(math.Round(float64(px)*1800/3164))
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			c := color.RGBA{250, 250, 250, 0xff}
+			if x == 0 || y == 0 || x == w-1 || y == h-1 {
+				c = color.RGBA{60, 60, 60, 0xff}
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	for _, p := range []image.Point{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}} {
+		img.SetRGBA(p.X, p.Y, color.RGBA{})
+	}
+	return img, nil
+}
+
 // measure is the picture's: 600 by 400 pixels at 144 dots an inch.
 func measure(string) (Measure, error) { return Measure{W: 300, H: 200, Pixels: 600}, nil }
 
@@ -199,6 +221,10 @@ func (r *room) kind(path string) Kind {
 			}
 			return img, nil
 		}}
+	case ".shot": // a screenshot of a window: see window
+		return Kind{Name: "picture", Measure: func(string) (Measure, error) {
+			return Measure{W: 1582, H: 900, Pixels: 3164, Clear: true}, nil
+		}, Still: window}
 	case ".mov":
 		still := func(path string, px int) (image.Image, error) {
 			r.mu.Lock()

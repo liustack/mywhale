@@ -243,6 +243,35 @@ func TestSquaresUnderAClearPicture(t *testing.T) {
 	}
 }
 
+// A picture one sees through fills its box to the edge, inside the thin
+// edge around it: the squares under it show only where it is clear, never
+// in a strip between the edge and the picture, which would cut its own thin
+// edge into dashes.
+func TestAClearPictureFillsItsBox(t *testing.T) {
+	r := enter(t, Trial{})
+	r.show(written(t, "窗口.shot"), 0, nil)
+	sit := r.v.now.Peek()
+	b := ui.Untrack(func() ui.Rect { return sit.box(sit.pages[0]) })
+	if b.W/b.H < 1.5 {
+		t.Fatalf("the box is %v, not as wide as the screenshot", b)
+	}
+	r.Advance(5 * time.Second) // the controls go
+	img := r.Image()
+	const scale = 2
+	left, right := int(math.Floor(float64(b.X*scale))), int(math.Ceil(float64((b.X+b.W)*scale)))-1
+	top, bottom := int((b.Y+b.H/4)*scale), int((b.Y+3*b.H/4)*scale)
+	for _, x := range []int{left, left + 1, left + 2, right - 2, right - 1, right} {
+		lo, hi := uint8(255), uint8(0)
+		for y := top; y < bottom; y++ {
+			c := img.RGBAAt(x, y).R
+			lo, hi = min(lo, c), max(hi, c)
+		}
+		if hi-lo > 2 {
+			t.Errorf("the column %d of the window, at the picture's side, goes from %d to %d down it: the squares show beside the picture", x, lo, hi)
+		}
+	}
+}
+
 // The still lies over the view of the system's that came under it a while,
 // and fades away.
 func TestTheStillFadesOffTheView(t *testing.T) {

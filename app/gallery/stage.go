@@ -388,11 +388,19 @@ func (sit *sitting) clicked(i int) {
 func (sit *sitting) sheet(l *leaf, fn func()) {
 	paper, ok := sit.papers(l)
 	if !ok {
-		edge := s.Of()
-		if l.kind.Live == nil && l.kind.Read == nil { // a picture: its still is all of it
-			edge = s.Of(s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge), s.Radius(theme.PictureEdge))
+		if l.kind.Live != nil || l.kind.Read != nil {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(fn)
+			return
 		}
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), edge).Children(fn)
+		// A picture: its still is all of it. Its edge lies over it: a
+		// border around it would take its room, leave the room inside a
+		// shape of its own, and the picture, fitted in, short of it at two
+		// sides, where the squares under it would show.
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), s.Radius(theme.PictureEdge)).Children(func() {
+			fn()
+			ui.Box().AccessHidden(true).PassThrough(true).Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(0), s.Right(0),
+				s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge), s.Radius(theme.PictureEdge))
+		})
 		return
 	}
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(paper), s.Shadow(theme.PaperLift), s.Overflow(s.Clip), s.BorderWidth(theme.Hairline), s.BorderColor(theme.PaperEdge)).
