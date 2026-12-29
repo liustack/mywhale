@@ -1,0 +1,224 @@
+package engine
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/liustack/sqlite/queue"
+
+	"github.com/liustack/mywhale/task"
+	"github.com/liustack/mywhale/whale"
+)
+
+// The inbox of the whales: what has to wake one of them, as a task it follows
+// ended a round, or a follow-up it set came due. Each such thing is written with
+// a doorbell in the same transaction: a message of the queue of the driver, which
+// comes at least once, also after a crash. Taking a doorbell writes a row of
+// engine_wake, and the conversation of the whale, the only one to take from its
+// inbox, sees from there when to begin a turn for it. The queue only brings
+// them, it says nothing of when.
+//
+// Consume only runs while the queue holds something: while it runs, the driver
+// reads the file ten times a second to find the commits of other processes, and
+// this process is the only one there is.
+
+// doorbell is the body of a message of the queue.
+type doorbell struct {
+	Whale int64  `json:"whale"`
+	Kind  string `json:"kind"`
+	Ref   int64  `json:"ref"`
+	Round int    `json:"round,omitempty"`
+	News  int64  `json:"news"`
+}
+
+// What rang, see engine_wake.
+const (
+	wakeTask  = "task"
+	wakeLater = "later"
+)
+
+// wakeStatus is how far a row of engine_wake has come.
+type wakeStatus string
+
+const (
+	wakeWaiting wakeStatus = "waiting" // the whale owes a turn for it
+	wakeStarted wakeStatus = "started" // the turn was sent
+	wakeDone    wakeStatus = "done"    // and it ended
+	wakeJoined  wakeStatus = "joined"  // the whale read the news with something else
+	wakeHeld    wakeStatus = "held"    // over a limit, it waits for the user
+	wakeLost    wakeStatus = "lost"    // it never got to the whale, see lostWake
+)
+
+const (
+	// wakeTries is how often a doorbell is taken before it counts as lost. Here
+	// only our own database or our own code fails it, which these show.
+	wakeTries = 5
+	// inboxLooks is how often the inbox looks whether all is taken.
+	inboxLooks = time.Second
+)
+
+type inbox struct {
+	q     *queue.Queue
+	kicks chan struct{}
+}
+
+// openInbox makes the tables of the queue, if they are not there.
+func (e *Engine) openInbox(ctx context.Context) (err error) {
+	e.inbox.q, err = queue.New(ctx, e.cfg.DB, "wake", queue.Table("engine_queue"))
+	e.inbox.kicks = make(chan struct{}, 1)
+	return err
+}
+
+// ring puts a doorbell for b into tx. key makes it one for each thing that
+// rings: the code that writes it may run twice.
+func (e *Engine) ring(ctx context.Context, tx *sql.Tx, b doorbell, key string) error {
+	body, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	return e.inbox.q.PublishTx(ctx, tx, body, queue.Dedup(key))
+}
+
+// kickInbox has the inbox take what is in the queue, once a doorbell was
+// committed.
+func (e *Engine) kickInbox() {
+	select {
+	case e.inbox.kicks <- struct{}{}:
+	default:
+	}
+}
+
+// takeDoorbells runs while the engine does. It ends as soon as Close is called.
+func (e *Engine) takeDoorbells() {
+	for {
+		select {
+		case <-e.closing.Done():
+			return
+		case <-e.inbox.kicks:
+		}
+		e.drainInbox()
+	}
+}
+
+// drainInbox runs Consume until the queue is empty.
+func (e *Engine) drainInbox() {
+	ctx, cancel := context.WithCancel(e.closing)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- e.inbox.q.Consume(ctx, e.takeDoorbell, queue.MaxAttempts(wakeTries), queue.Workers(1), queue.OnError(e.inboxError))
+	}()
+	look := make(chan struct{}, 1)
+	for {
+		stop := e.cfg.Clock.AfterFunc(inboxLooks, func() { look <- struct{}{} })
+		select {
+		case err := <-done:
+			stop()
+			if e.closing.Err() == nil {
+				e.log(fmt.Errorf("engine: the inbox stopped taking doorbells: %w", err))
+			}
+			return
+		case <-look:
+		}
+		// A doorbell committed after this is kicked again.
+		select {
+		case <-e.inbox.kicks:
+		default:
+		}
+		all, err := e.inbox.q.Stats(ctx)
+		if err != nil {
+			if ctx.Err() == nil {
+				e.log(fmt.Errorf("engine: inbox: %w", err))
+			}
+			continue
+		}
+		if s := all[0]; s.Waiting+s.Delayed+s.Held == 0 {
+			cancel()
+			<-done
+			return
+		}
+	}
+}
+
+func (e *Engine) inboxError(err error) {
+	if m, ok := errors.AsType[*queue.MessageError](err); ok && !m.Dead {
+		return // it comes again
+	}
+	e.log(fmt.Errorf("engine: inbox: %w", err))
+}
+
+// takeDoorbell writes down that a whale owes a turn, and tells it. A doorbell
+// that came before writes nothing.
+func (e *Engine) takeDoorbell(ctx context.Context, m *queue.Message) error {
+	var b doorbell
+	if err := json.Unmarshal(m.Body, &b); err != nil {
+		return queue.NoRetry(err)
+	}
+	if _, err := e.whales.Whale(ctx, b.Whale); errors.Is(err, whale.ErrWhaleNotFound) {
+		return nil // deleted, and its rows with it
+	} else if err != nil {
+		return err
+	}
+	err := e.store.write(ctx, func(tx *sql.Tx) error {
+		status := wakeWaiting
+		var unread int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM engine_news WHERE id = ?`, b.News).Scan(&unread); err != nil {
+			return err
+		}
+		if unread == 0 {
+			status = wakeJoined // it went with something else
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO engine_wake (message, whale_id, kind, ref, news, status, at)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (message) DO NOTHING`,
+			m.ID, b.Whale, b.Kind, b.Ref, b.News, status, e.now().UnixMilli())
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if c := e.of(who{whale: b.Whale}); c != nil {
+		c.post(c.next)
+	}
+	return nil
+}
+
+// wakeRow is a row of engine_wake.
+type wakeRow struct {
+	id, message, whale, ref, news int64
+	kind                          string
+	status                        wakeStatus
+	quiet                         string
+	at                            time.Time
+}
+
+func (s store) wakes(ctx context.Context, where string, args ...any) ([]wakeRow, error) {
+	rows, err := s.d.QueryContext(ctx, `SELECT id, message, whale_id, kind, ref, news, status, quiet, at FROM engine_wake `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []wakeRow
+	for rows.Next() {
+		var r wakeRow
+		var at int64
+		if err := rows.Scan(&r.id, &r.message, &r.whale, &r.kind, &r.ref, &r.news, &r.status, &r.quiet, &at); err != nil {
+			return nil, err
+		}
+		r.at = time.UnixMilli(at)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// taskBell is what the end of a round of a task that its whale follows rings.
+func (e *Engine) taskBell(ctx context.Context, tx *sql.Tx, k task.Task, news int64) error {
+	if !k.Follow || !task.Asleep(k.Phase) {
+		return nil
+	}
+	return e.ring(ctx, tx, doorbell{Whale: k.WhaleID, Kind: wakeTask, Ref: k.ID, Round: k.Round, News: news},
+		fmt.Sprintf("wake-task-%d-%d", k.ID, k.Round))
+}

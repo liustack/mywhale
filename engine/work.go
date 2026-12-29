@@ -856,7 +856,11 @@ func (c *conversation) toldOf(why *Notice) task.Also {
 	}
 	outside := c.work.outside || c.session != nil && c.e.sessions.readOutside(c.session.SessionID)
 	return func(tx *sql.Tx, k task.Task) error {
-		return addNews(c.e.ctx, tx, c.whale, taskNews(outcomeOf(k, why)), outside)
+		news, err := newsIn(c.e.ctx, tx, c.whale, taskNews(outcomeOf(k, why)), outside)
+		if err != nil {
+			return err
+		}
+		return c.e.taskBell(c.e.ctx, tx, k, news)
 	}
 }
 
@@ -866,6 +870,7 @@ func (c *conversation) outcome(k task.Task, why *Notice) {
 		c.trialOver(k, *why)
 		return
 	}
+	c.e.kickInbox() // see toldOf
 	o := outcomeOf(k, why)
 	run, status := c.work.run, routine.StatusInterrupted
 	if run != 0 {

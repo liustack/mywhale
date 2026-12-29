@@ -2,6 +2,7 @@ package task_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io/fs"
 	"os"
@@ -84,7 +85,7 @@ func TestCreateStoresWhatItWasGiven(t *testing.T) {
 	n := task.New{
 		WhaleID: 3, Title: "report", Brief: "write it",
 		Origin:  task.Origin{RoutineRunID: 5},
-		WorkDir: "/w", TokenLimit: 1000,
+		WorkDir: "/w", TokenLimit: 1000, Follow: true,
 	}
 	made, err := s.Create(ctx, n)
 	if err != nil {
@@ -95,7 +96,7 @@ func TestCreateStoresWhatItWasGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.WhaleID != 3 || got.Title != "report" || got.Brief != "write it" || got.Origin != n.Origin ||
-		got.WorkDir != "/w" || got.TokenLimit != 1000 || got.Phase != task.Running {
+		got.WorkDir != "/w" || got.TokenLimit != 1000 || got.Phase != task.Running || !got.Follow {
 		t.Fatalf("got %+v", got)
 	}
 	if !got.CreatedAt.Equal(c.t) || !got.UpdatedAt.Equal(c.t) || !got.StartedAt.Equal(c.t) || !got.EndedAt.IsZero() {
@@ -568,5 +569,35 @@ func TestWhatTheEngineAddsToATask(t *testing.T) {
 		if !errors.Is(err, task.ErrNotFound) {
 			t.Errorf("a task that is not there: %v", err)
 		}
+	}
+}
+
+func TestWhatComesWithAnEndIsWrittenWithItOrNotAtAll(t *testing.T) {
+	s, _ := open(t)
+	k := create(t, s, 1)
+	var saw task.Task
+	broke := errors.New("broke")
+	if _, err := s.Fail(ctx, k.ID, "no", func(_ *sql.Tx, k task.Task) error { saw = k; return broke }); !errors.Is(err, broke) {
+		t.Fatalf("fail: %v", err)
+	}
+	if saw.Phase != task.Failed || saw.Summary != "no" {
+		t.Errorf("also saw %+v", saw)
+	}
+	if got, err := s.Get(ctx, k.ID); err != nil || got.Phase != task.Running {
+		t.Errorf("after also failed: %+v, %v", got, err)
+	}
+	if _, err := s.Move(ctx, k.ID, task.Stopped, func(*sql.Tx, task.Task) error { return broke }); !errors.Is(err, broke) {
+		t.Fatalf("move: %v", err)
+	}
+	if _, err := s.Reconcile(ctx, func(_ *sql.Tx, cut []task.Task) error {
+		if len(cut) != 1 || cut[0].Phase != task.Interrupted {
+			t.Errorf("reconcile gives %+v", cut)
+		}
+		return broke
+	}); !errors.Is(err, broke) {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if got, err := s.Get(ctx, k.ID); err != nil || got.Phase != task.Running {
+		t.Errorf("after all that: %+v, %v", got, err)
 	}
 }
