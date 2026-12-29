@@ -81,6 +81,9 @@ type Handoff struct {
 	// one to begin with once the user agreed. They are From's words, not the
 	// user's, though To answers the user just the same.
 	Opening bool `json:"opening,omitempty"`
+	// Card is where the answer to a forward stands, for its card in the chat
+	// of From. See ReplyCard.
+	Card *ReplyCard `json:"card,omitempty"`
 }
 
 // HandoffSide is one of the two whales, by the name it had at the time.
@@ -297,7 +300,12 @@ func (e *Engine) turnAway(h handoffRow, why noAnswer) noAnswer {
 // forwarded is a forward that is there: it is done, and the chat it was said
 // in gets its line, under the reply of the turn that forwarded it.
 func (e *Engine) forwarded(h handoffRow) {
-	done, ok := e.closeHandoff(h.ID, func(x *Handoff) { x.Status = HandoffDone }, false)
+	done, ok := e.closeHandoff(h.ID, func(x *Handoff) {
+		x.Status = HandoffDone
+		if x.carded() {
+			x.Card = &ReplyCard{Asked: x.GivenIn, State: ReplyComing}
+		}
+	}, false)
 	if main := e.of(who{whale: h.From.ID}); ok && main != nil {
 		main.post(func() {
 			if t := main.turn; t != nil {
@@ -401,6 +409,15 @@ func (c *conversation) showHandoff(h handoffRow, text string) {
 	id, ok := c.add(whale.NewMessage{Kind: whale.KindHandoff, Ref: h.ID, Body: text, Data: json.RawMessage(handoffData(h.Handoff)), ClientKey: key})
 	c.unseen = c.unseen || h.IsAnswer || c.whale == h.To.ID
 	if h.IsAnswer || !ok {
+		return
+	}
+	if h.Forward && h.Status != HandoffOpen && c.whale == h.From.ID {
+		// It is done once it is there, and its card goes on changing.
+		now, err := c.e.store.amendHandoff(c.e.ctx, h.ID, func(x *Handoff) { x.AskedIn = id })
+		c.check(err)
+		if err == nil {
+			c.e.showCards(now.Handoff)
+		}
 		return
 	}
 	now, open, err := c.e.store.changeHandoff(c.e.ctx, h.ID, func(x *Handoff) {

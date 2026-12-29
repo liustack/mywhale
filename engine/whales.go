@@ -513,6 +513,7 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	var cards []int64 // of what was forwarded to it, which show its answers
 	err = c.call(ctx, func() error {
 		// While this runs no long task can be added. One that ends in between
 		// has nothing left to stop.
@@ -527,6 +528,9 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 			return err
 		}
 		if err := e.dropHandoffs(e.ctx, id); err != nil {
+			return err
+		}
+		if cards, err = e.cardsTo(e.ctx, id); err != nil {
 			return err
 		}
 		for _, w := range works {
@@ -556,6 +560,7 @@ func (e *Engine) DeleteWhale(ctx context.Context, id int64) error {
 		return err
 	}
 	e.spawn(e.clearOriginals) // those of its tasks have no record left
+	e.reshow(cards)
 	return e.whalesChanged(ctx)
 }
 

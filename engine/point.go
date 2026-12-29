@@ -246,10 +246,12 @@ type userData struct {
 	// Keeps is up to where in the chat it was done as they want it from now on,
 	// see KeepWay.
 	Keeps int64 `json:"keeps,omitempty"`
+	// Card is the forward the user wrote this on the card of, see ReplyOnCard.
+	Card int64 `json:"card,omitempty"`
 }
 
 func (d userData) raw() json.RawMessage {
-	if len(d.Spots) == 0 && d.Keeps == 0 {
+	if len(d.Spots) == 0 && d.Keeps == 0 && d.Card == 0 {
 		return nil
 	}
 	b, err := json.Marshal(d)

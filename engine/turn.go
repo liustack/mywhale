@@ -28,6 +28,7 @@ type turn struct {
 	hidden   bool // a round of tidying up
 	cause    cause
 	said     string   // the last reply in it
+	saidIn   int64    // the message of said
 	final    bool     // nothing was done after that reply
 	answer   string   // the last reply before another message was read, if final
 	why      noAnswer // it was put an end to, for whoever waits for an answer
@@ -368,7 +369,7 @@ func (c *conversation) endReply(t *turn, state whale.State) {
 		r.text = cmp.Or(r.text, r.taken) // no other try came, and the user has seen it
 	}
 	if r.text != "" {
-		t.said, t.final = r.text, state == whale.StateDone
+		t.said, t.saidIn, t.final = r.text, r.id, state == whale.StateDone
 		if c.work != nil {
 			c.work.last = r.text
 		}
@@ -554,6 +555,16 @@ func (c *conversation) turnEnded(t *turn, w TurnEnded) {
 			t.why = cmp.Or(t.why, noAnswer{HandoffHalted, ""})
 		}
 		c.served(id, cmp.Or(t.answer, t.said), t.why)
+	}
+	if !t.hidden && !again {
+		var why noAnswer
+		switch w.End {
+		case EndFailed:
+			why = noAnswer{HandoffProblem, w.Failure.Problem}
+		case EndStopped:
+			why = noAnswer{HandoffHalted, ""}
+		}
+		c.cardsServed(t, why)
 	}
 	if c.stopping != nil {
 		c.settleStop()
@@ -898,6 +909,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 		return err
 	}
 	if err := e.reconcileHandoffs(ctx); err != nil {
+		return err
+	}
+	if err := e.reconcileCards(ctx); err != nil {
 		return err
 	}
 	e.reconcileSkills()
