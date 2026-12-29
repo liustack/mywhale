@@ -28434,3 +28434,225 @@ func MenuGalleryInfo() string {
 func (msgs Messages) MenuGalleryInfo() string {
 	return Catalog.Format(msgs.locale, "menuGalleryInfo", nil)
 }
+
+// ReplyComing says "{name} is answering"
+// in the language the app shows.
+//
+// On the card of a forward, while the other whale answers. name is that
+// whale.
+func ReplyComing(name string) string {
+	return Catalog.Say("replyComing", map[string]any{"name": name})
+}
+
+// ReplyComing says "{name} is answering"
+// in the language of msgs.
+//
+// On the card of a forward, while the other whale answers. name is that
+// whale.
+func (msgs Messages) ReplyComing(name string) string {
+	return Catalog.Format(msgs.locale, "replyComing", map[string]any{"name": name})
+}
+
+// ReplyNone says "No answer: {reason}"
+// in the language the app shows.
+//
+// On the card of a forward, when the other whale gave no answer. reason is
+// one of the handoffWhy… words.
+func ReplyNone(reason string) string {
+	return Catalog.Say("replyNone", map[string]any{"reason": reason})
+}
+
+// ReplyNone says "No answer: {reason}"
+// in the language of msgs.
+//
+// On the card of a forward, when the other whale gave no answer. reason is
+// one of the handoffWhy… words.
+func (msgs Messages) ReplyNone(reason string) string {
+	return Catalog.Format(msgs.locale, "replyNone", map[string]any{"reason": reason})
+}
+
+// ReplyGone says "{name} was deleted, and its answer with it"
+// in the language the app shows.
+//
+// On the card of a forward, when the whale it went to was deleted.
+func ReplyGone(name string) string {
+	return Catalog.Say("replyGone", map[string]any{"name": name})
+}
+
+// ReplyGone says "{name} was deleted, and its answer with it"
+// in the language of msgs.
+//
+// On the card of a forward, when the whale it went to was deleted.
+func (msgs Messages) ReplyGone(name string) string {
+	return Catalog.Format(msgs.locale, "replyGone", map[string]any{"name": name})
+}
+
+// ReplyArchived says "{name} is archived. A reply brings it back."
+// in the language the app shows.
+//
+// On the card of a forward, when the whale it went to is archived.
+func ReplyArchived(name string) string {
+	return Catalog.Say("replyArchived", map[string]any{"name": name})
+}
+
+// ReplyArchived says "{name} is archived. A reply brings it back."
+// in the language of msgs.
+//
+// On the card of a forward, when the whale it went to is archived.
+func (msgs Messages) ReplyArchived(name string) string {
+	return Catalog.Format(msgs.locale, "replyArchived", map[string]any{"name": name})
+}
+
+// ReplyField says "Reply to {name}"
+// in the language the app shows.
+//
+// Placeholder of the box on the card of a forward. What the user writes
+// goes straight to that whale. VoiceOver reads it too.
+func ReplyField(name string) string {
+	return Catalog.Say("replyField", map[string]any{"name": name})
+}
+
+// ReplyField says "Reply to {name}"
+// in the language of msgs.
+//
+// Placeholder of the box on the card of a forward. What the user writes
+// goes straight to that whale. VoiceOver reads it too.
+func (msgs Messages) ReplyField(name string) string {
+	return Catalog.Format(msgs.locale, "replyField", map[string]any{"name": name})
+}
+
+// ReplyGoThere says "Open Chat"
+// in the language the app shows.
+//
+// Button on the card of a forward: to the chat of the whale it went to.
+func ReplyGoThere() string {
+	return Catalog.Say("replyGoThere", nil)
+}
+
+// ReplyGoThere says "Open Chat"
+// in the language of msgs.
+//
+// Button on the card of a forward: to the chat of the whale it went to.
+func (msgs Messages) ReplyGoThere() string {
+	return Catalog.Format(msgs.locale, "replyGoThere", nil)
+}
+
+// ReplyGoThereLabel says "Open Chat with {name}"
+// in the language the app shows.
+//
+// VoiceOver reads this for the Open Chat button on the card of a forward.
+func ReplyGoThereLabel(name string) string {
+	return Catalog.Say("replyGoThereLabel", map[string]any{"name": name})
+}
+
+// ReplyGoThereLabel says "Open Chat with {name}"
+// in the language of msgs.
+//
+// VoiceOver reads this for the Open Chat button on the card of a forward.
+func (msgs Messages) ReplyGoThereLabel(name string) string {
+	return Catalog.Format(msgs.locale, "replyGoThereLabel", map[string]any{"name": name})
+}
+
+// ReplyMore says "Show More"
+// in the language the app shows.
+//
+// Under the first lines of an answer on the card of a forward: shows all of
+// it. commonLess folds it again.
+func ReplyMore() string {
+	return Catalog.Say("replyMore", nil)
+}
+
+// ReplyMore says "Show More"
+// in the language of msgs.
+//
+// Under the first lines of an answer on the card of a forward: shows all of
+// it. commonLess folds it again.
+func (msgs Messages) ReplyMore() string {
+	return Catalog.Format(msgs.locale, "replyMore", nil)
+}
+
+// ReplyLabel says "Answer of {name}: {text}"
+// in the language the app shows.
+//
+// VoiceOver reads this for the card of a forward. text is the answer, or
+// how it stands.
+func ReplyLabel(name string, text string) string {
+	return Catalog.Say("replyLabel", map[string]any{"name": name, "text": text})
+}
+
+// ReplyLabel says "Answer of {name}: {text}"
+// in the language of msgs.
+//
+// VoiceOver reads this for the card of a forward. text is the answer, or
+// how it stands.
+func (msgs Messages) ReplyLabel(name string, text string) string {
+	return Catalog.Format(msgs.locale, "replyLabel", map[string]any{"name": name, "text": text})
+}
+
+// PeekLabel says "Peek at {name}"
+// in the language the app shows.
+//
+// VoiceOver reads this for the picture and name of another whale in a chat
+// or in Need You: pressing it shows what that whale is up to.
+func PeekLabel(name string) string {
+	return Catalog.Say("peekLabel", map[string]any{"name": name})
+}
+
+// PeekLabel says "Peek at {name}"
+// in the language of msgs.
+//
+// VoiceOver reads this for the picture and name of another whale in a chat
+// or in Need You: pressing it shows what that whale is up to.
+func (msgs Messages) PeekLabel(name string) string {
+	return Catalog.Format(msgs.locale, "peekLabel", map[string]any{"name": name})
+}
+
+// PeekMenu says "Peek"
+// in the language the app shows.
+//
+// Item of the context menu of a line in a chat that names another whale:
+// shows what that whale is up to, as pressing its picture and name does.
+func PeekMenu() string {
+	return Catalog.Say("peekMenu", nil)
+}
+
+// PeekMenu says "Peek"
+// in the language of msgs.
+//
+// Item of the context menu of a line in a chat that names another whale:
+// shows what that whale is up to, as pressing its picture and name does.
+func (msgs Messages) PeekMenu() string {
+	return Catalog.Format(msgs.locale, "peekMenu", nil)
+}
+
+// PeekOpen says "Open"
+// in the language the app shows.
+//
+// Button at the foot of the peek at another whale: goes to its chat.
+func PeekOpen() string {
+	return Catalog.Say("peekOpen", nil)
+}
+
+// PeekOpen says "Open"
+// in the language of msgs.
+//
+// Button at the foot of the peek at another whale: goes to its chat.
+func (msgs Messages) PeekOpen() string {
+	return Catalog.Format(msgs.locale, "peekOpen", nil)
+}
+
+// PeekThreads says "Threads"
+// in the language the app shows.
+//
+// Heading in the peek at another whale, over its running threads.
+func PeekThreads() string {
+	return Catalog.Say("peekThreads", nil)
+}
+
+// PeekThreads says "Threads"
+// in the language of msgs.
+//
+// Heading in the peek at another whale, over its running threads.
+func (msgs Messages) PeekThreads() string {
+	return Catalog.Format(msgs.locale, "peekThreads", nil)
+}

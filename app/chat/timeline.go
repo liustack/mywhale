@@ -34,6 +34,10 @@ type Stage struct {
 	// Whale 找一头鲸鱼，Visit 切到它。
 	Whale func(id int64) whales.Whale
 	Visit func(id int64)
+	// Peeks 让对话里别的鲸鱼的头像和名字点得开概览，nil 就只画着。
+	Peeks *whales.Peeks
+	// Asks 说一头鲸鱼的对话里等你定的那一件是什么，settle 带你去「需要你的」里定它。没有就是空的。回复卡用。
+	Asks func(whale int64) (what string, settle func())
 	// Held 说你的话还没送到一头鲸鱼那里是在等什么，没在等就空着。绑定里读会跟着变。
 	Held func(id int64) string
 	// Look 推进来一个任务自己的那一页，nil 就没有入口。
@@ -76,7 +80,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Widen: v.Widen, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle, Halts: v.Halts, SettleTask: v.SettleTask,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Peeks: v.Peeks, Asks: v.Asks, Roster: v.Roster, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Widen: v.Widen, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle, Halts: v.Halts, SettleTask: v.SettleTask,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -299,7 +303,7 @@ func (v *Stage) entry(t *Thread, l *line) {
 				case Way:
 					v.Way(t.Whale, *e.Way, fresh, t.still)
 				case Handoff:
-					v.handoff(t.Whale, *e.Handover)
+					v.handoff(t, l.id, *e.Handover)
 				case Trial:
 					v.tried(e)
 				case File:
@@ -554,41 +558,6 @@ func (v *Stage) papers(whale int64, st Step) {
 	})
 }
 
-// handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁，点一下去看那头。
-func (v *Stage) handoff(here int64, h Handover) {
-	from, to := v.Whale(h.From), v.Whale(h.To)
-	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
-	if h.Forward {
-		v.forwarded(here, h, from, to)
-		return
-	}
-	icon, before, after, other, label := kit.HandOut, locales.HandoffTo(), "", to, locales.HandoffLabel
-	if h.To == here {
-		icon, before, after, other = kit.HandIn, "", locales.HandoffFrom(), from
-	}
-	if h.Back {
-		after, label = locales.HandoffBack(), locales.HandoffLabelBack
-	}
-	if h.What == "" || !h.Back && h.Status == HandoverFailed {
-		h.What = strings.TrimSpace(locales.HandoffFailed(h.What, h.Reason))
-	}
-	aside(ui.ButtonBase().Label(label(from.Name, to.Name, h.What)).OnClick(func() { v.Visit(other.ID) })).Children(func() {
-		kit.Icon(icon, theme.IconRow, theme.Secondary)
-		if before != "" {
-			ui.Text(before).Style(quiet, s.Shrink(0))
-		}
-		whales.Still(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceText)
-		if after == "" {
-			ui.Text(locales.HandoffLead(other.Name)).Style(quiet, s.Shrink(0))
-		} else {
-			ui.Text(other.Name).Style(quiet, s.Shrink(0))
-			ui.Text(locales.HandoffLead(after)).Style(quiet, s.Shrink(0))
-		}
-		ui.Text(h.What).Style(quiet, theme.OneLine)
-		kit.Arrow()
-	})
-}
-
 // tried 是试了一次自动化，一行说清什么都没改，点一下去看它本来会做什么。
 func (v *Stage) tried(e Entry) {
 	body := func() {
@@ -606,45 +575,6 @@ func (v *Stage) tried(e Entry) {
 	aside(ui.ButtonBase().Label(e.Text).OnClick(func() { v.Chore(e.Trial.Routine) })).Children(func() {
 		body()
 		kit.Arrow()
-	})
-}
-
-// forwarded 是转发：说的那头在鲸鱼那句话底下一行，写转发到了哪头。你的话就在上面，不再写一遍。
-// 转去的那头一行写从哪头转发来，底下是你的原话，和你在这里说的一样。两行都点了去另一头。
-// 没转发成的没有这一行，鲸鱼自己说为什么。
-// 新鲸鱼开工的那段开头也走这里：提议的那头写「已交给」，新的那头写是谁替你写的开头，底下是那头鲸鱼的话，不画成你的。
-func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
-	icon, other, say, label := kit.HandOut, to, locales.ForwardTo, locales.ForwardTo(to.Name)
-	switch {
-	case h.Opening && h.To == here:
-		icon, other, say, label = kit.HandIn, from, locales.OpeningFrom, locales.OpeningFromLabel(from.Name, h.What)
-	case h.Opening:
-		say, label = locales.OpeningTo, locales.OpeningTo(to.Name)
-	case h.To == here:
-		icon, other, say, label = kit.HandIn, from, locales.ForwardFrom, locales.ForwardFromLabel(from.Name, h.What)
-	}
-	before, after := around(say)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
-		aside(ui.ButtonBase().Label(label).OnClick(func() { v.Visit(other.ID) })).Children(func() {
-			kit.Icon(icon, theme.IconRow, theme.Secondary)
-			if before != "" {
-				ui.Text(before).Style(quiet, s.Shrink(0))
-			}
-			whales.Still(other.Look, other.Name, func() whales.State { return whales.Idle }, theme.FaceText)
-			ui.Text(other.Name).Style(quiet, theme.OneLine)
-			if after != "" {
-				ui.Text(after).Style(quiet, s.Shrink(0))
-			}
-			kit.Arrow()
-		})
-		switch {
-		case h.To == here && h.Opening:
-			ui.Text(h.What).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill)).Selectable()
-		case h.To == here:
-			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() {
-				ui.Text(h.What).Style(bubble).Selectable()
-			})
-		}
 	})
 }
 

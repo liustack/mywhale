@@ -97,6 +97,7 @@ type Window struct {
 	updates  *updates.Desk
 	replies  *approvals.Replies
 	inbox    *pending.Page
+	peeks    *whales.Peeks // 点别的鲸鱼的头像弹出来的概览
 	chores   *routines.Desk
 	ways     *memories.Pages
 	learnt   struct{ whale, entry int64 } // 刚让哪头鲸鱼记住哪一条
@@ -190,6 +191,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
 	w.inbox.Say = func(whale int64, text string) bool { return w.threadOf(whale).Tell(text) }
 	w.inbox.Purse = sv.Spending
+	w.peeks = &whales.Peeks{Roster: w.Roster, Here: func() int64 { return w.at.Get() }, Threads: w.running, Open: w.Go, Need: w.needYou}
+	w.inbox.Peeks = w.peeks
 	w.leaf = newSheaf()
 	w.work = work{id: ui.NewSignal[int64](0)}
 	at := saved.Whale
@@ -218,7 +221,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	}
 	w.replies.Given, w.replies.Typing = func() { w.home() }, w.typing
 	w.stage = &chat.Stage{Desk: deciding{sv.Desk, w}, Replies: w.replies, Board: sv.Tasks, Now: sv.Now,
-		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
+		Peek: w.Peek, Roster: w.Roster, Whale: w.Roster.Peek, Visit: w.Go, Peeks: w.peeks, Asks: w.asks, Held: func(id int64) string { return w.Roster.Find(id).Wait }, Foot: w.low, Found: w.find.marks,
 		Look: w.openWork, Learn: func(whale, entry int64) { w.learn(whale, entry, "") }, Stopped: w.halted, Chore: w.openChore, Offer: w.chores.Card, Way: func(whale int64, o memories.Offer, fresh bool, still func()) {
 			memories.Card(o, sv.Memories, fresh, func(id int64) { w.recall(whale, id) }, still)
 		}, Recall: w.recall, Due: w.due, Settle: w.settle, Halts: w.halts, SettleTask: w.settleTask,
@@ -251,6 +254,36 @@ func (w *Window) oldest(id int64) (pending.Item, bool) {
 		return all[i], true
 	}
 	return pending.Item{}, false
+}
+
+// running 是一头鲸鱼没完的支线叫什么，新的在前，概览里列。
+func (w *Window) running(whale int64) []string {
+	var out []string
+	for _, k := range w.sv.Tasks.Tasks(whale) {
+		if !k.Phase.Over() {
+			out = append(out, k.Title)
+		}
+	}
+	return out
+}
+
+// needYou 去「需要你的」，停在一头鲸鱼等得最久的那件上。
+func (w *Window) needYou(whale int64) {
+	it, ok := w.oldest(whale)
+	w.Go(inbox)
+	if ok {
+		w.inbox.Show(it.Key())
+	}
+}
+
+// asks 是一头鲸鱼的对话里等你定的那一件，支线里的不算，settle 去对话里那张卡片定它。回复卡上写的是它。
+func (w *Window) asks(whale int64) (string, func()) {
+	for _, it := range w.items.Get() {
+		if it.Whale == whale && it.In == 0 && it.Task == nil {
+			return wants(it), func() { w.settleAt(it) }
+		}
+	}
+	return "", nil
 }
 
 // need 说一头鲸鱼在等你做什么，取等得最久的那一件。

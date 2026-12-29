@@ -53,7 +53,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 
 假服务端回放从真 dsh 录下来的收发记录。它的行为必须来自记录，不凭想象写。真 dsh 变了，先重新录，再改假服务端。
 
-「从窗口到底」在两处：`app/live` 是真界面、真引擎、假的 dsh。`cmd/mywhale` 再加上入口、更新器和真的 dsh 适配，底下是 `dsh/dshtest`。覆盖发送、重试、插话、审批、叫停、重启后还在、几头鲸鱼不串、dsh 挂了再起、等鲸鱼说完才更新、支线从派出去到核对完、自动化、转交、要文件夹和提议新鲸鱼、产物、通知。
+「从窗口到底」在两处：`app/live` 是真界面、真引擎、假的 dsh。`cmd/mywhale` 再加上入口、更新器和真的 dsh 适配，底下是 `dsh/dshtest`。覆盖发送、重试、插话、审批、叫停、重启后还在、几头鲸鱼不串、dsh 挂了再起、等鲸鱼说完才更新、支线从派出去到核对完、自动化、转交、转发和回到卡片上的回答、看一眼别的鲸鱼、要文件夹和提议新鲸鱼、产物、通知。
 
 ### 真 dsh（`make test-dsh`）
 
@@ -245,6 +245,7 @@ PAGE_LOOK=/路径/页.html go test -tags page -count=1 -v -run TestLookAtOne ./p
 - 用第一句话建鲸鱼，不会说建成了却没有鲸鱼，也不会有鲸鱼却没有这句话。
 - 鲸鱼的名字没改成，它会被告知没改，不能嘴上答应。
 - 归档了的鲸鱼不会在看不见的地方干活。手上还有事的归档不了。
+- 转发出去的事，那头的回答只回到这头的卡片上，不进这头鲸鱼的 dsh 会话，也不进告诉它的任何一句话。卡片上回的一句直接交给那头，这头鲸鱼不知道，不花这头的钱（`TestTheAnswerToAForwardComesBackOnItsCard`、`TestAReplyOnTheCardGoesStraightOver`、`TestWhatIsSaidOverThereStaysThere`，从窗口到底是 `TestWindowForward`）。那头在回时卡片上的回答是上一次的，不是空的（`TestACardKeepsTheLastAnswerWhileTheNextComes`）。那头停了、重启时还没答完、删了，卡片照实说，不一直写着正在回（`TestACardSaysWhyThereIsNoAnswer`、`TestTheAnswerGoesWithTheWhale`）。
 - 用户在等的一回合，模型一个字没说、对话里什么都没留，不记成答完：自动再问一次，还是空的就写「没做完」，给「再试一次」，不再自己问下去。留了一行工具、记忆，或者用户不在等的回合，不算这种。`TestAWhaleThatSaysNothingIsAskedAgain`、`TestAWhaleThatSaysNothingTwiceIsToldOf`、`TestWhatIsNotSilent`、`TestASilentTurnNobodyWaitsForIsLeftAlone`。
 
 ### 工具、技能、连接器

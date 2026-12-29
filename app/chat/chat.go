@@ -89,7 +89,27 @@ type Handover struct {
 	Opening bool
 	Status  HandoverStatus
 	Reason  string // 没回成是为什么
+	// Reply 是转发在说话这头的那张回复卡：那头的回答此刻是什么样。只有说话这头的那一行有，以前的转发没有。
+	Reply *Reply
 }
+
+// Reply 是一张回复卡上那头的回答。回答只存在那头的对话里，这里是引擎现读给界面的，不进这头鲸鱼的上下文。
+type Reply struct {
+	State ReplyState
+	Text  string    // 上一次的回答：在回、没回成的时候是再上一次的，没有就空着
+	At    time.Time // 回答是什么时候的
+	Why   string    // 没回成是为什么，接在一句话中间
+	Gone  bool      // 那头删了，回答跟着没了
+}
+
+// ReplyState 是回答到哪一步了。取值和 engine 包一致。
+type ReplyState string
+
+const (
+	ReplyComing ReplyState = "coming" // 那头在回，或者马上就回
+	ReplyGiven  ReplyState = "given"
+	ReplyNone   ReplyState = "none"
+)
 
 // HandoverStatus 是请求到哪一步了。取值和 engine 包一致。
 type HandoverStatus string
@@ -230,6 +250,9 @@ type Conversations interface {
 	TellInside(task int64, d Draft) error
 	// Send 把话交出去就返回，那一条马上以「发送中」出现。鲸鱼忙着也能发。
 	Send(whale int64, d Draft) error
+	// ReplyOnCard 把你在一张回复卡上写的话交给转发去的那头，像你在它那里说的一样，不经过这头鲸鱼。
+	// entry 是 whale 的对话里那张卡片。和 Send 一样交出去就返回，那头的回答到了，卡片跟着换。
+	ReplyOnCard(whale, entry int64, d Draft) error
 	Retry(whale, entry int64) error
 	// Begin 用第一句话建一头鲸鱼，返回时它和这句话都有了。出错就是两样都没有，
 	// 同一份再给一次是再试一次，不会变成两头。

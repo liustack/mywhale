@@ -37,6 +37,10 @@ type conversation struct {
 	whale int64
 	work  *work // nil for the chat
 	kept  bool  // the keeper told it to wait
+	// carding are the forwards with a card whose answer the whale is at: it
+	// has read what they are about, and what it says at the end of the turn
+	// goes on their cards.
+	carding []int64
 
 	pass     pass     // leave of the keeper, zero when at rest
 	down     bool     // dsh went away under a call, wait for it to come up
@@ -790,6 +794,7 @@ func (c *conversation) messageRead(request string) {
 	}
 	if u := c.forget(request); u != nil {
 		u.told()
+		c.cardRead(u.outgoing)
 	}
 	if id := messageOf(request); id != 0 {
 		// It got through, whatever was thought of it before.
@@ -876,6 +881,13 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		n.Spots, n.Keeps = d.Spots, d.Keeps
+		if d.Card != 0 {
+			h, err := c.e.store.handoff(ctx, d.Card)
+			if err != nil {
+				return p, nil, err
+			}
+			p.Text = CardReplyText(h.From.Name, m.Body)
+		}
 		p.Attachments = append(p.Attachments, cropsOf(n.Spots)...)
 		c.outsideNews = len(n.Pointed) > 0 || len(n.Looking) > 0 || slices.ContainsFunc(n.Spots, func(s Spot) bool { return s.Path != "" })
 		n.Correction = m.Replaces != 0
@@ -1058,6 +1070,7 @@ func (c *conversation) withdraw() {
 }
 
 func (c *conversation) undelivered(o outgoing) {
+	c.cardLost(o, noAnswer{HandoffUndelivered, ""})
 	switch {
 	case o.message != 0:
 		c.sendState(o.message, whale.StateFailed)
@@ -1172,6 +1185,8 @@ type Outgoing struct {
 	Spots []Spot
 	// keeps is for KeepWay. Rewrite keeps it.
 	keeps int64
+	// card is for ReplyOnCard.
+	card int64
 }
 
 var (
@@ -1214,7 +1229,7 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 	}
 	var out Message
 	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps, o.card}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {
@@ -1255,6 +1270,9 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		}
 		c.unseen, c.pointed = false, nil
 		c.emitMessage(MessageAdded, m)
+		if o.card != 0 {
+			c.cardAsked(o.card, m.ID)
+		}
 		// The user answered: the cards of where it is stuck have done their part.
 		if err := c.userSpoke(); err != nil {
 			return err

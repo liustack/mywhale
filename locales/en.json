@@ -10025,5 +10025,100 @@
   "menuGalleryInfo": "Get Info",
   "@menuGalleryInfo": {
     "description": "Menu item while the file viewer is open: shows the info of the file it shows."
+  },
+  "replyComing": "{name} is answering",
+  "@replyComing": {
+    "description": "On the card of a forward, while the other whale answers. name is that whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyNone": "No answer: {reason}",
+  "@replyNone": {
+    "description": "On the card of a forward, when the other whale gave no answer. reason is one of the handoffWhy… words.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "replyGone": "{name} was deleted, and its answer with it",
+  "@replyGone": {
+    "description": "On the card of a forward, when the whale it went to was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyArchived": "{name} is archived. A reply brings it back.",
+  "@replyArchived": {
+    "description": "On the card of a forward, when the whale it went to is archived.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyField": "Reply to {name}",
+  "@replyField": {
+    "description": "Placeholder of the box on the card of a forward. What the user writes goes straight to that whale. VoiceOver reads it too.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyGoThere": "Open Chat",
+  "@replyGoThere": {
+    "description": "Button on the card of a forward: to the chat of the whale it went to."
+  },
+  "replyGoThereLabel": "Open Chat with {name}",
+  "@replyGoThereLabel": {
+    "description": "VoiceOver reads this for the Open Chat button on the card of a forward.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replyMore": "Show More",
+  "@replyMore": {
+    "description": "Under the first lines of an answer on the card of a forward: shows all of it. commonLess folds it again."
+  },
+  "replyLabel": "Answer of {name}: {text}",
+  "@replyLabel": {
+    "description": "VoiceOver reads this for the card of a forward. text is the answer, or how it stands.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "peekLabel": "Peek at {name}",
+  "@peekLabel": {
+    "description": "VoiceOver reads this for the picture and name of another whale in a chat or in Need You: pressing it shows what that whale is up to.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "peekMenu": "Peek",
+  "@peekMenu": {
+    "description": "Item of the context menu of a line in a chat that names another whale: shows what that whale is up to, as pressing its picture and name does."
+  },
+  "peekOpen": "Open",
+  "@peekOpen": {
+    "description": "Button at the foot of the peek at another whale: goes to its chat."
+  },
+  "peekThreads": "Threads",
+  "@peekThreads": {
+    "description": "Heading in the peek at another whale, over its running threads."
   }
 }

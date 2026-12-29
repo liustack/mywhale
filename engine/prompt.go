@@ -950,7 +950,7 @@ func HandoffText(from, text string) string {
 // ForwardText is words of the user that another whale passed on, as the one
 // they belong to gets them.
 func ForwardText(from, text string) string {
-	return noteOpen + "\nThe user said this in the chat with whale " + oneLine(from) + ", who passed it on to you as it belongs to what you look after. These are the user's own words. Take it up as if they had said it to you here: what you say goes to them in this chat, and nothing goes back to " + oneLine(from) + ".\n" + quoted(text) + "\n" + noteClose
+	return noteOpen + "\nThe user said this in the chat with whale " + oneLine(from) + ", who passed it on to you as it belongs to what you look after. These are the user's own words. Take it up as if they had said it to you here: your answer stays in this chat, and the user also sees it on the card of this forward in the chat with " + oneLine(from) + ", but " + oneLine(from) + " itself does not read it.\n" + quoted(text) + "\n" + noteClose
 }
 
 // OpeningText is what a whale wrote for one it proposed, as that one gets it

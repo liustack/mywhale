@@ -82,6 +82,21 @@ func (w *World) settle(ago func(time.Duration) time.Time) {
 
 	w.talks[Tokyo] = slices.DeleteFunc(w.talks[Tokyo], func(e chat.Entry) bool { return e.Task == TaskStuck })
 
+	// 东京之行答完了转发来的那句话，小鲸那里的回复卡上是它的回答。
+	for i, e := range w.talks[Tokyo] {
+		if e.Kind == chat.Handoff {
+			w.talks[Tokyo] = slices.Insert(w.talks[Tokyo], i+1, chat.Entry{ID: w.id(), Kind: chat.Whale, At: ago(88 * time.Minute), Text: tokyoAnswered})
+			break
+		}
+	}
+	for i := range w.talks[Main] {
+		if e := &w.talks[Main][i]; e.Kind == chat.Handoff && e.Handover.Forward {
+			h := *e.Handover
+			h.Reply = &chat.Reply{State: chat.ReplyGiven, Text: tokyoAnswered, At: ago(88 * time.Minute)}
+			e.Handover = &h
+		}
+	}
+
 	w.talks[Accounts] = nil
 	add(Accounts, 70*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "12 月的账对一下。"})
 	add(Accounts, 52*time.Minute, chat.Entry{Kind: chat.Tool, Activity: &chat.Activity{Steps: []chat.Step{

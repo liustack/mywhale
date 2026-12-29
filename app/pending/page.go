@@ -27,6 +27,8 @@ type Page struct {
 	Board   tasks.Board
 	Roster  *whales.Roster
 	Peek    *files.Peek
+	// Peeks 让每件事头上的头像和名字点得开那头的概览，nil 就只画着。
+	Peeks *whales.Peeks
 	// Visit 去那头鲸鱼的对话，停在这一条。
 	Visit func(whale, entry int64)
 	// Work 推进来一个任务自己的那一页，任务里的事从这里去。nil 就只去对话。
@@ -169,6 +171,15 @@ func cmpBool(a, b bool) int {
 	return -1
 }
 
+// Show 把一件换成当前的那件，露出来。这一页还没画过，打开时就停在它上面。
+func (p *Page) Show(k Key) {
+	if p.c == nil {
+		p.at.Set(spot{Key: k})
+		return
+	}
+	p.to(spot{Key: k}, theme.Settle)
+}
+
 // to 换到一件，连「谁在问」那一行一起露出来。本来就看得全的不滚，要滚就停在正中，
 // 一屏放不下的从头露起。wait 是等多久再滚：上面那件正在收起来，底下的会自己顶上来，收完才知道差多少。
 func (p *Page) to(key spot, wait time.Duration) {
@@ -303,7 +314,8 @@ func (p *Page) errand(key spot) {
 	})
 }
 
-// source 说是谁、什么时候，是哪个后台任务里的事。点它去那里。
+// source 说是谁、什么时候，是哪个后台任务里的事。头像和名字是一颗按钮，点了看一眼那头。
+// 右边那一颗是别的部分：什么时候、哪条支线、「去对话」，点了去那里。两颗并排，不套着。
 func (p *Page) source(it Item) {
 	k := p.Roster.Peek(it.Whale)
 	from, to, name := "", locales.InboxGoChat(), kit.Named(locales.InboxToChat, k.Name)
@@ -314,31 +326,31 @@ func (p *Page) source(it Item) {
 			name = locales.InboxToTask(from)
 		}
 	}
-	who := ui.ButtonBase().Label(name).OnClick(func() {
-		p.Visit(it.Whale, it.Entry)
-		if it.In != 0 && p.Work != nil {
-			p.Work(it.In)
-		}
-	}).
-		Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
-	who.Children(func() {
-		whales.Still(k.Look, k.Name, func() whales.State { return p.Roster.Find(it.Whale).State }, theme.FaceSmall)
-		kit.Two(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(theme.SM), s.Align(s.Center)).Children(func() {
-				ui.Text(k.Name).Style(theme.Headline, theme.OneLine, s.MinWidth(0))
-				ui.Text(kit.When(it.At, p.Roster.Now())).Style(theme.Note, theme.Figures, s.Shrink(0))
-			})
-		}, func() {
-			if from != "" {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+	var peek func()
+	row := ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center))
+	if p.Peeks != nil {
+		row.ContextMenu(p.Peeks.Menu(func() { peek() }))
+	}
+	row.Children(func() {
+		peek = p.Peeks.Face(it.Whale, k.Look, k.Name, theme.FaceSmall, theme.Headline)
+		jump := ui.ButtonBase().Label(name).OnClick(func() {
+			p.Visit(it.Whale, it.Entry)
+			if it.In != 0 && p.Work != nil {
+				p.Work(it.In)
+			}
+		}).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(theme.Pt(theme.FaceSmall)), s.Gap(theme.SM), s.Align(s.Center), s.Justify(s.Start), s.Pressed(s.Opacity(theme.Dimmed)))
+		jump.Children(func() {
+			ui.Text(kit.When(it.At, p.Roster.Now())).Style(theme.Note, theme.Figures, s.Shrink(0))
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(theme.XS), s.Align(s.Center)).Children(func() {
+				if from != "" {
 					kit.Icon(kit.Task, theme.IconNote, theme.Secondary)
 					ui.Text(from).Style(theme.Note, theme.OneLine, s.MinWidth(0))
-				})
-			}
-		})
-		ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
-			ui.Text(to).Style(theme.Note)
-			kit.Arrow()
+				}
+			})
+			ui.Row().Style(s.Gap(theme.XS), s.Align(s.Center), s.Shrink(0)).Children(func() {
+				ui.Text(to).Style(theme.Note)
+				kit.Arrow()
+			})
 		})
 	})
 }

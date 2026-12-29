@@ -139,6 +139,13 @@ const readmeAfter = `# 航海图
 const siteBefore = "[site]\nlanguage = \"zh\"\nhome = \"README.md\"\n"
 const siteAfter = "[site]\nlanguage = \"en\"\nhome = \"README.en.md\"\n"
 
+// forwarded 是你在小鲸那里说的、转发给东京之行的原话。
+const forwarded = "另外酒店要能洗衣服，离地铁站走路 8 分钟以内。"
+
+// tokyoAnswered 是东京之行对转发来的那句话的回答。平常的一天里它答完了，凑齐的那一份里它还在回。
+const tokyoAnswered = "记下了。看过的 13 家里，能洗衣服、离地铁站走路 8 分钟以内的有 4 家：浅草 2 家，上野 2 家。\n\n" +
+	"浅草那两家住客都说夜里安静，我先按这两家比价，明天中午前给你挑一家。上野的两家便宜一截，可隔壁就是电车，夜里吵，先放着。"
+
 func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add := func(d time.Duration, e chat.Entry) { e.At = ago(d); w.add(Main, e) }
 	add(96*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "README 译成英文，别翻译腔，数字照测试报告核一遍。图里是上一版的样子，别再那么干巴。",
@@ -152,8 +159,10 @@ func (w *World) seedMain(ago func(time.Duration) time.Time) {
 	add(94*time.Minute, chat.Entry{Kind: chat.Whale, Text: "读完了。`README.md` 里有三处说得比测试结果满，译之前先按实测改：\n\n" +
 		"| 原来写的 | 实测 | 改成 |\n| --- | --- | --- |\n| 滚动不掉帧 | 最慢一帧 6.4 毫秒 | 每帧不到 7 毫秒 |\n| 启动快一倍 | 1.36 秒降到 0.23 秒 | 启动从 1.36 秒降到 0.23 秒 |\n| 支持所有系统 | 只测过 macOS 26 和 27 | 写明这两个版本 |\n\n" +
 		"「支持所有系统」这句最好别留。照着装却装不上的人，头一个怪的就是 README。"})
-	add(92*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "对，写清楚。另外跟东京之行说一声，酒店要能洗衣服。"})
-	add(92*time.Minute+30*time.Second-time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Tokyo, What: "酒店要能洗衣服，离地铁站走路 8 分钟以内"}})
+	add(92*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "对，写清楚。" + forwarded})
+	add(92*time.Minute-20*time.Second, chat.Entry{Kind: chat.Whale, Text: "好，照实测写。酒店的事归东京之行，转发过去了。"})
+	add(92*time.Minute-30*time.Second, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Tokyo, What: forwarded, Forward: true, Status: chat.HandoverDone,
+		Reply: &chat.Reply{State: chat.ReplyComing}}})
 	add(91*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
 	add(30*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskReadme})
 	add(28*time.Minute, chat.Entry{Kind: chat.File, Files: w.files[Main][:1]})
@@ -198,7 +207,7 @@ func (w *World) seedOthers(ago func(time.Duration) time.Time) {
 	add(Tokyo, 5*24*time.Hour-2*time.Minute, chat.Entry{Kind: chat.Whale, Text: "先按 3 月 26 日去、30 日回排了一版，每天上午、下午各一处，晚上空着。住哪还没定，你想要热闹的还是安静的？"})
 	add(Tokyo, 5*24*time.Hour-3*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "安静的，离地铁近一点。"})
 	add(Tokyo, 100*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskStuck})
-	add(Tokyo, 91*time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Tokyo, What: "酒店要能洗衣服，离地铁站走路 8 分钟以内"}})
+	add(Tokyo, 91*time.Minute, chat.Entry{Kind: chat.Handoff, Handover: &chat.Handover{From: Main, To: Tokyo, What: forwarded, Forward: true, Status: chat.HandoverDone}})
 	add(Tokyo, 90*time.Minute, chat.Entry{Kind: chat.Task, Task: TaskSurvey})
 	add(Tokyo, 84*time.Minute, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeReminder, Text: "看一眼浅草那家酒店降价没有。", Detail: locales.ReminderAt(kit.DayTime(ago(84*time.Minute), w.now()))})
 	add(Tokyo, 20*time.Minute, chat.Entry{Kind: chat.User, Delivery: chat.Sent, Text: "行程的封面，做个能转的灯笼。"})

@@ -484,6 +484,15 @@ func handover(h engine.Handoff) *chat.Handover {
 	return out
 }
 
+// replied 是一张回复卡上那头的回答，引擎现读的。
+func replied(r engine.Reply) *chat.Reply {
+	out := &chat.Reply{State: chat.ReplyState(r.State), Text: r.Text, At: r.At, Gone: r.Gone}
+	if r.State == engine.ReplyNone {
+		out.Why = whySilent(engine.Handoff{Reason: r.Reason, Problem: r.Problem})
+	}
+	return out
+}
+
 // retried 是 dsh 自己在重试时说的原因，比平常说毛病时短。
 var retried = map[engine.Problem]func() string{engine.RateLimited: locales.RetryTooMany}
 
