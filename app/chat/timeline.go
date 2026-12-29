@@ -49,6 +49,8 @@ type Stage struct {
 	Stopped func(r approvals.Request, desk approvals.Desk)
 	// Connect 画一张带你去打开日历、提醒事项或操作电脑的卡片，nil 就只写一句话。
 	Connect func(whale int64, which string)
+	// Widen 画说到今天的上限到了那一行上放宽它的那颗按钮，nil 就只写一句话。
+	Widen func()
 	// Offer 画鲸鱼建议设成自动化的那张卡片，fresh 是你刚定的。
 	Offer func(o routines.Offer, fresh bool)
 	// Way 画鲸鱼问你一件活以后是不是都这样做的那张卡片。Recall 打开记住的那一篇。
@@ -74,7 +76,7 @@ type Stage struct {
 
 // Beside 是右栏里的一条对话用的：同样的数据，排得窄一点。底下没有输入区，也不进查找。
 func (v *Stage) Beside(inset float32) *Stage {
-	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle, Halts: v.Halts, SettleTask: v.SettleTask,
+	return &Stage{Desk: v.Desk, Replies: v.Replies, Board: v.Board, Peek: v.Peek, Now: v.Now, Whale: v.Whale, Visit: v.Visit, Held: v.Held, Stopped: v.Stopped, Connect: v.Connect, Widen: v.Widen, Offer: v.Offer, Way: v.Way, Recall: v.Recall, Due: v.Due, Settle: v.Settle, Halts: v.Halts, SettleTask: v.SettleTask,
 		Foot: ui.NewSignal[float32](0), Inset: inset, from: v}
 }
 
@@ -610,9 +612,15 @@ func (v *Stage) tried(e Entry) {
 // forwarded 是转发：说的那头在鲸鱼那句话底下一行，写转发到了哪头。你的话就在上面，不再写一遍。
 // 转去的那头一行写从哪头转发来，底下是你的原话，和你在这里说的一样。两行都点了去另一头。
 // 没转发成的没有这一行，鲸鱼自己说为什么。
+// 新鲸鱼开工的那段开头也走这里：提议的那头写「已交给」，新的那头写是谁替你写的开头，底下是那头鲸鱼的话，不画成你的。
 func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
 	icon, other, say, label := kit.HandOut, to, locales.ForwardTo, locales.ForwardTo(to.Name)
-	if h.To == here {
+	switch {
+	case h.Opening && h.To == here:
+		icon, other, say, label = kit.HandIn, from, locales.OpeningFrom, locales.OpeningFromLabel(from.Name, h.What)
+	case h.Opening:
+		say, label = locales.OpeningTo, locales.OpeningTo(to.Name)
+	case h.To == here:
 		icon, other, say, label = kit.HandIn, from, locales.ForwardFrom, locales.ForwardFromLabel(from.Name, h.What)
 	}
 	before, after := around(say)
@@ -629,7 +637,10 @@ func (v *Stage) forwarded(here int64, h Handover, from, to whales.Whale) {
 			}
 			kit.Arrow()
 		})
-		if h.To == here {
+		switch {
+		case h.To == here && h.Opening:
+			ui.Text(h.What).Style(theme.Body, s.TextColor(theme.Secondary), s.Width(s.Fill)).Selectable()
+		case h.To == here:
 			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() {
 				ui.Text(h.What).Style(bubble).Selectable()
 			})
@@ -658,6 +669,9 @@ func (v *Stage) notice(t *Thread, e Entry) {
 			})
 			if e.Undo {
 				kit.Button(locales.CommonUndo(), kit.Quiet, func() { kit.Tell(locales.ChatNotUndone(), t.src.Undo(t.Whale, e.ID)) })
+			}
+			if e.Widen && v.Widen != nil {
+				v.Widen()
 			}
 			if e.Cut {
 				ui.Show(func() bool { return t.last(e.ID) }, func() {

@@ -76,7 +76,7 @@ func (s *Server) addWhaleTools() {
 			"name": str("What it is about, not a job title, in the user's language.", MaxName),
 			"duty": str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job. "+
 				"It is the user's goal, read by them under that heading: no I and no you in it, and nothing about the whale.", MaxDuty),
-			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. They find it in the input box and send it themselves.", MaxAsk),
+			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. Once the user agrees, the new whale gets it from you and begins with it.", MaxAsk),
 			"task_id": taskArg(),
 		}, "name", "duty", "message"),
 		func(ctx context.Context, c Caller, a struct {

@@ -8,9 +8,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
+	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -69,6 +72,16 @@ func TestInboxShowsWhoIsAsking(t *testing.T) {
 			see(all[i+1], "办完「"+title(it)+"」")
 		}
 	}
+}
+
+// onInbox 报告眼前是不是「需要你的」那一页。
+func (d *desk) onInbox() bool {
+	for _, a := range d.AccessAll() {
+		if a.Name == "需要你的" && a.Role != ui.RoleButton && a.Bounds.X >= theme.SidebarWidth {
+			return true
+		}
+	}
+	return false
 }
 
 func title(it pending.Item) string {
@@ -179,5 +192,101 @@ func TestTheGoalChatSettlesItsThreads(t *testing.T) {
 	d = open(t, setup{history: 0, saved: app.Saved{Whale: fake.Builds}})
 	if !d.inTalk("删掉 30 天前的构建缓存") {
 		t.Fatalf("支线要批准的那张卡片不在对话里：%q", d.Texts())
+	}
+}
+
+// 停住了的鲸鱼，按钮就在「需要你的」那张卡片上：和它对话里那一行是同一颗，按了还在这一页。
+// 底下那一行不再重说一遍。
+func TestNeedYouFixesAHaltedWhale(t *testing.T) {
+	for _, c := range []struct {
+		p    health.Problem
+		want string
+	}{{health.ModelError, "再试一次"}, {health.SignedOut, "去登录"}} {
+		d := haltPractice(t, c.p)
+		card := "需要你：" + health.Short(c.p)
+		d.tapIn(t, card, c.want)
+		if p := d.world.Services().Health.Problem(); p != health.None {
+			t.Errorf("%s：按了「%s」，问题还是 %s", c.p, c.want, p)
+		}
+		if !d.onInbox() {
+			t.Errorf("%s：按了「%s」离开了「需要你的」", c.p, c.want)
+		}
+	}
+	d := haltPractice(t, health.SignedOut)
+	n := 0
+	for _, a := range d.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == "去登录" && a.Bounds.H > 0 {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("「需要你的」里有 %d 颗「去登录」，应当只在那张卡片上有一颗", n)
+	}
+}
+
+// haltPractice 让「练口语」被应用的毛病挡住停下来，打开「需要你的」，一路往下走到它那张卡片。
+func haltPractice(t *testing.T, p health.Problem) *desk {
+	t.Helper()
+	d := open(t, setup{})
+	d.world.Alter(fake.Practice, func(k *whales.Whale) { k.State, k.Doing, k.Unread = whales.Blocked, "", 0 })
+	d.world.SetProblem(p)
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	for range len(d.world.Services().Pending.Items()) + 1 { // 停住了的鲸鱼排在最后
+		d.press(0, ui.KeyDown)
+	}
+	d.Advance(time.Second)
+	return d
+}
+
+// 「卡住了」在「需要你的」里就能回一句：写在卡片上那一格交出去，等于在它的对话里说了这句，
+// 卡片收走，还在这一页。空着交不出去。对话里那张照旧用输入框，没有这一格。
+func TestNeedYouAnswersAStuckGoal(t *testing.T) {
+	d := open(t, setup{})
+	id := d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, false)
+	d.press(ui.Cmd|ui.Shift, ui.KeyI)
+	all := d.world.Services().Pending.Items()
+	at := slices.IndexFunc(all, func(it pending.Item) bool { return it.ID == id })
+	if at < 0 {
+		t.Fatal("「需要你的」里没有「卡住了：订酒店」")
+	}
+	for range at {
+		d.press(0, ui.KeyDown)
+	}
+	d.Advance(time.Second)
+	if d.HasText("回一句或把文件拖进来，它就接着做。") {
+		t.Error("这一页拖不进文件，卡片却叫你拖进来")
+	}
+	field, ok := d.AccessByRole(ui.RoleTextField, "回一句，它就接着做")
+	if !ok {
+		t.Fatalf("卡片上没有回一句的那一格：%q", d.Texts())
+	}
+	d.ClickAt(center(field.Bounds))
+	d.Key(0, ui.KeyEnter)
+	d.Advance(time.Second)
+	if r := d.verdict(fake.Tokyo, id); !r.Open() {
+		t.Fatalf("空着交出去了：%+v", r)
+	}
+	d.Type("护照号是 E12345678")
+	d.Key(0, ui.KeyEnter)
+	d.Advance(time.Second)
+	said := false
+	for _, e := range d.world.Services().Conversations.Entries(fake.Tokyo, 0, 200) {
+		said = said || e.Kind == chat.User && e.Text == "护照号是 E12345678"
+	}
+	if !said {
+		t.Error("那句话没进东京之行的对话")
+	}
+	if r := d.verdict(fake.Tokyo, id); r.Open() {
+		t.Errorf("回了一句，卡片还开着：%+v", r)
+	}
+	if !d.onInbox() {
+		t.Error("回了一句，离开了「需要你的」")
+	}
+
+	d = calm(t, setup{}, fake.Tokyo)
+	d.world.Stuck(fake.Tokyo, "订酒店", "你的护照号", false, false)
+	d.Advance(time.Second)
+	if _, ok := d.AccessByRole(ui.RoleTextField, "回一句，它就接着做"); ok {
+		t.Error("对话里那张也多了一格，该用输入框")
 	}
 }

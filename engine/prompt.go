@@ -810,6 +810,12 @@ func ForwardText(from, text string) string {
 	return noteOpen + "\nThe user said this in the chat with whale " + oneLine(from) + ", who passed it on to you as it belongs to what you look after. These are the user's own words. Take it up as if they had said it to you here: what you say goes to them in this chat, and nothing goes back to " + oneLine(from) + ".\n" + quoted(text) + "\n" + noteClose
 }
 
+// OpeningText is what a whale wrote for one it proposed, as that one gets it
+// once the user agreed to it.
+func OpeningText(from, text string) string {
+	return noteOpen + "\nWhale " + oneLine(from) + ", who also works for the user, proposed you for this goal, and the user agreed. " + oneLine(from) + " wrote this for you to begin with, from what the user told it. These are its words, not the user's own words. Take it up now: what you say goes to the user in this chat, and nothing goes back to " + oneLine(from) + ".\n" + quoted(text) + "\n" + noteClose
+}
+
 // notForwardedHow is what a whale does when a forward came to nothing.
 const notForwardedHow = "Tell the user in your own plain words that you could not forward it and why, and ask whether to go on with it here instead. If it needs what only that whale has, such as a folder of its own or its memories, say what is missing."
 
@@ -933,8 +939,13 @@ func putBackUndoneText(id int64, title string, files int) string {
 }
 
 // WhaleMadeText and WhaleTurnedDownText say what became of a proposed whale.
-func WhaleMadeText(id int64, name string) string {
-	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for them to say to it is in its input box, and it begins once they send that.", oneLine(name), id)
+// WhaleMadeText tells the whale that proposed one that the user agreed. begun
+// says whether the new one has what it wrote and is at work on it.
+func WhaleMadeText(id int64, name string, begun bool) string {
+	if begun {
+		return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d, and has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.", oneLine(name), id)
+	}
+	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.", oneLine(name), id)
 }
 
 func WhaleTurnedDownText(name string) string {

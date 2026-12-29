@@ -54,7 +54,7 @@ func Page(sw Switch, pod func() []whales.Whale) {
 }
 
 // Offer 是对话里那张卡片：鲸鱼要操作这台电脑，却用不了。
-func Offer(sw Switch, whale int64, open func()) {
+func Offer(sw Switch, whale int64, open func(), goOn func() error) {
 	beat := kit.NewBeat()
 	beat.Follow(sw.Watch)
 	kit.Lead(kit.SymComputer, locales.ComputerSwitch(), locales.OfferComputerReady(), func() kit.Lack {
@@ -63,7 +63,7 @@ func Offer(sw Switch, whale int64, open func()) {
 		case !u.Open():
 			return kit.Lack{Why: locales.ComputerUnusable(), Act: locales.NoticesLook()}
 		case !u.On:
-			return kit.Lack{Why: locales.OfferComputerOff(), Act: locales.OfferSwitch()}
+			return kit.Lack{Why: locales.OfferComputerOff(), Flip: true}
 		case !u.Has(whale):
 			return kit.Lack{Why: locales.OfferLeftOut(), Act: locales.NoticesLook()}
 		case u.Lacks():
@@ -72,7 +72,7 @@ func Offer(sw Switch, whale int64, open func()) {
 			return kit.Lack{Why: locales.ComputerUnknown(), Act: locales.NoticesLook()}
 		}
 		return kit.Lack{}
-	}, open)
+	}, open, kit.Turn{On: func() error { return sw.Set(true) }, GoOn: goOn})
 }
 
 func switches(sw Switch, use func() Use, access whales.Access) {

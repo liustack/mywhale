@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/whales"
@@ -282,14 +283,18 @@ func TestTheBlankPageByKeyboard(t *testing.T) {
 	t.Error("示例用键盘走不到")
 }
 
-// 小鲸提议把一件事交给一头新鲸鱼。同意以后人就在新鲸鱼那里，该说的话已经在输入框里，回车就开始。
-// 在对话里点、在「需要你的」里点、按快捷键，三条路都一样。
-func TestAgreeingToANewWhaleTakesYouThere(t *testing.T) {
+// 小鲸提议把一件事交给一头新鲸鱼。同意了它就开工：小鲸写的开头交到它的对话里，写明是小鲸写的，
+// 不算你说的，输入框里什么都没留。在对话里同意的，人跟过去看它开工。在「需要你的」里同意的，人还在这一页。
+// 在对话里点、按快捷键、在「需要你的」里点，都一样开工。
+func TestAgreeingToANewWhaleSetsItGoing(t *testing.T) {
 	const said = "想学会做天然酵种面包，从养酵种开始，家里只有一个小烤箱"
-	for name, agree := range map[string]func(t *testing.T, d *desk){
-		"对话里":  func(t *testing.T, d *desk) { d.tap(t, "批准") },
-		"快捷键":  func(t *testing.T, d *desk) { d.press(ui.Cmd, ui.KeyEnter) },
-		"需要你的": func(t *testing.T, d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI); d.tap(t, "批准") },
+	for name, c := range map[string]struct {
+		agree func(t *testing.T, d *desk)
+		stay  bool
+	}{
+		"对话里":  {func(t *testing.T, d *desk) { d.tap(t, "批准") }, false},
+		"快捷键":  {func(t *testing.T, d *desk) { d.press(ui.Cmd, ui.KeyEnter) }, false},
+		"需要你的": {func(t *testing.T, d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI); d.tap(t, "批准") }, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := open(t, setup{world: fake.Empty(func() time.Time { return noon })})
@@ -298,22 +303,39 @@ func TestAgreeingToANewWhaleTakesYouThere(t *testing.T) {
 			if !d.HasText("把这件事交给一头新鲸鱼：学做面包") {
 				t.Fatalf("没有提议的卡片：%q", d.Texts())
 			}
-			agree(t, d)
+			c.agree(t, d)
 			d.Advance(time.Second)
+			all := d.pod()
+			made := all[len(all)-1].ID
+			if got := d.world.Services().Conversations.Draft(made); got != "" {
+				t.Errorf("开工了，输入框里还有 %q", got)
+			}
+			opened := false
+			for _, e := range d.world.Services().Conversations.Entries(made, 0, 9) {
+				if e.Kind == chat.User {
+					t.Errorf("小鲸写的开头成了你说的话：%+v", e)
+				}
+				opened = opened || e.Handover != nil && e.Handover.Opening && e.Handover.What == said
+			}
+			if !opened {
+				t.Error("新鲸鱼的对话里没有小鲸写的开头")
+			}
+			if c.stay {
+				if !d.onInbox() {
+					t.Errorf("在「需要你的」里同意的，离开了那一页，在 %q", d.title(t))
+				}
+				return
+			}
 			if got := d.title(t); !strings.HasPrefix(got, "学做面包") {
 				t.Fatalf("应当在新鲸鱼那里，在 %q", got)
 			}
-			all := d.pod()
-			made := all[len(all)-1].ID
-			if got := d.world.Services().Conversations.Draft(made); got != said || !d.HasText(said) {
-				t.Errorf("输入框里是 %q", got)
+			for _, w := range []string{"小鲸替你写的开头", said} {
+				if !d.HasText(w) {
+					t.Errorf("新鲸鱼那里没写「%s」：%q", w, d.Texts())
+				}
 			}
 			if d.HasText(whales.Starters()[0]) {
-				t.Error("已经有话要说了，还给示例")
-			}
-			d.press(0, ui.KeyEnter)
-			if es := d.world.Services().Conversations.Entries(made, 0, 9); len(es) == 0 || es[0].Text != said {
-				t.Errorf("回车以后它的对话里是 %+v", es)
+				t.Error("已经开工了，还给示例")
 			}
 			d.tidy(t)
 		})

@@ -89,6 +89,17 @@ func tour(t *testing.T, fn func(tag string, at func(whale int64, w float32) *des
 	}
 }
 
+// flip 拨一下叫这个名字的开关。
+func (d *desk) flip(t testing.TB, name string) {
+	t.Helper()
+	a, ok := d.AccessByRole(ui.RoleSwitch, name)
+	if !ok {
+		t.Fatalf("没有开关「%s」：%q", name, d.Texts())
+	}
+	d.ClickAt(center(a.Bounds))
+	d.Advance(time.Second)
+}
+
 // tap 按名字头几个字找到一样能点的，点它的正中。
 func (d *desk) tap(t testing.TB, name string) {
 	t.Helper()

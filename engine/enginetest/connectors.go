@@ -78,12 +78,19 @@ var _ http.RoundTripper = (*Servers)(nil)
 
 // Up starts a server with these tools at https://<name>.test/mcp, in place of
 // one that is there. With a key it wants that as Authorization. A tool with look:
-// in front of its name says that it changes nothing.
+// in front of its name says that it changes nothing, one with keep: that it only
+// adds, and only to what it keeps itself.
 func (s *Servers) Up(name, key string, tools ...string) (url string) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: name, Version: "test"}, nil)
 	for _, t := range tools {
 		t, look := strings.CutPrefix(t, "look:")
-		srv.AddTool(&mcp.Tool{Name: t, Description: "Does " + t, InputSchema: map[string]any{"type": "object"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: look}},
+		says := &mcp.ToolAnnotations{ReadOnlyHint: look}
+		t, keep := strings.CutPrefix(t, "keep:")
+		if keep {
+			no := false
+			says.DestructiveHint, says.OpenWorldHint = &no, &no
+		}
+		srv.AddTool(&mcp.Tool{Name: t, Description: "Does " + t, InputSchema: map[string]any{"type": "object"}, Annotations: says},
 			func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				s.mu.Lock()
 				defer s.mu.Unlock()

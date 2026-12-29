@@ -268,7 +268,9 @@ func notice(e *chat.Entry, n engine.Notice) {
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeOverruled(), deed(n.Detail)
 	case engine.NoticeUnapproved:
 		e.Notice, e.Text, e.Detail = chat.NoticeAlarm, locales.NoticeUnapproved(), deed(n.Detail)
-	case engine.NoticeOverLimit, engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
+	case engine.NoticeOverLimit:
+		e.Notice, e.Widen = chat.NoticeError, n.Over != nil && n.Over.Limit == engine.LimitDay
+	case engine.NoticeWatchLost, engine.NoticeWatchLoop, engine.NoticeFolderGone,
 		engine.NoticeNoPermission, engine.NoticeAppLeftOut:
 		e.Notice = chat.NoticeError
 	case engine.NoticeReachedKept:

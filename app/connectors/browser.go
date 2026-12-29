@@ -72,7 +72,7 @@ func (k *Sockets) browsing() {
 }
 
 // OfferBrowser 是对话里那张卡片：鲸鱼要用浏览器，却用不了。
-func OfferBrowser(rack Rack, whale int64, open func()) {
+func OfferBrowser(rack Rack, whale int64, open func(), goOn func() error) {
 	beat := kit.NewBeat()
 	beat.Follow(rack.Watch)
 	kit.Lead(kit.SymBrowser, locales.BrowserSwitch(), locales.OfferBrowserReady(), func() kit.Lack {
@@ -81,7 +81,7 @@ func OfferBrowser(rack Rack, whale int64, open func()) {
 		i := slices.IndexFunc(all, func(c Connector) bool { return c.Browser })
 		switch {
 		case i < 0 || all[i].Off:
-			return kit.Lack{Why: locales.OfferBrowserOff(), Act: locales.OfferSwitch()}
+			return kit.Lack{Why: locales.OfferBrowserOff(), Flip: true}
 		case !b.On:
 			return kit.Lack{Why: locales.OfferLeftOut(), Act: locales.NoticesLook()}
 		case all[i].Trial == Trying || all[i].Trial == Untried: // 没试成之前不说能用了
@@ -92,7 +92,7 @@ func OfferBrowser(rack Rack, whale int64, open func()) {
 			return kit.Lack{Why: all[i].Why, Act: locales.NoticesLook()}
 		}
 		return kit.Lack{}
-	}, open)
+	}, open, kit.Turn{On: func() error { return rack.SetBrowser(true) }, GoOn: goOn})
 }
 
 // noChrome 是哪个浏览器都没装，装好再试。

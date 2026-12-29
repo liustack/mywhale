@@ -5311,6 +5311,78 @@ func (msgs Messages) SpendingEnough(count int) string {
 	return Catalog.Format(msgs.locale, "spendingEnough", map[string]any{"count": count})
 }
 
+// SpendingWidenToday says "Raise Today’s Limit"
+// in the language the app shows.
+//
+// Menu button on the line that says today's limit was reached, and on the
+// card about it in Need You. Its items are the amounts to raise it to.
+func SpendingWidenToday() string {
+	return Catalog.Say("spendingWidenToday", nil)
+}
+
+// SpendingWidenToday says "Raise Today’s Limit"
+// in the language of msgs.
+//
+// Menu button on the line that says today's limit was reached, and on the
+// card about it in Need You. Its items are the amounts to raise it to.
+func (msgs Messages) SpendingWidenToday() string {
+	return Catalog.Format(msgs.locale, "spendingWidenToday", nil)
+}
+
+// SpendingWidened says "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things…"
+// in the language the app shows.
+//
+// Toast after the user raised today's limit. count is how many threads and
+// routines that the limit had stopped went on by themselves.
+func SpendingWidened(count int, tokens string) string {
+	return Catalog.Say("spendingWidened", map[string]any{"count": count, "tokens": tokens})
+}
+
+// SpendingWidened says "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things…"
+// in the language of msgs.
+//
+// Toast after the user raised today's limit. count is how many threads and
+// routines that the limit had stopped went on by themselves.
+func (msgs Messages) SpendingWidened(count int, tokens string) string {
+	return Catalog.Format(msgs.locale, "spendingWidened", map[string]any{"count": count, "tokens": tokens})
+}
+
+// InboxDayTitle says "Today’s Limit Reached"
+// in the language the app shows.
+//
+// Title of the card in Need You when what may be spent today with nobody
+// watching is used up and some work stopped at it.
+func InboxDayTitle() string {
+	return Catalog.Say("inboxDayTitle", nil)
+}
+
+// InboxDayTitle says "Today’s Limit Reached"
+// in the language of msgs.
+//
+// Title of the card in Need You when what may be spent today with nobody
+// watching is used up and some work stopped at it.
+func (msgs Messages) InboxDayTitle() string {
+	return Catalog.Format(msgs.locale, "inboxDayTitle", nil)
+}
+
+// InboxDayHeld says "{count, plural, one {Today, {used} of {limit} was spent with nobody watching, and # thing stopped. Raise the limit an…"
+// in the language the app shows.
+//
+// Line on that card. count is how many threads and routines stopped at the
+// limit.
+func InboxDayHeld(count int, used string, limit string) string {
+	return Catalog.Say("inboxDayHeld", map[string]any{"count": count, "used": used, "limit": limit})
+}
+
+// InboxDayHeld says "{count, plural, one {Today, {used} of {limit} was spent with nobody watching, and # thing stopped. Raise the limit an…"
+// in the language of msgs.
+//
+// Line on that card. count is how many threads and routines stopped at the
+// limit.
+func (msgs Messages) InboxDayHeld(count int, used string, limit string) string {
+	return Catalog.Format(msgs.locale, "inboxDayHeld", map[string]any{"count": count, "used": used, "limit": limit})
+}
+
 // SpendingPlaceTask says "Working"
 // in the language the app shows.
 //
@@ -9155,22 +9227,6 @@ func (msgs Messages) OfferLeftOut() string {
 	return Catalog.Format(msgs.locale, "offerLeftOut", nil)
 }
 
-// OfferSwitch says "Turn On…"
-// in the language the app shows.
-//
-// Button of that card. It opens the page with the switch.
-func OfferSwitch() string {
-	return Catalog.Say("offerSwitch", nil)
-}
-
-// OfferSwitch says "Turn On…"
-// in the language of msgs.
-//
-// Button of that card. It opens the page with the switch.
-func (msgs Messages) OfferSwitch() string {
-	return Catalog.Format(msgs.locale, "offerSwitch", nil)
-}
-
 // OfferCalendarReady says "Whales can use your calendar now"
 // in the language the app shows.
 //
@@ -9251,6 +9307,26 @@ func OfferReadyAgain() string {
 // has to ask it once more.
 func (msgs Messages) OfferReadyAgain() string {
 	return Catalog.Format(msgs.locale, "offerReadyAgain", nil)
+}
+
+// OfferWentOn says "It’s carrying on"
+// in the language the app shows.
+//
+// Beside any of the lines above, in grey, when the person turned the switch
+// on right on that card: the whale was told and goes on with what it needed
+// it for.
+func OfferWentOn() string {
+	return Catalog.Say("offerWentOn", nil)
+}
+
+// OfferWentOn says "It’s carrying on"
+// in the language of msgs.
+//
+// Beside any of the lines above, in grey, when the person turned the switch
+// on right on that card: the whale was told and goes on with what it needed
+// it for.
+func (msgs Messages) OfferWentOn() string {
+	return Catalog.Format(msgs.locale, "offerWentOn", nil)
 }
 
 // FoldersAdd says "Add Folder…"
@@ -12677,6 +12753,64 @@ func (msgs Messages) ForwardFromLabel(from string, text string) string {
 	return Catalog.Format(msgs.locale, "forwardFromLabel", map[string]any{"from": from, "text": text})
 }
 
+// OpeningTo says "Handed to {name} to begin"
+// in the language the app shows.
+//
+// In the chat of the whale that proposed a new one, a line to the chat of
+// the new one once the user agreed: it got what this whale wrote and began.
+// The avatar goes in front of name, which is also what VoiceOver reads.
+func OpeningTo(name string) string {
+	return Catalog.Say("openingTo", map[string]any{"name": name})
+}
+
+// OpeningTo says "Handed to {name} to begin"
+// in the language of msgs.
+//
+// In the chat of the whale that proposed a new one, a line to the chat of
+// the new one once the user agreed: it got what this whale wrote and began.
+// The avatar goes in front of name, which is also what VoiceOver reads.
+func (msgs Messages) OpeningTo(name string) string {
+	return Catalog.Format(msgs.locale, "openingTo", map[string]any{"name": name})
+}
+
+// OpeningFrom says "{name} wrote this to begin"
+// in the language the app shows.
+//
+// At the top of the chat of a whale the user agreed to, a line to the chat
+// of the whale that proposed it. The avatar goes in front of name. What it
+// wrote follows, as its words and not the user's.
+func OpeningFrom(name string) string {
+	return Catalog.Say("openingFrom", map[string]any{"name": name})
+}
+
+// OpeningFrom says "{name} wrote this to begin"
+// in the language of msgs.
+//
+// At the top of the chat of a whale the user agreed to, a line to the chat
+// of the whale that proposed it. The avatar goes in front of name. What it
+// wrote follows, as its words and not the user's.
+func (msgs Messages) OpeningFrom(name string) string {
+	return Catalog.Format(msgs.locale, "openingFrom", map[string]any{"name": name})
+}
+
+// OpeningFromLabel says "{from} wrote this to begin: {text}"
+// in the language the app shows.
+//
+// VoiceOver reads this. text is what the whale that proposed this one wrote
+// for it.
+func OpeningFromLabel(from string, text string) string {
+	return Catalog.Say("openingFromLabel", map[string]any{"from": from, "text": text})
+}
+
+// OpeningFromLabel says "{from} wrote this to begin: {text}"
+// in the language of msgs.
+//
+// VoiceOver reads this. text is what the whale that proposed this one wrote
+// for it.
+func (msgs Messages) OpeningFromLabel(from string, text string) string {
+	return Catalog.Format(msgs.locale, "openingFromLabel", map[string]any{"from": from, "text": text})
+}
+
 // ApprovalLabel says "Waiting for approval: {what}"
 // in the language the app shows.
 //
@@ -12933,6 +13067,26 @@ func StuckHow() string {
 // has no buttons, the user's next message is the answer.
 func (msgs Messages) StuckHow() string {
 	return Catalog.Format(msgs.locale, "stuckHow", nil)
+}
+
+// StuckReply says "Reply, and it’ll keep going"
+// in the language the app shows.
+//
+// Placeholder of the field on a card in Need You where a whale is stuck or
+// something slipped. What is written there is sent to that whale's chat, as
+// if typed in its input box.
+func StuckReply() string {
+	return Catalog.Say("stuckReply", nil)
+}
+
+// StuckReply says "Reply, and it’ll keep going"
+// in the language of msgs.
+//
+// Placeholder of the field on a card in Need You where a whale is stuck or
+// something slipped. What is written there is sent to that whale's chat, as
+// if typed in its input box.
+func (msgs Messages) StuckReply() string {
+	return Catalog.Format(msgs.locale, "stuckReply", nil)
 }
 
 // StuckOver says "Kept going"
@@ -14729,6 +14883,60 @@ func BrowserBrief() string {
 // beside it.
 func (msgs Messages) BrowserBrief() string {
 	return Catalog.Format(msgs.locale, "browserBrief", nil)
+}
+
+// ApprovalMoreOf says "More: {title}"
+// in the language the app shows.
+//
+// VoiceOver name of the More button at the left of an approval card's
+// buttons, for a tool of a connector.
+func ApprovalMoreOf(title string) string {
+	return Catalog.Say("approvalMoreOf", map[string]any{"title": title})
+}
+
+// ApprovalMoreOf says "More: {title}"
+// in the language of msgs.
+//
+// VoiceOver name of the More button at the left of an approval card's
+// buttons, for a tool of a connector.
+func (msgs Messages) ApprovalMoreOf(title string) string {
+	return Catalog.Format(msgs.locale, "approvalMoreOf", map[string]any{"title": title})
+}
+
+// ApprovalTrustTool says "Use This Tool Without Asking"
+// in the language the app shows.
+//
+// The one item of that More menu. It approves the card, and from then on
+// any whale uses the tool without asking, as Use Directly in Connectors
+// does.
+func ApprovalTrustTool() string {
+	return Catalog.Say("approvalTrustTool", nil)
+}
+
+// ApprovalTrustTool says "Use This Tool Without Asking"
+// in the language of msgs.
+//
+// The one item of that More menu. It approves the card, and from then on
+// any whale uses the tool without asking, as Use Directly in Connectors
+// does.
+func (msgs Messages) ApprovalTrustTool() string {
+	return Catalog.Format(msgs.locale, "approvalTrustTool", nil)
+}
+
+// ApprovalTrusted says "Approved. This tool now runs without asking. You can change that in Connectors."
+// in the language the app shows.
+//
+// Toast after that item was picked.
+func ApprovalTrusted() string {
+	return Catalog.Say("approvalTrusted", nil)
+}
+
+// ApprovalTrusted says "Approved. This tool now runs without asking. You can change that in Connectors."
+// in the language of msgs.
+//
+// Toast after that item was picked.
+func (msgs Messages) ApprovalTrusted() string {
+	return Catalog.Format(msgs.locale, "approvalTrusted", nil)
 }
 
 // ApprovalConnector says "Use {tool} in “{connector}”"

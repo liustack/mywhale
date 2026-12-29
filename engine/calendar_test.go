@@ -322,3 +322,38 @@ func TestWithoutTheHelperOrOnAnOldSystemThereIsNoCalendar(t *testing.T) {
 		}
 	}, func(c *engine.Config) { c.MacOS = "13.6" })
 }
+
+func TestAWhaleGoesOnOnceTheUserTurnsOnWhatItNeeded(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		w.Diary.Allow(calendar.All)
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Ours("connector_offer", map[string]any{"which": "calendar"}) })
+		w.Say(id, "我明天有什么安排")
+		if err := w.Connected(ctx, id, "calendar"); !errors.Is(err, engine.ErrNotConnected) {
+			t.Fatalf("while it is still off: %v", err)
+		}
+		if u := events(w); u.On {
+			t.Fatalf("the whale switched it on: %+v", u)
+		}
+
+		// Told at once after the switch, it has the calendar's tools in that turn.
+		w.Must(w.SetCalendar(ctx, engine.CalendarEvents, true))
+		var got, listed string
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			got = t.Prompt.Text
+			listed, _ = t.Theirs("mac-calendar", "list_events", "{}")
+			t.Say("明天十点开会")
+		})
+		w.Must(w.Connected(ctx, id, "calendar"))
+		w.Sleep(3 * time.Second)
+		if !strings.Contains(got, engine.ConnectedText("calendar")) {
+			t.Fatalf("the whale was told %q", got)
+		}
+		if listed == "" || strings.Contains(listed, "not") {
+			t.Errorf("the calendar gave %q", listed)
+		}
+		if n := led(t, w, id); n != 1 {
+			t.Errorf("%d cards", n)
+		}
+	}, newSystem)
+}

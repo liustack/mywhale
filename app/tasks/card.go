@@ -227,36 +227,10 @@ func resume(t Task, b Board) {
 				kit.Button(locales.TaskContinue(), kit.Prominent, func() { go1(0) })
 				return
 			}
-			kit.MenuButton(locales.TaskRaise(), kit.Prominent, func(m *ui.Menu) {
-				var last int64
-				for i, limit := range Wider(t) {
-					if limit == last { // 花得很少的时候，几档凑成同一个整数
-						continue
-					}
-					last = limit
-					m.Item(times[i](kit.Tokens(limit))).OnClick(func() { go1(limit) })
-				}
-			})
+			kit.MenuButton(locales.TaskRaise(), kit.Prominent, func(m *ui.Menu) { kit.RaiseItems(m, t.Limit, t.Spent, go1) })
 		})
 	})
 }
-
-// Wider 是能放宽到的几档，连已经花掉的一起算，都是好念的整数。
-func Wider(t Task) []int64 {
-	base := max(t.Limit, t.Spent)
-	unit := int64(10_000)
-	for unit*100 < base {
-		unit *= 10
-	}
-	var out []int64
-	for _, by := range []int64{15, 20, 30, 50} {
-		out = append(out, (base*by/10+unit-1)/unit*unit)
-	}
-	return out
-}
-
-// times 是 Wider 的几档，各是已经花掉的几倍。
-var times = [...]func(tokens string) string{locales.TaskRaiseHalf, locales.TaskRaiseDouble, locales.TaskRaiseTriple, locales.TaskRaiseFive}
 
 // proofs 是它交的证据。没核对上的，标题底下说的是哪样东西，它自己的话写在这里。
 func proofs(t Task, h Hands) {

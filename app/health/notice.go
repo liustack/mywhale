@@ -62,6 +62,14 @@ func Say(p Problem) string {
 	return ""
 }
 
+// Next 是下一步那颗按钮上的字，会自己好的是空的。
+func Next(p Problem) string {
+	if next := words[p].next; next != nil {
+		return next()
+	}
+	return ""
+}
+
 // Yours 报告这个问题是不是要你动手才过得去。断了网这样的会自己好，不算在等你。
 func Yours(p Problem) bool { return words[p].next != nil }
 

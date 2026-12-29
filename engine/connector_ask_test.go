@@ -454,3 +454,47 @@ func TestAConnectorCallDoesNotOutliveItsTurn(t *testing.T) {
 		called(t, w, "after the turn")
 	})
 }
+
+// A tool whose server says it neither destroys anything nor reaches beyond what
+// it keeps can be let go without asking, right from its card. Any other is asked
+// about each time, as the card has nothing for it.
+func TestAToolLetGoFromItsCardIsNotAskedAboutAgain(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		c := connect(w, ledger(w.Servers.Up("ledger", "", "keep:note", "write")), true)
+		call := func(tool string) enginetest.Scene {
+			return func(t *enginetest.Turn) { t.Theirs("ledger", tool, entry) }
+		}
+		w.Dsh.Play(id, call("write"))
+		w.Say(id, "记一笔")
+		a := w.Waits()
+		if a.Trustable {
+			t.Errorf("one that may send or destroy: %+v", a)
+		}
+		if err := w.TrustTool(ctx, a.ID); !errors.Is(err, engine.ErrNotTrustable) {
+			t.Errorf("letting it go: %v", err)
+		}
+		called(t, w, "refused")
+		w.Must(w.Deny(ctx, a.ID))
+
+		w.Dsh.Play(id, call("note"))
+		w.Say(id, "记个备注")
+		a = w.Waits()
+		if !a.Trustable {
+			t.Errorf("one that only adds: %+v", a)
+		}
+		w.Must(w.TrustTool(ctx, a.ID))
+		called(t, w, "let go", "ledger note "+entry)
+		w.Dsh.Play(id, call("note"))
+		w.Say(id, "再记一个")
+		called(t, w, "from then on", "ledger note "+entry)
+		c, err := w.Connector(ctx, c.ID)
+		w.Must(err)
+		if i := slices.IndexFunc(c.Tools, func(t engine.ConnectorTool) bool { return t.Name == "note" }); c.Tools[i].Tier != engine.ToolDirect {
+			t.Errorf("tools = %+v", c.Tools)
+		}
+		if err := w.TrustTool(ctx, a.ID); !errors.Is(err, approval.ErrDecided) {
+			t.Errorf("once more: %v", err)
+		}
+	})
+}
