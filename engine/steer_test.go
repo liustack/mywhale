@@ -39,6 +39,30 @@ func TestTheUserLetsACutOffTaskGoOnInTheChat(t *testing.T) {
 	})
 }
 
+// Looking at the files first, as a whale will, takes nothing from what the user
+// said. What came from further away does, see TestOnlyTheUserStopsOrSteersATask.
+func TestAWhaleMayLookAtTheFilesBeforeItSteersATask(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		k := w.StartTask(id, "名单去重", func(t *enginetest.Turn) { t.Fail(engine.Offline, "") })
+		phase(t, w, k.ID, engine.TaskInterrupted)
+		w.Dsh.PlayTask(id, func(t *enginetest.Turn) { t.Done("好了") })
+		looks := func(t *enginetest.Turn) {
+			t.Use("glob", `{"pattern":"**/*"}`, "/x/名单.txt")
+			t.Use("read", `{"path":"/x/名单.txt"}`, "周沐\n小满")
+		}
+		if answer, refused := steer(w, id, "名单去重那条接着做吧", "task_continue", args{"id": k.ID, "brief": "接着去重"}, looks); refused {
+			t.Fatalf("task_continue: %s", answer)
+		}
+		phase(t, w, k.ID, engine.TaskClaimed)
+		running := w.StartTask(id, "整理发票", long)
+		if answer, refused := steer(w, id, "整理发票那条停掉", "task_stop", args{"id": running.ID}, looks); refused {
+			t.Fatalf("task_stop: %s", answer)
+		}
+		phase(t, w, running.ID, engine.TaskStopped)
+	})
+}
+
 func TestTheUserStopsATaskInTheChat(t *testing.T) {
 	enginetest.Run(t, func(w *enginetest.World) {
 		id := w.NewWhale("小蓝", "")

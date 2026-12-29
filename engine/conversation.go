@@ -434,9 +434,9 @@ func (c *conversation) notOpened(err error) {
 // that was resumed counts as having read outside content until the user
 // speaks, as we did not see what it did before.
 func (c *conversation) register(id string, resumed bool) {
-	l := live{who: c.who(), outside: resumed}
+	l := live{who: c.who(), outside: resumed, afar: resumed}
 	if k := c.work; k != nil {
-		l.outside, l.handoff = resumed || k.outside, k.handoff
+		l.outside, l.afar, l.handoff = resumed || k.outside, resumed || k.outside, k.handoff
 	} else {
 		if m, err := c.lastUserMessage(whale.StateSent); err == nil {
 			l.message = m.ID

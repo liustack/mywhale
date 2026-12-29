@@ -168,6 +168,9 @@ type Preset struct {
 // it has no way to send one.
 var LookTools = []string{"read", "read_image", "glob", "grep", "web_search", "web_fetch", "skill"}
 
+// FileTools are those of the LookTools that read the files on this computer.
+var FileTools = []string{"read", "read_image", "glob", "grep"}
+
 // Mode is how a message joins what is going on.
 type Mode string
 
