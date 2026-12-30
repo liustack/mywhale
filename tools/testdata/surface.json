@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "ef765837de5c1c6d8f97eb20980c02602818f13982b91b302c3ed6a686efef34",
+    "fingerprint": "6c674e30721bf5d95fb89a294eb97cd613e33185da9cf8f822af1d4dc3c72ac4",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -540,7 +540,7 @@
               "type": "string"
             },
             "done_when": {
-              "description": "Only if you can name something concrete: what shows it is done, or for keep that it holds. Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.",
+              "description": "Only if the user named something concrete: what shows it is done, or for keep that it holds. Which file, which command, what the user will see, as they said it, in the language the user writes in. Add nothing they did not name, such as a confirmation, a receipt or a check of your own: that the user says it is done is the kind user_says, not a done_when. If they named nothing of the kind, leave it out.",
               "maxLength": 300,
               "type": "string"
             },

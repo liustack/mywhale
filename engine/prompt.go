@@ -173,7 +173,7 @@ func YouText(w whale.Whale) string {
 func ChatYouText(w whale.Whale) string {
 	text := YouText(w)
 	if w.HasGoal() && !w.Kept() && w.DutyKind == "" {
-		text += "How it counts is not written down yet. With your first answer, before any other tool and before its first word, write it down with whale_take_on, giving only the kind of goal, and done_when only if you can name something concrete, without codename or goal. Once, without asking and without mentioning it. Never ask the user about either.\n"
+		text += "How it counts is not written down yet. With your first answer, before any other tool and before its first word, write it down with whale_take_on, giving only the kind of goal, and done_when only if the user named something concrete that shows it, as they said it, without codename or goal. Once, without asking and without mentioning it. Never ask the user about either.\n"
 	}
 	return text
 }
