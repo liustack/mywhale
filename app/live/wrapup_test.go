@@ -26,7 +26,7 @@ func TestArchivingAWhale(t *testing.T) {
 				t.Errorf("%s：左栏是 %q，归档的是 %q，停着 %d 个", what, a, b, at.Stopped)
 			}
 		}
-		if err := p.Archive(main, false); err == nil || err.Error() != "「小鲸」不能归档" {
+		if err := p.Archive(main, false); err == nil || err.Error() != "「小鲸」不能归档。" {
 			t.Errorf("归档主鲸鱼：%v", err)
 		}
 		want("一开始", "小鲸 东京之行", "", 0)

@@ -38,7 +38,7 @@ func TestAToolIsLetGoFromTheMoreOfItsCard(t *testing.T) {
 		t.Fatalf("%v：%q", err, d.Menu())
 	}
 	d.Advance(time.Second)
-	if !slices.Equal(d.world.Trusted(), []int64{id}) || !d.HasText("已批准") || !d.HasText("已批准。以后这个工具直接用，在连接器里能改回") {
+	if !slices.Equal(d.world.Trusted(), []int64{id}) || !d.HasText("已批准") || !d.HasText("已批准。以后这个工具直接用，在连接器里能改回。") {
 		t.Errorf("让它以后直接用了 %v，写着 %q", d.world.Trusted(), d.Texts())
 	}
 	d.tidy(t)

@@ -612,7 +612,7 @@ func TestOneWhalesProblemStaysWithIt(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Accounts}})
 	d.world.SetProblem(health.WhaleBroken)
 	d.Advance(time.Second)
-	const said = "它的工具没接上，别的鲸鱼不受影响"
+	const said = "它的工具没接上，别的鲸鱼不受影响。"
 	if !d.HasText(said) {
 		t.Fatalf("被卡住的那头应当说出来：%q", d.Texts())
 	}

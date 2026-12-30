@@ -120,7 +120,7 @@ func TestAskingToAlwaysDoItLikeThis(t *testing.T) {
 		if e := r.last(id); len(ms) != 1 || ms[0].Origin != memories.Inferred || !ms[0].Confirmed || e.Way.Status != memories.OfferTaken || e.Way.Memory != ms[0].ID {
 			t.Fatalf("收下以后记着 %+v，卡片是 %+v", ms, e.Way)
 		}
-		if err := r.sv.Memories.Decline(o.ID); err == nil || err.Error() != "已经定过了" {
+		if err := r.sv.Memories.Decline(o.ID); err == nil || err.Error() != "已经定过了。" {
 			t.Errorf("定过再定得到 %v", err)
 		}
 		r.must(r.sv.Memories.TakeBack(o.ID))

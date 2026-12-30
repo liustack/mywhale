@@ -94,7 +94,7 @@ func TestAWhaleAtWorkIsNotArchived(t *testing.T) {
 	if d.whale(fake.Tokyo).Archived || !slices.Equal(d.listed(), was) {
 		t.Errorf("左栏成了 %q", d.listed())
 	}
-	for _, want := range []string{"没能归档「东京之行」", "它手上还有事。等它忙完，或者先让它停下，再归档"} {
+	for _, want := range []string{"没能归档「东京之行」", "它手上还有事。等它忙完，或者先让它停下，再归档。"} {
 		if !d.HasText(want) {
 			t.Errorf("没说「%s」：%q", want, d.Texts())
 		}
@@ -331,7 +331,7 @@ func TestArchivingAsDone(t *testing.T) {
 	if k := d.whale(fake.Builds); !k.Archived || k.Reached.IsZero() {
 		t.Fatalf("做成并归档以后：%+v", k)
 	}
-	if !d.HasText("「夜里的构建」做成了，已归档") {
+	if !d.HasText("「夜里的构建」做成了，已归档。") {
 		t.Errorf("没有提示：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyZ)

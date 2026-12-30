@@ -249,7 +249,7 @@ func TestTaskOverItsLimitGoesOn(t *testing.T) {
 		if today, err := r.sv.Spending.Today(); err != nil || today.Spent != got.Spent || today.Guessed != got.Guessed || today.Limit != 1_000_000 || len(today.Parts) != 1 || today.Parts[0].What != "翻译" || today.Parts[0].Task != k.ID {
 			t.Errorf("今天花了 %+v，%v", today, err)
 		}
-		if err := r.sv.Tasks.Continue(k.ID, 0); err == nil || err.Error() != "花到上限了，放宽一点再接着做" {
+		if err := r.sv.Tasks.Continue(k.ID, 0); err == nil || err.Error() != "花到上限了，放宽一点再接着做。" {
 			t.Errorf("没放宽就接着做，得到 %v", err)
 		}
 		r.must(r.sv.Tasks.Continue(k.ID, 500_000))
@@ -347,7 +347,7 @@ func TestRoutines(t *testing.T) {
 		if n := len(b.Routines(id)); n != 0 {
 			t.Fatalf("一开始就有 %d 件", n)
 		}
-		if _, err := b.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "* * * * *"}}); err == nil || err.Error() != "太勤了，至少隔 5 分钟" {
+		if _, err := b.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "* * * * *"}}); err == nil || err.Error() != "太勤了，至少隔 5 分钟。" {
 			t.Errorf("一分钟一次得到 %v", err)
 		}
 		made, err := b.Create(id, routines.Spec{Title: "看天气", Prompt: "看天气", Trigger: routines.Trigger{Cron: "0 9 * * 1-5"}})
@@ -429,14 +429,14 @@ func TestTryingARoutineReachesTheScreen(t *testing.T) {
 			t.Say("会有一页早报")
 		})
 		r.must(b.Try(made.ID))
-		if es := v.all(); len(es) != 1 || es[0].Kind != chat.Trial || !es[0].Trial.Now || es[0].Trial.Routine != made.ID || es[0].Text != "正在试「早报」，什么都不会改" {
+		if es := v.all(); len(es) != 1 || es[0].Kind != chat.Trial || !es[0].Trial.Now || es[0].Trial.Routine != made.ID || es[0].Text != "正在试「早报」，什么都不会改。" {
 			t.Errorf("在试的时候对话里是 %+v", es)
 		}
-		if err := b.Try(made.ID); err == nil || err.Error() != "它正在试一条自动化，等那次完了再试" {
+		if err := b.Try(made.ID); err == nil || err.Error() != "它正在试一条自动化，等那次完了再试。" {
 			t.Errorf("再试一次得到 %v", err)
 		}
 		r.Sleep(time.Minute)
-		if es := v.all(); len(es) != 1 || es[0].Trial.Now || es[0].Text != "试过「早报」，什么都没改，本来会做 3 件事" {
+		if es := v.all(); len(es) != 1 || es[0].Trial.Now || es[0].Text != "试过「早报」，什么都没改，本来会做 3 件事。" {
 			t.Errorf("试完对话里是 %+v", es)
 		}
 		x, err := b.Tried(made.ID)
@@ -568,7 +568,7 @@ func TestFolders(t *testing.T) {
 		if got := r.sv.Folders.Folders(); !reflect.DeepEqual(got, []folders.Folder{{Path: dir, Whales: []int64{id}}}) || told < 2 {
 			t.Errorf("交出去的是 %+v，说了 %d 次", got, told)
 		}
-		if err := r.sv.Folders.Add(id, "/没有这个"); err == nil || err.Error() != "找不到这个文件夹" {
+		if err := r.sv.Folders.Add(id, "/没有这个"); err == nil || err.Error() != "找不到这个文件夹。" {
 			t.Errorf("没有的文件夹得到 %v", err)
 		}
 		r.must(r.sv.Folders.Remove(dir))
@@ -586,7 +586,7 @@ func TestLimitsAndNotices(t *testing.T) {
 		if l != (spending.Limits{Day: 20_000_000, Task: 5_000_000, Run: 2_000_000}) {
 			t.Errorf("默认上限是 %+v", l)
 		}
-		if err := r.sv.Spending.SetDay(0); err == nil || err.Error() != "上限要大于 0" {
+		if err := r.sv.Spending.SetDay(0); err == nil || err.Error() != "上限要大于 0。" {
 			t.Errorf("0 也行：%v", err)
 		}
 		r.must(r.sv.Spending.SetDay(50_000_000))

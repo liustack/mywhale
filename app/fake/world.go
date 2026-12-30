@@ -187,7 +187,7 @@ func (w *World) Run(ctx context.Context) {
 // Overrule 演示你批准了却没做成的那一种，是应用里少数几件要喊一声的事。
 func (w *World) Overrule(whale int64) {
 	w.mu.Lock()
-	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeAlarm, Text: "你批准了，DeepSeek Harness 却没让它做", Detail: "运行 make docs-check"})
+	e := w.add(whale, chat.Entry{Kind: chat.Notice, Notice: chat.NoticeAlarm, Text: "你批准了，DeepSeek Harness 却没让它做。", Detail: "运行 make docs-check"})
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
 }
@@ -978,7 +978,7 @@ func (d desk) Answer(id int64, picked []int, text string) error {
 	err := d.touch(func(e *chat.Entry) bool { return e.Question != nil && e.Question.ID == id }, func(e *chat.Entry) {
 		q := *e.Question
 		if len(picked) > 1 && !q.Multi {
-			refused = errors.New("这个问题只能选一个")
+			refused = errors.New("这个问题只能选一个。")
 			return
 		}
 		q.Picked, q.Reply = picked, text

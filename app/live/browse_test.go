@@ -142,7 +142,7 @@ func TestWatchingAWhaleInItsBrowser(t *testing.T) {
 		d.shows("正要点「Order now」")
 		d.must(d.sv.Browsers.Take(id))
 		d.pass(time.Second)
-		d.shows("你在用，它在等")
+		d.shows("你在用，它在等。")
 		d.Browser.Seen()
 		d.pass(20 * time.Second)
 		if took := d.Browser.Seen(); len(took) != 0 {

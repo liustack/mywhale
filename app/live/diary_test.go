@@ -136,7 +136,7 @@ func TestTheCardOfTheCalendarIsPlain(t *testing.T) {
 		{"改", "mac-calendar", "update_event", func(r *rig) string {
 			e := r.Diary.Add(calendar.Events, calendar.Entry{Title: "周会", Start: "2000-01-02T10:00", End: "2000-01-02T11:00", Repeats: true, People: 3, Notes: "带周报"})
 			return `{"id":"` + e.ID + `","start":"2000-01-03T15:00","location":"三楼"}`
-		}, "改日历里的「周会」", false, []string{"明天 10:00 到 11:00 → 周一 15:00 到 16:00", "Home", " → 三楼", "还请了 3 个人", "只动这一次，同一组别的不变"}},
+		}, "改日历里的「周会」", false, []string{"明天 10:00 到 11:00 → 周一 15:00 到 16:00", "Home", " → 三楼", "还请了 3 个人。", "只动这一次，同一组别的不变。"}},
 		{"删", "mac-calendar", "delete_event", func(r *rig) string {
 			e := r.Diary.Add(calendar.Events, calendar.Entry{Title: "周会", Start: "2000-01-02T10:00", End: "2000-01-02T11:00", Repeats: true, Notes: "带周报"})
 			return `{"id":"` + e.ID + `","later":true}`
@@ -151,11 +151,11 @@ func TestTheCardOfTheCalendarIsPlain(t *testing.T) {
 		{"勾掉", "mac-reminders", "complete_reminder", func(r *rig) string {
 			e := r.Diary.Add(calendar.Reminders, calendar.Entry{Title: "交房租", Due: "2000-01-01", Repeats: true})
 			return `{"id":"` + e.ID + `"}`
-		}, "勾掉提醒事项「交房租」", false, []string{"今天", "To do", "它是重复的，下一次照常提醒"}},
+		}, "勾掉提醒事项「交房租」", false, []string{"今天", "To do", "它是重复的，下一次照常提醒。"}},
 		{"删提醒", "mac-reminders", "delete_reminder", func(r *rig) string {
 			e := r.Diary.Add(calendar.Reminders, calendar.Entry{Title: "交房租", Repeats: true})
 			return `{"id":"` + e.ID + `"}`
-		}, "删掉提醒事项「交房租」", true, []string{"To do", "它是重复的，以后的也都没了"}},
+		}, "删掉提醒事项「交房租」", true, []string{"To do", "它是重复的，以后的也都没了。"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			run(t, func(r *rig) {

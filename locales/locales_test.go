@@ -205,3 +205,54 @@ func TestOneStepIsNotCounted(t *testing.T) {
 		}
 	}
 }
+
+// value 是收在一个参数上的一条，像「备份在 {folder}」：后面是路径、名字、原因这些值，不加句号。
+var value = regexp.MustCompile(`\{[a-zA-Z]+\}$`)
+
+// ending 是一句话最后那个字，ICU 的括号不算。收在参数上的给 0。
+func ending(s string) rune {
+	s = strings.TrimSpace(s)
+	if value.MatchString(s) {
+		return 0
+	}
+	s = strings.TrimRight(s, "}")
+	r := []rune(s)
+	if len(r) == 0 {
+		return 0
+	}
+	return r[len(r)-1]
+}
+
+// 单独一句收不收句号看位置，见 design.md「文字」。两种语言在同一个位置，所以一条英文以句号收，
+// 中文也以句号收，反过来也一样。
+func TestBothLanguagesEndAlike(t *testing.T) {
+	en, _ := catalog(t, source)
+	zh, _ := catalog(t, "zh-Hans")
+	for _, key := range slices.Sorted(maps.Keys(en)) {
+		if (ending(en[key]) == '.') != (ending(zh[key]) == '。') {
+			t.Errorf("%s 一边收句号一边不收：%q / %q", key, en[key], zh[key])
+		}
+	}
+}
+
+// 一条里有两句以上的，在哪个位置都每句收句号，最后一句也收。
+var (
+	twoEnglish = regexp.MustCompile(`[a-z0-9)’”][.?!] +[A-Z“]`)
+	twoChinese = regexp.MustCompile(`[。？！]\s*[^\s}]`)
+)
+
+func TestSentencesEndWithAPeriod(t *testing.T) {
+	for _, tag := range []string{source, "zh-Hans"} {
+		says, _ := catalog(t, tag)
+		for _, key := range slices.Sorted(maps.Keys(says)) {
+			s := says[key]
+			two := twoEnglish.MatchString(s)
+			if tag != source {
+				two = twoChinese.MatchString(s)
+			}
+			if end := ending(s); two && end != 0 && !strings.ContainsRune(".?!…。？！", end) {
+				t.Errorf("%s 的 %s 有好几句，最后一句没收：%q", tag, key, s)
+			}
+		}
+	}
+}

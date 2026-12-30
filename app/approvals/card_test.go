@@ -90,7 +90,7 @@ func TestOnlyWhatIsLostIsRed(t *testing.T) {
 }
 
 func TestRefusedDecisionIsTold(t *testing.T) {
-	d := &table{err: errors.New("已经定过了")}
+	d := &table{err: errors.New("已经定过了。")}
 	tt := show(t, func() {
 		approvals.RequestCard(approvals.Request{ID: 7, Title: "运行命令", Verdict: approvals.Pending}, d, nil, false, func() {})
 	})
@@ -98,7 +98,7 @@ func TestRefusedDecisionIsTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !tt.HasText("已经定过了") {
+	if !tt.HasText("已经定过了。") {
 		t.Errorf("没成，却没说：%q", tt.Texts())
 	}
 }
@@ -260,7 +260,7 @@ func TestSeveralByKeyboard(t *testing.T) {
 
 // 没答上要说出来，卡片回到能答的样子，勾过的还在。
 func TestRefusedAnswerIsTold(t *testing.T) {
-	d := &answers{err: errors.New("这个问题只能选一个")}
+	d := &answers{err: errors.New("这个问题只能选一个。")}
 	rs := approvals.NewReplies(d, func(fn func()) { fn() })
 	tt := show(t, func() {
 		approvals.QuestionCard(several(), rs, false)
@@ -273,7 +273,7 @@ func TestRefusedAnswerIsTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !tt.HasText("这个问题只能选一个") {
+	if !tt.HasText("这个问题只能选一个。") {
 		t.Errorf("没成，却没说：%q", tt.Texts())
 	}
 	if got := checked(tt); !slices.Equal(got, []string{"甲", "乙"}) {

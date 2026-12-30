@@ -165,7 +165,7 @@ func TestWhatWasNotPutBackIsNamed(t *testing.T) {
 // 没放成就留在单子上说为什么，不说放好了。
 func TestAPutBackThatFailsSaysSo(t *testing.T) {
 	tt, f := edited(t, false, "zh-CN", ended, some[0])
-	f.refuse = errors.New("支线「对账」正在改这个文件夹，等它做完再试")
+	f.refuse = errors.New("支线「对账」正在改这个文件夹，等它做完再试。")
 	press(t, tt, "放回原样…")
 	press(t, tt, "放回 1 个文件")
 	says(t, tt, "把文件放回原样", f.refuse.Error(), "改了 1 个文件")

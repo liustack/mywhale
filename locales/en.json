@@ -337,11 +337,11 @@
   "@fieldDate": {
     "description": "VoiceOver name of the date field."
   },
-  "startNoFolder": "MyWhale can’t find a place for its data",
+  "startNoFolder": "MyWhale can’t find a place for its data.",
   "@startNoFolder": {
     "description": "Title of the dialog shown when the app cannot start."
   },
-  "startFailed": "MyWhale couldn’t open",
+  "startFailed": "MyWhale couldn’t open.",
   "@startFailed": {
     "description": "Title of the dialog shown when the app cannot start. The reason follows below."
   },
@@ -358,7 +358,7 @@
       }
     }
   },
-  "startNewerData": "A newer MyWhale was used on this Mac",
+  "startNewerData": "A newer MyWhale was used on this Mac.",
   "@startNewerData": {
     "description": "Title of the dialog shown when the data was written by a later version."
   },
@@ -366,7 +366,7 @@
   "@startNewerDataDetail": {
     "description": "Body of that dialog."
   },
-  "startNoChats": "Your chats can’t be opened",
+  "startNoChats": "Your chats can’t be opened.",
   "@startNoChats": {
     "description": "Title of the dialog shown when the database does not open."
   },
@@ -1177,11 +1177,11 @@
   "@whaleDoorSpoke": {
     "description": "Under a whale: something came in for it, and it waits a minute after the user last spoke, so as not to break in while they read."
   },
-  "whaleDoorDay": "Today’s limit is reached. It won’t go on by itself",
+  "whaleDoorDay": "Today’s limit is reached. It won’t go on by itself.",
   "@whaleDoorDay": {
     "description": "Under a whale: something came in for it, and the limit of what may be spent today with nobody watching is used up."
   },
-  "whaleDoorTurns": "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}",
+  "whaleDoorTurns": "{count, plural, one {Went on once by itself. Waiting for you.} other {Went on # times by itself. Waiting for you.}}",
   "@whaleDoorTurns": {
     "description": "Under a whale: it went on by itself this many times since the user last spoke, and waits for them now.",
     "placeholders": {
@@ -1190,7 +1190,7 @@
       }
     }
   },
-  "whaleDoorStopped": "You stopped it. It won’t go on by itself",
+  "whaleDoorStopped": "You stopped it. It won’t go on by itself.",
   "@whaleDoorStopped": {
     "description": "Under a whale: something came in for it after the user pressed Stop, and it waits for them to say something."
   },
@@ -1228,7 +1228,7 @@
       }
     }
   },
-  "whaleArchivedDone": "“{name}” done and archived",
+  "whaleArchivedDone": "“{name}” done and archived.",
   "@whaleArchivedDone": {
     "description": "Toast after archiving a whale as done. name is the whale.",
     "placeholders": {
@@ -1352,7 +1352,7 @@
       }
     }
   },
-  "starterTrip": "We’re going to Tokyo for five days in late March. Help me plan it",
+  "starterTrip": "We’re going to Tokyo for five days in late March. Help me plan it.",
   "@starterTrip": {
     "description": "One of the three examples in the empty chat of a whale that takes care of nothing yet. A click puts it in the message box, the user sends it as is."
   },
@@ -1508,11 +1508,11 @@
   "@noticesOffRoutineDone": {
     "description": "Button on a system notification that says an automation is done. It turns off that kind. Ones that failed still notify."
   },
-  "noticesIsOffTaskDone": "Finished threads won’t notify you",
+  "noticesIsOffTaskDone": "Finished threads won’t notify you.",
   "@noticesIsOffTaskDone": {
     "description": "Message in the window after that button, with an Undo button next to it."
   },
-  "noticesIsOffRoutineDone": "Finished automations won’t notify you",
+  "noticesIsOffRoutineDone": "Finished automations won’t notify you.",
   "@noticesIsOffRoutineDone": {
     "description": "Message in the window after that button, with an Undo button next to it."
   },
@@ -1534,7 +1534,7 @@
       }
     }
   },
-  "noticesNotTaken": "Your click on the notification didn’t count",
+  "noticesNotTaken": "Your click on the notification didn’t count.",
   "@noticesNotTaken": {
     "description": "Message in the window after a button of a system notification did nothing. The reason follows, and a button that shows the card."
   },
@@ -1667,7 +1667,7 @@
   "@spendingWidenToday": {
     "description": "Menu button on the line that says today's limit was reached, and on the card about it in Need You. Its items are the amounts to raise it to."
   },
-  "spendingWidened": "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things went on}}",
+  "spendingWidened": "{count, plural, =0 {Raised to {tokens}.} one {Raised to {tokens}. # thing went on.} other {Raised to {tokens}. # things went on.}}",
   "@spendingWidened": {
     "description": "Toast after the user raised today's limit. count is how many threads and routines that the limit had stopped went on by themselves.",
     "placeholders": {
@@ -1957,7 +1957,7 @@
   "@connectorFormSave": {
     "description": "Button."
   },
-  "connectorFormUnsaved": "What you filled in wasn’t saved",
+  "connectorFormUnsaved": "What you filled in wasn’t saved.",
   "@connectorFormUnsaved": {
     "description": "Message after closing the dialog, with a button to go on."
   },
@@ -2182,7 +2182,7 @@
   "@toolAllow": {
     "description": "One of three choices for a tool, in a narrow segmented control."
   },
-  "browserDetailAsk": "It looks at pages without asking, and asks before it does anything on one",
+  "browserDetailAsk": "It looks at pages without asking, and asks before it does anything on one.",
   "@browserDetailAsk": {
     "description": "Something to know before turning the browser on."
   },
@@ -2190,7 +2190,7 @@
   "@browserSwitch": {
     "description": "Switch at the top of the browser page. It is for all whales."
   },
-  "browserUnasked": "{tools} won’t ask first",
+  "browserUnasked": "{tools} won’t ask first.",
   "@browserUnasked": {
     "description": "Something to know. tools are quoted names or the line below.",
     "placeholders": {
@@ -2220,11 +2220,11 @@
       }
     }
   },
-  "browserStays": "Sign in to a website once in its window, and every whale you let use the browser can act there as you",
+  "browserStays": "Sign in to a website once in its window, and every whale you let use the browser can act there as you.",
   "@browserStays": {
     "description": "Something to know."
   },
-  "browserOwn": "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history",
+  "browserOwn": "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history.",
   "@browserOwn": {
     "description": "Something to know."
   },
@@ -2448,7 +2448,7 @@
   "@computerGuideShut": {
     "description": "Error."
   },
-  "computerNever": "Passwords, System Settings and Terminal are off limits",
+  "computerNever": "Passwords, System Settings and Terminal are off limits.",
   "@computerNever": {
     "description": "Something to know before turning it on."
   },
@@ -2502,7 +2502,7 @@
       }
     }
   },
-  "computerAnything": "If you allow an app, you allow everything in it",
+  "computerAnything": "If you allow an app, you allow everything in it.",
   "@computerAnything": {
     "description": "Something to know before turning it on."
   },
@@ -2510,7 +2510,7 @@
   "@computerAnythingMore": {
     "description": "Below that line."
   },
-  "computerAsks": "It asks in the chat before it first uses an app",
+  "computerAsks": "It asks in the chat before it first uses an app.",
   "@computerAsks": {
     "description": "Something to know."
   },
@@ -2526,7 +2526,7 @@
   "@computerTrustedMore": {
     "description": "Below that list."
   },
-  "computerSees": "It sees your screen, and it can click and type",
+  "computerSees": "It sees your screen, and it can click and type.",
   "@computerSees": {
     "description": "Something to know."
   },
@@ -2585,7 +2585,7 @@
   "@computerMouseNow": {
     "description": "In the panel on the right, below the name of the app."
   },
-  "computerMouse": "It usually leaves your mouse and keyboard alone",
+  "computerMouse": "It usually leaves your mouse and keyboard alone.",
   "@computerMouse": {
     "description": "Something to know."
   },
@@ -2748,19 +2748,19 @@
   "@diaryAddOnly": {
     "description": "Two words in the list of connectors: on, and the user allowed adding events only."
   },
-  "calendarAsks": "Whales look at your calendar without asking. They ask before they add, change or delete anything",
+  "calendarAsks": "Whales look at your calendar without asking. They ask before they add, change or delete anything.",
   "@calendarAsks": {
     "description": "A thing to know, on the Calendar page."
   },
-  "remindersAsks": "Whales look at your reminders without asking. They ask before they add, change, complete or delete any",
+  "remindersAsks": "Whales look at your reminders without asking. They ask before they add, change, complete or delete any.",
   "@remindersAsks": {
     "description": "A thing to know, on the Reminders page."
   },
-  "calendarHere": "They use the calendar on this Mac, with every account you added to it",
+  "calendarHere": "They use the calendar on this Mac, with every account you added to it.",
   "@calendarHere": {
     "description": "A thing to know, on the Calendar page."
   },
-  "remindersHere": "They use the reminders on this Mac, with every account you added to them",
+  "remindersHere": "They use the reminders on this Mac, with every account you added to them.",
   "@remindersHere": {
     "description": "A thing to know, on the Reminders page."
   },
@@ -2768,7 +2768,7 @@
   "@diaryHereMore": {
     "description": "Below that."
   },
-  "diarySent": "What a whale reads there goes to DeepSeek, like what you tell it",
+  "diarySent": "What a whale reads there goes to DeepSeek, like what you tell it.",
   "@diarySent": {
     "description": "A thing to know, on both pages. DeepSeek is the company whose model answers."
   },
@@ -2978,7 +2978,7 @@
   "@chatAttachFolder": {
     "description": "Item of the plus button’s menu: opens the system’s window to pick a folder, which the whale may then work in for its goal."
   },
-  "chatFolderHung": "Added “{name}”",
+  "chatFolderHung": "Added “{name}”.",
   "@chatFolderHung": {
     "description": "Toast once a folder picked or dropped on the message field is given to the whale, with Undo.",
     "placeholders": {
@@ -5559,15 +5559,15 @@
       }
     }
   },
-  "eventOnlyThis": "Only this one. The others in the series stay",
+  "eventOnlyThis": "Only this one. The others in the series stay.",
   "@eventOnlyThis": {
     "description": "On the card for one event of a series."
   },
-  "eventLater": "All later ones change too",
+  "eventLater": "All later ones change too.",
   "@eventLater": {
     "description": "On the card for changing an event and all later ones of its series."
   },
-  "eventPeople": "{count, plural, one {One other person is invited} other {# other people are invited}}",
+  "eventPeople": "{count, plural, one {One other person is invited.} other {# other people are invited.}}",
   "@eventPeople": {
     "description": "On the card, as those people may be told.",
     "placeholders": {
@@ -5593,11 +5593,11 @@
   "@eventNoAlert": {
     "description": "When the user is reminded: never."
   },
-  "reminderMovesOn": "It repeats. The next one comes up as usual",
+  "reminderMovesOn": "It repeats. The next one comes up as usual.",
   "@reminderMovesOn": {
     "description": "On the card for completing a repeating reminder."
   },
-  "reminderAllGone": "It repeats. All later ones go too",
+  "reminderAllGone": "It repeats. All later ones go too.",
   "@reminderAllGone": {
     "description": "On the card for deleting a repeating reminder."
   },
@@ -8111,23 +8111,23 @@
       }
     }
   },
-  "pointGone": "Not sent. This text is no longer in the file",
+  "pointGone": "Not sent. This text is no longer in the file.",
   "@pointGone": {
     "description": "Under a passage above the message field after sending was refused: the file changed since."
   },
-  "pointChanged": "Not sent. The file changed, so mark it again",
+  "pointChanged": "Not sent. The file changed, so mark it again.",
   "@pointChanged": {
     "description": "Under a marked spot, same."
   },
-  "pointNoFile": "Not sent. The file is missing",
+  "pointNoFile": "Not sent. The file is missing.",
   "@pointNoFile": {
     "description": "Under a passage or a marked spot, same."
   },
-  "pointTooLong": "Not sent. This is too long, so select less",
+  "pointTooLong": "Not sent. This is too long, so select less.",
   "@pointTooLong": {
     "description": "Under a passage, same."
   },
-  "pointUnsure": "This text appears more than once. Select a bit more",
+  "pointUnsure": "This text appears more than once. Select a bit more.",
   "@pointUnsure": {
     "description": "Shown when the user asks to talk about a selection in a document and the app can’t tell which of several places with the same words it is."
   },
@@ -8524,7 +8524,7 @@
   "@updateHide": {
     "description": "Puts the update window away. The update goes on, in the pill in the toolbar."
   },
-  "updateBroken": "Something went wrong with the update",
+  "updateBroken": "Something went wrong with the update.",
   "@updateBroken": {
     "description": "Title of a dialog."
   },
@@ -8537,7 +8537,7 @@
       }
     }
   },
-  "updateUndone": "You’re back on the earlier version",
+  "updateUndone": "You’re back on the earlier version.",
   "@updateUndone": {
     "description": "Title of a dialog."
   },
@@ -8889,11 +8889,11 @@
   "@noticeUnsure": {
     "description": "In the chat."
   },
-  "noticeOverruled": "You approved this, but DeepSeek Harness didn’t let it happen",
+  "noticeOverruled": "You approved this, but DeepSeek Harness didn’t let it happen.",
   "@noticeOverruled": {
     "description": "In the chat. What it was stands below."
   },
-  "noticeUnapproved": "It went ahead without your approval, so it was stopped",
+  "noticeUnapproved": "It went ahead without your approval, so it was stopped.",
   "@noticeUnapproved": {
     "description": "In the chat. What it was stands below."
   },
@@ -8989,7 +8989,7 @@
       }
     }
   },
-  "noticeWakeHeldDay": "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with your next message. Used {used} (limit {limit})",
+  "noticeWakeHeldDay": "Today’s limit for whales working on their own is reached, so it won’t go on by itself. It’ll pick this up with your next message. Used {used} (limit {limit}).",
   "@noticeWakeHeldDay": {
     "description": "In the chat, after a thread the whale follows ended. used and limit are amounts with their unit.",
     "placeholders": {
@@ -9380,7 +9380,7 @@
   "@problemServer": {
     "description": "Goes into noticeFailed and retrying."
   },
-  "problemUploaded": "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on",
+  "problemUploaded": "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on.",
   "@problemUploaded": {
     "description": "Goes into noticeFailed."
   },
@@ -9408,15 +9408,15 @@
   "@problemModelGone": {
     "description": "Goes into noticeFailed."
   },
-  "problemNoPictures": "this model can’t see images. Choose another and try again",
+  "problemNoPictures": "this model can’t see images. Choose another and try again.",
   "@problemNoPictures": {
     "description": "Goes into noticeFailed."
   },
-  "problemInboxStuck": "what came in for a whale wasn’t passed on. That’s a fault in MyWhale",
+  "problemInboxStuck": "what came in for a whale wasn’t passed on. That’s a fault in MyWhale.",
   "@problemInboxStuck": {
     "description": "Goes into noticeFailed."
   },
-  "problemWakeStuck": "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale",
+  "problemWakeStuck": "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale.",
   "@problemWakeStuck": {
     "description": "Goes into noticeFailed."
   },

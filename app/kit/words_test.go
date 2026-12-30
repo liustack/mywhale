@@ -118,7 +118,7 @@ func TestANameInASentence(t *testing.T) {
 		says(t, c.name, func() string { return kit.Named(locales.ChatHint, c.name) }, c.en, c.zh)
 	}
 	says(t, "提到两回", func() string { return kit.Named(locales.FoldersThroughOne, "Podcast") },
-		"Added for Podcast. Removed when Podcast is deleted.", "是交给 Podcast 时加的，删掉 Podcast 就一起移除")
+		"Added for Podcast. Removed when Podcast is deleted.", "是交给 Podcast 时加的，删掉 Podcast 就一起移除。")
 	busy := func(name string) string { return locales.BusyTask(name, "x") }
 	says(t, "在句子开头", func() string { return kit.Named(busy, "Podcast") }, "Podcast is working on “x”", "Podcast 正在做「x」")
 }

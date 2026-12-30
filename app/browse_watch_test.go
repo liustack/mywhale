@@ -65,7 +65,7 @@ func TestTheCapsuleSaysWhichSiteAWhaleIsOn(t *testing.T) {
 	d.looks(t, true)
 	d.tap(t, "我来")
 	d.looks(t, false)
-	if !d.HasText("你在用，它在等") || d.HasText("正在浏览 "+booking) || d.HasText("点了「确认预订」") {
+	if !d.HasText("你在用，它在等。") || d.HasText("正在浏览 "+booking) || d.HasText("点了「确认预订」") {
 		t.Errorf("接过来以后写着 %q", d.Texts())
 	}
 	d.tap(t, "交还")

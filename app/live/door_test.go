@@ -32,7 +32,7 @@ func TestAWhaleHeldByTheDaySaysSo(t *testing.T) {
 			all := r.sv.Whales.Whales()
 			return all[slices.IndexFunc(all, func(k whales.Whale) bool { return k.ID == id })]
 		}
-		if k := at(); k.Door != "今天的上限到了，先不自己接着做" {
+		if k := at(); k.Door != "今天的上限到了，先不自己接着做。" {
 			t.Errorf("底下写着 %q", k.Door)
 		}
 		r.Say(id, "怎么样")

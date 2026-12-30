@@ -168,7 +168,7 @@ func TestANameThatWasRefused(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyA)
 	d.Type("小鲸")
 	d.press(0, ui.KeyEnter)
-	if !d.HasText("已经有一个目标用这个代号了") {
+	if !d.HasText("已经有一个目标用这个代号了。") {
 		t.Fatalf("没说为什么：%q", d.Texts())
 	}
 	if d.whale(id).Name != "面包" || !strings.HasPrefix(d.title(t), "面包") || d.holds() != "代号" {
@@ -240,7 +240,7 @@ func TestTheEditWindow(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyA)
 	d.Type("小鲸")
 	d.press(0, ui.KeyEnter)
-	if !d.HasText("已经有一个目标用这个代号了") || !d.HasText("编辑「东京之行」") {
+	if !d.HasText("已经有一个目标用这个代号了。") || !d.HasText("编辑「东京之行」") {
 		t.Fatalf("没存成却关了，或者没说为什么：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyA)

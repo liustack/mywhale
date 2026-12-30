@@ -159,7 +159,7 @@ func TestAnAlarmStepsBackOnceYouHaveSpoken(t *testing.T) {
 	if n := red(); n != 0 {
 		t.Errorf("说过话了还红着 %d 处", n)
 	}
-	if !d.HasText("你批准了，DeepSeek Harness 却没让它做") {
+	if !d.HasText("你批准了，DeepSeek Harness 却没让它做。") {
 		t.Error("那句话不该没了")
 	}
 }

@@ -73,7 +73,7 @@ func TestTheCalendarIsTurnedOnOnceForAll(t *testing.T) {
 		t.Errorf("自带的写成了别人的：%q", d.Texts())
 	}
 	d.tier(t, "加日程", "直接用")
-	if !d.HasText("「加日程」不会先问你") || d.HasText("看日程不问你，要加、要改、要删都先问你") {
+	if !d.HasText("「加日程」不会先问你。") || d.HasText("看日程不问你，要加、要改、要删都先问你。") {
 		t.Errorf("改成不问了，还写着 %q", d.Texts())
 	}
 	d.tidy(t)
@@ -310,13 +310,13 @@ func changes() map[string]approvals.Request {
 		"move": {Title: "改日历里的「周会」", Icon: "calendar", Facts: []approvals.Fact{
 			{Icon: "clock", Name: "时间", Changes: true, Was: "周二 10:00 到 11:00", Now: "周三 15:00 到 16:00"},
 			{Icon: "calendar", Name: "日历", Now: "工作"}, {Icon: "mappin.and.ellipse", Name: "地点", Changes: true, Now: "三楼小会议室"},
-			{Icon: "person.2", Now: "还请了 3 个人"}, {Icon: "repeat", Now: "只动这一次，同一组别的不变"},
+			{Icon: "person.2", Now: "还请了 3 个人。"}, {Icon: "repeat", Now: "只动这一次，同一组别的不变。"},
 		}},
 		"delete": {Title: "从日历里删掉「周会」和以后的每一次", Loses: true, Icon: "calendar", Facts: []approvals.Fact{
-			{Icon: "clock", Name: "时间", Now: "周二 10:00 到 11:00"}, {Icon: "calendar", Name: "日历", Now: "工作"}, {Icon: "person.2", Now: "还请了 3 个人"},
+			{Icon: "clock", Name: "时间", Now: "周二 10:00 到 11:00"}, {Icon: "calendar", Name: "日历", Now: "工作"}, {Icon: "person.2", Now: "还请了 3 个人。"},
 		}},
 		"complete": {Title: "勾掉提醒事项「交房租」", Icon: "list.bullet", Facts: []approvals.Fact{
-			{Icon: "clock", Name: "到期", Now: "今天"}, {Icon: "list.bullet", Name: "列表", Now: "家里"}, {Icon: "repeat", Now: "它是重复的，下一次照常提醒"},
+			{Icon: "clock", Name: "到期", Now: "今天"}, {Icon: "list.bullet", Name: "列表", Now: "家里"}, {Icon: "repeat", Now: "它是重复的，下一次照常提醒。"},
 		}},
 		"trash": {Title: "把 旧的、IMG_2041.HEIC、安装器.dmg 移到废纸篓", Icon: kit.SymDelete, Facts: []approvals.Fact{
 			{Icon: kit.SymFolder, Now: "~/Downloads/旧的"}, {Icon: kit.SymFile, Now: "~/Downloads/IMG_2041.HEIC"},

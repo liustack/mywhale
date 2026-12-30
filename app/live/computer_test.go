@@ -53,7 +53,7 @@ func TestTheComputerSwitch(t *testing.T) {
 		if u := r.sv.Computer.Computer(); u.Supported {
 			t.Errorf("系统太旧还说能开 %+v", u)
 		}
-		if err := r.sv.Computer.Set(true); err == nil || err.Error() != "要 macOS 14 或更新，才能让它操作电脑" {
+		if err := r.sv.Computer.Set(true); err == nil || err.Error() != "要 macOS 14 或更新，才能让它操作电脑。" {
 			t.Errorf("得到 %v", err)
 		}
 	}, on("13.6"))
@@ -61,7 +61,7 @@ func TestTheComputerSwitch(t *testing.T) {
 		if u := r.sv.Computer.Computer(); u.Usable {
 			t.Errorf("小程序不在还说能用 %+v", u)
 		}
-		if err := r.sv.Computer.Set(true); err == nil || err.Error() != "这会儿操作不了电脑" {
+		if err := r.sv.Computer.Set(true); err == nil || err.Error() != "这会儿操作不了电脑。" {
 			t.Errorf("得到 %v", err)
 		}
 	}, on("27.3"), func(c *engine.Config) { c.Operator = nil })
