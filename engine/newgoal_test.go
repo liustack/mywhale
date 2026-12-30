@@ -173,3 +173,37 @@ func TestANewGoalGetsTheFilesItCameOf(t *testing.T) {
 		}
 	})
 }
+
+// A new whale begins with what Little Whale wrote for it, and writes down how its
+// goal counts right then, by itself. What it is called and looks after it does
+// not change there: those are not the user's words.
+func TestANewGoalCountsFromTheStart(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		main := w.NewWhale("小鲸", "")
+		w.Dsh.Play(main, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "三月底去东京五天", "message": "三月底想去东京五天"})
+		})
+		_, err := w.Send(ctx, main, engine.Outgoing{Key: "k", Text: "三月底想去东京", NewGoal: true})
+		w.Must(err)
+		w.Sleep(5 * time.Second)
+		var kind, name string
+		var kindRefused, nameRefused bool
+		const made = 2
+		w.Dsh.Play(made, func(turn *enginetest.Turn) {
+			name, nameRefused = turn.Ours("whale_take_on", args{"codename": "大阪之行"})
+			kind, kindRefused = turn.Ours("whale_take_on", args{"kind": "user_says"})
+			turn.Say("好")
+		})
+		w.Must(w.Approve(ctx, w.Waits().ID))
+		w.Sleep(5 * time.Second)
+		if kindRefused {
+			t.Errorf("how it counts was refused: %q", kind)
+		}
+		if !nameRefused || !strings.Contains(name, "only kind") {
+			t.Errorf("the codename was changed in the opening, or it is not told what it may give: %q", name)
+		}
+		if got := whaleNow(w, made); got.Name != "东京之行" || got.DutyKind != whale.DutyUserSays {
+			t.Errorf("the whale is %+v", got)
+		}
+	})
+}

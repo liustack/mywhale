@@ -113,7 +113,19 @@ func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (to
 			return tools.Self{}, refuse("None of the last messages of the user has these words in it, so nothing was changed. Copy the words they asked with exactly, or ask them what they want.")
 		}
 	} else if at.handoff != 0 {
-		return tools.Self{}, refuse("This comes from another whale and not from the user. What you look after is settled with the user.")
+		// What Little Whale wrote for a whale to begin with is where it learns how
+		// its goal counts, which it writes down by itself. Nothing else of another
+		// whale's words changes what it is called or looks after.
+		h, err := e.store.handoff(ctx, at.handoff)
+		if err != nil {
+			return tools.Self{}, err
+		}
+		switch {
+		case !h.Opening:
+			return tools.Self{}, refuse("This comes from another whale and not from the user. What you look after is settled with the user.")
+		case m.Name != "" || m.Duty != "":
+			return tools.Self{}, refuse("Your codename and your goal stay as they are written: the user agreed to them on the card. Nothing was changed. Call whale_take_on again with only kind, and done_when if you can name something concrete.")
+		}
 	}
 	talk := e.of(at.who)
 	if talk == nil {

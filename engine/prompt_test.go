@@ -89,7 +89,7 @@ func TestWhoAWhaleIsIsPinned(t *testing.T) {
 		{"kept, in the user's words", whale.Whale{Name: "对账", Duty: "每月账对上", DutyByUser: true, DutyKind: whale.DutyKeep, DoneWhen: "差额是零", CountsByUser: true}},
 		{"reached", whale.Whale{Name: "东京之行", Duty: "三月底去东京五天", DutyKind: whale.DutyUserSays, ReachedAt: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)}},
 	} {
-		b.WriteString("### " + w.what + "\n" + engine.YouText(w.Whale) + "\n")
+		b.WriteString("### " + w.what + "\n" + engine.ChatYouText(w.Whale) + "\n")
 	}
 	pinned(t, "you.txt", b.String())
 	core := memory.Core{

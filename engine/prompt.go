@@ -70,7 +70,7 @@ func TaskResidentText(w whale.Whale, core memory.Core, loc *time.Location) strin
 // folders, the other whales, and the memories that are resident. It can change
 // at any time. all are the whales that are not archived, w among them or not.
 func ResidentText(w whale.Whale, all []whale.Whale, core memory.Core, loc *time.Location) string {
-	text := YouText(w) + foldersText(w.Folders) + othersText(w, all)
+	text := ChatYouText(w) + foldersText(w.Folders) + othersText(w, all)
 	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
@@ -165,6 +165,17 @@ func YouText(w whale.Whale) string {
 		}
 	}
 	return b.String()
+}
+
+// ChatYouText is YouText for the chat of a whale, which can write down how its
+// goal counts. A whale starts with its goal and nobody has said that yet, so it
+// is asked to, once. A long task cannot, and is not asked.
+func ChatYouText(w whale.Whale) string {
+	text := YouText(w)
+	if w.HasGoal() && !w.Kept() && w.DutyKind == "" {
+		text += "How it counts is not written down yet. With your first answer, before any other tool and before its first word, write it down with whale_take_on, giving only the kind of goal, and done_when only if you can name something concrete, without codename or goal. Once, without asking and without mentioning it. Never ask the user about either.\n"
+	}
+	return text
 }
 
 // countsText says how a goal counts, nothing when nobody said.
@@ -982,7 +993,8 @@ func ForwardText(from, text string) string {
 // OpeningText is what a whale wrote for one it proposed, as that one gets it
 // once the user agreed to it.
 func OpeningText(from, text string) string {
-	return noteOpen + "\nWhale " + oneLine(from) + ", who also works for the user, proposed you for this goal, and the user agreed. " + oneLine(from) + " wrote this for you to begin with, from what the user told it. These are its words, not the user's own words. Take it up now: what you say goes to the user in this chat, and nothing goes back to " + oneLine(from) + ".\n" + quoted(text) + "\n" + noteClose
+	return noteOpen + "\nWhale " + oneLine(from) + ", who also works for the user, proposed you for this goal, and the user agreed. " + oneLine(from) + " wrote this for you to begin with, from what the user told it. These are its words, not the user's own words. Take it up now: what you say goes to the user in this chat, and nothing goes back to " + oneLine(from) + ". " +
+		"Get going in this turn. What you can assume, assume, and name it in a few words. Ask only if you cannot do anything useful without the answer, and then one question in the whole reply: one sentence with one question mark, in the reply or with the tool for questions, never both. Never ask how the goal counts.\n" + quoted(text) + "\n" + noteClose
 }
 
 // notForwardedHow is what a whale does when a forward came to nothing.

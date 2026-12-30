@@ -976,7 +976,7 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		n.Persona = persona
 	}
 	if c.residentLate {
-		n.You = YouText(w)
+		n.You = ChatYouText(w)
 	}
 	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
 	return p, func() {

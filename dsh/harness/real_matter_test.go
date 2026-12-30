@@ -3,6 +3,7 @@
 package harness_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"regexp"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/tools/toolname"
 	"github.com/liustack/mywhale/whale"
@@ -78,6 +80,13 @@ func (p *pod) opening(id int64, long bool) (o opening) {
 		p.must(p.StopTask(p.ctx, k.ID))
 	}
 	p.must(p.Stop(p.ctx, id))
+	ms, err := p.Messages(p.ctx, id, 0, 100)
+	p.must(err)
+	for _, m := range ms {
+		if name, _ := toolname.Ours(cmp.Or(m.Tool, &engine.ToolUse{}).Tool); name == "whale_take_on" {
+			p.t.Logf("whale_take_on %s: %s", m.Tool.Args, m.Tool.Output)
+		}
+	}
 	return o
 }
 
@@ -117,15 +126,27 @@ func hasHan(s string) bool {
 	return strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Han, r) })
 }
 
-// proposed is a whale as Little Whale proposed it, with its codename and its
-// goal, that the user then tells something.
+// proposed is a whale as Little Whale proposed it on a card, with its codename,
+// its goal and what it wrote for it to begin with, once the user agreed. How
+// Little Whale fills in the card is up to the model and tested elsewhere: here
+// it is how the new whale begins.
 func (p *pod) proposed(t *testing.T, name, duty, text string) int64 {
 	t.Helper()
-	made, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: name, Duty: duty, ByWhale: true})
+	all, err := p.Whales(p.ctx, false)
 	p.must(err)
-	_, err = p.Send(p.ctx, made.ID, engine.Outgoing{Key: name, Text: text})
+	main := all[slices.IndexFunc(all, func(w engine.Whale) bool { return w.Primary })]
+	detail, err := json.Marshal(map[string]string{"name": name, "duty": duty, "message": text})
 	p.must(err)
-	return made.ID
+	card, err := approval.NewStore(p.d, time.Now).Open(p.ctx, approval.New{WhaleID: main.ID, Kind: approval.KindApproval, Tool: engine.AskNewWhale, Summary: duty, Detail: detail, Standing: true})
+	p.must(err)
+	p.must(p.Approve(p.ctx, card.ID))
+	all, err = p.Whales(p.ctx, false)
+	p.must(err)
+	i := slices.IndexFunc(all, func(w engine.Whale) bool { return w.Name == name })
+	if i < 0 {
+		t.Fatalf("no whale %s was made", name)
+	}
+	return all[i].ID
 }
 
 // The main whale has to tell apart what is handed over from what goes on.
