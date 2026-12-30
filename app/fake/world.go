@@ -46,7 +46,7 @@ type World struct {
 	talks    map[int64][]chat.Entry
 	paces    map[int64]chat.Pace
 	drafting map[int64]chat.Step // 正写着、写完才动手的那一步
-	drafts   map[int64]string
+	drafts   map[int64]chat.Draft
 	replies  map[int64]*reply
 	cards    map[int64]spot // 一头鲸鱼下一条回复要放上去的那张回复卡
 	tasks    []tasks.Task
@@ -134,7 +134,7 @@ func NewIn(dir string, now func() time.Time, history int) *World {
 func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
-		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{}, cards: map[int64]spot{},
+		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]chat.Draft{}, replies: map[int64]*reply{}, cards: map[int64]spot{},
 		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{}, goals: map[int64]int64{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
@@ -761,16 +761,16 @@ func (t talks) Amend(whale, entry int64, d chat.Draft) error {
 	return t.Retry(whale, entry)
 }
 
-func (t talks) Draft(whale int64) string {
+func (t talks) Draft(whale int64) chat.Draft {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
 	return t.w.drafts[whale]
 }
 
-func (t talks) SaveDraft(whale int64, text string) {
+func (t talks) SaveDraft(whale int64, d chat.Draft) {
 	t.w.mu.Lock()
 	defer t.w.mu.Unlock()
-	t.w.drafts[whale] = text
+	t.w.drafts[whale] = chat.Draft{Text: d.Text, Attachments: d.Attachments}
 }
 
 func (t talks) Search(q chat.Quest, n int) []chat.Hit {

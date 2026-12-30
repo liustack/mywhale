@@ -30,7 +30,7 @@ type about struct {
 	sent func(after int64)
 }
 
-func (about) SaveDraft(int64, string) {}
+func (about) SaveDraft(int64, Draft) {}
 
 func (a about) Send(whale int64, d Draft) error {
 	info, err := os.Stat(a.path)

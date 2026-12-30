@@ -136,9 +136,10 @@ type Thread struct {
 
 // NewThread 取一头鲸鱼最近的对话，并跟着它变。post 把别的协程来的变化送回界面。
 func NewThread(src Conversations, whale int64, post func(func())) (t *Thread, stop func()) {
+	box := src.Draft(whale)
 	t = &Thread{
 		Whale: whale, src: src, byID: map[int64]*line{},
-		Text: ui.NewSignal(src.Draft(whale)), NewGoal: ui.NewSignal(false), Goals: func() bool { return false }, Files: ui.NewSignalFunc([]Attachment(nil), nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil),
+		Text: ui.NewSignal(box.Text), NewGoal: ui.NewSignal(false), Goals: func() bool { return false }, Files: ui.NewSignalFunc(box.Attachments, nil), Points: ui.NewSignalFunc([]kit.Pointed(nil), nil),
 		News: ui.NewSignal(0), typing: ui.NewSignal(false), found: newFound(), drafting: ui.NewSignalFunc(Step{}, nil), room: ui.NewSignal[int64](0), hushed: ui.NewSignal(false), missed: ui.NewSignalFunc(whales.Missed{}, nil),
 	}
 	now, pace, stop := src.Watch(whale, page, func(ev Event) { post(func() { t.apply(ev) }) })

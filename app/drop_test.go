@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/theme"
 )
@@ -55,6 +56,14 @@ func TestDroppedFilesGoToTheWhaleInTheSidebar(t *testing.T) {
 	}
 	if n := len(d.world.Services().Conversations.Entries(fake.Accounts, 0, 100)); n != was {
 		t.Errorf("对话从 %d 条变成 %d 条，替你发出去了", was, n)
+	}
+	// 放进去的和打的字一样算草稿，关了窗口再开还在输入区里。
+	if got := d.world.Services().Conversations.Draft(fake.Accounts); len(got.Attachments) != 1 || got.Attachments[0].Path != dir {
+		t.Errorf("草稿是 %+v", got)
+	}
+	again := open(t, setup{world: d.world, saved: app.Saved{Whale: fake.Accounts}})
+	if r, ok := again.Find("发票"); !ok || r.X < theme.SidebarWidth {
+		t.Errorf("重开以后输入区里没有它：%q", again.Texts())
 	}
 }
 

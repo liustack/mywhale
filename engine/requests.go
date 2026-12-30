@@ -325,7 +325,7 @@ func (c *conversation) begin(made Whale, text string, files []Attachment, told f
 	if to := e.of(who{whale: made.ID}); to != nil && to.post(func() {
 		took := to.takeRequest(h) == noAnswer{}
 		if took {
-			to.check(e.SaveDraft(e.ctx, made.ID, ""))
+			to.check(e.SaveDraft(e.ctx, made.ID, Draft{}))
 		}
 		c.post(func() { told(took) })
 	}) {
@@ -421,16 +421,21 @@ func (c *conversation) grant(r approval.Request) error {
 		if err != nil {
 			return err
 		}
-		// Kept in the input box until the new whale has it, so that nothing of
-		// it is lost should the application go away in between.
-		if err := e.SaveDraft(e.ctx, made.ID, p.Message); err != nil {
+		files, err := e.giveFiles(c.whale, made.ID, p.Files)
+		if err != nil {
+			return err
+		}
+		// Kept in the input box until the new whale has it, files and all, so
+		// that nothing of it is lost should the application go away in
+		// between. The files lie where the new whale finds them already.
+		box := Draft{Text: p.Message}
+		for _, f := range files {
+			box.Files = append(box.Files, DraftFile{Attachment: f, InPlace: true})
+		}
+		if err := e.SaveDraft(e.ctx, made.ID, box); err != nil {
 			return err
 		}
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
-			return err
-		}
-		files, err := e.giveFiles(c.whale, made.ID, p.Files)
-		if err != nil {
 			return err
 		}
 		if err := c.begin(made, p.Message, files, func(begun bool) { c.tellAsker(r, WhaleMadeText(made.ID, p.Name, begun), false) }); err != nil {

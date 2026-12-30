@@ -425,20 +425,24 @@ func TestDraftsSurvive(t *testing.T) {
 	run(t, func(r *rig) {
 		id := r.NewWhale("小鲸", "")
 		c := r.sv.Conversations
-		c.SaveDraft(id, "写了")
-		c.SaveDraft(id, "写了一半")
-		if got := c.Draft(id); got != "写了一半" {
-			t.Errorf("草稿是 %q", got)
+		note := filepath.Join(t.TempDir(), "说明.txt")
+		r.must(os.WriteFile(note, []byte("周四"), 0o600))
+		dir := t.TempDir()
+		files := []chat.Attachment{{Name: "说明.txt", Path: note, Size: 6}, {Name: "发票", Path: dir, Folder: true}, {Name: "灯笼.html", Path: note, Size: 6, InPlace: true}}
+		c.SaveDraft(id, chat.Draft{Text: "写了"})
+		c.SaveDraft(id, chat.Draft{Text: "写了一半", Attachments: files})
+		if got := c.Draft(id); got.Text != "写了一半" || !slices.Equal(got.Attachments, files) {
+			t.Errorf("草稿是 %+v", got)
 		}
 		r.again(r.Restart) // 关掉时把还没写下的写下
-		if got := r.sv.Conversations.Draft(id); got != "写了一半" {
-			t.Errorf("重开以后草稿是 %q", got)
+		if got := r.sv.Conversations.Draft(id); got.Text != "写了一半" || !slices.Equal(got.Attachments, files) {
+			t.Errorf("重开以后草稿是 %+v", got)
 		}
-		r.sv.Conversations.SaveDraft(id, "又改了")
+		r.sv.Conversations.SaveDraft(id, chat.Draft{Text: "又改了"})
 		r.Sleep(5 * time.Second)
 		r.again(r.Kill) // 断电也在
-		if got := r.sv.Conversations.Draft(id); got != "又改了" {
-			t.Errorf("断电以后草稿是 %q", got)
+		if got := r.sv.Conversations.Draft(id); got.Text != "又改了" || len(got.Attachments) != 0 {
+			t.Errorf("断电以后草稿是 %+v", got)
 		}
 	})
 }

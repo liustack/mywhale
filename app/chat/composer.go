@@ -26,7 +26,8 @@ type Adds struct {
 // Composer 是输入区，hint 是空着时写的那句。回车发送，Shift 回车换行，组字时回车归输入法。
 // peek 看还没发出去的附件，add 是加号那张菜单里的两样。keys 先看每个键，它要了就不再当打字。
 func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys func(ui.TextKey) bool) ui.Element {
-	ui.Watch(t.Text.Get, func(now, _ string) { t.src.SaveDraft(t.Whale, now) })
+	ui.WatchFunc(func() Draft { return Draft{Text: t.Text.Get(), Attachments: t.Files.Get()} }, func(now, _ Draft) { t.src.SaveDraft(t.Whale, now) },
+		func(a, b Draft) bool { return a.Text == b.Text && slices.Equal(a.Attachments, b.Attachments) })
 	box := ui.Column().Style(s.Width(s.Fill))
 	box.Style(s.Radius(theme.Composer/2), s.Background(theme.ComposerFill)) // 一整条药丸，没有边
 	box.OnClick(t.Focus).Focusable().TabStop(false).FocusRing(false)

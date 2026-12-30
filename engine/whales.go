@@ -633,7 +633,8 @@ func (c *conversation) dismiss() {
 	e.keeper.leave(c.who())
 }
 
-// SaveDraft keeps what the user typed and has not sent. Empty forgets it.
-func (e *Engine) Draft(ctx context.Context, whaleID int64) (string, error) {
+// Draft gives what the user put into the box of a whale and has not sent, see
+// SaveDraft.
+func (e *Engine) Draft(ctx context.Context, whaleID int64) (Draft, error) {
 	return e.whales.Draft(ctx, whaleID)
 }

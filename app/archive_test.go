@@ -137,7 +137,7 @@ func TestUndoTakesBackTheLatestThing(t *testing.T) {
 	if !d.whale(fake.Builds).Archived {
 		t.Error("撤的是归档")
 	}
-	if got := d.world.Services().Conversations.Draft(fake.Main); got != "" {
+	if got := d.world.Services().Conversations.Draft(fake.Main).Text; got != "" {
 		t.Errorf("打的字还在：%q", got)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -51,8 +52,8 @@ func TestAWhaleThatIsAgreedToBeginsAtOnce(t *testing.T) {
 			t.Errorf("made %+v", got)
 		}
 		w.Sleep(5 * time.Second)
-		if text, err := w.Draft(ctx, made); err != nil || text != "" {
-			t.Errorf("the input box holds %q, %v", text, err)
+		if d, err := w.Draft(ctx, made); err != nil || !d.Empty() {
+			t.Errorf("the input box holds %+v, %v", d, err)
 		}
 		chat := w.Dsh.Chat(made)
 		if len(chat) != 1 {
@@ -485,6 +486,27 @@ func TestAProposedWhaleGetsTheFilesItCameOf(t *testing.T) {
 		}
 		if len(on) != 2 || on[0].Path != copied || on[1].Path != folder {
 			t.Errorf("the line it begins with has %+v", on)
+		}
+	})
+}
+
+// What waits in the input box keeps its files as it keeps its words: across a
+// restart, and with whether each is sent as it lies. Empty forgets both.
+func TestTheInputBoxKeepsItsFiles(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小鲸", "")
+		box := engine.Draft{Text: "照这个订", Files: []engine.DraftFile{
+			{Attachment: engine.Attachment{Path: "/tmp/护照.jpg", Name: "护照.jpg", MIME: "image/jpeg", Size: 3}, InPlace: true},
+			{Attachment: engine.Attachment{Path: "/tmp/行程", Name: "行程", MIME: engine.FolderMIME}},
+		}}
+		w.Must(w.SaveDraft(ctx, id, box))
+		w.Restart()
+		if got, err := w.Draft(ctx, id); err != nil || !reflect.DeepEqual(got, box) {
+			t.Errorf("after a restart the box holds %+v, %v", got, err)
+		}
+		w.Must(w.SaveDraft(ctx, id, engine.Draft{}))
+		if got, err := w.Draft(ctx, id); err != nil || !got.Empty() {
+			t.Errorf("emptied, the box holds %+v, %v", got, err)
 		}
 	})
 }

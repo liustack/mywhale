@@ -39,7 +39,7 @@ func TestAWhaleRenamesItself(t *testing.T) {
 		}
 	}
 	d.Type("小烤箱")
-	if got := d.world.Services().Conversations.Draft(id); got != "家里只有一个小烤箱" {
+	if got := d.world.Services().Conversations.Draft(id).Text; got != "家里只有一个小烤箱" {
 		t.Errorf("正打着的字变成了 %q", got)
 	}
 	if d.holds() != "跟面包说" || !strings.HasPrefix(d.title(t), "面包") {

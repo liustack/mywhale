@@ -268,9 +268,10 @@ type Conversations interface {
 	// 只在卡片上拨开、什么都不差了以后叫。还用不了就是错。
 	Connected(whale int64, which string) error
 	Stop(whale int64) error
-	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
-	Draft(whale int64) string
-	SaveDraft(whale int64, text string)
+	// Draft 是写了一半没发的话和放进去的附件，SaveDraft 记下它，每打一个字、每放一个文件都可以叫。
+	// 只用 Text 和 Attachments。
+	Draft(whale int64) Draft
+	SaveDraft(whale int64, d Draft)
 	// Private 报告一个路径是不是应用自己的东西，那些不能当附件。鲸鱼做出来的不算。
 	Private(path string) bool
 	// Search 找说过的话，新的在前，最多 n 条。
