@@ -21,7 +21,8 @@ func (s *Server) addTaskTools() {
 				"constraints and preferences of the user, and what counts as done.", MaxBrief),
 			"folder": str("Absolute path of the folder of the user to change, one they gave you. The task works there, and may change files there and nowhere else. "+
 				"Leave it out for anything else, also to have new files made: the task then starts in your own working folder, where your commands start, and may write there and in a folder of its own. So never give your working folder here.", MaxPath),
-			"token_limit": number("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away."),
+			"token_limit": number(fmt.Sprintf("Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away. "+
+				"Each step of a task reads its brief and its work so far again, so even a small one spends more than %d, and a smaller limit is refused.", MinTaskTokens)),
 			"parallel": boolean("Only with folder. Tasks without a folder never wait for each other, so leave it out for them. " +
 				"Work on a copy of folder, a git checkout on a branch of its own, if another task is changing folder now. " +
 				"Set it only if the user asked for both at once, or the two jobs clearly touch different files. " +
@@ -47,6 +48,10 @@ func (s *Server) addTaskTools() {
 			v.text("brief", &a.Brief, MaxBrief, true)
 			v.path("folder", &a.Folder, false)
 			v.optional("token_limit", a.TokenLimit)
+			if a.TokenLimit > 0 && a.TokenLimit < MinTaskTokens {
+				v.fail("token_limit %d stops the task before it is done: even a small task spends more than %d tokens. "+
+					"Leave it out, or if the user named a budget this small, tell them the job does not fit in it.", a.TokenLimit, MinTaskTokens)
+			}
 			v.optional("memory_id", a.MemoryID)
 			if a.Parallel && a.Folder == "" {
 				v.fail("parallel needs a folder.")

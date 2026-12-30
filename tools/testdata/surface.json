@@ -1,6 +1,6 @@
 {
   "chat": {
-    "fingerprint": "7ff203a5c356b3be7401af6fbcd5275cec3e654b4a6b2798be68714ea1ab8032",
+    "fingerprint": "94e36f656439768f48a5c21c9659382e15f56c3bf7cad5b48c8457cfd76b91a0",
     "instructions": [
       "These tools are how you work inside mywhale, an app on the user's computer. In it you are a whale: a long lived assistant with one continuing chat with the user.",
       "",
@@ -476,7 +476,7 @@
               "type": "string"
             },
             "token_limit": {
-              "description": "Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away.",
+              "description": "Stop the task after this many tokens. Set it only if the user gave a budget or the job could run away. Each step of a task reads its brief and its work so far again, so even a small one spends more than 50000, and a smaller limit is refused.",
               "type": "integer"
             },
             "wake_me": {

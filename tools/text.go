@@ -62,6 +62,10 @@ const (
 	MaxResults     = 30
 )
 
+// MinTaskTokens is the smallest token_limit a long task takes: below it the
+// task stops on its first few steps and waits for the user for nothing.
+const MinTaskTokens = 50000
+
 // date and minute show a time in the user's zone, with the weekday so that
 // neither the model nor the user has to work it out.
 func (s *Server) date(t time.Time) string { return t.In(s.cfg.Location).Format("Mon 2006-01-02") }

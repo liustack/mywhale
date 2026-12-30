@@ -32,6 +32,7 @@ func TestTaskStart(t *testing.T) {
 		bad{"task_start", args{"title": "t", "brief": long(tools.MaxBrief)}, "brief is too long"},
 		bad{"task_start", args{"title": "t", "brief": "b", "folder": "~/p"}, "folder must be an absolute path"},
 		bad{"task_start", args{"title": "t", "brief": "b", "token_limit": -1}, "token_limit must be"},
+		bad{"task_start", args{"title": "t", "brief": "b", "token_limit": 20000}, "even a small task spends"},
 		bad{"task_start", args{"title": "t", "brief": "b", "parallel": true}, "parallel needs a folder"},
 		bad{"task_start", args{"title": "t", "brief": "b", "memory_id": -1}, "memory_id must be"},
 	)
