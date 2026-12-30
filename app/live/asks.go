@@ -674,3 +674,46 @@ func (l *Live) readTray() error {
 	}
 	return nil
 }
+
+// 小鲸对话底下的卡片。
+
+type digest struct{ l *Live }
+
+func (d digest) Cards() []pending.Card {
+	d.l.mu.Lock()
+	defer d.l.mu.Unlock()
+	return slices.Clone(d.l.digest)
+}
+
+func (d digest) Watch(fn func()) (stop func()) { return d.l.digestW.watch(fn) }
+
+func (l *Live) readDigest() error {
+	all, err := l.eng.Digest(l.ctx)
+	if err != nil {
+		return reading(locales.ReadInbox, err)
+	}
+	out := make([]pending.Card, len(all))
+	for i, c := range all {
+		out[i] = pending.Card{Whale: c.WhaleID, Name: c.Name, Waits: things(c.Waits, true), Done: things(c.Done, false), Stuck: things(c.Stuck, false)}
+	}
+	if swap(&l.mu, &l.digest, out) {
+		l.digestW.tell()
+	}
+	return nil
+}
+
+// things 是卡片上的几件。要你批准、回答的认它的号，等你定的支线认那条支线，有结果了的支线不是要你定的。
+func things(all []engine.DigestItem, waits bool) []pending.Thing {
+	out := make([]pending.Thing, len(all))
+	for i, it := range all {
+		t := pending.Thing{Task: it.Task, Entry: it.Message, Title: it.Title, At: it.At}
+		switch {
+		case it.Ask != 0:
+			t.Key = pending.Key{Ask: it.Ask}
+		case waits:
+			t.Key = pending.Key{Task: it.Task}
+		}
+		out[i] = t
+	}
+	return out
+}

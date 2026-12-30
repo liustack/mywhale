@@ -401,7 +401,7 @@ func TestPanelsFoldAndComeBack(t *testing.T) {
 	for _, c := range []struct {
 		key  ui.Key
 		text string
-	}{{ui.KeyS, "练口语"}, {ui.KeyI, "催问邮件.md"}} {
+	}{{ui.KeyS, "Podcast"}, {ui.KeyI, "催问邮件.md"}} { // 底下汇总的卡片上有别的几头，Podcast 没有事
 		if !d.HasText(c.text) {
 			t.Fatalf("一开始应当看得到%s", c.text)
 		}

@@ -18855,6 +18855,166 @@ func (msgs Messages) InboxEmpty() string {
 	return Catalog.Format(msgs.locale, "inboxEmpty", nil)
 }
 
+// DigestLabel says "Your goals"
+// in the language the app shows.
+//
+// Accessibility label of the cards under Little Whale's chat: one card for
+// each goal that has something for the user.
+func DigestLabel() string {
+	return Catalog.Say("digestLabel", nil)
+}
+
+// DigestLabel says "Your goals"
+// in the language of msgs.
+//
+// Accessibility label of the cards under Little Whale's chat: one card for
+// each goal that has something for the user.
+func (msgs Messages) DigestLabel() string {
+	return Catalog.Format(msgs.locale, "digestLabel", nil)
+}
+
+// DigestWaits says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language the app shows.
+//
+// On a folded goal card under Little Whale's chat: how many things wait for
+// the user. Joined with joinPause.
+func DigestWaits(count int) string {
+	return Catalog.Say("digestWaits", map[string]any{"count": count})
+}
+
+// DigestWaits says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language of msgs.
+//
+// On a folded goal card under Little Whale's chat: how many things wait for
+// the user. Joined with joinPause.
+func (msgs Messages) DigestWaits(count int) string {
+	return Catalog.Format(msgs.locale, "digestWaits", map[string]any{"count": count})
+}
+
+// DigestDone says "{count, plural, one {# has a result} other {# have results}}"
+// in the language the app shows.
+//
+// On a folded goal card: how many long tasks came to a result, or say the
+// goal came true. Not 'done': some only say so.
+func DigestDone(count int) string {
+	return Catalog.Say("digestDone", map[string]any{"count": count})
+}
+
+// DigestDone says "{count, plural, one {# has a result} other {# have results}}"
+// in the language of msgs.
+//
+// On a folded goal card: how many long tasks came to a result, or say the
+// goal came true. Not 'done': some only say so.
+func (msgs Messages) DigestDone(count int) string {
+	return Catalog.Format(msgs.locale, "digestDone", map[string]any{"count": count})
+}
+
+// DigestStuck says "{count, plural, one {Stuck in # place} other {Stuck in # places}}"
+// in the language the app shows.
+//
+// On a folded goal card: how many places the whale says it is stuck on its
+// goal.
+func DigestStuck(count int) string {
+	return Catalog.Say("digestStuck", map[string]any{"count": count})
+}
+
+// DigestStuck says "{count, plural, one {Stuck in # place} other {Stuck in # places}}"
+// in the language of msgs.
+//
+// On a folded goal card: how many places the whale says it is stuck on its
+// goal.
+func (msgs Messages) DigestStuck(count int) string {
+	return Catalog.Format(msgs.locale, "digestStuck", map[string]any{"count": count})
+}
+
+// DigestOneWaits says "Waiting for you: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, which waits for the user.
+// title is the whale's words for it.
+func DigestOneWaits(title string) string {
+	return Catalog.Say("digestOneWaits", map[string]any{"title": title})
+}
+
+// DigestOneWaits says "Waiting for you: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, which waits for the user.
+// title is the whale's words for it.
+func (msgs Messages) DigestOneWaits(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneWaits", map[string]any{"title": title})
+}
+
+// DigestOneDone says "Has a result: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, a long task that came to a
+// result or a goal that came true.
+func DigestOneDone(title string) string {
+	return Catalog.Say("digestOneDone", map[string]any{"title": title})
+}
+
+// DigestOneDone says "Has a result: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, a long task that came to a
+// result or a goal that came true.
+func (msgs Messages) DigestOneDone(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneDone", map[string]any{"title": title})
+}
+
+// DigestOneStuck says "Stuck: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, where the whale is stuck.
+func DigestOneStuck(title string) string {
+	return Catalog.Say("digestOneStuck", map[string]any{"title": title})
+}
+
+// DigestOneStuck says "Stuck: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, where the whale is stuck.
+func (msgs Messages) DigestOneStuck(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneStuck", map[string]any{"title": title})
+}
+
+// DigestOneMissed says "Missed: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, where the whale says the goal
+// was missed.
+func DigestOneMissed(title string) string {
+	return Catalog.Say("digestOneMissed", map[string]any{"title": title})
+}
+
+// DigestOneMissed says "Missed: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, where the whale says the goal
+// was missed.
+func (msgs Messages) DigestOneMissed(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneMissed", map[string]any{"title": title})
+}
+
+// DigestSeen says "Got It"
+// in the language the app shows.
+//
+// Button under the long tasks that came to a result on a goal card. Takes
+// them off the card.
+func DigestSeen() string {
+	return Catalog.Say("digestSeen", nil)
+}
+
+// DigestSeen says "Got It"
+// in the language of msgs.
+//
+// Button under the long tasks that came to a result on a goal card. Takes
+// them off the card.
+func (msgs Messages) DigestSeen() string {
+	return Catalog.Format(msgs.locale, "digestSeen", nil)
+}
+
 // InboxToChat says "Go to the chat with {name}"
 // in the language the app shows.
 //

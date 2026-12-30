@@ -6629,6 +6629,77 @@
   "@inboxEmpty": {
     "description": "On the empty page."
   },
+  "digestLabel": "Your goals",
+  "@digestLabel": {
+    "description": "Accessibility label of the cards under Little Whale's chat: one card for each goal that has something for the user."
+  },
+  "digestWaits": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "@digestWaits": {
+    "description": "On a folded goal card under Little Whale's chat: how many things wait for the user. Joined with joinPause.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestDone": "{count, plural, one {# has a result} other {# have results}}",
+  "@digestDone": {
+    "description": "On a folded goal card: how many long tasks came to a result, or say the goal came true. Not 'done': some only say so.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestStuck": "{count, plural, one {Stuck in # place} other {Stuck in # places}}",
+  "@digestStuck": {
+    "description": "On a folded goal card: how many places the whale says it is stuck on its goal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestOneWaits": "Waiting for you: {title}",
+  "@digestOneWaits": {
+    "description": "On a folded goal card with one thing on it, which waits for the user. title is the whale's words for it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestOneDone": "Has a result: {title}",
+  "@digestOneDone": {
+    "description": "On a folded goal card with one thing on it, a long task that came to a result or a goal that came true.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestOneStuck": "Stuck: {title}",
+  "@digestOneStuck": {
+    "description": "On a folded goal card with one thing on it, where the whale is stuck.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestOneMissed": "Missed: {title}",
+  "@digestOneMissed": {
+    "description": "On a folded goal card with one thing on it, where the whale says the goal was missed.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestSeen": "Got It",
+  "@digestSeen": {
+    "description": "Button under the long tasks that came to a result on a goal card. Takes them off the card."
+  },
   "inboxToChat": "Go to the chat with {name}",
   "@inboxToChat": {
     "description": "VoiceOver name of the row over a card. name is the whale.",

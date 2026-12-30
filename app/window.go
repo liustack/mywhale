@@ -67,6 +67,7 @@ type Window struct {
 	at         *ui.Signal[int64]
 	whale      *ui.Signal[int64]
 	items      *ui.Signal[[]pending.Item]
+	cards      *ui.Signal[[]pending.Card]   // 小鲸对话底下的卡片
 	unsearched *ui.Signal[bool]             // 说过这个账号没有联网搜索了
 	made       *ui.Signal[[]artifacts.File] // 最近看的那头鲸鱼的产物
 	sick       *ui.Signal[health.Problem]
@@ -163,8 +164,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		sv:   sv,
 		Peek: &files.Peek{},
 		gone: ui.NewSignalFunc(map[int64]bool{}, nil), doubts: ui.NewSignal(0),
-		items: ui.NewSignalFunc(sv.Pending.Items(), nil),
-		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
+		items: ui.NewSignalFunc(sv.Pending.Items(), nil), cards: ui.NewSignalFunc(sv.Digest.Cards(), nil),
+		sick: ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		squeezed: ui.NewSignal(squeeze{}),
 		threads:  map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
@@ -715,6 +716,7 @@ func (w *Window) follow() {
 	c := w.c
 	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.Refresh(); w.look() }) }))
 	ui.OnCleanup(w.sv.Pending.Watch(func() { c.Post(func() { w.items.Set(w.sv.Pending.Items()) }) }))
+	ui.OnCleanup(w.sv.Digest.Watch(func() { c.Post(func() { w.cards.Set(w.sv.Digest.Cards()) }) }))
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
 	ui.Watch(func() bool { return w.at.Get() == nobody && len(w.Roster.All.Get()) > 0 }, func(hatched, _ bool) {
 		if hatched { // 头一次打开，引擎刚把小鲸建好
@@ -972,6 +974,9 @@ func (w *Window) talk(t *chat.Thread) {
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
+				ui.Show(func() bool { return w.Roster.Find(t.Whale).Main }, func() { // 小鲸的窗口是汇总处
+					w.inbox.Digest(w.cards.Get, func(id int64) { w.sv.Whales.Seen(id, nil) })
+				})
 				w.stopped(t.Whale)
 				w.trouble(t.Whale)
 				chat.Composer(t, w.Peek, hint, chat.Adds{Files: func() { w.attachPicked(t) }, Folder: func() { w.attachFolder(t) }, CanFolder: w.PickFolder != nil}, w.takeKey)

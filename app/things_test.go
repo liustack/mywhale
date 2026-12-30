@@ -70,6 +70,24 @@ func things() []thing {
 			d.Advance(settle)
 			return d
 		}},
+		{name: "小鲸底下的汇总", file: "digest", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.world.Stuck(fake.Tokyo, "订酒店要填护照号", "你的护照号", false, true)
+			d.Advance(time.Second)
+			return d
+		}},
+		{name: "汇总展开了一张", file: "digest-open", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.tap(t, locales.DigestOneWaits("把 1.4 的公告放上官网"))
+			return d
+		}},
+		{name: "汇总里卡住了的那张", file: "digest-stuck", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.world.Stuck(fake.Tokyo, "订酒店要填护照号", "你的护照号", false, true)
+			d.Advance(time.Second)
+			d.tap(t, locales.DigestOneStuck("订酒店要填护照号"))
+			return d
+		}},
 		{name: "鲸鱼改了代号", file: "named", show: func(t testing.TB, o setup) *desk { d, _ := taken(t, o); return d }},
 		{name: "鼠标在起名那一行上", file: "named-hover", show: func(t testing.TB, o setup) *desk {
 			d, _ := taken(t, o)

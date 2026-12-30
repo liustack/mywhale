@@ -147,7 +147,7 @@ func Nobody(now func() time.Time) *World {
 // Services 把这个世界交给界面。
 func (w *World) Services() app.Services {
 	return app.Services{
-		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
+		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Digest: digest{w}, Tasks: board{w},
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Models: choice{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
@@ -1029,6 +1029,64 @@ func (t tray) Items() []pending.Item {
 }
 
 func (t tray) Watch(fn func()) func() { return t.w.watch(fn) }
+
+// 小鲸对话底下的卡片：「需要你的」里那些按目标收起来，加上有结果了、还没去看的支线。
+
+type digest struct{ w *World }
+
+func (d digest) Cards() []pending.Card {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	return d.w.digest()
+}
+
+func (d digest) Watch(fn func()) func() { return d.w.watch(fn) }
+
+// digest 拿着锁叫。
+func (w *World) digest() []pending.Card {
+	items := w.pending()
+	var out []pending.Card
+	for _, k := range w.whales {
+		if k.Main || k.Archived {
+			continue // 小鲸自己的在它的对话里
+		}
+		c := pending.Card{Whale: k.ID, Name: k.Name}
+		for _, it := range items {
+			if it.Whale != k.ID {
+				continue
+			}
+			t := pending.Thing{Key: it.Key(), Task: it.In, Entry: it.Entry, At: it.At}
+			switch r := it.Request; {
+			case r != nil && r.Stuck != nil:
+				t.Title = r.Stuck.What
+				c.Stuck = append(c.Stuck, t)
+			case r != nil && r.Reached != nil:
+				t.Title = r.Reached.Summary
+				c.Done = append(c.Done, t)
+			case r != nil:
+				t.Title = r.Title
+				c.Waits = append(c.Waits, t)
+			case it.Question != nil:
+				t.Title = it.Question.Ask
+				c.Waits = append(c.Waits, t)
+			default:
+				t.Title = it.Task.Title
+				c.Waits = append(c.Waits, t)
+			}
+		}
+		if k.Unread > 0 || k.State == whales.Done { // 还没去看过，做完了的那几条算新的
+			for _, t := range w.tasks {
+				if t.Whale == k.ID && (t.Phase == tasks.Verified || t.Phase == tasks.Claimed) {
+					c.Done = append(c.Done, pending.Thing{Task: t.ID, Entry: w.cardOf(t.ID, k.ID), Title: t.Title, At: t.Ended})
+				}
+			}
+		}
+		if len(c.Waits)+len(c.Done)+len(c.Stuck) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
 
 // 记忆。
 

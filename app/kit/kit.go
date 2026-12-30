@@ -555,6 +555,12 @@ func Arrow() ui.Element {
 		Children(func() { Icon("chevron.right", theme.IconTick, theme.Tertiary) })
 }
 
+// Opens 是一行右端「点了在上面浮出一块」的箭头，朝上，和 Arrow 一样大。
+func Opens() ui.Element {
+	return ui.Box().Style(s.Size(theme.IconNote.Size), s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).
+		Children(func() { Icon("chevron.up", theme.IconTick, theme.Tertiary) })
+}
+
 // Trail 是一行灰字，说一样东西从哪来，点了去那里。
 func Trail(label func() string, do func()) ui.Element {
 	return ui.ButtonBase().Label(label).OnClick(do).Style(s.Padding(theme.XS), s.Margin(-theme.XS), s.Gap(theme.XS), s.Align(s.Center), s.Radius(theme.RadiusControl), s.MaxWidth(s.Fill), s.Pressed(s.Background(theme.Held))).Children(func() {

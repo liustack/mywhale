@@ -70,6 +70,7 @@ type Live struct {
 	all      []engine.Whale
 	pod      []whales.Whale
 	items    []pending.Item
+	digest   []pending.Card // 小鲸对话底下的卡片
 	waiting  map[int64]engine.Ask
 	problems []health.Item
 	blocked  bool // 系统不让弹通知
@@ -86,6 +87,7 @@ type Live struct {
 	files    lists[artifacts.File]
 
 	podW, trayW, healthW, memoryW, boardW signal
+	digestW                               signal
 	folderW, purseW, bellW, browserW      signal
 	modelW                                signal
 	screenW                               signal
@@ -166,7 +168,7 @@ func (l *Live) Close() {
 // Services 是界面要的那一组。
 func (l *Live) Services() app.Services {
 	return app.Services{
-		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
+		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Digest: digest{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l}, Models: choice{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
 		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Diaries: diaries{l}, Browsers: browsers{l}, Pages: looks{l}, Screen: screen{l},
@@ -297,7 +299,7 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 
 // reload 全部重读一遍，和手上的比，说出差在哪。拿着 turn 叫。
 func (l *Live) reload() error {
-	err := errors.Join(l.readPod(), l.readTray())
+	err := errors.Join(l.readPod(), l.readTray(), l.readDigest())
 	l.mu.Lock()
 	all := l.all
 	owners := make([]int64, 0, len(l.memories))
@@ -339,6 +341,9 @@ func (l *Live) refresh(d dirt) {
 	}
 	if d.tray {
 		l.check("waiting", l.readTray())
+	}
+	if d.pod || d.tray { // 有结果了的支线是对话里多了一条，看过了是鲸鱼变了
+		l.check("digest", l.readDigest())
 	}
 	if d.health {
 		l.readHealth()
