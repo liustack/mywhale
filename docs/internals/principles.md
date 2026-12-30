@@ -49,16 +49,16 @@ flowchart TD
 
 | 我们的做法 | 业界叫法 |
 | --- | --- |
-| 换一次上下文，人要重新想起事情到了哪 | context switching cost、attention residue（Sophie Leroy） |
+| 换一次上下文，人要重新想起事情到了哪 | context switching cost、resumption lag（Altmann、Trafton），还有 attention residue（Sophie Leroy，上一件事还占着一部分心思） |
 | 一开始只有小鲸，目标多了左栏才出来 | progressive disclosure |
-| 「需要你的」，要你的事收到一处 | agent inbox（LangChain 说的 ambient agent 那一套）、unified inbox |
-| 卡片上就地定，不跳走 | actionable notification、inline action |
+| 「需要你的」，要你的事收到一处 | agent inbox（LangChain 讲 ambient agent 时提出的做法），和邮件里的 unified inbox 相似 |
+| 卡片上就地定，不跳走 | inline action。在系统通知上直接办，Apple 叫 actionable notification |
 | 小鲸把话转给对的目标 | routing（Anthropic《Building effective agents》里的一种做法） |
-| 看到的和鲸鱼读到的分开，支线各有各的上下文 | context isolation、context engineering。混进不相干的东西答得差，叫 context rot |
-| 点名字看一眼 | peek、hovercard、Quick Look，界面上叫 focus + context |
+| 看到的和鲸鱼读到的分开，支线各有各的上下文 | context isolation、context engineering。上下文越塞越长，模型越靠不住，叫 context rot |
+| 点名字看一眼 | peek、popover，界面研究里叫 details-on-demand（Ben Shneiderman） |
 | 说话打字时先等，等有上限 | bounded deferral（Eric Horvitz 讲通知什么时候打断人） |
-| 鲸鱼有时自己动，有时等你 | mixed-initiative interaction（同上） |
-| 平常的一天没有一处在喊 | calm technology（Mark Weiser、John Seely Brown） |
+| 鲸鱼有时自己动，有时等你 | mixed-initiative interaction（Eric Horvitz 1999 年总结过设计原则，词更早就有） |
+| 平常的一天没有一处在喊 | calm technology（Mark Weiser、John Seely Brown，信息平时待在余光里，要紧时才到眼前） |
 | 批准框点多了人就不看 | approval fatigue、alert fatigue |
 
 工程上于是只有两道难题：怎么给鲸鱼补上它缺的上下文，怎么验收它交回来的东西。
