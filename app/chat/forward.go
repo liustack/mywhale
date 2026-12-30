@@ -15,6 +15,7 @@ import (
 )
 
 // handoff 是鲸鱼之间的交接，一行说清谁把什么交给了谁。整行点一下去看那头，头像和名字点一下看一眼那头。
+// 接的那头，你给交出的那头的文件摆在这一行底下。
 func (v *Stage) handoff(t *Thread, entry int64, h Handover) {
 	from, to := v.Whale(h.From), v.Whale(h.To)
 	from.Name, to.Name = cmp.Or(from.Name, h.FromName), cmp.Or(to.Name, h.ToName) // 后来删了的也叫得出名字
@@ -33,7 +34,19 @@ func (v *Stage) handoff(t *Thread, entry int64, h Handover) {
 		h.What = strings.TrimSpace(locales.HandoffFailed(h.What, h.Reason))
 	}
 	_, colon := around(locales.HandoffLead)
-	v.named(label(from.Name, to.Name, h.What), other, func() {
+	if h.To == t.Whale && len(h.Files) > 0 {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+			v.handedOver(label(from.Name, to.Name, h.What), other, icon, before, after, colon, h.What)
+			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() { v.attached(t, h.Files) })
+		})
+		return
+	}
+	v.handedOver(label(from.Name, to.Name, h.What), other, icon, before, after, colon, h.What)
+}
+
+// handedOver 是交接的那一行。
+func (v *Stage) handedOver(label string, other whales.Whale, icon, before, after, colon, what string) {
+	v.named(label, other, func() {
 		kit.Icon(icon, theme.IconRow, theme.Secondary)
 		if before != "" {
 			ui.Text(before).Style(quiet, s.Shrink(0))
@@ -44,7 +57,7 @@ func (v *Stage) handoff(t *Thread, entry int64, h Handover) {
 		} else {
 			ui.Text(colon).Style(quiet, s.Shrink(0))
 		}
-		ui.Text(h.What).Style(quiet, theme.OneLine)
+		ui.Text(what).Style(quiet, theme.OneLine)
 	})
 }
 
@@ -110,8 +123,11 @@ func (v *Stage) forwarded(t *Thread, entry int64, h Handover, from, to whales.Wh
 				ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() { v.attached(t, h.Files) })
 			}
 		case h.To == here:
-			ui.Column().Style(s.Width(s.Fill), s.Align(s.End)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(theme.SM)).Children(func() {
 				ui.Text(h.What).Style(bubble).Selectable()
+				if len(h.Files) > 0 { // 你和原话一起给的，跟过来了
+					v.attached(t, h.Files)
+				}
 			})
 		}
 	})

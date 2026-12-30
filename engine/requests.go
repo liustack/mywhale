@@ -187,13 +187,9 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		}
 		return refuse("There is a goal with the codename %s already, see whale_list. Ask its whale, or propose another codename.", p.Name)
 	}
-	var files []Attachment
-	for _, id := range at.heard {
-		m, err := b.e.whales.Message(ctx, id)
-		if err != nil {
-			return err
-		}
-		files = append(files, m.Attachments...)
+	files, err := b.e.heardFiles(ctx, at)
+	if err != nil {
+		return err
 	}
 	drafts, err := b.e.approvals.Drafts(ctx, at.whale)
 	if err != nil {
@@ -334,6 +330,21 @@ func (c *conversation) begin(made Whale, text string, files []Attachment, told f
 	e.turnAway(h, noAnswer{HandoffNoWhale, ""})
 	told(false)
 	return nil
+}
+
+// heardFiles are what the user gave with what the whale read in this turn.
+// They go along with what it passes on of the turn: a proposal, a request or a
+// forward to another whale.
+func (e *Engine) heardFiles(ctx context.Context, at live) ([]Attachment, error) {
+	var files []Attachment
+	for _, id := range at.heard {
+		m, err := e.whales.Message(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, m.Attachments...)
+	}
+	return files, nil
 }
 
 // giveFiles gives one whale the files another one was given: a copy of what was

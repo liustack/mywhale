@@ -87,7 +87,7 @@ type Handover struct {
 	Forward bool
 	// Opening 是 From 提议了 To 这头新鲸鱼，你同意以后交给它开工的那段开头。也是转发，只是 What 是 From 写的，不是你的话。
 	Opening bool
-	// Files 是跟着开头一起交过去的文件：你在提议的那头说那句话时给的。只在新的那头有。
+	// Files 是跟着交过去的文件：你在交出的那头说那句话时给的。只在接的那头有。
 	Files  []Attachment
 	Status HandoverStatus
 	Reason string // 没回成是为什么

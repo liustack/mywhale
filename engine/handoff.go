@@ -81,8 +81,9 @@ type Handoff struct {
 	// one to begin with once the user agreed. They are From's words, not the
 	// user's, though To answers the user just the same.
 	Opening bool `json:"opening,omitempty"`
-	// Files are what goes along with an opening: what the user gave From with
-	// what it was proposed over. They are on the line in the chat of To.
+	// Files are what goes along: what the user gave From in the turn it asked,
+	// forwarded or proposed in, given to To, see giveFiles. They are on the line
+	// in the chat of To.
 	Files []Attachment `json:"files,omitempty"`
 	// Card is where the answer to a forward stands, for its card in the chat
 	// of From. See ReplyCard.
@@ -232,6 +233,10 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 	if err != nil {
 		return err
 	}
+	heard, err := e.heardFiles(ctx, at)
+	if err != nil {
+		return err
+	}
 	h := handoffRow{
 		Handoff: Handoff{
 			From: HandoffSide{from.ID, from.Name}, To: HandoffSide{to.ID, to.Name}, TaskID: at.task, Status: HandoffOpen, Text: a.Message, Forward: a.Forward,
@@ -254,6 +259,10 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 		e.handing.Lock()
 		defer e.handing.Unlock()
 		if err := e.checkHandoff(e.ctx, &h); err != nil {
+			return err
+		}
+		var err error
+		if h.Files, err = e.giveFiles(from.ID, to.ID, heard); err != nil {
 			return err
 		}
 		if err := e.store.addHandoff(e.ctx, &h, e.now()); err != nil {
