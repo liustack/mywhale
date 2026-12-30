@@ -535,9 +535,9 @@ func questionMarks(text string) int {
 	rs := []rune(text)
 	for i, r := range rs {
 		switch {
-		case r == '？':
+		case r == '\uff1f': // ？
 			n++
-		case r == '?' && (i == len(rs)-1 || unicode.IsSpace(rs[i+1]) || strings.ContainsRune(`)）"'”’`, rs[i+1])):
+		case r == '?' && (i == len(rs)-1 || unicode.IsSpace(rs[i+1]) || strings.ContainsRune(")\uff09\"'\u201d\u2019", rs[i+1])):
 			n++
 		}
 	}
