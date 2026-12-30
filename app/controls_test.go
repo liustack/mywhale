@@ -146,6 +146,7 @@ func controls() []control {
 		{name: "Ring", inert: true, draw: button(func() ui.Element { return kit.Ring(func() float64 { return 0.6 }) })},
 		{name: "Chevron", inert: true, picked: true, draw: func(on *ui.Signal[bool]) ui.Element { return kit.Chevron(on.Get) }},
 		{name: "Arrow", inert: true, draw: button(kit.Arrow)},
+		{name: "Opens", inert: true, draw: button(kit.Opens)},
 		{name: "Card", inert: true, draw: button(func() ui.Element { return kit.Card(func() { kit.Still(theme.Row, words("卡片")) }) })},
 		{name: "Raise", inert: true, draw: button(func() ui.Element {
 			return kit.Raise(ui.Column(), theme.Float).Children(func() { kit.Still(theme.Row, words("浮起来的面")) })
