@@ -8241,38 +8241,40 @@ func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
 }
 
-// ComputerMouseAsk says "Let it use your mouse and keyboard in {app}?"
+// ComputerMouseAsk says "Let it use your mouse and keyboard?"
 // in the language the app shows.
 //
 // Question in the chat, before a whale takes the real pointer and keyboard.
-// It works in the background otherwise.
-func ComputerMouseAsk(app string) string {
-	return Catalog.Say("computerMouseAsk", map[string]any{"app": app})
+// It works in the background otherwise. A yes counts for every app the user
+// allowed, so it names none.
+func ComputerMouseAsk() string {
+	return Catalog.Say("computerMouseAsk", nil)
 }
 
-// ComputerMouseAsk says "Let it use your mouse and keyboard in {app}?"
+// ComputerMouseAsk says "Let it use your mouse and keyboard?"
 // in the language of msgs.
 //
 // Question in the chat, before a whale takes the real pointer and keyboard.
-// It works in the background otherwise.
-func (msgs Messages) ComputerMouseAsk(app string) string {
-	return Catalog.Format(msgs.locale, "computerMouseAsk", map[string]any{"app": app})
+// It works in the background otherwise. A yes counts for every app the user
+// allowed, so it names none.
+func (msgs Messages) ComputerMouseAsk() string {
+	return Catalog.Format(msgs.locale, "computerMouseAsk", nil)
 }
 
-// ComputerMouseAskAny says "Let it use your mouse and keyboard?"
+// ComputerMouseIn says "This time it’s for {app}"
 // in the language the app shows.
 //
-// The same, when the app is not known.
-func ComputerMouseAskAny() string {
-	return Catalog.Say("computerMouseAskAny", nil)
+// Below that question: the app it wants them in now.
+func ComputerMouseIn(app string) string {
+	return Catalog.Say("computerMouseIn", map[string]any{"app": app})
 }
 
-// ComputerMouseAskAny says "Let it use your mouse and keyboard?"
+// ComputerMouseIn says "This time it’s for {app}"
 // in the language of msgs.
 //
-// The same, when the app is not known.
-func (msgs Messages) ComputerMouseAskAny() string {
-	return Catalog.Format(msgs.locale, "computerMouseAskAny", nil)
+// Below that question: the app it wants them in now.
+func (msgs Messages) ComputerMouseIn(app string) string {
+	return Catalog.Format(msgs.locale, "computerMouseIn", map[string]any{"app": app})
 }
 
 // ComputerMouseSays says "It says: {words}"

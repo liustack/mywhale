@@ -2538,18 +2538,18 @@
   "@computerRights": {
     "description": "Heading."
   },
-  "computerMouseAsk": "Let it use your mouse and keyboard in {app}?",
+  "computerMouseAsk": "Let it use your mouse and keyboard?",
   "@computerMouseAsk": {
-    "description": "Question in the chat, before a whale takes the real pointer and keyboard. It works in the background otherwise.",
+    "description": "Question in the chat, before a whale takes the real pointer and keyboard. It works in the background otherwise. A yes counts for every app the user allowed, so it names none."
+  },
+  "computerMouseIn": "This time it’s for {app}",
+  "@computerMouseIn": {
+    "description": "Below that question: the app it wants them in now.",
     "placeholders": {
       "app": {
         "type": "String"
       }
     }
-  },
-  "computerMouseAskAny": "Let it use your mouse and keyboard?",
-  "@computerMouseAskAny": {
-    "description": "The same, when the app is not known."
   },
   "computerMouseSays": "It says: {words}",
   "@computerMouseSays": {
