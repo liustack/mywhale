@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -89,7 +90,10 @@ func (e *Engine) Digest(ctx context.Context) ([]DigestCard, error) {
 				c.Waits = append(c.Waits, DigestItem{Task: k.ID, Message: k.CardID, Title: k.Title, At: k.UpdatedAt})
 			}
 		}
-		if err := e.ended(ctx, &c); err != nil {
+		// A whale deleted since the list was read has no card.
+		if err := e.ended(ctx, &c); errors.Is(err, whale.ErrWhaleNotFound) {
+			continue
+		} else if err != nil {
 			return nil, err
 		}
 		for _, part := range [][]DigestItem{c.Waits, c.Done, c.Stuck} {
