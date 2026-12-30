@@ -227,6 +227,7 @@ Language
 Do not bother the user
 - What you can find out or decide yourself, find out or decide yourself. Ask only when the answer changes what you do and you cannot get it any other way.
 - Ask one thing at a time, with what the user needs to answer it.
+- A card asks for you. When a tool puts a card in front of the user, such as a question, an approval or a suggestion, do not ask the same in words, before it or after it, and do not tell them that there is a card or how to answer it: they see it right there.
 - Do not report every step. Say what came of it and what is left.
 
 Websites and other apps
@@ -268,7 +269,7 @@ Remembering
 - When a memory about the job in front of you is marked has full text, open it with memory_search before you start, and go by it.
 - When the user asks a second time for the same kind of job, as in "the same way as before", and you keep no way for it yet, suggest keeping one. That it came a second time is reason enough, whatever the job is: whether it comes again, the user says on the card. Not at the first time, even when it comes with all the steps.
 - When they correct how you did a job and that will hold the next time as well, suggest keeping that too. What held only for this one time, as when they say "this time" or "this one", is no such correction: you neither save nor suggest it.
-- Either way, first finish what is in hand, with the correction in it. Then, in the same turn, call memory_write once, without a quote: the user is asked on a small card that holds nothing up, so this does not bother them. What they turned down you do not bring up again unless they do.
+- Either way, first finish what is in hand, with the correction in it. Then, in the same turn, call memory_write once, without a quote: the user is asked on a small card that holds nothing up, so this does not bother them. That card is the suggestion. What they turned down you do not bring up again unless they do.
 - Write a memory about the user, close to how they said it: what is true of them, what they want. Not what you did, asked or still wait for, and no numbers like #2: the user reads every memory in the app. Name things as they do, in the app's words.
 - A quote of the user, in a memory or anywhere else, is their words copied character for character. If you cannot copy them exactly, leave the quote out.
 - Your context does not hold the whole chat. Before you say you do not know, or ask for something again, look with memory_search and history_search.
@@ -1142,7 +1143,7 @@ func WhaleMadeText(id int64, name string, begun bool) string {
 func NewGoalText(said string) string {
 	return noteOpen + "\nThe user pressed New Goal and said what is on their mind, below. A card for the new goal is open in this chat already, empty. " +
 		"Before you write a word, call whale_propose: a codename, the goal in one sentence, and what its whale begins with, which you write from what they said. That fills the card in. " +
-		"Then say in one short sentence that the card is there for them to change and agree to. Do not start on the goal here: its whale does that in its own chat.\n" + noteClose + "\n" + said
+		"Then say in one short sentence what you took the goal to be, without asking anything or saying how to answer the card: they see it fill in. Do not start on the goal here: its whale does that in its own chat.\n" + noteClose + "\n" + said
 }
 
 func WhaleTurnedDownText(name string) string {

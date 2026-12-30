@@ -41,7 +41,7 @@ func TestWhalePropose(t *testing.T) {
 	s := e.kit(1)
 	e.ok(s, "whale_propose", args{"codename": "Books", "duty": "Keeps the accounts", "message": "Go over March"},
 		"ProposeWhale", tools.Caller{WhaleID: 1}, tools.Proposal{Name: "Books", Duty: "Keeps the accounts", Message: "Go over March"},
-		"The user sees a card. The whale is created only if they agree.")
+		"The user sees a card. The whale is created only if they agree. Do not ask about it in words, and do not tell them how to answer it.")
 	e.rejects(s,
 		bad{"whale_propose", args{"duty": "d"}, "codename is required"},
 		bad{"whale_propose", args{"codename": "n"}, "duty is required"},

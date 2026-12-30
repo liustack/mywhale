@@ -103,7 +103,7 @@ func (s *Server) addWhaleTools() {
 			if err := s.cfg.Backend.ProposeWhale(ctx, c, Proposal{Name: a.Name, Duty: a.Duty, Message: a.Message}); err != nil {
 				return "", err
 			}
-			return "The user sees a card. The whale is created only if they agree.", nil
+			return "The user sees a card. The whale is created only if they agree. Do not ask about it in words, and do not tell them how to answer it.", nil
 		})
 
 	add(s, Standing, "whale_take_on",

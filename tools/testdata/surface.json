@@ -628,7 +628,7 @@
       },
       {
         "name": "goal_missed",
-        "description": "Use when what you keep has not held: tells the user what slipped. Only for a goal of kind keep.\nSay what did not hold, and what you need from them if anything. Then go on with what you can do.",
+        "description": "Use when what you keep has not held: tells the user what slipped. Only for a goal of kind keep.\nGive what did not hold, and what you need from them if anything: the card shows them. Then go on with what you can do.",
         "input": {
           "additionalProperties": false,
           "properties": {
@@ -717,7 +717,7 @@
       },
       {
         "name": "goal_stuck",
-        "description": "Use when what you look after is held up by something only the user, or somebody they know, can give or do, and a quick answer will not settle it.\nSuch as a certificate on another computer, or a login only they have. It is for what you cannot get past yourself, also when the user is the one who tells you of it. Say where you are stuck and the one thing you need. If you know a way around it that they could try, name it in the chat as well. The user sees a card that closes when they answer. A missing file or a choice you can ask about in the chat is no reason: ask there.",
+        "description": "Use when what you look after is held up by something only the user, or somebody they know, can give or do, and a quick answer will not settle it.\nSuch as a certificate on another computer, or a login only they have. It is for what you cannot get past yourself, also when the user is the one who tells you of it. Give where you are stuck and the one thing you need: the card shows them. If you know a way around it that they could try, name it in the chat as well. The user sees a card that closes when they answer. A missing file or a choice you can ask about in the chat is no reason: ask there.",
         "input": {
           "additionalProperties": false,
           "properties": {

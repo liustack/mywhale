@@ -56,7 +56,7 @@ func (s *Server) addGoalTools() {
 	add(s, OnDemand, "goal_stuck",
 		"Use when what you look after is held up by something only the user, or somebody they know, can give or do, and a quick answer will not settle it.\n"+
 			"Such as a certificate on another computer, or a login only they have. It is for what you cannot get past yourself, also when the user is the one who tells you of it. "+
-			"Say where you are stuck and the one thing you need. If you know a way around it that they could try, name it in the chat as well. "+
+			"Give where you are stuck and the one thing you need: the card shows them. If you know a way around it that they could try, name it in the chat as well. "+
 			"The user sees a card that closes when they answer. "+
 			"A missing file or a choice you can ask about in the chat is no reason: ask there.",
 		object(props{
@@ -80,7 +80,7 @@ func (s *Server) addGoalTools() {
 		})
 	add(s, OnDemand, "goal_missed",
 		"Use when what you keep has not held: tells the user what slipped. Only for a goal of kind keep.\n"+
-			"Say what did not hold, and what you need from them if anything. Then go on with what you can do.",
+			"Give what did not hold, and what you need from them if anything: the card shows them. Then go on with what you can do.",
 		object(props{
 			"what": str("What did not hold, in the user's language.", MaxStuck),
 			"need": str("What you need from the user, if anything.", MaxStuck),
@@ -98,6 +98,6 @@ func (s *Server) addGoalTools() {
 			if err := s.cfg.Backend.SayStuck(ctx, c, Stuck{Missed: true, What: a.What, Need: a.Need}); err != nil {
 				return "", err
 			}
-			return "The user sees a card. It closes when they answer. Go on with what you can do.", nil
+			return "The user sees a card with what did not hold and what you need. It closes when they answer. Do not ask for the same in words: go on with what you can do without it.", nil
 		})
 }
