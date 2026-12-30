@@ -52,12 +52,13 @@ func (d *drafts) of(whaleID int64) draftSeen {
 	return d.seen[whaleID]
 }
 
-// SaveDraft keeps what is in the box of a whale.
-func (e *Engine) SaveDraft(ctx context.Context, whaleID int64, text string) error {
-	if err := e.whales.SaveDraft(ctx, whaleID, text); err != nil {
+// SaveDraft keeps what is in the box of a whale: words and files. Empty
+// forgets it.
+func (e *Engine) SaveDraft(ctx context.Context, whaleID int64, d Draft) error {
+	if err := e.whales.SaveDraft(ctx, whaleID, d); err != nil {
 		return err
 	}
-	e.drafts.set(whaleID, e.now(), text == "")
+	e.drafts.set(whaleID, e.now(), d.Empty())
 	e.lookAtDoor(whaleID)
 	return nil
 }

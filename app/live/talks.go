@@ -409,12 +409,12 @@ type drafts struct {
 	l     *Live
 	write gate // 写的时候拿着，先改的先写
 	mu    sync.Mutex
-	fresh map[int64]string
+	fresh map[int64]chat.Draft
 	kick  chan struct{}
 }
 
 func (d *drafts) init(l *Live) {
-	d.l, d.write, d.fresh, d.kick = l, make(gate, 1), map[int64]string{}, make(chan struct{}, 1)
+	d.l, d.write, d.fresh, d.kick = l, make(gate, 1), map[int64]chat.Draft{}, make(chan struct{}, 1)
 }
 
 func (d *drafts) run() {
@@ -438,40 +438,67 @@ func (d *drafts) flush() {
 	defer d.write.Unlock()
 	d.mu.Lock()
 	fresh := d.fresh
-	d.fresh = map[int64]string{}
+	d.fresh = map[int64]chat.Draft{}
 	d.mu.Unlock()
-	for id, text := range fresh {
-		err := d.l.eng.SaveDraft(d.l.ctx, id, text)
+	for id, box := range fresh {
+		err := d.l.eng.SaveDraft(d.l.ctx, id, toBox(box))
 		if err != nil && !errors.Is(err, whale.ErrWhaleNotFound) { // 删掉的鲸鱼不用留草稿
 			d.l.faults.tell(plain(told{func() string { return locales.ErrorDraftUnsaved(err.Error()) }, err}))
 		}
 	}
 }
 
-func (t talks) Draft(whaleID int64) string {
+func (t talks) Draft(whaleID int64) chat.Draft {
 	d := &t.l.drafts
 	d.write.Lock()
 	defer d.write.Unlock()
 	d.mu.Lock()
-	text, ok := d.fresh[whaleID]
+	box, ok := d.fresh[whaleID]
 	d.mu.Unlock()
 	if ok {
-		return text
+		return box
 	}
-	text, err := t.l.eng.Draft(t.l.ctx, whaleID)
+	kept, err := t.l.eng.Draft(t.l.ctx, whaleID)
 	if err != nil {
 		t.l.faults.tell(plain(reading(locales.ReadDraft, err)))
 	}
-	return text
+	return fromBox(kept)
 }
 
-func (t talks) SaveDraft(whaleID int64, text string) {
+func (t talks) SaveDraft(whaleID int64, box chat.Draft) {
+	box = chat.Draft{Text: box.Text, Attachments: box.Attachments}
 	d := &t.l.drafts
 	d.mu.Lock()
-	d.fresh[whaleID] = text
+	d.fresh[whaleID] = box
 	d.mu.Unlock()
 	select {
 	case d.kick <- struct{}{}:
 	default:
 	}
+}
+
+// toBox 是输入框里的样子，照引擎存草稿的写法。多大的图只在界面上量，不存。
+func toBox(d chat.Draft) engine.Draft {
+	out := engine.Draft{Text: d.Text}
+	for _, a := range d.Attachments {
+		f := engine.DraftFile{Attachment: engine.Attachment{Name: a.Name, Path: a.Path, Size: a.Size}, InPlace: a.InPlace}
+		if a.Folder {
+			f.MIME = engine.FolderMIME
+		}
+		out.Files = append(out.Files, f)
+	}
+	return out
+}
+
+// fromBox 是存下的草稿放回输入框的样子。
+func fromBox(d engine.Draft) chat.Draft {
+	out := chat.Draft{Text: d.Text}
+	for _, f := range d.Files {
+		a := chat.Attachment{Name: f.Name, Path: f.Path, Size: f.Size, Folder: f.MIME == engine.FolderMIME, InPlace: f.InPlace}
+		if !a.Folder {
+			a.Shape = files.Measure(f.Path)
+		}
+		out.Attachments = append(out.Attachments, a)
+	}
+	return out
 }

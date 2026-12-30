@@ -314,8 +314,8 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.must(r.sv.Desk.Approve(whale.ID))
 		r.Sleep(time.Second)
 		made := r.sv.Desk.Proposed(whale.ID)
-		if made == 0 || r.sv.Conversations.Draft(made) != "" {
-			t.Fatalf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made))
+		if made == 0 || r.sv.Conversations.Draft(made).Text != "" {
+			t.Fatalf("同意以后是第 %d 头，它的输入框里是 %q", made, r.sv.Conversations.Draft(made).Text)
 		}
 		opened := false
 		for _, e := range r.sv.Conversations.Entries(made, 0, 20) {

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/liustack/mywhale/engine"
 	"github.com/liustack/mywhale/engine/enginetest"
 )
 
@@ -15,7 +16,7 @@ func typing(w *enginetest.World, whaleID int64, from int, d time.Duration) int {
 	w.SetFocus(whaleID)
 	for gone := time.Duration(0); gone < d; gone += 20 * time.Second {
 		from++
-		w.Must(w.SaveDraft(ctx, whaleID, fmt.Sprintf("我想一想%d", from)))
+		w.Must(w.SaveDraft(ctx, whaleID, engine.Draft{Text: fmt.Sprintf("我想一想%d", from)}))
 		w.Sleep(20 * time.Second)
 	}
 	return from
@@ -90,7 +91,7 @@ func TestAHalfWrittenDraftDoesNotHoldAWake(t *testing.T) {
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("看过了") })
 		w.Sleep(time.Hour - time.Minute)
 		w.SetFocus(id)
-		w.Must(w.SaveDraft(ctx, id, "等下再"))
+		w.Must(w.SaveDraft(ctx, id, engine.Draft{Text: "等下再"}))
 		w.Sleep(time.Minute + time.Second)
 		wokenTimes(t, w, id, 1, "with a draft left for a minute")
 	})
@@ -104,7 +105,7 @@ func TestWhatTheUserSendsAfterTypingTakesTheNewsAlong(t *testing.T) {
 		typing(w, id, 0, 2*time.Minute)
 		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Say("好的") })
 		w.Say(id, "写得怎么样")
-		w.Must(w.SaveDraft(ctx, id, ""))
+		w.Must(w.SaveDraft(ctx, id, engine.Draft{Text: ""}))
 		w.Sleep(time.Minute)
 		wokenTimes(t, w, id, 0, "after the user sent it")
 		told := w.Dsh.Chat(id)

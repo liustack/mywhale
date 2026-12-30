@@ -20,6 +20,8 @@ type (
 	Kind       = whale.Kind
 	State      = whale.State
 	Attachment = whale.Attachment
+	Draft      = whale.Draft
+	DraftFile  = whale.DraftFile
 	Permission = whale.Permission
 	Look       = whale.Look
 	Memory     = memory.Memory

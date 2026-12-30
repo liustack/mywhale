@@ -98,7 +98,7 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	d.press(ui.Cmd, ui.KeyK)
 	d.press(0, ui.KeyEscape)
 	d.Type("还在原处")
-	if got := d.world.Services().Conversations.Draft(fake.Main); got != "还在原处" {
+	if got := d.world.Services().Conversations.Draft(fake.Main).Text; got != "还在原处" {
 		t.Errorf("按 Esc 关掉以后焦点应当回到输入框，草稿是 %q", got)
 	}
 }
@@ -111,7 +111,7 @@ func TestNewbornOffersAFirstMove(t *testing.T) {
 	}
 	say := whales.Starters()[2]
 	d.tap(t, say)
-	if got := d.world.Services().Conversations.Draft(fake.Newborn); got != say {
+	if got := d.world.Services().Conversations.Draft(fake.Newborn).Text; got != say {
 		t.Errorf("输入框里是 %q，应当是 %q", got, say)
 	}
 	if d.holds() != "跟 Podcast 说" {
@@ -199,7 +199,7 @@ func TestFindInTheConversation(t *testing.T) {
 		t.Error("没在找，「查找下一个」还点得动")
 	}
 	d.Type("接着写")
-	if got := d.world.Services().Conversations.Draft(fake.Main); got != "接着写" {
+	if got := d.world.Services().Conversations.Draft(fake.Main).Text; got != "接着写" {
 		t.Errorf("收起查找以后焦点应当回到输入框，草稿是 %q", got)
 	}
 }

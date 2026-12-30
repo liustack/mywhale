@@ -34,7 +34,7 @@ func NewQuick(src Conversations, whale int64, text string) *Quick {
 // quick 的草稿跟着窗口的样子一起存，不是哪头鲸鱼的草稿。
 type quick struct{ Conversations }
 
-func (quick) SaveDraft(int64, string) {}
+func (quick) SaveDraft(int64, Draft) {}
 
 // Empty 报告什么都没写、什么都没放。
 func (q *Quick) Empty() bool { return trim(q.Text.Get()) == "" && len(q.Files.Get()) == 0 }

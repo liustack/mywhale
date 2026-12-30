@@ -87,7 +87,7 @@ type Handover struct {
 	Forward bool
 	// Opening 是 From 提议了 To 这头新鲸鱼，你同意以后交给它开工的那段开头。也是转发，只是 What 是 From 写的，不是你的话。
 	Opening bool
-	// Files 是跟着开头一起交过去的文件：你在提议的那头说那句话时给的。只在新的那头有。
+	// Files 是跟着交过去的文件：你在交出的那头说那句话时给的。只在接的那头有。
 	Files  []Attachment
 	Status HandoverStatus
 	Reason string // 没回成是为什么
@@ -268,9 +268,10 @@ type Conversations interface {
 	// 只在卡片上拨开、什么都不差了以后叫。还用不了就是错。
 	Connected(whale int64, which string) error
 	Stop(whale int64) error
-	// Draft 是写了一半没发的话，SaveDraft 记下它，每打一个字都可以叫。
-	Draft(whale int64) string
-	SaveDraft(whale int64, text string)
+	// Draft 是写了一半没发的话和放进去的附件，SaveDraft 记下它，每打一个字、每放一个文件都可以叫。
+	// 只用 Text 和 Attachments。
+	Draft(whale int64) Draft
+	SaveDraft(whale int64, d Draft)
 	// Private 报告一个路径是不是应用自己的东西，那些不能当附件。鲸鱼做出来的不算。
 	Private(path string) bool
 	// Search 找说过的话，新的在前，最多 n 条。

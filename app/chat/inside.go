@@ -29,7 +29,7 @@ func (n Inside) Stop(int64) error { return n.Board.Stop(n.Task) }
 func (Inside) Amends() bool { return false }
 
 // Draft 没有草稿，没地方写。
-func (Inside) Draft(int64) string { return "" }
+func (Inside) Draft(int64) Draft { return Draft{} }
 
 // SaveDraft 什么都不记。
-func (Inside) SaveDraft(int64, string) {}
+func (Inside) SaveDraft(int64, Draft) {}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/liustack/mywhale/approval"
 	"github.com/liustack/mywhale/task"
@@ -114,6 +115,10 @@ func (c *conversation) questionAsked(t *turn, w QuestionAsked) {
 	}
 	if len(w.Questions) == 1 && w.Questions[0].App != "" {
 		c.appAsked(t, w)
+		return
+	}
+	if why := packed(w.Questions); why != "" {
+		c.reply(func(ctx context.Context) error { return c.e.cfg.Harness.Refuse(ctx, w.AskID, why) })
 		return
 	}
 	if c.work != nil && c.askWhale(w) {
@@ -510,4 +515,31 @@ func (e *Engine) Waiting(ctx context.Context) ([]Ask, error) {
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+// packed says why questions are turned down when one of them asks more than
+// one thing: each card has one box to answer in. It is empty when none does.
+func packed(qs []Question) string {
+	for _, q := range qs {
+		if questionMarks(q.Text) > 1 {
+			return fmt.Sprintf("Nothing was asked: the question %q asks more than one thing, and the user would have one box to answer them all in. "+
+				"Ask again now, with each thing as a question of its own in questions, each with one question mark, so that each is answered on its own. That is how the app asks: do not ask the user about it.", q.ID)
+		}
+	}
+	return ""
+}
+
+// questionMarks counts the question marks that end a question: not one in an address.
+func questionMarks(text string) int {
+	n := 0
+	rs := []rune(text)
+	for i, r := range rs {
+		switch {
+		case r == '？':
+			n++
+		case r == '?' && (i == len(rs)-1 || unicode.IsSpace(rs[i+1]) || strings.ContainsRune(`)）"'”’`, rs[i+1])):
+			n++
+		}
+	}
+	return n
 }

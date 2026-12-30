@@ -180,7 +180,7 @@ func TestAnAsideWaitsForTheUserToStopTyping(t *testing.T) {
 			t.Done("好了")
 		})
 		w.SetFocus(id)
-		w.Must(w.SaveDraft(ctx, id, "我在"))
+		w.Must(w.SaveDraft(ctx, id, engine.Draft{Text: "我在"}))
 		close(go1)
 		w.Sleep(10 * time.Second)
 		if n := len(asides(w)); n != 0 {
@@ -203,7 +203,7 @@ func TestAnAsideWaitsForTheUserToStopTyping(t *testing.T) {
 		w.SetFocus(id)
 		close(go1)
 		for i := range 8 {
-			w.Must(w.SaveDraft(ctx, id, strings.Repeat("字", i+1)))
+			w.Must(w.SaveDraft(ctx, id, engine.Draft{Text: strings.Repeat("字", i+1)}))
 			w.Sleep(20 * time.Second)
 		}
 		phase(t, w, k.ID, engine.TaskAwaitingAnswer)

@@ -1,6 +1,7 @@
 package whale_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/liustack/mywhale/whale"
@@ -76,25 +77,36 @@ func TestSegments(t *testing.T) {
 func TestDraft(t *testing.T) {
 	s, _ := openStore(t)
 	a, b := newWhale(t, s, "a"), newWhale(t, s, "b")
-	read := func(id int64) string {
+	read := func(id int64) whale.Draft {
 		d, err := s.Draft(ctx, id)
 		must(t, err)
 		return d
 	}
-	if got := read(a.ID); got != "" {
-		t.Fatalf("draft = %q", got)
+	text := func(t string) whale.Draft { return whale.Draft{Text: t} }
+	if got := read(a.ID); !got.Empty() {
+		t.Fatalf("draft = %+v", got)
 	}
-	must(t, s.SaveDraft(ctx, a.ID, "half a"))
-	must(t, s.SaveDraft(ctx, a.ID, "half a thought\n"))
-	must(t, s.SaveDraft(ctx, b.ID, "other"))
-	if read(a.ID) != "half a thought\n" || read(b.ID) != "other" {
-		t.Fatalf("drafts = %q %q", read(a.ID), read(b.ID))
+	must(t, s.SaveDraft(ctx, a.ID, text("half a")))
+	must(t, s.SaveDraft(ctx, a.ID, text("half a thought\n")))
+	must(t, s.SaveDraft(ctx, b.ID, text("other")))
+	if read(a.ID).Text != "half a thought\n" || read(b.ID).Text != "other" {
+		t.Fatalf("drafts = %+v %+v", read(a.ID), read(b.ID))
 	}
-	must(t, s.SaveDraft(ctx, a.ID, ""))
-	if got := read(a.ID); got != "" {
-		t.Fatalf("draft = %q after clearing", got)
+	must(t, s.SaveDraft(ctx, a.ID, whale.Draft{}))
+	if got := read(a.ID); !got.Empty() {
+		t.Fatalf("draft = %+v after clearing", got)
 	}
-	wantErr(t, s.SaveDraft(ctx, 999, "x"), whale.ErrWhaleNotFound)
+	wantErr(t, s.SaveDraft(ctx, 999, text("x")), whale.ErrWhaleNotFound)
+
+	// Files stay with it, also without words, and as they were put in.
+	files := []whale.DraftFile{
+		{Attachment: whale.Attachment{Path: "/in/护照.jpg", Name: "护照.jpg", MIME: "image/jpeg", Size: 3}, InPlace: true},
+		{Attachment: whale.Attachment{Path: "/Users/me/发票", Name: "发票", MIME: "inode/directory"}},
+	}
+	must(t, s.SaveDraft(ctx, a.ID, whale.Draft{Files: files}))
+	if got := read(a.ID); got.Text != "" || !reflect.DeepEqual(got.Files, files) {
+		t.Fatalf("draft = %+v", got)
+	}
 }
 
 func TestDeleteWhaleRemovesSegmentsAndDraft(t *testing.T) {
@@ -104,8 +116,8 @@ func TestDeleteWhaleRemovesSegmentsAndDraft(t *testing.T) {
 	must(t, err)
 	gone, err := s.OpenSegment(ctx, b.ID, 0, "b", 1)
 	must(t, err)
-	must(t, s.SaveDraft(ctx, a.ID, "keep"))
-	must(t, s.SaveDraft(ctx, b.ID, "gone"))
+	must(t, s.SaveDraft(ctx, a.ID, whale.Draft{Text: "keep"}))
+	must(t, s.SaveDraft(ctx, b.ID, whale.Draft{Text: "gone"}))
 	must(t, deleteWhale(t, s, d, b.ID))
 	_, err = s.Segment(ctx, gone.ID)
 	wantErr(t, err, whale.ErrSegmentNotFound)

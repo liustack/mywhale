@@ -2,6 +2,8 @@ package engine_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -237,4 +239,59 @@ func TestAWhaleHasTheOtherGoalsInView(t *testing.T) {
 		w.Say(books, "归档了")
 		lacks(t, "after it is archived", w.Dsh.Resident(books), "大阪出差", "东京")
 	})
+}
+
+// What the user gave with what is passed on goes along, as it does to a whale
+// they agreed to: a copy of what was kept for the one it was said to, into the
+// folder of the other, and the rest where it is. A request that is not a
+// forward takes it too.
+func TestTheFilesOfTheUserGoAlong(t *testing.T) {
+	for _, forward := range []bool{true, false} {
+		t.Run(fmt.Sprint("forward ", forward), func(t *testing.T) {
+			enginetest.Run(t, func(w *enginetest.World) {
+				a, b := w.NewWhale("小蓝", ""), w.NewWhale("阿白", "管账")
+				kept := inbox(w, a)
+				w.Must(os.MkdirAll(kept, 0o700))
+				bill := filepath.Join(kept, "房租.pdf")
+				w.Must(os.WriteFile(bill, []byte("pdf"), 0o600))
+				folder := t.TempDir()
+				const words = "上个月房租交了 3200"
+				w.Dsh.Play(a, func(turn *enginetest.Turn) {
+					if answer, refused := turn.Ours("whale_ask", args{"whale_id": b, "message": words, "forward": forward}); refused {
+						t.Errorf("refused: %s", answer)
+					}
+				})
+				w.Dsh.Play(b, func(t *enginetest.Turn) { t.Say("记进三月的账了") })
+				_, err := w.Send(ctx, a, engine.Outgoing{Key: "k", Text: words + "，帮我记一下", Attachments: []engine.Attachment{
+					{Path: bill, Name: "房租.pdf", MIME: "application/pdf", Size: 3},
+					{Path: folder, Name: filepath.Base(folder), MIME: engine.FolderMIME},
+				}})
+				w.Must(err)
+				w.Sleep(time.Minute)
+				told := w.Dsh.Chat(b)
+				if len(told) != 1 {
+					t.Fatalf("the other one was told %d times", len(told))
+				}
+				copied := filepath.Join(inbox(w, b), "房租.pdf")
+				if len(told[0].Attachments) != 1 || told[0].Attachments[0].Path != copied {
+					t.Errorf("the other one was given %+v", told[0].Attachments)
+				}
+				if got, err := os.ReadFile(copied); err != nil || string(got) != "pdf" {
+					t.Errorf("the copy: %q, %v", got, err)
+				}
+				contains(t, "what the other one is told", told[0].Text, folder)
+				ms, err := w.Messages(ctx, b, 0, 50)
+				w.Must(err)
+				var on []engine.Attachment
+				for _, m := range ms {
+					if m.Handoff != nil {
+						on = m.Attachments
+					}
+				}
+				if len(on) != 2 || on[0].Path != copied || on[1].Path != folder {
+					t.Errorf("the line over there has %+v", on)
+				}
+			})
+		})
+	}
 }

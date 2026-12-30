@@ -257,7 +257,7 @@ func TestAgreeingToANewGoalSetsItGoing(t *testing.T) {
 			d.Advance(time.Second)
 			all := d.pod()
 			made := all[len(all)-1].ID
-			if got := d.world.Services().Conversations.Draft(made); got != "" {
+			if got := d.world.Services().Conversations.Draft(made).Text; got != "" {
 				t.Errorf("开工了，输入框里还有 %q", got)
 			}
 			opened := false

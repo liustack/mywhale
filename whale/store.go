@@ -156,6 +156,9 @@ var Migrations = []db.Migration{{ID: "whale/1-tables", Stmts: []string{
 		INSERT INTO message_search (rowid, body)
 			SELECT new.id, new.body WHERE new.state <> 'streaming';
 	END`,
+}}, {ID: "whale/2-draft-files", Stmts: []string{
+	// files is Draft.Files as JSON, '' for none.
+	`ALTER TABLE drafts ADD COLUMN files TEXT NOT NULL DEFAULT ''`,
 }}}
 
 // Store reads and writes the tables of this package.

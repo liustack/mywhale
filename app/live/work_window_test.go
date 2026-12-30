@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/notices"
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/engine"
@@ -588,4 +589,26 @@ func TestWindowSearchLandsOnTheLine(t *testing.T) {
 			})
 		})
 	}
+}
+
+// 你和那句话一起给的文件跟着转发过去：那头那一行底下，你的原话下面就是它。
+func TestWindowForwardTakesTheFiles(t *testing.T) {
+	window(t, func(d *desk) {
+		one := d.main()
+		two := d.begin("每月对账")
+		d.back()
+		bill := filepath.Join(t.TempDir(), "三月房租.txt")
+		d.must(os.WriteFile(bill, []byte("pdf"), 0o600))
+		d.Dsh.Play(one, func(t *enginetest.Turn) {
+			t.Ours("whale_ask", map[string]any{"whale_id": two, "message": "房租交了 3200", "forward": true})
+			t.Say("这是「每月对账」那边的事，我把这句转发过去了")
+		})
+		d.Dsh.Play(two, func(t *enginetest.Turn) { t.Say("记进三月的账了") })
+		d.must(d.sv.Conversations.Send(one, chat.Draft{Text: "房租交了 3200", Attachments: []chat.Attachment{{Name: "三月房租.txt", Path: bill, Size: 3}}}))
+		d.pass(time.Minute)
+		d.win.Go(two)
+		d.pass(time.Second)
+		d.shows("转发来")
+		d.shows("三月房租.txt")
+	})
 }

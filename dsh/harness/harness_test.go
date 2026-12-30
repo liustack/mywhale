@@ -1032,6 +1032,15 @@ func TestAnswer(t *testing.T) {
 	if got := <-answers; got != nil {
 		t.Errorf("the whale got %+v, want a refusal", got)
 	}
+	until[engine.TurnEnded](f.ear)
+	f.send(id, "message-3", engine.Queue)
+	ask, _ = until[engine.QuestionAsked](f.ear)
+	if err := f.h.Refuse(testContext(t), ask.AskID, "ask one thing"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-answers; got != nil {
+		t.Errorf("the whale got %+v, want it turned down", got)
+	}
 }
 
 func TestFailuresByWhatTheUserCanDo(t *testing.T) {

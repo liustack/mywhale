@@ -187,13 +187,9 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		}
 		return refuse("There is a goal with the codename %s already, see whale_list. Ask its whale, or propose another codename.", p.Name)
 	}
-	var files []Attachment
-	for _, id := range at.heard {
-		m, err := b.e.whales.Message(ctx, id)
-		if err != nil {
-			return err
-		}
-		files = append(files, m.Attachments...)
+	files, err := b.e.heardFiles(ctx, at)
+	if err != nil {
+		return err
 	}
 	drafts, err := b.e.approvals.Drafts(ctx, at.whale)
 	if err != nil {
@@ -325,7 +321,7 @@ func (c *conversation) begin(made Whale, text string, files []Attachment, told f
 	if to := e.of(who{whale: made.ID}); to != nil && to.post(func() {
 		took := to.takeRequest(h) == noAnswer{}
 		if took {
-			to.check(e.SaveDraft(e.ctx, made.ID, ""))
+			to.check(e.SaveDraft(e.ctx, made.ID, Draft{}))
 		}
 		c.post(func() { told(took) })
 	}) {
@@ -334,6 +330,21 @@ func (c *conversation) begin(made Whale, text string, files []Attachment, told f
 	e.turnAway(h, noAnswer{HandoffNoWhale, ""})
 	told(false)
 	return nil
+}
+
+// heardFiles are what the user gave with what the whale read in this turn.
+// They go along with what it passes on of the turn: a proposal, a request or a
+// forward to another whale.
+func (e *Engine) heardFiles(ctx context.Context, at live) ([]Attachment, error) {
+	var files []Attachment
+	for _, id := range at.heard {
+		m, err := e.whales.Message(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, m.Attachments...)
+	}
+	return files, nil
 }
 
 // giveFiles gives one whale the files another one was given: a copy of what was
@@ -421,16 +432,21 @@ func (c *conversation) grant(r approval.Request) error {
 		if err != nil {
 			return err
 		}
-		// Kept in the input box until the new whale has it, so that nothing of
-		// it is lost should the application go away in between.
-		if err := e.SaveDraft(e.ctx, made.ID, p.Message); err != nil {
+		files, err := e.giveFiles(c.whale, made.ID, p.Files)
+		if err != nil {
+			return err
+		}
+		// Kept in the input box until the new whale has it, files and all, so
+		// that nothing of it is lost should the application go away in
+		// between. The files lie where the new whale finds them already.
+		box := Draft{Text: p.Message}
+		for _, f := range files {
+			box.Files = append(box.Files, DraftFile{Attachment: f, InPlace: true})
+		}
+		if err := e.SaveDraft(e.ctx, made.ID, box); err != nil {
 			return err
 		}
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
-			return err
-		}
-		files, err := e.giveFiles(c.whale, made.ID, p.Files)
-		if err != nil {
 			return err
 		}
 		if err := c.begin(made, p.Message, files, func(begun bool) { c.tellAsker(r, WhaleMadeText(made.ID, p.Name, begun), false) }); err != nil {

@@ -456,6 +456,9 @@ type PageLook struct {
 	Picture []byte
 }
 
+// Good says that it was seen, and nothing is wrong with it.
+func (p PageLook) Good() bool { return p.Unseen == "" && p.problems() == "" && !p.Blank }
+
 // PageError is an error that a page did not catch.
 type PageError struct {
 	File string // relative to the folder of the page, may be empty

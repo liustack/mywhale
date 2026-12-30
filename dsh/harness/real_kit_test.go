@@ -568,6 +568,11 @@ func TestRealKitBuildsPages(t *testing.T) {
 		read := slices.IndexFunc(s.ran, func(r string) bool { return strings.HasSuffix(r, "guide") })
 		made := slices.Index(s.ran, "mywhale page build")
 		t.Logf(c.name+": ran %q, loaded %s, called %s, handed over %v, said:\n%s", s.ran, list(s.loaded), list(s.called), pages, s.said)
+		checks, calls := polish(ms)
+		t.Logf(c.name+": from the first ready page_check to present, %d checks and %d other calls", checks, calls)
+		if checks > 2 {
+			t.Errorf(c.name+": it checked %d times after the page was ready, before it handed it over", checks)
+		}
 		switch {
 		case c.library && (read < 0 || made < read):
 			t.Error(c.name + ": it did not read a guide and then build the page")
@@ -591,6 +596,31 @@ func TestRealKitBuildsPages(t *testing.T) {
 			}
 		}
 	}
+}
+
+// polish counts what a whale did between page_check first saying a page was
+// ready and the first present: the checks, and the other calls. The user waited
+// through all of it.
+func polish(ms []engine.Message) (checks, calls int) {
+	ready := false
+	for _, m := range ms {
+		if m.Tool == nil {
+			continue
+		}
+		name, ours := toolname.Ours(m.Tool.Tool)
+		switch {
+		case ours && name == "present":
+			return checks, calls
+		case ours && name == "page_check":
+			ready = ready || strings.HasPrefix(m.Tool.Output, "No errors, nothing missing")
+			if ready {
+				checks++
+			}
+		case ready:
+			calls++
+		}
+	}
+	return checks, calls
 }
 
 // A whale may remove a file it wrote itself into the temporary folder, as a task

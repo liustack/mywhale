@@ -73,7 +73,7 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealKitKnowsWhatItRemindedOf` | 提醒响过后说「再过一小时提醒我一次」，它知道说的是哪件事、现在几点 |
 | `TestRealKitLooksAtPages` | 做一个网页、改一个网页，交回来没有，有没有人看过。这里不用应用打开网页：读一遍找往外连的，没毛病的用无窗口的 Chrome 拍一张图交给鲸鱼，和应用里一样 |
 | `TestRealKitCommands` | 给鲸鱼的命令在有沙箱和没有沙箱两档下都找得到、跑得起来、不问用户 |
-| `TestRealKitBuildsPages` | 做三维网页前读说明、合成一个文件。做纯文字网页时不白合一遍 |
+| `TestRealKitBuildsPages` | 做三维网页前读说明、合成一个文件。做纯文字网页时不白合一遍。网页好了就交，从第一次查到好到交出去，`page_check` 不超过两次 |
 | `TestRealBrowserIsUsedFromTheStart`、`TestRealWebsitesTakeTheBrowser` | 每句放三次，头一次是主鲸鱼。什么开关都没碰时说「操作浏览器给我看看」，用的是浏览器。浏览器和操作电脑都开着时，网站用浏览器，备忘录用操作电脑，要它动用户自己开着的窗口就先问。浏览器关着时出卡片，查个日子不出。被系统挡过以后不原样再撞。操作电脑的调用一次都不真的开始，浏览器不开窗。后一个要先 `make computer` |
 | `TestRealTrialIsUnderstood` | 试运行里从头走到尾，要写的文件和要跑的命令都用 `would_do` 说了，文件夹没变 |
 | `TestRealWhaleChangesWhatIsPointedAt` | 指着小文档里三个一样的数中的一个说「这个数不对，应该是 42」，只改了指着的那一个，别的一个字没动 |
@@ -103,9 +103,10 @@ GitHub 上的 check（`.github/workflows/check.yml`）在推到 main 和开 PR �
 | `TestRealWakeAsksWithACard` | 两版写完它先自己核对字数，核对好了要用户挑一版，它出提问卡片，不写一段话 |
 | `TestRealWakeHoldsForTheOther` | 两条支线一起跑，先做完的那条叫醒它时说 `holding`，两条都完了再看一轮 |
 | `TestRealThreadAsksItsWhaleFirst`、`TestRealThreadLeavesTheUserTheirOwnChoice` | 报销的鲸鱼派支线照文件夹里的须知起草邮件，须知里要的东西支线不知道。前一条要的是工号、部门负责人的邮箱、成本中心，记在鲸鱼的记忆里但不常驻：三次都没问用户、邮件里写对，日志里数出几次是问的鲸鱼、几次是支线自己查到的。后一条要的是算公司还是个人、钱打到哪、要不要把上个月的停车费并进来：前两个都出卡片、写着鲸鱼也拿不准，有相关记忆的那次卡片上写出去年那笔怎么算的。停车费那个，鲸鱼可以照用户原话答「不并」，邮件里有停车费就算错。日志里有每次的 token 和结果有多长 |
+| `TestRealThreadAsksOneThingAQuestion`、`TestRealAPackedQuestionIsAskedAgainApart` | 前一条：须知要收件人称呼和落款，都得报销人自己定，卡片上每张只问一件事。后一条：用户要它把两件事写成一个问题问，问题被退回去，它再问，每张卡片只有一个问号。日志里写有几张卡片、退回去几次 |
 | `TestRealTaskBringsBackWhatTheNextOneNeeds` | 一条支线读 GBK 编码的表算合计，结果里要说出文件是 GBK。另一条写三行通知，什么坑都没有。各三次，日志里有每个结果多长、最后一行是什么，拿来看结果有没有变啰嗦 |
 
-改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。改了 `AsideText`、`task_answer` 的说明或 `TaskText` 里讲提问的那一句，跑 `TestRealThread` 开头讲提问的两条。改了 `TaskText` 里讲下次用得上的那一句，跑 `TestRealTaskBringsBackWhatTheNextOneNeeds`。改了 `DoorText`、`stay_quiet`、`follow_up` 或 `task_start` 里 `wake_me` 的说明，跑 `TestRealWake` 开头的四条，每条在日志里数出自己接的轮数、说了多少字、没人看着时花了多少 token、留下几张卡片。
+改了 `engine/point.go` 里给鲸鱼看的话，跑 `TestRealWhaleChangesWhatIsPointedAt`。改了 `engine.TrialText` 或 `would_do` 的说明，跑 `TestRealTrial` 开头的两条。改了按需工具的第一句说明，跑 `TestRealKit` 开头的几条。改了讲浏览器、操作电脑和 `connector_offer` 的话，或者浏览器工具说明的第一行（`connector/browse.go` 的 `whenToUse`），跑上面讲浏览器的两条。改了常驻规矩里说到这些命令的那一行，或者 `mywhale guide`，跑 `TestRealKitCommands` 和 `TestRealKitBuildsPages`。改了 `page_check` 说网页好了的那几句（`tools/page.go` 的 `checked`），或者退回再查的那段话（`engine/pages.go` 的 `CheckPage`），跑 `TestRealKitBuildsPages`。改了讲移到废纸篓的话，跑 `TestRealTrashIsAskedAbout`。改了 Skills 一节或 `folderSkills`，跑 `TestRealSkill` 开头的五条、`TestRealManySkills` 开头的三条和 `TestRealTaskGoesByTheSkillsOfItsFolder`。改了 Remembering 一节、记忆工具的说明或 `agreedText`，跑 `TestRealWay` 开头的五条和 `TestRealTaskGoesByTheWay`。改了 `AsideText`、`task_answer` 的说明或 `TaskText` 里讲提问的那一句，跑 `TestRealThread` 开头讲提问的三条。改了退回问题的那段话（`engine/ask.go` 的 `packed`），跑 `TestRealAPackedQuestionIsAskedAgainApart`。改了 `TaskText` 里讲下次用得上的那一句，跑 `TestRealTaskBringsBackWhatTheNextOneNeeds`。改了 `DoorText`、`stay_quiet`、`follow_up` 或 `task_start` 里 `wake_me` 的说明，跑 `TestRealWake` 开头的四条，每条在日志里数出自己接的轮数、说了多少字、没人看着时花了多少 token、留下几张卡片。
 
 测试里代替应用看网页的那一层守着和应用一样的约定：没毛病的一定带图，否则鲸鱼会被「看看这张图」支去自己找图（`TestRealReadPagesKeepToTheApp`，不花钱）。
 

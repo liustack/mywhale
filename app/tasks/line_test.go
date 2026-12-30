@@ -176,6 +176,33 @@ func TestAHaltedTaskCanBePutOff(t *testing.T) {
 	if !slices.Equal(h.did, []string{"现在处理"}) {
 		t.Errorf("叫的是 %q", h.did)
 	}
+
+	// 停不掉的也一样：命令照旧在跑，推迟了只剩那一行，再停一次也收起来。
+	stuck := tasks.Task{ID: 8, Title: "下载时刻表", Phase: tasks.Running, Stopping: true, Left: []string{"wget --mirror"}, Changed: -1, Started: noon}
+	h = &hands{}
+	tt = lineOn(t, stuck, h, func(int64) {})
+	press(t, tt, "以后再说")
+	if !slices.Equal(h.did, []string{"以后再说"}) {
+		t.Errorf("停不掉的叫的是 %q", h.did)
+	}
+	stuck.Later = away.Later
+	h = &hands{}
+	tt = lineOn(t, stuck, h, func(int64) {})
+	if !tt.HasText("明天 09:00 再提醒你") {
+		t.Errorf("停不掉的没写什么时候回来：%q", tt.Texts())
+	}
+	for _, b := range []string{"再停一次", "以后再说"} {
+		if _, ok := tt.AccessNamed(b); ok {
+			t.Errorf("推迟了的停不掉的不该有「%s」", b)
+		}
+	}
+	if stuck.Halted() || !stuck.PutOff() || stuck.Wants() != "" {
+		t.Error("推迟了的停不掉的还算在等你")
+	}
+	press(t, tt, "现在处理")
+	if !slices.Equal(h.did, []string{"现在处理"}) {
+		t.Errorf("叫的是 %q", h.did)
+	}
 }
 
 // TestTourLines 把对话里那一行的每一种样子排在一起拍一张，浅色深色各一张。设了 MYWHALE_SHOTS 才跑。
@@ -197,6 +224,7 @@ func TestTourLines(t *testing.T) {
 		{ID: 10, Title: "补齐 11 月缺的发票", Phase: tasks.Interrupted, Summary: "应用关过一次，做到一半断了", Changed: -1},
 		{ID: 11, Title: "整站下载时刻表", Phase: tasks.Running, Stopping: true, Left: []string{"wget --mirror"}, Changed: -1},
 		{ID: 12, Title: "补齐 12 月缺的发票", Phase: tasks.Interrupted, Summary: "断网了", Changed: -1, Later: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)},
+		{ID: 13, Title: "整站下载航班表", Phase: tasks.Running, Stopping: true, Left: []string{"wget --mirror"}, Changed: -1, Later: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)},
 	}
 	for _, dark := range []bool{false, true} {
 		tt := ui.NewTesterWith(func() {
@@ -207,7 +235,7 @@ func TestTourLines(t *testing.T) {
 					tasks.Line(func() tasks.Task { return k }, &hands{}, func(int64) {})
 				}
 			})
-		}, 600, 1000, ui.TesterOptions{Dark: dark, Now: noon})
+		}, 600, 1200, ui.TesterOptions{Dark: dark, Now: noon})
 		tt.SetLocale("zh-CN")
 		tt.SetScale(2)
 		tt.Advance(time.Second)

@@ -563,6 +563,11 @@ func (h *Harness) Answer(ctx context.Context, askID string, answers []engine.Ans
 	})
 }
 
+// Refuse implements engine.Harness.
+func (h *Harness) Refuse(ctx context.Context, askID, why string) error {
+	return h.settle(askID, func(s *dsh.Session) error { return s.Refuse(ctx, askID, why) })
+}
+
 // Picture implements engine.Harness.
 func (h *Harness) Picture(ctx context.Context, id, picture string) ([]byte, error) {
 	r, s, err := h.session(id)
