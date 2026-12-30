@@ -1,11 +1,33 @@
 package live
 
+import (
+	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/locales"
+)
+
 // Archive 收起一头鲸鱼，它的例行任务都停。主鲸鱼不能，手上还有事的也先不能，错误里说的就是给人看的话。
 // 对它说一句话，它就回来。
 func (p pod) Archive(id int64, done bool) error {
-	err := p.l.using(func() error { return p.l.stays(id, p.l.eng.WrapUp(p.l.ctx, id, done)) })
+	err := p.l.using(func() error { return p.l.stays(id, heldBack(p.l.eng.WrapUp(p.l.ctx, id, done))) })
 	p.settled(id)
 	return err
+}
+
+// StopAndArchive 先停掉它手上的再收起来。要等停下来，最多几十秒，不在界面的协程上叫。
+func (p pod) StopAndArchive(id int64, done bool) error {
+	err := p.l.using(func() error { return p.l.stays(id, heldBack(p.l.eng.StopAndWrapUp(p.l.ctx, id, done))) })
+	p.settled(id)
+	return err
+}
+
+// heldBack 把手上还有事说成是什么事，和能不能先停掉。
+func heldBack(err error) error {
+	why := engine.HeldBy(err)
+	if why == "" {
+		return err
+	}
+	return &whales.HeldBack{Why: say(heldBy, why, locales.ProblemUnknown), Stoppable: why != engine.BusyHandoff}
 }
 
 // Unreach 撤销归档时记下的做成了。

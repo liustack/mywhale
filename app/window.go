@@ -106,6 +106,7 @@ type Window struct {
 	doubts   *ui.Signal[int]              // 后台任务变过几次，见 doubt
 	away     health.Problem               // 去外面办这件事了，回来替你试一次
 	put      put
+	stopping int64 // 停掉并归档的那一头，停好收起来以前人还在它那里，「已归档」那一组不跟着打开
 	side     beside
 	early    []string             // 头一次打开，小鲸还没建好就送来的文件
 	unsaid   *ui.Signal[[]func()] // 在系统通知上做了的，还没说

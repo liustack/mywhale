@@ -4043,6 +4043,46 @@ func (msgs Messages) WhaleNotArchived(name string) string {
 	return Catalog.Format(msgs.locale, "whaleNotArchived", map[string]any{"name": name})
 }
 
+// WhaleHeldBack says "Didn’t archive “{name}”: {why}"
+// in the language the app shows.
+//
+// Toast when the user archives a whale that still has something in hand.
+// why is one of the reachedWhy lines. Comes with whaleStopAndArchive as its
+// button, unless it waits on another whale.
+func WhaleHeldBack(name string, why string) string {
+	return Catalog.Say("whaleHeldBack", map[string]any{"name": name, "why": why})
+}
+
+// WhaleHeldBack says "Didn’t archive “{name}”: {why}"
+// in the language of msgs.
+//
+// Toast when the user archives a whale that still has something in hand.
+// why is one of the reachedWhy lines. Comes with whaleStopAndArchive as its
+// button, unless it waits on another whale.
+func (msgs Messages) WhaleHeldBack(name string, why string) string {
+	return Catalog.Format(msgs.locale, "whaleHeldBack", map[string]any{"name": name, "why": why})
+}
+
+// WhaleStopAndArchive says "Stop and Archive"
+// in the language the app shows.
+//
+// Button on that toast: stops its turn, threads and automations, cancels
+// what still waits for the user, then archives it. Archiving can be undone
+// as always.
+func WhaleStopAndArchive() string {
+	return Catalog.Say("whaleStopAndArchive", nil)
+}
+
+// WhaleStopAndArchive says "Stop and Archive"
+// in the language of msgs.
+//
+// Button on that toast: stops its turn, threads and automations, cancels
+// what still waits for the user, then archives it. Archiving can be undone
+// as always.
+func (msgs Messages) WhaleStopAndArchive() string {
+	return Catalog.Format(msgs.locale, "whaleStopAndArchive", nil)
+}
+
 // WhaleStopped says "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it"
 // in the language the app shows.
 //

@@ -10,6 +10,7 @@ import (
 	"github.com/liustack/mywhale/app"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/routines"
+	"github.com/liustack/mywhale/app/tasks"
 	"github.com/liustack/mywhale/app/whales"
 )
 
@@ -85,8 +86,9 @@ func TestArchivingPutsAWhaleAway(t *testing.T) {
 	d.tidy(t)
 }
 
-// 手上有事的不收，原因照实说，左栏一点不变。
-func TestAWhaleAtWorkIsNotArchived(t *testing.T) {
+// 手上有事的先不收，提示条照实说是什么事，给一颗「停掉并归档」：支线和自动化停下，没定的作废，
+// 收好了照旧能撤销。不按它，左栏一点不变。
+func TestAWhaleAtWorkCanBeStoppedToArchive(t *testing.T) {
 	d := calm(t, setup{}, fake.Tokyo)
 	was := d.listed()
 	d.press(ui.Cmd|ui.Ctrl, ui.KeyA)
@@ -94,15 +96,33 @@ func TestAWhaleAtWorkIsNotArchived(t *testing.T) {
 	if d.whale(fake.Tokyo).Archived || !slices.Equal(d.listed(), was) {
 		t.Errorf("左栏成了 %q", d.listed())
 	}
-	for _, want := range []string{"没能归档「东京之行」", "它手上还有事。等它忙完，或者先让它停下，再归档"} {
-		if !d.HasText(want) {
-			t.Errorf("没说「%s」：%q", want, d.Texts())
+	if !d.HasText("「东京之行」手上还有事，没归档：有支线在做") {
+		t.Errorf("没说是什么事：%q", d.Texts())
+	}
+	d.shoot(t, "archive-held")
+	d.tap(t, "停掉并归档")
+	d.Advance(time.Second)
+	if !d.whale(fake.Tokyo).Archived || slices.Contains(d.listed(), "东京之行") {
+		t.Fatalf("没收起来：%q", d.listed())
+	}
+	for _, k := range d.world.Services().Tasks.Tasks(fake.Tokyo) {
+		if k.Phase == tasks.Running {
+			t.Errorf("「%s」还在做", k.Title)
 		}
+	}
+	if !d.HasText("已归档「东京之行」") {
+		t.Errorf("没有提示：%q", d.Texts())
+	}
+	d.tap(t, "撤销")
+	d.Advance(time.Second)
+	if d.whale(fake.Tokyo).Archived {
+		t.Error("撤销了还收着")
 	}
 	d.press(ui.Cmd, ui.Key1)
 	if d.command(t, "archive") {
 		t.Error("小鲸也能归档")
 	}
+	d.tidy(t)
 }
 
 // 撤销：提示上的按钮，或者 ⌘Z。原来什么样就回到什么样，自动化也接着。

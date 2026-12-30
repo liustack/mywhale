@@ -13,12 +13,42 @@ import (
 	"github.com/liustack/mywhale/locales"
 )
 
-func (p pod) Archive(id int64, done bool) error {
+func (p pod) Archive(id int64, done bool) error { return p.archive(id, done, false) }
+
+func (p pod) archive(id int64, done, stop bool) error {
 	w := p.w
 	w.mu.Lock()
 	k := w.whale(id)
+	var closed []chat.Entry
+	if stop && !k.Main {
+		for i := range w.tasks {
+			if t := &w.tasks[i]; t.Whale == id && t.Phase == tasks.Running {
+				t.Phase, t.Left = tasks.Stopped, nil
+			}
+		}
+		for i := range w.talks[id] {
+			e := &w.talks[id][i]
+			switch {
+			case e.Request != nil && e.Request.Verdict == approvals.Pending && e.Request.Reached == nil && e.Request.Stuck == nil:
+				c := *e.Request
+				c.Verdict = approvals.Lapsed
+				e.Request = &c
+			case e.Question != nil && !e.Question.Answered() && !e.Question.Lapsed:
+				q := *e.Question
+				q.Lapsed = true
+				e.Question = &q
+			default:
+				continue
+			}
+			closed = append(closed, *e)
+		}
+		k.State, k.Doing, k.Waiting = whales.Idle, "", max(k.Waiting-len(closed), 0)
+	}
 	busy := k.State.Busy() || slices.ContainsFunc(w.tasks, func(t tasks.Task) bool { return t.Whale == id && t.Phase == tasks.Running })
 	for _, it := range w.undecided() {
+		if it.Question != nil && it.Question.Lapsed {
+			continue
+		}
 		busy = busy || it.Whale == id && it.Task == nil && (it.Request == nil || it.Request.Reached == nil && it.Request.Stuck == nil) // 停在半路的支线不碍事，同引擎
 	}
 	switch {
@@ -27,10 +57,9 @@ func (p pod) Archive(id int64, done bool) error {
 		return errors.New(locales.OneThingMainStays(k.Name))
 	case busy:
 		w.mu.Unlock()
-		return errors.New(locales.OneThingAtWork())
+		return &whales.HeldBack{Why: locales.ReachedWhyTask(), Stoppable: true}
 	}
 	k.Archived, k.Stopped = true, 0
-	var closed []chat.Entry
 	for _, it := range w.undecided() {
 		if r := it.Request; it.Whale == id && r != nil && (r.Reached != nil || r.Stuck != nil) {
 			c := *r
@@ -62,6 +91,9 @@ func (p pod) Archive(id int64, done bool) error {
 	w.changed()
 	return nil
 }
+
+// StopAndArchive 同引擎：在做的支线停下，没定的作废，鲸鱼闲下来，再收起来。
+func (p pod) StopAndArchive(id int64, done bool) error { return p.archive(id, done, true) }
 
 func (p pod) Unreach(id int64) error {
 	return p.edit(id, func(k *whales.Whale) {

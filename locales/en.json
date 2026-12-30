@@ -1246,6 +1246,22 @@
       }
     }
   },
+  "whaleHeldBack": "Didn’t archive “{name}”: {why}",
+  "@whaleHeldBack": {
+    "description": "Toast when the user archives a whale that still has something in hand. why is one of the reachedWhy lines. Comes with whaleStopAndArchive as its button, unless it waits on another whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "whaleStopAndArchive": "Stop and Archive",
+  "@whaleStopAndArchive": {
+    "description": "Button on that toast: stops its turn, threads and automations, cancels what still waits for the user, then archives it. Archiving can be undone as always."
+  },
   "whaleStopped": "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it",
   "@whaleStopped": {
     "description": "Above the message field when an archived whale is back, once. The button beside it is routineTurnOn.",

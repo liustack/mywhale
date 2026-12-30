@@ -242,6 +242,8 @@
   "whaleArchived": "已归档「{name}」",
   "whaleArchivedDone": "「{name}」做成了，已归档",
   "whaleNotArchived": "没能归档「{name}」",
+  "whaleHeldBack": "「{name}」手上还有事，没归档：{why}",
+  "whaleStopAndArchive": "停掉并归档",
   "whaleStopped": "归档时停用了 {count, plural, other {# 条自动化}}",
   "whaleStoppedLeave": "保持停用",
   "whaleJob": "目标",

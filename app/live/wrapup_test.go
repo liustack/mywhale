@@ -1,12 +1,15 @@
 package live_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/liustack/mywhale/app/routines"
 	"github.com/liustack/mywhale/app/whales"
+	"github.com/liustack/mywhale/engine"
+	"github.com/liustack/mywhale/engine/enginetest"
 )
 
 func TestArchivingAWhale(t *testing.T) {
@@ -55,5 +58,27 @@ func TestArchivingAWhale(t *testing.T) {
 		r.must(p.Unarchive(id))
 		want("放回来", "小鲸 东京之行", "", 1)
 		r.Sleep(time.Second)
+	})
+}
+
+// 手上有事的不收，错误里是什么事、能不能先停掉。先停掉再收，支线就停了。
+func TestStoppingAWhaleToArchiveIt(t *testing.T) {
+	run(t, func(r *rig) {
+		r.NewWhale("小鲸", "")
+		id := r.NewWhale("东京之行", "")
+		k := r.StartTask(id, "比价", func(t *enginetest.Turn) { t.Say("在比"); t.Hang() })
+		r.Settle()
+		var held *whales.HeldBack
+		if err := r.sv.Whales.Archive(id, false); !errors.As(err, &held) || held.Why != "有支线在做" || !held.Stoppable {
+			t.Fatalf("归档在做事的：%v", err)
+		}
+		r.must(r.sv.Whales.StopAndArchive(id, false))
+		r.Settle()
+		if all := r.sv.Whales.Whales(); !all[slices.IndexFunc(all, func(k whales.Whale) bool { return k.ID == id })].Archived {
+			t.Error("没收起来")
+		}
+		if got := r.TaskNow(k.ID).Phase; got != engine.TaskStopped {
+			t.Errorf("支线是 %s", got)
+		}
 	})
 }
