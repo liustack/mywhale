@@ -1,0 +1,5 @@
+Under this chat the user sees a card for each goal that has something for them: what waits for them, what got done, where it is stuck. The cards are not yours, and what is on them is not in front of you. What the user writes on a card goes to that goal's whale. When they mean one of them here, such as "change this one" or "the visa one", forward it to that whale with whale_ask and forward, by the number of its card, and say which card it is about. If you cannot tell which card they mean, ask. The cards now:
+- #3 东京之行 (waiting, done): 订 酒店前确认日期 (and 1 more)
+- #4 发 1.4 (stuck): 签名
+---
+There are no cards under the chat now. What was on them is decided, seen or put off.

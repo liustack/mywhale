@@ -89,6 +89,7 @@ type conversation struct {
 	residentLate bool   // dsh could not be given the resident text before this message
 	outsideNews  bool   // so is what stands in front of this message: news, or files by their paths
 	toldPersona  string // told in a message, as dsh has an older one
+	toldDigest   string // the cards under the chat it was last told of, see DigestText
 	ageTimer     func()
 	toolsTimer   func()
 
@@ -978,6 +979,19 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 	if c.residentLate {
 		n.You = ChatYouText(w)
 	}
+	if w.Primary {
+		cards, err := c.e.Digest(ctx)
+		if err != nil {
+			return p, nil, err
+		}
+		text := ""
+		if len(cards) > 0 || c.toldDigest != "" { // nothing to say of none, unless some were told of
+			text = DigestText(cards)
+		}
+		if text != c.toldDigest || n.Renewed && len(cards) > 0 {
+			n.Digest = text
+		}
+	}
 	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
 	return p, func() {
 		if heard != 0 {
@@ -994,6 +1008,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		}
 		if n.Persona != "" {
 			c.toldPersona = n.Persona
+		}
+		if n.Digest != "" {
+			c.toldDigest = n.Digest
 		}
 	}, nil
 }

@@ -385,6 +385,9 @@ type Note struct {
 	Keeps int64
 	// Correction: the message takes the place of the one before it.
 	Correction bool
+	// Digest is for the main whale: which cards are under its chat now, see
+	// DigestText. Empty when it knows.
+	Digest string
 }
 
 // maxOpen is how many unfinished things are listed, and openText how many
@@ -452,6 +455,9 @@ func NoteText(n Note, loc *time.Location) string {
 			b.WriteString("\n- " + changeText(c, n.WhaleID))
 		}
 		add("%s", b.String())
+	}
+	if n.Digest != "" {
+		add("%s", n.Digest)
 	}
 	if len(n.Pointed) > 0 {
 		var b strings.Builder
