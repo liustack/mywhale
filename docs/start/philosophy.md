@@ -62,17 +62,18 @@ You get:
 - Not sure where something belongs? Tell Little Whale. It passes it to the right whale, so you don't have to sort it.
 - Mention another goal's business, and the whale forwards your words to that whale. Its answer comes back where you said it, on a card you can reply on. You don't switch over and say it again, and you can see at a glance which goal it ties to.
 - What needs you doesn't make you go looking. In Need You, each item says which goal it's from, what you need to decide and what happens next, so you decide it right there and move to the next. Open a thread's page when you want to look inside, not because you have to.
+- Under Little Whale's chat, each goal that has something for you gets one small card: what waits for you, what has a result, where it's stuck. Nothing about how it's going. Open a card to decide right there, or write on it to that goal's whale. Little Whale only knows which cards there are, so "change this one" reaches the right whale.
 - One-off work goes to a thread, not a new goal. Goals that are done get archived. The sidebar keeps only what's still on your mind.
 
 ## You say it, the whale writes the goal down {#you-say-it}
 
-Click New Goal and say one sentence about what's on your mind. That's all. The whale names itself and writes the goal down. When the goal takes a shape that can be checked, it writes how it will count as done, or as kept. You can change any of it, and change it back to what the whale wrote.
+Click New Goal and tell Little Whale, in one sentence, what's on your mind. That's all. A card comes up with a codename and the goal written down. Change either if you like, click Create, and the goal's own whale gets to work. You can also just tell Little Whale "I want to go to Tokyo in March" and get the same card. When the goal takes a shape that can be checked, it writes how it will count as done, or as kept. You can change any of it, and change it back to what the whale wrote.
 
 **Why.** "Goal" sounds like a performance review: set it, measure it, feel bad when you miss it. Most people don't want to manage goals. They want someone to keep the thing in mind.
 
 You get:
 
-- Nothing to fill in. No name to pick, no form, no required questions.
+- Nothing to fill in. No codename to pick, no form, no required questions.
 - No progress bars, completion rates or streaks. A goal is never a test you can fail.
 
 ## Done means proof, or your yes {#done-means-proof}
@@ -164,7 +165,8 @@ The line between a thread and a new goal is one question: will you come back and
 
 | Word | What it is |
 | --- | --- |
-| Whale | Keeps one goal. Has a name, a face and its own memory. The first one, Little Whale, looks after you |
+| Whale | Keeps one goal. Has no name of its own and goes by its goal's codename, with a face and its own memory. The first one, Little Whale, looks after you and keeps a name of its own |
+| Codename | What a goal is called, on its line in the sidebar: short, fixed and one of a kind, so you and the whales can say it and pass it on. The whale picks one, you can change it |
 | Chat | One per whale, never ends. What you said, what it did, what it made, what it asked you |
 | Goal | One sentence: what this whale makes true, or keeps true. The whale writes it, you can change it |
 | Thread | Where a whale does one job, apart from the chat. It leaves a card in the chat, tells you when it's done, and can go on later |

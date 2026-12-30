@@ -294,6 +294,11 @@ var (
 	Fade = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut, NonMotion: true}
 )
 
+// Lit 是左栏里刚建好的那一行亮着多久，Dawn 是它暗下去的样子：慢慢退，不晃。
+const Lit = 1200 * time.Millisecond
+
+var Dawn = spring(900, 0)
+
 // SheetAway 是小窗口收回去要多久。收走时没人等它，匀着走，不像弹簧那样一下就没了大半。
 const SheetAway = 260 * time.Millisecond
 
@@ -486,6 +491,13 @@ const (
 	SecretName  float32 = 148 // 密钥那几格里，名称占多宽
 	TidyHeight  float32 = 420 // 整理记录最高到哪，再长就滚
 	BackHeight  float32 = 300 // 放回原样的单子最高到哪，再长就滚
+)
+
+// 小鲸对话底下那些目标卡片最高到哪：露三张，再多就在里面滚，对话总还露得出来。
+// 点开一张浮在上面的那一块最高到哪，要你定的那张卡片放得下。都跟着字号走。
+const (
+	DigestFolded float32 = 3*Row + 3*SM
+	DigestOpen   float32 = 320
 )
 
 // 技能窗口：一列居中，照系统设置的一页，点一行推进来它那一页。那一列最宽 SkillsColumn，跟着字号走，

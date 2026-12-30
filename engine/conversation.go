@@ -89,6 +89,7 @@ type conversation struct {
 	residentLate bool   // dsh could not be given the resident text before this message
 	outsideNews  bool   // so is what stands in front of this message: news, or files by their paths
 	toldPersona  string // told in a message, as dsh has an older one
+	toldDigest   string // the cards under the chat it was last told of, see DigestText
 	ageTimer     func()
 	toolsTimer   func()
 
@@ -911,6 +912,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 			return p, nil, err
 		}
 		n.Spots, n.Keeps = d.Spots, d.Keeps
+		if d.NewGoal {
+			p.Text = NewGoalText(m.Body)
+		}
 		if d.Card != 0 {
 			h, err := c.e.store.handoff(ctx, d.Card)
 			if err != nil {
@@ -973,7 +977,20 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		n.Persona = persona
 	}
 	if c.residentLate {
-		n.You = YouText(w)
+		n.You = ChatYouText(w)
+	}
+	if w.Primary {
+		cards, err := c.e.Digest(ctx)
+		if err != nil {
+			return p, nil, err
+		}
+		text := ""
+		if len(cards) > 0 || c.toldDigest != "" { // nothing to say of none, unless some were told of
+			text = DigestText(cards)
+		}
+		if text != c.toldDigest || n.Renewed && len(cards) > 0 {
+			n.Digest = text
+		}
 	}
 	p.Text = NoteText(n, c.e.cfg.Location) + p.Text
 	return p, func() {
@@ -991,6 +1008,9 @@ func (c *conversation) compose(o outgoing) (p Prompt, told func(), err error) {
 		}
 		if n.Persona != "" {
 			c.toldPersona = n.Persona
+		}
+		if n.Digest != "" {
+			c.toldDigest = n.Digest
 		}
 	}, nil
 }
@@ -1217,6 +1237,10 @@ type Outgoing struct {
 	// SpotsError. Rewrite keeps those of the message it rewrites, as they were,
 	// in front of these.
 	Spots []Spot
+	// NewGoal says that the user wrote it for a new goal of its own, which only
+	// the main whale opens: its card is there at once, with nothing on it yet,
+	// and what the whale proposes fills it in. ErrNewGoalNotHere to another.
+	NewGoal bool
 	// keeps is for KeepWay. Rewrite keeps it.
 	keeps int64
 	// card is for ReplyOnCard.
@@ -1229,6 +1253,9 @@ var (
 	ErrEmpty = errors.New("engine: nothing to send")
 	// ErrNotLast refuses to rewrite anything but the user's last message.
 	ErrNotLast = errors.New("engine: only the last message can be rewritten")
+	// ErrNewGoalNotHere refuses a message for a new goal to any whale but the
+	// main one.
+	ErrNewGoalNotHere = errors.New("engine: new goals are opened by the main whale")
 )
 
 func (o Outgoing) check() error {
@@ -1263,7 +1290,16 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 	}
 	var out Message
 	err = c.call(ctx, func() error {
-		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps, o.card}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
+		if o.NewGoal {
+			w, err := e.whales.Whale(e.ctx, c.whale)
+			if err != nil {
+				return err
+			}
+			if !w.Primary {
+				return ErrNewGoalNotHere
+			}
+		}
+		n := whale.NewMessage{WhaleID: c.whale, Kind: whale.KindUser, State: whale.StateSending, Body: o.Text, Data: userData{spots, o.keeps, o.card, o.NewGoal}.raw(), ClientKey: o.Key, Attachments: o.Attachments}
 		if amends != 0 {
 			last, err := c.lastUserMessage("")
 			if err != nil {
@@ -1304,6 +1340,11 @@ func (c *conversation) send(ctx context.Context, o Outgoing, amends int64) (Mess
 		}
 		c.unseen, c.pointed = false, nil
 		c.emitMessage(MessageAdded, m)
+		if o.NewGoal && amends == 0 {
+			if err := c.draftGoal(o.Text); err != nil {
+				return err
+			}
+		}
 		if o.card != 0 {
 			c.cardAsked(o.card, m.ID)
 		}

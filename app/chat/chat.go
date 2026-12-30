@@ -222,6 +222,8 @@ type Draft struct {
 	Attachments []Attachment
 	// Points 是话里指着的几处。只指不说的不算有话。
 	Points []kit.Pointed
+	// NewGoal 是说的是一个新目标：卡片当场就在，鲸鱼接着写上代号和目标。只有小鲸收。
+	NewGoal bool
 }
 
 // Empty 报告有没有东西可发。
@@ -256,14 +258,11 @@ type Conversations interface {
 	// entry 是 whale 的对话里那张卡片。和 Send 一样交出去就返回，那头的回答到了，卡片跟着换。
 	ReplyOnCard(whale, entry int64, d Draft) error
 	Retry(whale, entry int64) error
-	// Begin 用第一句话建一头鲸鱼，返回时它和这句话都有了。出错就是两样都没有，
-	// 同一份再给一次是再试一次，不会变成两头。
-	Begin(d Draft) (whale int64, err error)
 	// Amend 改上一句再发一遍。原来带的附件还在，d 里的加在后面。
 	Amend(whale, entry int64, d Draft) error
 	// Undo 撤销一行提示说的那件事，那一行的 Undo 是真的才能叫。
 	Undo(whale, entry int64) error
-	// ChangeBack 把鲸鱼给自己改的名字、目标改回去，那一行的 Matter.Back 是真的才能叫。
+	// ChangeBack 把鲸鱼给自己改的名字、目标改回去，那一行的 Matter 没改回去过才能叫。
 	ChangeBack(whale, entry int64) error
 	// Connected 告诉鲸鱼它要用的那一样能用了，它接着做。which 是 Entry.Connect 那几样，
 	// 只在卡片上拨开、什么都不差了以后叫。还用不了就是错。

@@ -217,8 +217,6 @@ type Engine struct {
 	settingMu lock // held while a setting is read, changed and written
 	handing   lock // held while a request to another whale is checked and recorded
 
-	beginning lock // held while a whale is begun
-
 	telling lock // held while a long task is read and told of
 
 	starting lock // held by Start until it is back, and Close waits for it
@@ -247,7 +245,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{
 		cfg: cfg, store: store{cfg.DB},
 		byWhale: map[int64]*conversation{}, works: map[int64]*conversation{}, tokens: map[int64]string{}, lookTokens: map[int64]string{}, stopReading: make(chan struct{}),
-		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(), beginning: newLock(),
+		settingMu: newLock(), handing: newLock(), telling: newLock(), starting: newLock(),
 		placing: newLock(), shelves: map[int64]*shelf{}, plugs: plugs{missing: map[int64][]MissingConnector{}, heard: map[int64]bool{}, trying: map[int64]int{}},
 	}
 	e.busy.mu, e.awake.mu = newLock(), newLock()

@@ -21,7 +21,7 @@ func TestCommandReturnHandsInEveryForm(t *testing.T) {
 	for name, start := range map[string]func() form{
 		"鲸鱼": func() form {
 			d := open(t, setup{still: true, h: 1600, w: theme.WindowWidth, saved: app.Saved{Whale: fake.Release}})
-			return form{func() { d.command(t, "rename") }, "名字", "编辑「1.4 发版」", d.Tester}
+			return form{func() { d.command(t, "rename") }, "代号", "编辑「1.4 发版」", d.Tester}
 		},
 		"连接器": func() form {
 			d := connectorsIn(t, prefsSetup{still: true, h: 900})
@@ -29,7 +29,7 @@ func TestCommandReturnHandsInEveryForm(t *testing.T) {
 			return form{func() { d.do(t, "编辑…") }, "名字", "编辑「待办清单」", d.Tester}
 		},
 	} {
-		for _, at := range []string{"名字", "取消"} {
+		for _, at := range []string{"field", "取消"} {
 			f := start()
 			f.open()
 			f.Advance(settle)
@@ -40,6 +40,8 @@ func TestCommandReturnHandsInEveryForm(t *testing.T) {
 			role := ui.RoleTextField
 			if at == "取消" {
 				role = ui.RoleButton
+			} else {
+				at = f.field
 			}
 			for range 30 {
 				if a, ok := f.AccessByRole(role, at); ok && a.Focused {

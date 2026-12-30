@@ -100,13 +100,7 @@ func (w *Window) pageFoot(path string, back func()) {
 			return
 		}
 		t := w.asideOf(id, path)
-		hint := func() string {
-			k := w.Roster.Find(id)
-			if k.Unnamed {
-				return locales.ChatHintUnnamed()
-			}
-			return kit.Named(locales.FilesTalk, k.Name)
-		}
+		hint := func() string { return kit.Named(locales.FilesTalk, w.Roster.Find(id).Name) }
 		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(theme.SM, theme.LG, theme.LG, theme.LG)).
 			OnKey(func(k ui.KeyEvent) bool { // 键盘先还给文件，再按一下才退这一页
 				if k.Key == ui.KeyEscape && k.Mods == 0 {

@@ -50,6 +50,8 @@ type Page struct {
 
 	at   *ui.Signal[spot]
 	keys *ui.Signal[bool] // 键盘走到过当前那件，才给它画一圈
+	// unfolded 是小鲸对话底下展开着的那张卡片是哪头鲸鱼的，0 是都收着。见 Digest。
+	unfolded *ui.Signal[int64]
 	// blocks 是每件事画出来的整块：谁在问的那一行，和底下的卡片。
 	blocks map[spot]ui.Element
 	list   ui.Element
@@ -60,7 +62,7 @@ type Page struct {
 
 // NewPage 做一页，办到哪一件跟着窗口记着。
 func NewPage(items *ui.Signal[[]Item], desk approvals.Desk, rs *approvals.Replies, board tasks.Board, r *whales.Roster) *Page {
-	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal(spot{}), keys: ui.NewSignal(false), blocks: map[spot]ui.Element{}, seen: ui.NewScrollState()}
+	return &Page{Items: items, Desk: desk, Replies: rs, Board: board, Roster: r, at: ui.NewSignal(spot{}), keys: ui.NewSignal(false), unfolded: ui.NewSignal[int64](0), blocks: map[spot]ui.Element{}, seen: ui.NewScrollState()}
 }
 
 // spot 认得出这一页上的一件：要你定的那一件，被卡住的那头鲸鱼，或者今天的上限。
@@ -284,30 +286,7 @@ func (p *Page) errand(key spot) {
 				p.keys.Set(false)
 			}
 		})
-		card.Children(func() {
-			ui.DynamicOn(it.Get, func(e errand) {
-				switch {
-				case e.Request != nil && e.Request.Stopped != nil && p.Stopped != nil:
-					p.Stopped(*e.Request, p.Desk)
-				case e.Request != nil && e.Request.Stuck != nil && e.Request.Verdict == approvals.Pending:
-					approvals.StuckCard(*e.Request, p.Desk, &approvals.Reply{
-						Say:  func(text string, files []string) bool { return p.Say(e.Whale, text, files) },
-						Take: func(paths []string) []string { return p.Take(e.Whale, paths) },
-						Drop: func() string { return kit.Named(locales.WindowDrop, p.Roster.Find(e.Whale).Name) },
-					})
-				case e.Request != nil:
-					approvals.RequestCard(*e.Request, p.Desk, p.Peek, false, func() {})
-				case e.Question != nil:
-					approvals.QuestionCard(*e.Question, p.Replies, false)
-				case e.Task != nil:
-					p.halted(e.Task.ID)
-				case e.key.day:
-					p.day()
-				default:
-					p.stuck(e.Whale)
-				}
-			})
-		})
+		card.Children(func() { ui.DynamicOn(it.Get, p.card) })
 		now := ui.NewMemo(func() bool { return p.current().key == key })
 		ring := ui.NewMemo(func() bool { return now.Get() && p.keys.Get() }) // 鼠标来的不画，跟系统的焦点环一样
 		on := ui.Untrack(ring.Get)
@@ -319,6 +298,30 @@ func (p *Page) errand(key spot) {
 		ui.Effect(func() { on = ring.Get(); card.Repaint() })
 		card.AccessSelected(now.Get)
 	})
+}
+
+// card 是一件事的那张卡片，和对话里的是同一张。在这里定和在对话里定是同一件事。
+func (p *Page) card(e errand) {
+	switch {
+	case e.Request != nil && e.Request.Stopped != nil && p.Stopped != nil:
+		p.Stopped(*e.Request, p.Desk)
+	case e.Request != nil && e.Request.Stuck != nil && e.Request.Verdict == approvals.Pending:
+		approvals.StuckCard(*e.Request, p.Desk, &approvals.Reply{
+			Say:  func(text string, files []string) bool { return p.Say(e.Whale, text, files) },
+			Take: func(paths []string) []string { return p.Take(e.Whale, paths) },
+			Drop: func() string { return kit.Named(locales.WindowDrop, p.Roster.Find(e.Whale).Name) },
+		})
+	case e.Request != nil:
+		approvals.RequestCard(*e.Request, p.Desk, p.Peek, false, func() {})
+	case e.Question != nil:
+		approvals.QuestionCard(*e.Question, p.Replies, false)
+	case e.Task != nil:
+		p.halted(e.Task.ID)
+	case e.key.day:
+		p.day()
+	default:
+		p.stuck(e.Whale)
+	}
 }
 
 // source 说是谁、什么时候，是哪个后台任务里的事。头像和名字是一颗按钮，点了看一眼那头。
@@ -378,19 +381,19 @@ func (p *Page) day() {
 // halted 是一条停在半路的支线：为什么停在这里，和它那一页、对话里那一行一样的按钮。
 func (p *Page) halted(id int64) {
 	task := kit.Follow(p.Board.Watch, func() tasks.Task { k, _ := p.Board.Task(id); return k })
-	tasks.Waits(task.Get, away{p.Board, p})
+	tasks.Waits(task.Get, away{p.Board, ui.Current()})
 }
 
 // away 是「需要你的」里的 Board：先放着的那一件整张不见了，所以说一声，还能反悔。和审批卡片的以后再说一样。
 type away struct {
 	tasks.Board
-	p *Page
+	c *ui.Context
 }
 
 func (a away) PutOff(id int64) (time.Time, error) {
 	until, err := a.Board.PutOff(id)
 	if err == nil {
-		a.p.c.AddToast(ui.Toast{Title: approvals.Back(until, a.p.c.Now()), Action: locales.CommonUndo(),
+		a.c.AddToast(ui.Toast{Title: approvals.Back(until, a.c.Now()), Action: locales.CommonUndo(),
 			OnAction: func() { kit.Tell(locales.CommonFailed(), a.Board.TakeUp(id)) }})
 	}
 	return until, err

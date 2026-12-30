@@ -585,3 +585,74 @@ func TestPutOffExpiresWithTheProcess(t *testing.T) {
 		t.Errorf("after the process went: %+v", got)
 	}
 }
+
+// A request the application carries out itself can be written anew while it
+// waits, as when the user changes a proposal on its card. Once it is decided,
+// or when it is one a process waits for, it cannot.
+func TestAStandingRequestIsAmendedWhileItWaits(t *testing.T) {
+	s, _, _ := open(t)
+	r, err := s.Open(ctx, approval.New{WhaleID: 1, Kind: approval.KindApproval, Tool: "new_whale", Summary: "", Detail: json.RawMessage(`{"name":""}`), Standing: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Amend(ctx, r.ID, "去东京", json.RawMessage(`{"name":"东京之行"}`))
+	if err != nil || got.Summary != "去东京" || string(got.Detail) != `{"name":"东京之行"}` || got.Status != approval.Pending {
+		t.Fatalf("amended %+v, %v", got, err)
+	}
+	if _, err := s.Amend(ctx, r.ID, "x", json.RawMessage(`{`)); !errors.Is(err, approval.ErrBadJSON) {
+		t.Errorf("bad detail: %v", err)
+	}
+	if _, err := s.Allow(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Amend(ctx, r.ID, "x", nil); !errors.Is(err, approval.ErrDecided) {
+		t.Errorf("after it was decided: %v", err)
+	}
+	other := ask(t, s, 1, 0, `{}`)
+	if _, err := s.Amend(ctx, other.ID, "x", nil); !errors.Is(err, approval.ErrKind) {
+		t.Errorf("one a process waits for: %v", err)
+	}
+}
+
+// TestADraftWaitsForNobody: a request the application still writes is no thing
+// that waits for the user. It is not pending, nor counted, until it is written.
+// The user can decide it or put it off all the same.
+func TestADraftWaitsForNobody(t *testing.T) {
+	s, c, _ := open(t)
+	draft := func() approval.Request {
+		r, err := s.Open(ctx, approval.New{WhaleID: 1, Kind: approval.KindApproval, Tool: "new_whale", Detail: json.RawMessage(`{"name":""}`), Standing: true, Drafting: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	r := draft()
+	waiting, later, err := s.PendingCounts(ctx)
+	all, _ := s.Pending(ctx)
+	if err != nil || r.Status != approval.Drafting || waiting[1] != 0 || later[1] != 0 || len(all) != 0 {
+		t.Fatalf("a draft is %+v, counts %v %v, pending %+v, %v", r, waiting, later, all, err)
+	}
+	if drafts, err := s.Drafts(ctx, 1); err != nil || len(drafts) != 1 || drafts[0].ID != r.ID {
+		t.Errorf("the drafts are %+v, %v", drafts, err)
+	}
+	if _, err := s.PutOff(ctx, r.ID, c.now().Add(time.Hour)); err != nil {
+		t.Errorf("a draft put off: %v", err)
+	}
+	got, err := s.Amend(ctx, r.ID, "去东京", json.RawMessage(`{"name":"东京之行"}`))
+	if err != nil || got.Status != approval.Pending || got.Later.IsZero() {
+		t.Fatalf("written, it is %+v, %v", got, err)
+	}
+	if waiting, later, _ := s.PendingCounts(ctx); waiting[1] != 0 || later[1] != 1 {
+		t.Errorf("written and put off, the counts are %v %v", waiting, later)
+	}
+	if drafts, _ := s.Drafts(ctx, 1); len(drafts) != 0 {
+		t.Errorf("written, it is a draft still: %+v", drafts)
+	}
+	other := draft()
+	if got, err := s.Deny(ctx, other.ID); err != nil || got.Status != approval.Denied {
+		t.Errorf("a draft turned down: %+v, %v", got, err)
+	}
+	if _, err := s.Open(ctx, approval.New{WhaleID: 1, Kind: approval.KindApproval, Tool: "bash", Drafting: true}); !errors.Is(err, approval.ErrKind) {
+		t.Errorf("a draft a process waits for: %v", err)
+	}
+}

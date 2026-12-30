@@ -84,25 +84,15 @@ func (e *Engine) cameAway(ctx context.Context, u whale.Unseen) (Away, error) {
 			since = m.CreatedAt
 		}
 	}
-	// One that was woken again ends more than once. The last end is how it went.
-	last := map[int64]int64{}
-	for _, m := range ms {
-		if m.Kind == whale.KindTask && len(m.Data) > 0 {
-			last[m.Ref] = m.ID
-		}
-	}
+	last := lastEnds(ms)
 	for _, m := range ms {
 		switch m.Kind {
 		case whale.KindTask:
 			if last[m.Ref] != m.ID {
 				continue // where it began, or an earlier end
 			}
-			k, err := e.tasks.Get(ctx, m.Ref)
+			k, notice, err := e.ending(ctx, m)
 			if err != nil {
-				return Away{}, err
-			}
-			var d outcomeData
-			if err := json.Unmarshal(m.Data, &d); err != nil {
 				return Away{}, err
 			}
 			if k.Phase == task.Interrupted {
@@ -115,8 +105,7 @@ func (e *Engine) cameAway(ctx context.Context, u whale.Unseen) (Away, error) {
 				}
 				continue
 			}
-			k.Phase = cmp.Or(d.Phase, k.Phase) // as the task may have gone on since
-			switch kind, tells := parting(k, d.Notice); {
+			switch kind, tells := parting(k, notice); {
 			case !tells:
 			case kind == NotifyRoutineDone:
 				count(m, &out.Runs)
@@ -154,4 +143,33 @@ func (e *Engine) cameAway(ctx context.Context, u whale.Unseen) (Away, error) {
 		return Away{}, nil
 	}
 	return out, nil
+}
+
+// lastEnds gives the last end of each long task among these messages. One that
+// was woken again ends more than once, and the last end is how it went.
+func lastEnds(ms []whale.Message) map[int64]int64 {
+	last := map[int64]int64{}
+	for _, m := range ms {
+		if m.Kind == whale.KindTask && len(m.Data) > 0 {
+			last[m.Ref] = m.ID
+		}
+	}
+	return last
+}
+
+// ending is a long task as it was at an end of it in the chat, and why it ended.
+// One that is interrupted now is as it is now: it waits for the user.
+func (e *Engine) ending(ctx context.Context, m whale.Message) (task.Task, *Notice, error) {
+	k, err := e.tasks.Get(ctx, m.Ref)
+	if err != nil {
+		return task.Task{}, nil, err
+	}
+	var d outcomeData
+	if err := json.Unmarshal(m.Data, &d); err != nil {
+		return task.Task{}, nil, err
+	}
+	if k.Phase != task.Interrupted {
+		k.Phase = cmp.Or(d.Phase, k.Phase) // as the task may have gone on since
+	}
+	return k, d.Notice, nil
 }

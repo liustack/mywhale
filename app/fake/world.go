@@ -57,8 +57,9 @@ type World struct {
 	forgot   map[int64]forgotten
 	changes  map[int64]change // 鲸鱼给自己改的，按对话里那一行的号
 	learned  map[int64]int64  // 对话里「记住了」那一行记下的是哪一条记忆，按那一行的号
-	// proposals 是小鲸提议新开的，按卡片的号。
+	// proposals 是小鲸提议新开的，按卡片的号。goals 是按了「新目标」说的那一句，到哪张卡片。
 	proposals map[int64]*proposal
+	goals     map[int64]int64
 	missed    map[int64]whales.Missed // 你不在时出了什么，下次去看就给你
 	routines  map[int64][]routines.Routine
 	runs      map[int64][]routines.Run // 新的在前
@@ -77,7 +78,7 @@ type World struct {
 	problem     health.Problem
 	step        int
 	later       []timer
-	// refuse 让下一次 Send 或 Begin 发不出去，演示「没发出去」。
+	// refuse 让下一次 Send 发不出去，演示「没发出去」。
 	refuse bool
 
 	browsing map[int64]browse.State
@@ -134,7 +135,7 @@ func Nobody(now func() time.Time) *World {
 	return &World{
 		now: now, next: 100000,
 		missed: map[int64]whales.Missed{}, talks: map[int64][]chat.Entry{}, paces: map[int64]chat.Pace{}, drafting: map[int64]chat.Step{}, drafts: map[int64]string{}, replies: map[int64]*reply{}, cards: map[int64]spot{},
-		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{},
+		memories: map[int64][]memories.Memory{}, versions: map[int64][]memories.Version{}, forgot: map[int64]forgotten{}, changes: map[int64]change{}, learned: map[int64]int64{}, proposals: map[int64]*proposal{}, goals: map[int64]int64{},
 		routines: map[int64][]routines.Routine{}, runs: map[int64][]routines.Run{}, trials: map[int64]*routines.Trial{}, stopped: map[int64]bool{}, reachedHere: map[int64]bool{}, files: map[int64][]artifacts.File{},
 		extras: extras{switched: map[[2]int64]bool{}, sockets: map[[2]int64]connectors.State{}, control: computer.Use{Everyone: true, Usable: true, System: "27.3", Control: computer.None, Screen: computer.None}, diaries: map[connectors.Diary]connectors.DiaryUse{
 			connectors.Calendar: {Usable: true, Leave: connectors.LeaveUnasked}, connectors.Reminders: {Usable: true, Leave: connectors.LeaveUnasked}}},
@@ -146,7 +147,7 @@ func Nobody(now func() time.Time) *World {
 // Services 把这个世界交给界面。
 func (w *World) Services() app.Services {
 	return app.Services{
-		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Tasks: board{w},
+		Whales: pod{w}, Conversations: talks{w}, Desk: desk{w}, Pending: tray{w}, Digest: digest{w}, Tasks: board{w},
 		Memories: book{w}, Routines: routineBook{w}, Artifacts: shelf{w},
 		Folders: cabinet{w}, Spending: purse{w}, Notices: bell{w}, Models: choice{w}, Health: monitor{w}, Updates: updates.None(), Now: w.now,
 		Faults: func(func(error)) func() { return func() {} }, // 假数据不会读不出来
@@ -468,7 +469,7 @@ func (p pod) Rename(id int64, name string) error {
 	if taken {
 		return errors.New(locales.ErrorWhaleName())
 	}
-	return p.edit(id, func(k *whales.Whale) { k.Name, k.Unnamed = name, false })
+	return p.edit(id, func(k *whales.Whale) { k.Name = name })
 }
 
 func (p pod) SetDuty(id int64, duty string) error {
@@ -600,6 +601,10 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 	w := t.w
 	w.mu.Lock()
 	e := w.add(whale, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Points: points, Delivery: chat.Sending})
+	var card chat.Entry
+	if d.NewGoal {
+		card = w.blankGoal(e.ID, d.Text, d.Attachments)
+	}
 	w.last(whale, d.Text)
 	w.whale(whale).Archived = false
 	refuse := w.refuse || w.problem == health.Offline
@@ -610,6 +615,9 @@ func (t talks) Send(whale int64, d chat.Draft) error {
 		w.emit(whale, chat.Event{What: chat.Changed, Entry: c})
 	}
 	w.emit(whale, chat.Event{What: chat.Added, Entry: e})
+	if card.ID != 0 {
+		w.emit(whale, chat.Event{What: chat.Added, Entry: card})
+	}
 	w.changed()
 	w.after(15, func() { t.settle(whale, e.ID, !refuse) })
 	return nil
@@ -669,7 +677,13 @@ func (t talks) settle(whale, id int64, ok bool) {
 	ch := *e
 	w.mu.Unlock()
 	w.emit(whale, chat.Event{What: chat.Changed, Entry: ch})
+	w.mu.Lock()
+	card := w.goals[id]
+	w.mu.Unlock()
 	switch {
+	case ok && card != 0:
+		w.fillGoal(card, ch.Text)
+		w.Reply(whale, "卡片在上面，代号和目标都能改，好了按创建。")
 	case ok && writes(ch.Text):
 		w.Write(whale)
 	case ok:
@@ -852,6 +866,12 @@ func (d desk) decide(id int64, v approvals.Verdict) error {
 }
 
 func (d desk) Approve(id int64) error {
+	d.w.mu.Lock()
+	p := d.w.proposals[id]
+	d.w.mu.Unlock()
+	if p != nil && (p.name == "" || p.duty == "") {
+		return errors.New("fake: a new goal needs a codename and a goal")
+	}
 	d.w.accept(id)
 	d.w.reached(id)
 	d.w.mu.Lock()
@@ -983,14 +1003,14 @@ func putOff(it pending.Item) bool {
 	return it.Request != nil && it.Request.PutOff() || it.Question != nil && it.Question.PutOff() || it.Task != nil && it.Task.PutOff()
 }
 
-// undecided 是没定的全部，推迟了的也在。拿着锁叫。
+// undecided 是没定的全部，推迟了的也在。小鲸还在写的新目标卡片不在：还没轮到你。拿着锁叫。
 func (w *World) undecided() []pending.Item {
 	var out []pending.Item
 	for _, k := range w.whales {
 		for i := range w.talks[k.ID] {
 			e := &w.talks[k.ID][i]
 			switch {
-			case e.Request != nil && e.Request.Verdict == approvals.Pending:
+			case e.Request != nil && e.Request.Verdict == approvals.Pending && (e.Request.Goal == nil || !e.Request.Goal.Blank):
 				out = append(out, pending.Item{ID: e.Request.ID, Whale: k.ID, Entry: e.ID, At: e.At, Request: e.Request})
 			case e.Question != nil && !e.Question.Answered():
 				out = append(out, pending.Item{ID: e.Question.ID, Whale: k.ID, Entry: e.ID, At: e.At, Question: e.Question})
@@ -1009,6 +1029,64 @@ func (t tray) Items() []pending.Item {
 }
 
 func (t tray) Watch(fn func()) func() { return t.w.watch(fn) }
+
+// 小鲸对话底下的卡片：「需要你的」里那些按目标收起来，加上有结果了、还没去看的支线。
+
+type digest struct{ w *World }
+
+func (d digest) Cards() []pending.Card {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	return d.w.digest()
+}
+
+func (d digest) Watch(fn func()) func() { return d.w.watch(fn) }
+
+// digest 拿着锁叫。
+func (w *World) digest() []pending.Card {
+	items := w.pending()
+	var out []pending.Card
+	for _, k := range w.whales {
+		if k.Main || k.Archived {
+			continue // 小鲸自己的在它的对话里
+		}
+		c := pending.Card{Whale: k.ID, Name: k.Name}
+		for _, it := range items {
+			if it.Whale != k.ID {
+				continue
+			}
+			t := pending.Thing{Key: it.Key(), Task: it.In, Entry: it.Entry, At: it.At}
+			switch r := it.Request; {
+			case r != nil && r.Stuck != nil:
+				t.Title = r.Stuck.What
+				c.Stuck = append(c.Stuck, t)
+			case r != nil && r.Reached != nil:
+				t.Title = r.Reached.Summary
+				c.Done = append(c.Done, t)
+			case r != nil:
+				t.Title = r.Title
+				c.Waits = append(c.Waits, t)
+			case it.Question != nil:
+				t.Title = it.Question.Ask
+				c.Waits = append(c.Waits, t)
+			default:
+				t.Title = it.Task.Title
+				c.Waits = append(c.Waits, t)
+			}
+		}
+		if k.Unread > 0 || k.State == whales.Done { // 还没去看过，做完了的那几条算新的
+			for _, t := range w.tasks {
+				if t.Whale == k.ID && (t.Phase == tasks.Verified || t.Phase == tasks.Claimed) {
+					c.Done = append(c.Done, pending.Thing{Task: t.ID, Entry: w.cardOf(t.ID, k.ID), Title: t.Title, At: t.Ended})
+				}
+			}
+		}
+		if len(c.Waits)+len(c.Done)+len(c.Stuck) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
 
 // 记忆。
 

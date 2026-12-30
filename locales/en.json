@@ -576,6 +576,10 @@
   "@sidebarWhales": {
     "description": "VoiceOver name of the list in the sidebar."
   },
+  "sidebarHome": "Home",
+  "@sidebarHome": {
+    "description": "VoiceOver: the one-row list at the top of the sidebar with the first whale, which looks after the user and is no goal."
+  },
   "sidebarRecents": "Recents",
   "@sidebarRecents": {
     "description": "Small heading in the sidebar over the list of whales, the one used last first."
@@ -1259,9 +1263,13 @@
   "@whaleJob": {
     "description": "Over the field for the goal of a whale, in the dialog that changes one."
   },
-  "whaleNameless": "Unnamed whale",
+  "whaleNameless": "Whale without a codename",
   "@whaleNameless": {
     "description": "VoiceOver reads this of the portrait in the dialog."
+  },
+  "whaleFieldCodename": "Codename",
+  "@whaleFieldCodename": {
+    "description": "Label of the field for the codename of a goal: short and fixed, what the user and the whales call it. A whale goes by the codename of its goal and has no name of its own."
   },
   "whaleStateThinking": "Thinking",
   "@whaleStateThinking": {
@@ -1517,9 +1525,9 @@
       }
     }
   },
-  "noticesApproveWhale": "Approve New Whale “{name}”",
+  "noticesApproveWhale": "Approve New Goal “{name}”",
   "@noticesApproveWhale": {
-    "description": "Button on a system notification: approves a whale that was proposed. Next to it is Deny.",
+    "description": "Button on a system notification: approves a goal that was proposed, name is its codename. Next to it is Deny.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -2958,10 +2966,6 @@
       }
     }
   },
-  "chatHintUnnamed": "Keep going",
-  "@chatHintUnnamed": {
-    "description": "Hint in the empty message field, in place of chatHint, while a new whale has not named itself yet: its name is still the start of what you wrote."
-  },
   "chatAttach": "Add Files or a Folder",
   "@chatAttach": {
     "description": "Tooltip of the plus button in the message field, which opens a menu of what it can add."
@@ -2995,6 +2999,14 @@
   "chatSend": "Send",
   "@chatSend": {
     "description": "The round button beside the message field."
+  },
+  "chatNewGoal": "New Goal",
+  "@chatNewGoal": {
+    "description": "Token in the message field: what you send is a new goal, and a card for it appears."
+  },
+  "chatNewGoalCommand": "new-goal",
+  "@chatNewGoalCommand": {
+    "description": "Slash command typed at the start of a message to the first whale, without the slash, to send it as a new goal. Experienced users only. One word, no spaces."
   },
   "chatStop": "Stop",
   "@chatStop": {
@@ -4944,14 +4956,51 @@
   "@approvalFolderNote": {
     "description": "On that card."
   },
-  "approvalNewWhale": "Give this to a new whale: {name}",
+  "approvalNewWhale": "New Goal: {name}",
   "@approvalNewWhale": {
-    "description": "Title of a card.",
+    "description": "Title of a card: a whale proposes a new goal, name is its codename.",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
+  },
+  "approvalGoal": "New Goal",
+  "@approvalGoal": {
+    "description": "Heading of the card where the user writes down a new goal: its codename and one sentence."
+  },
+  "approvalGoalWriting": "Writing…",
+  "@approvalGoalWriting": {
+    "description": "Placeholder of the codename and goal fields of a new goal card while the whale fills them in."
+  },
+  "approvalGoalDrop": "Discard",
+  "@approvalGoalDrop": {
+    "description": "Button on a new goal card: create nothing."
+  },
+  "approvalGoalCreate": "Create",
+  "@approvalGoalCreate": {
+    "description": "Button on a new goal card: create the goal with its own whale."
+  },
+  "approvalGoalLabel": "Ready to create: {name}",
+  "@approvalGoalLabel": {
+    "description": "Outside the card of a new goal that Little Whale has written: in the sidebar, the pill and for screen readers. name is the codename",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalGoalBrief": "Ready to create",
+  "@approvalGoalBrief": {
+    "description": "Where there is room for only a few words: a new goal waits for you to press Create"
+  },
+  "approvalGoalMade": "Created",
+  "@approvalGoalMade": {
+    "description": "The line left in the chat once the user pressed Create on the card of a new goal, before the codename"
+  },
+  "approvalGoalDropped": "Discarded",
+  "@approvalGoalDropped": {
+    "description": "The line left in the chat once the user pressed Discard on the card of a new goal, before the codename"
   },
   "approvalBrowser": "In the browser: {action}",
   "@approvalBrowser": {
@@ -6579,6 +6628,77 @@
   "inboxEmpty": "Nothing needs you",
   "@inboxEmpty": {
     "description": "On the empty page."
+  },
+  "digestLabel": "Your goals",
+  "@digestLabel": {
+    "description": "Accessibility label of the cards under Little Whale's chat: one card for each goal that has something for the user."
+  },
+  "digestWaits": "{count, plural, one {# waiting for you} other {# waiting for you}}",
+  "@digestWaits": {
+    "description": "On a folded goal card under Little Whale's chat: how many things wait for the user. Joined with joinPause.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestDone": "{count, plural, one {# has a result} other {# have results}}",
+  "@digestDone": {
+    "description": "On a folded goal card: how many long tasks came to a result, or say the goal came true. Not 'done': some only say so.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestStuck": "{count, plural, one {Stuck in # place} other {Stuck in # places}}",
+  "@digestStuck": {
+    "description": "On a folded goal card: how many places the whale says it is stuck on its goal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestOneWaits": "Waiting for you: {title}",
+  "@digestOneWaits": {
+    "description": "On a folded goal card with one thing on it, which waits for the user. title is the whale's words for it.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestOneDone": "Has a result: {title}",
+  "@digestOneDone": {
+    "description": "On a folded goal card with one thing on it, a long task that came to a result or a goal that came true.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestOneStuck": "Stuck: {title}",
+  "@digestOneStuck": {
+    "description": "On a folded goal card with one thing on it, where the whale is stuck.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestOneMissed": "Missed: {title}",
+  "@digestOneMissed": {
+    "description": "On a folded goal card with one thing on it, where the whale says the goal was missed.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "digestSeen": "Got It",
+  "@digestSeen": {
+    "description": "Button under the long tasks that came to a result on a goal card. Takes them off the card."
   },
   "inboxToChat": "Go to the chat with {name}",
   "@inboxToChat": {
@@ -9681,9 +9801,13 @@
   "@errorRunActive": {
     "description": "Running a routine now."
   },
-  "errorWhaleName": "Another whale already has this name.",
+  "errorWhaleName": "Another goal already has this codename.",
   "@errorWhaleName": {
     "description": "Saving a whale."
+  },
+  "errorGoalEmpty": "A new goal needs a codename and a goal.",
+  "@errorGoalEmpty": {
+    "description": "Error: Create was pressed on a new goal card with a field left empty."
   },
   "errorWhaleNameless": "Give it a name first.",
   "@errorWhaleNameless": {
@@ -10012,13 +10136,9 @@
   "@oneThingAsk": {
     "description": "The large question on the empty page where a new whale starts"
   },
-  "oneThingHint": "Say what it’s about",
-  "@oneThingHint": {
-    "description": "Placeholder of the message field on the empty page where a new whale starts, below oneThingAsk"
-  },
-  "oneThingNameTooLong": "That name is too long",
+  "oneThingNameTooLong": "Too long: up to 20 letters, or 10 Chinese characters",
   "@oneThingNameTooLong": {
-    "description": "Shown when a whale cannot be named so."
+    "description": "Shown when a codename is wider than one line of the sidebar: a Chinese, Japanese or Korean character counts twice."
   },
   "oneThingStep": "Update its goal",
   "@oneThingStep": {
@@ -10108,18 +10228,18 @@
       }
     }
   },
-  "oneThingNamed": "Named “{name}”",
-  "@oneThingNamed": {
-    "description": "In the chat, once, when a new whale knows what it looks after.",
+  "oneThingRenamed": "Codename changed to “{name}”",
+  "@oneThingRenamed": {
+    "description": "In the chat, when the user asked for another codename.",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
-  "oneThingRenamed": "Renamed “{name}”",
-  "@oneThingRenamed": {
-    "description": "In the chat, when the user asked it for another name.",
+  "oneThingMainRenamed": "Renamed “{name}”",
+  "@oneThingMainRenamed": {
+    "description": "In the chat of the first whale, which has a name of its own, when the user asked it for another name.",
     "placeholders": {
       "name": {
         "type": "String"

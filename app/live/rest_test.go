@@ -294,7 +294,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		r.must(err)
 		r.Dsh.Play(id, func(t *enginetest.Turn) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票在那里"})
-			t.Ours("whale_propose", map[string]any{"name": "发票", "duty": "管发票", "message": "管发票"})
+			t.Ours("whale_propose", map[string]any{"codename": "发票", "duty": "管发票", "message": "管发票"})
 		})
 		r.send(id, "整理发票")
 		items := r.sv.Pending.Items()
@@ -305,7 +305,7 @@ func TestRequestsSayWhatAgreeingMeans(t *testing.T) {
 		if folder.Title != "改一个文件夹里的东西" || folder.Dir != dir || folder.Suggests != "发票在那里" || folder.Why != "批准以后，这头鲸鱼就能改里面的东西，不再逐个问你。" || folder.Raw != "" {
 			t.Errorf("要文件夹的卡片是 %+v", folder)
 		}
-		if whale.Title != "把这件事交给一头新鲸鱼：发票" || whale.Why != "管发票" || whale.Raw != "" {
+		if whale.Title != "新目标：发票" || whale.Goal == nil || whale.Goal.Codename != "发票" || whale.Goal.Goal != "管发票" || whale.Raw != "" {
 			t.Errorf("要新鲸鱼的卡片是 %+v", whale)
 		}
 		if got := r.sv.Desk.Proposed(whale.ID); got != 0 {
@@ -536,7 +536,7 @@ func TestPod(t *testing.T) {
 			t.Errorf("建了三头，只说了 %d 次变化", told.Load())
 		}
 		stop()
-		if err := p.Rename(ids[2], "练口语"); err == nil || err.Error() != "已经有一头叫这个名字了" {
+		if err := p.Rename(ids[2], "练口语"); err == nil || err.Error() != "已经有一个目标用这个代号了" {
 			t.Errorf("重名得到 %v", err)
 		}
 		r.must(p.SetPinned(ids[2], true))
@@ -592,8 +592,13 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 		a := r.NewWhale("小鲸", "")
 		r.Dsh.Play(a, func(t *enginetest.Turn) { t.Pause(time.Hour) })
 		r.send(a, "干活")
-		id, err := r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
-		r.must(err)
+		goal := func(name string) int64 {
+			made, err := r.CreateWhale(context.Background(), engine.NewWhale{Name: name, Duty: "去" + name, ByWhale: true})
+			r.must(err)
+			r.send(made.ID, "你好")
+			return made.ID
+		}
+		id := goal("东京")
 		line := func() string { return r.sv.Whales.Whales()[1].Line() }
 		if got := line(); got != "正在安顿它，几秒就好" {
 			t.Errorf("刚建出来，写着 %q", got)
@@ -603,8 +608,7 @@ func TestAWhaleSaysWhomItWaitsFor(t *testing.T) {
 			t.Errorf("安顿好了写着 %q", got)
 		}
 		r.must(r.SetComputer(context.Background(), true)) // 这一样要重启 dsh 才换得上
-		id, err = r.sv.Conversations.Begin(chat.Draft{Text: "你好"})
-		r.must(err)
+		id = goal("大阪")
 		line = func() string { return r.sv.Whales.Whales()[2].Line() }
 		if got := line(); got != "在等小鲸忙完" {
 			t.Errorf("列表里写着 %q", got)

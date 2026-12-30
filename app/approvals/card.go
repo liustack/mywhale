@@ -36,6 +36,10 @@ func RequestCard(r Request, desk Desk, peek *files.Peek, fresh bool, still func(
 		YoursCard(r, desk)
 		return
 	}
+	if r.Goal != nil {
+		GoalCard(r, desk)
+		return
+	}
 	kit.Card(func() { request(r, desk, peek, still) }).Role(ui.RoleGroup).Label(r.Label())
 }
 
@@ -188,7 +192,7 @@ func sign(r Request) string {
 	switch {
 	case r.Icon != "":
 		return r.Icon
-	case r.NewWhale:
+	case r.Goal != nil:
 		return kit.SymCompose
 	case r.Opaque:
 		return kit.SymHidden
@@ -262,6 +266,12 @@ func settled(r Request, desk Desk, fresh bool) {
 	}
 	if r.Stuck != nil {
 		what, icon, word = r.Stuck.What, kit.SymMovedOn, locales.StuckOver()
+	}
+	if g := r.Goal; g != nil && r.Verdict != Lapsed {
+		what, word = cmp.Or(g.Codename, locales.ApprovalGoal()), locales.ApprovalGoalMade()
+		if r.Verdict == Denied {
+			word = locales.ApprovalGoalDropped()
+		}
 	}
 	if r.Yours != nil && r.Verdict != Lapsed {
 		word = locales.BrowserYouDid()

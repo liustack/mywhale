@@ -57,10 +57,10 @@ func (l *Live) offered(n engine.Notification) (text string, all []Button) {
 			}
 		}
 	case engine.OfferDecision:
-		r, yes := l.lay(a, false), ""
-		if r.NewWhale {
-			yes = locales.NoticesApproveWhale(given(a, "name"))
-			lines = append(lines, r.Title)
+		r, yes, no := l.lay(a, false), "", locales.ApprovalDeny()
+		if r.Goal != nil {
+			yes, no = locales.NoticesApproveWhale(r.Goal.Codename), locales.ApprovalGoalDrop()
+			lines = append(lines, r.Title, oneLine(r.Goal.Goal))
 		} else {
 			path := given(a, "file_path")
 			yes = locales.NoticesApproveWrite(filepath.Base(path))
@@ -70,7 +70,7 @@ func (l *Live) offered(n engine.Notification) (text string, all []Button) {
 			lines = append(lines, oneLine(r.Why))
 		}
 		add(yes, engine.Press{Do: engine.PressApprove})
-		add(locales.ApprovalDeny(), engine.Press{Do: engine.PressDeny})
+		add(no, engine.Press{Do: engine.PressDeny})
 	}
 	if n.Reply {
 		title := locales.QuestionAnswer()

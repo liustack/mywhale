@@ -64,8 +64,8 @@ type Request struct {
 	Verdict Verdict
 	// Again 是作废了还能再批准：它会照原样重做，做的事变了就再问你。
 	Again bool
-	// NewWhale 是提议把一件事交给一头新鲸鱼。
-	NewWhale bool
+	// Goal 是提议的一个新目标，别的审批是 nil。批准是照卡片上写的建好它。
+	Goal *Goal
 	// Stopped 是一件连着没做成、被停用了的例行任务，别的审批是 nil。批准是启用，拒绝是就让它停着。
 	Stopped *Stopped
 	// Reached 是鲸鱼说它的目标做成了，别的审批是 nil。批准是记下做成了，接着归档。
@@ -111,6 +111,9 @@ func (r Request) Label() string {
 	if r.Stopped != nil || r.Reached != nil || r.Stuck != nil || r.Yours != nil || r.Lost {
 		return r.Title // 标题已经说清是什么事，没有谁在等你批准
 	}
+	if r.Goal != nil {
+		return locales.ApprovalGoalLabel(r.Goal.Codename) // 按钮是「创建」，等的也是你创建
+	}
 	return locales.ApprovalLabel(r.Title)
 }
 
@@ -154,7 +157,9 @@ type Desk interface {
 	Trust(id int64) error
 	// TakeBrowser 把一头鲸鱼的浏览器窗口拿到前面，交给你。
 	TakeBrowser(whale int64) error
-	// Proposed 是同意了一张「交给一头新鲸鱼」以后建出来的那头。Approve 返回时它已经在了，
+	// AmendProposal 把一张新目标的卡片改成你写的代号和目标。
+	AmendProposal(id int64, codename, goal string) error
+	// Proposed 是同意了一张新目标以后建出来的那头。Approve 返回时它已经在了，
 	// 拿着提议的那头替它写的开头开工了。不是这种卡片，或者它后来删了，就是 0。
 	Proposed(id int64) (whale int64)
 	// Answer 回答一个提问：选了第几个，自己写了什么。只能选一个的给了几个就不收。

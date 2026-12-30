@@ -29,7 +29,7 @@ func (d *desk) second(t *testing.T) {
 	d.win.Go(fake.Main) // 提议在小鲸的对话里
 	d.world.Propose()
 	d.Advance(time.Second)
-	d.tap(t, "批准")
+	d.tap(t, "创建")
 	d.Advance(settle)
 	d.Advance(settle)
 }
@@ -87,7 +87,7 @@ func TestTheSidebarOpensByItselfWithoutCoveringTheTalk(t *testing.T) {
 		})
 		d.world.Propose()
 		d.Advance(time.Second)
-		d.tap(t, "批准")
+		d.tap(t, "创建")
 		d.Resize(wide, theme.WindowHeight)
 		d.Advance(settle)
 		d.Advance(settle)

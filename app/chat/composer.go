@@ -30,11 +30,18 @@ func Composer(t *Thread, peek *files.Peek, hint func() string, add Adds, keys fu
 	box := ui.Column().Style(s.Width(s.Fill))
 	box.Style(s.Radius(theme.Composer/2), s.Background(theme.ComposerFill)) // 一整条药丸，没有边
 	box.OnClick(t.Focus).Focusable().TabStop(false).FocusRing(false)
+	asked := func() string {
+		if t.NewGoal.Get() {
+			return locales.OneThingAsk()
+		}
+		return hint()
+	}
 	box.Children(func() {
+		ui.Show(t.NewGoal.Get, t.goalChip)
 		t.points(peek)
 		ui.Show(func() bool { return len(t.Files.Get()) > 0 }, func() { t.tray(peek) })
 		t.write(writing{
-			row: s.Of(s.Padding(theme.ComposerPad), s.Gap(theme.XS)), hint: hint, keys: keys,
+			row: s.Of(s.Padding(theme.ComposerPad), s.Gap(theme.XS)), hint: asked, keys: keys,
 			field: s.Of(theme.Body, theme.Passage, s.Padding(theme.XS, theme.XS, theme.XS, theme.ComposerText)),
 			lead: func() {
 				kit.RoundButton(locales.ChatAttach(), kit.Quiet, func() { kit.Icon(kit.SymAdd, theme.IconPush, theme.Label) }).Tooltip(locales.ChatAttach()).Menu(func(m *ui.Menu) {
@@ -174,6 +181,19 @@ func (t *Thread) controls(empty *ui.Memo[bool]) {
 		}
 		t.Send(t.Text.Peek())
 	}).Disabled(func() bool { return !working() && empty.Get() }).DimDisabled(false)
+}
+
+// goalChip 是输入框上面的「新目标」：发出去的那句是一个新目标。角上的叉拿掉它，那句就是平常的话。
+func (t *Thread) goalChip() {
+	ui.Row().Style(s.Padding(theme.MD, theme.MD, theme.XS, theme.MD), kit.Arrive).Children(func() {
+		ui.Box().Group().Style(s.Position(s.Relative)).Children(func() {
+			ui.Row().Style(chipped()).Children(func() {
+				kit.Icon(kit.SymCompose, theme.IconRow, theme.Secondary)
+				ui.Text(locales.ChatNewGoal()).Style(theme.Body, theme.OneLine)
+			})
+			pluck(locales.CommonRemoveNamed(locales.ChatNewGoal()), func() { t.NewGoal.Set(false); t.Focus() })
+		})
+	})
 }
 
 // tray 是输入框上面那一排附件，点一下就地看，每个都能去掉。

@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
 )
 
@@ -40,8 +41,16 @@ func TestTheChatScrollerStaysClearOfTheEdgeFades(t *testing.T) {
 		if !ok {
 			t.Fatal("没找到输入框")
 		}
-		if y := field.Y - 24; track(y) != full {
+		// 小鲸底下有汇总的卡片时，底下那一截从卡片起，「回到最新」贴在它上面，影子落在轨道上，量它下面那一点。
+		top, above := field.Y, float32(24)
+		if cards, ok := d.Find(locales.DigestLabel()); ok {
+			top, above = cards.Y, 12
+		}
+		if y := top - above; track(y) != full {
 			t.Errorf("dark=%v: 输入框上沿的轨道被淡出盖住了：%v，应该是 %v", dark, track(y), full)
+		}
+		if y := top + 4; !bare(y) {
+			t.Errorf("dark=%v: 轨道伸到了汇总的卡片底下", dark)
 		}
 		if y := field.Y + field.H/2; !bare(y) {
 			t.Errorf("dark=%v: 轨道伸到了输入框底下", dark)

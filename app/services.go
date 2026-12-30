@@ -32,6 +32,7 @@ type Services struct {
 	Conversations chat.Conversations
 	Desk          approvals.Desk
 	Pending       pending.Tray
+	Digest        pending.Digest // 小鲸对话底下的卡片
 	Tasks         tasks.Board
 	Memories      memories.Book
 	Routines      routines.Book

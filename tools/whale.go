@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+// codenameText is what a codename is, for the tools that give one.
+const codenameText = "The codename of the goal: what the user and the whales call it, short and fixed, so that it is easy to say and to pass on. " +
+	"In the language the user writes in: in Chinese at most 6 characters, in English at most 3 words, " + codenameExamples + ". " +
+	"Not a job title, and not a name for a whale."
+
+// i18n: said to the whale, and not shown to anybody
+const codenameExamples = "such as 东京之行 or Tokyo Trip"
+
 func (s *Server) addWhaleTools() {
 	add(s, Standing, "whale_list",
 		"List all whales and the goal of each. Your briefing names the others as well. Use it when one you look for is not there, "+
@@ -68,25 +76,25 @@ func (s *Server) addWhaleTools() {
 		})
 
 	add(s, OnDemand, "whale_propose",
-		"Use when the user brings something new that they will come back to over days or weeks: offers them a whale of its own for it, with its own chat and memory.\n"+
+		"Use when the user brings something new that they will come back to over days or weeks: offers them a new goal, with a whale of its own.\n"+
 			"What the user will come back to and go on talking about gets a whale of its own. "+
 			"What is handed over and only waits for a result is a long task: use task_start for that. "+
-			"Nothing is created unless the user agrees on the card.",
+			"The user sees a card with the codename and the goal, may change both, and nothing is created unless they agree on it.",
 		object(props{
-			"name": str("What it is about, not a job title, in the user's language.", MaxName),
+			"codename": str(codenameText, MaxName),
 			"duty": str("One sentence on what is to come true or to stay true, in the user's language. How things are to be, never a job. "+
 				"It is the user's goal, read by them under that heading: no I and no you in it, and nothing about the whale.", MaxDuty),
 			"message": str("What the user would say to the new whale to begin, in their language and as they would say it. It cannot see this chat, so put in all that they told you about it. Once the user agrees, the new whale gets it from you and begins with it.", MaxAsk),
 			"task_id": taskArg(),
-		}, "name", "duty", "message"),
+		}, "codename", "duty", "message"),
 		func(ctx context.Context, c Caller, a struct {
-			Name    string `json:"name"`
+			Name    string `json:"codename"`
 			Duty    string `json:"duty"`
 			Message string `json:"message"`
 			inTask
 		}) (string, error) {
 			var v check
-			v.text("name", &a.Name, MaxName, true)
+			v.codename("codename", &a.Name, true)
 			v.text("duty", &a.Duty, MaxDuty, true)
 			v.text("message", &a.Message, MaxAsk, true)
 			if v.err != nil {
@@ -99,12 +107,11 @@ func (s *Server) addWhaleTools() {
 		})
 
 	add(s, Standing, "whale_take_on",
-		"Write down what you are called and what you look after, and how that counts. The user sees it in the app. "+
-			"Call it once by yourself, with a name and a goal, as soon as you know what this is about. The main whale does not. "+
-			"After that, by yourself only how it counts, and the rest only when the user asks for another name or another goal: "+
+		"Write down the codename of your goal and what the goal is, and how that counts. The user sees it in the app. "+
+			"By yourself only how it counts, once you know. The codename and the goal only when the user asks for another one: "+
 			"then give what is to change and their words in quote.",
 		object(props{
-			"name": str("What this is about in a few words, not a job title and not a name for yourself, in the language the user writes in. For example Tokyo Trip, or Monthly Accounts.", MaxName),
+			"codename": str(codenameText, MaxName),
 			"duty": str("One sentence on what is to come true or to stay true, as you understand it, in the language the user writes in. "+
 				"How things are to be, never a job. It is the user's goal, read by them under that heading: no I and no you in it, and nothing about yourself.", MaxDuty),
 			"kind": choice("What kind of goal it is. evidence: it ends, and there will be proof the app can check, such as a file, a command that ran, a page. "+
@@ -114,11 +121,11 @@ func (s *Server) addWhaleTools() {
 				"Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. "+
 				"If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.", MaxDoneWhen),
 			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. "+
-				"The first time, when you choose the name yourself, leave it out.", MaxQuote),
+				"Leave it out when you write how it counts by yourself.", MaxQuote),
 			"task_id": taskArg(),
 		}),
 		func(ctx context.Context, c Caller, a struct {
-			Name     string `json:"name"`
+			Name     string `json:"codename"`
 			Duty     string `json:"duty"`
 			Kind     string `json:"kind"`
 			DoneWhen string `json:"done_when"`
@@ -127,14 +134,14 @@ func (s *Server) addWhaleTools() {
 		}) (string, error) {
 			var v check
 			v.text("quote", &a.Quote, MaxQuote, false)
-			v.text("name", &a.Name, MaxName, false)
+			v.codename("codename", &a.Name, false)
 			v.text("duty", &a.Duty, MaxDuty, false)
 			v.text("done_when", &a.DoneWhen, MaxDoneWhen, false)
 			if a.Kind != "" {
 				v.oneOf("kind", a.Kind, DutyKinds)
 			}
 			if a.Name == "" && a.Duty == "" && a.Kind == "" && a.DoneWhen == "" {
-				v.fail("give what is to change: the name, the goal, or how it counts.")
+				v.fail("give what is to change: the codename, the goal, or how it counts.")
 			}
 			if v.err != nil {
 				return "", v.err
@@ -147,13 +154,11 @@ func (s *Server) addWhaleTools() {
 			switch {
 			case a.Name == "" && a.Duty == "":
 				return "How it counts is written down. " + seen, nil
-			case now.NameKept:
-				return fmt.Sprintf("What you look after is written down. You are still called %s, as the user chose that name themselves. %s", oneLine(now.Name), seen), nil
 			case a.Duty == "":
-				return fmt.Sprintf("You are called %s now. %s", oneLine(now.Name), seen), nil
+				return fmt.Sprintf("The codename is %s now. %s", oneLine(now.Name), seen), nil
 			case a.Name == "":
-				return "What you look after is written down. " + seen, nil
+				return "The goal is written down. " + seen, nil
 			}
-			return fmt.Sprintf("You are called %s now, and what you look after is written down. %s", oneLine(now.Name), seen), nil
+			return fmt.Sprintf("The codename is %s now, and the goal is written down. %s", oneLine(now.Name), seen), nil
 		})
 }

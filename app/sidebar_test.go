@@ -34,7 +34,7 @@ func TestWhaleListSaysWhereTheKeysAre(t *testing.T) {
 	}
 	plain := edge()
 	for range 30 {
-		if a, ok := d.starts(d.holds()); ok && a.Bounds.X < theme.SidebarWidth && a.Bounds.Y > 130 {
+		if strings.HasPrefix(d.holds(), "1.4 发版") {
 			break
 		}
 		d.press(0, ui.KeyTab)
@@ -124,5 +124,38 @@ func TestShelvesSayWhereTheKeysAre(t *testing.T) {
 				t.Errorf("键盘在这一列（%q），选中的那行里没有焦点环 %v", d.holds(), got)
 			}
 		})
+	}
+}
+
+// 小鲸守的是你，不是目标之一：左栏从上到下是搜索框、小鲸、需要你的、新目标，再往下才是小标题「最近」和目标。
+// 点小鲸就是去它那里，它那一行和目标的一样能右键编辑。
+func TestLittleWhaleSitsOnTopOfTheSidebar(t *testing.T) {
+	d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
+	list, ok := d.AccessByRole(ui.RoleList, "鲸鱼")
+	if !ok {
+		t.Fatal("没有目标那一列")
+	}
+	var ys []float32
+	for _, name := range []string{"搜索", "小鲸", "需要你的", "新目标"} {
+		a, ok := d.starts(name)
+		if !ok || a.Bounds.X > theme.SidebarWidth {
+			t.Fatalf("左栏没有「%s」", name)
+		}
+		ys = append(ys, a.Bounds.Y)
+	}
+	recent := slices.IndexFunc(d.AccessAll(), func(a ui.AccessInfo) bool { return a.Role == ui.RoleHeading && a.Name == "最近" })
+	if recent < 0 {
+		t.Fatal("没有小标题「最近」")
+	}
+	ys = append(ys, d.AccessAll()[recent].Bounds.Y, list.Bounds.Y)
+	if !slices.IsSorted(ys) {
+		t.Errorf("从上到下应当是搜索框、小鲸、需要你的、新目标、最近、目标，在 %v", ys)
+	}
+	if home, _ := d.starts("小鲸"); home.Bounds.Y+home.Bounds.H > list.Bounds.Y {
+		t.Errorf("小鲸 %v 在目标那一列 %v 里", home.Bounds, list.Bounds)
+	}
+	d.tap(t, "小鲸")
+	if got := d.win.Now().Whale; got != fake.Main {
+		t.Errorf("点了小鲸，到了 %v", got)
 	}
 }

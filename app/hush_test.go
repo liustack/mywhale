@@ -112,6 +112,19 @@ func (d *desk) unsent(text string, waits func() bool) {
 
 func yes() bool { return true }
 
+// toQuestion 让小鲸的那个提问露出来：底下有汇总的卡片时，它可能在看得到的地方上面。
+func (d *desk) toQuestion(t *testing.T) {
+	t.Helper()
+	for _, e := range d.world.Services().Conversations.Entries(fake.Main, 0, 500) {
+		if e.Question != nil && e.Question.ID == oldVersion {
+			d.win.Visit(fake.Main, e.ID, 0)
+			d.Advance(time.Second)
+			return
+		}
+	}
+	t.Fatal("小鲸的对话里没有那个提问")
+}
+
 // 通知上写的那句没算数，提问还等着：回到窗口，那句话在它的卡片里，按一下「回答」就交出去。自己不会交。
 func TestWordsThatDidNotCountWaitOnTheCard(t *testing.T) {
 	const words = "支持到年底"
@@ -152,6 +165,7 @@ func TestWordsThatDidNotCountWaitOnTheCard(t *testing.T) {
 
 	// 那一格里正写着的不丢，同一句不写两遍。
 	d = open(t, setup{saved: app.Saved{Whale: fake.Main}})
+	d.toQuestion(t)
 	d.tap(t, locales.QuestionOwn())
 	d.Type("我想想")
 	d.unsent(words, yes)
@@ -162,6 +176,7 @@ func TestWordsThatDidNotCountWaitOnTheCard(t *testing.T) {
 
 	// 刚在卡片上答过、还能反悔的不动。
 	d = open(t, setup{saved: app.Saved{Whale: fake.Main}})
+	d.toQuestion(t)
 	d.tap(t, "先不写")
 	d.unsent(words, yes)
 	d.Advance(time.Second)

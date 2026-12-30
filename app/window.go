@@ -63,11 +63,11 @@ type Window struct {
 	Pane *ui.Signal[Pane]
 
 	sv Services
-	// at 是左栏选中的那头鲸鱼，或者 inbox、fresh、nobody。whale 是最近看的那头鲸鱼。
+	// at 是左栏选中的那头鲸鱼，或者 inbox、nobody。whale 是最近看的那头鲸鱼。
 	at         *ui.Signal[int64]
-	came       int64 // 翻到空白页之前在哪
 	whale      *ui.Signal[int64]
 	items      *ui.Signal[[]pending.Item]
+	cards      *ui.Signal[[]pending.Card]   // 小鲸对话底下的卡片
 	unsearched *ui.Signal[bool]             // 说过这个账号没有联网搜索了
 	made       *ui.Signal[[]artifacts.File] // 最近看的那头鲸鱼的产物
 	sick       *ui.Signal[health.Problem]
@@ -164,8 +164,8 @@ func NewWindow(sv Services, saved Saved) *Window {
 		sv:   sv,
 		Peek: &files.Peek{},
 		gone: ui.NewSignalFunc(map[int64]bool{}, nil), doubts: ui.NewSignal(0),
-		items: ui.NewSignalFunc(sv.Pending.Items(), nil),
-		sick:  ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
+		items: ui.NewSignalFunc(sv.Pending.Items(), nil), cards: ui.NewSignalFunc(sv.Digest.Cards(), nil),
+		sick: ui.NewSignal(sv.Health.Problem()), unsearched: ui.NewSignal(saved.NoSearch),
 		left: ui.NewSignal(!saved.HideSidebar), right: ui.NewSignal(!saved.HideInspector),
 		squeezed: ui.NewSignal(squeeze{}),
 		threads:  map[int64]*chat.Thread{}, foot: ui.NewSignal[float32](theme.Composer + theme.LG), low: ui.NewSignal[float32](theme.Composer + theme.LG),
@@ -312,6 +312,8 @@ func brief(it pending.Item) (short, what string) {
 		return locales.StuckBrief(), it.Request.Stuck.What
 	case it.Request != nil && it.Request.Yours != nil:
 		return locales.BrowserBrief(), it.Request.Title
+	case it.Request != nil && it.Request.Goal != nil:
+		return locales.ApprovalGoalBrief(), it.Request.Goal.Codename
 	case it.Request != nil:
 		return locales.TaskNeedsApproval(), it.Request.Title
 	}
@@ -410,9 +412,6 @@ func (w *Window) Go(id int64) {
 		if was > 0 {
 			w.leaf.kept[was] = w.leaf.want.Peek()
 		}
-		if id == fresh {
-			w.came = was
-		}
 	}
 	w.at.Set(id)
 	if was != id {
@@ -464,11 +463,15 @@ func (d deciding) Approve(id int64) error {
 	if err != nil {
 		return err
 	}
-	if made := d.Proposed(id); made != 0 {
+	if made := d.Proposed(id); made != 0 { // 人留在原处，左栏里新的那一行亮一下
 		d.w.Roster.Refresh()
-		if d.w.at.Peek() != inbox {
-			d.w.Go(made)
-		}
+		d.w.Roster.Lit.Set(made)
+		d.w.c.After(theme.Lit, func() {
+			if d.w.Roster.Lit.Peek() == made {
+				d.w.Roster.Lit.Set(0)
+			}
+		})
+		d.w.home()
 		return nil
 	}
 	d.w.home()
@@ -506,9 +509,6 @@ func (d deciding) Later(id int64) (time.Time, error) {
 
 // talking 是眼前的那条对话，跟着它换。thread 只是这会儿的那一条。
 func (w *Window) talking() *chat.Thread {
-	if w.at.Get() == fresh {
-		return w.threadOf(fresh)
-	}
 	return w.threadOf(w.whale.Get())
 }
 
@@ -518,11 +518,8 @@ func (w *Window) threadOf(id int64) *chat.Thread {
 	if t := w.threads[id]; t != nil {
 		return t
 	}
-	src := w.sv.Conversations
-	if id == fresh {
-		src = chat.Fresh{Conversations: src, Text: w.saved.Fresh, Begun: w.begun, Hang: w.hangAll}
-	}
-	t, _ := chat.NewThread(src, id, w.c.Post) // 对话和窗口一样长命，不用停
+	t, _ := chat.NewThread(w.sv.Conversations, id, w.c.Post) // 对话和窗口一样长命，不用停
+	t.Goals = func() bool { return w.Roster.Peek(id).Main }
 	w.threads[id] = t
 	t.Restore(w.saved.Places[id])
 	return t
@@ -579,9 +576,6 @@ func (w *Window) View() {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if w.Pages.Escape() || w.shutWork() || w.unwrite() || w.shut() {
 			return
-		}
-		if w.at.Peek() == fresh {
-			w.leave()
 		}
 	})
 	// 提示条出来的时候，对话往上让出它那么高，不压住正在做的那一行。
@@ -722,6 +716,7 @@ func (w *Window) follow() {
 	c := w.c
 	ui.OnCleanup(w.sv.Whales.Watch(func() { c.Post(func() { w.Roster.Refresh(); w.look() }) }))
 	ui.OnCleanup(w.sv.Pending.Watch(func() { c.Post(func() { w.items.Set(w.sv.Pending.Items()) }) }))
+	ui.OnCleanup(w.sv.Digest.Watch(func() { c.Post(func() { w.cards.Set(w.sv.Digest.Cards()) }) }))
 	ui.OnCleanup(w.sv.Health.Watch(func() { c.Post(func() { w.sick.Set(w.sv.Health.Problem()) }) }))
 	ui.Watch(func() bool { return w.at.Get() == nobody && len(w.Roster.All.Get()) > 0 }, func(hatched, _ bool) {
 		if hatched { // 头一次打开，引擎刚把小鲸建好
@@ -841,17 +836,20 @@ func (w *Window) depart(id int64) {
 // news 报告它有没有等着你看的东西。
 func news(k whales.Whale) bool { return k.Unread > 0 || k.State == whales.Done }
 
-// sidebar 是左栏：红绿灯那一行，搜索框，新目标、「需要你的」两行，一行小标题「最近」，鲸鱼。
+// sidebar 是左栏：红绿灯那一行，搜索框，小鲸，「需要你的」、新目标两行，一行小标题「最近」，目标。
 func (w *Window) sidebar() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, theme.SidebarInset, theme.SM, theme.SidebarInset)).Children(func() {
 		ui.Row().DragWindow().Style(s.Width(s.Fill), s.Height(theme.BarHeight), s.Shrink(0))
 		w.searchBox()
+		whales.Home(w.Roster, w.at, w.actions())
 		ui.Column().Style(s.Width(s.Fill), s.Shrink(0), s.Margin(0, 0, theme.SM, 0)).Children(func() {
-			kit.Hinted(w.sideRow(kit.SymCompose, locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 			w.tray()
+			kit.Hinted(w.sideRow(kit.SymCompose, locales.SidebarNewWhale, func() bool { return false }, w.begin, nil), locales.SidebarNewWhale, ui.Cmd, ui.KeyN)
 		})
-		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样
-		ui.Text(locales.SidebarRecents).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
+		// 小标题和头像、行首的图标是同一条左边，和底下的组隔 SM，和右栏的标题一样。还没有目标时没有它
+		ui.Show(func() bool { return len(w.Roster.Everyone()) > 1 }, func() {
+			ui.Text(locales.SidebarRecents).Role(ui.RoleHeading).Style(theme.Section, theme.OneLine, s.Height(theme.Pt(theme.SectionRow)), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Margin(0, 0, theme.SM, 0), s.Shrink(0))
+		})
 		whales.List(w.Roster, w.at, w.actions())
 	})
 }
@@ -919,9 +917,6 @@ func (w *Window) dropSays() string {
 	if t := w.aside(); t != nil {
 		return kit.Named(locales.WindowDrop, w.Roster.Find(t.Whale).Name)
 	}
-	if w.at.Get() == fresh {
-		return locales.WindowDropNew()
-	}
 	return kit.Named(locales.WindowDrop, w.Roster.Find(w.whale.Get()).Name)
 }
 
@@ -966,17 +961,8 @@ type page struct {
 
 // talk 是一头鲸鱼的对话和输入区。
 func (w *Window) talk(t *chat.Thread) {
-	hint := func() string {
-		k := w.Roster.Find(t.Whale)
-		if k.Unnamed { // 拿来顶替名字的是你那句话的开头，「跟它说」读不通
-			return locales.ChatHintUnnamed()
-		}
-		return kit.Named(locales.ChatHint, k.Name)
-	}
+	hint := func() string { return kit.Named(locales.ChatHint, w.Roster.Find(t.Whale).Name) }
 	empty := w.hello
-	if t.Whale == fresh {
-		hint, empty = locales.OneThingHint, w.ask
-	}
 	ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Show(t.Empty, func() { empty(t) }, func() { chat.Timeline(t, w.stage, w.searching) })
@@ -988,6 +974,9 @@ func (w *Window) talk(t *chat.Thread) {
 			ui.Row().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Height(0), s.Align(s.End), s.Justify(s.End), s.Padding(0, 0, theme.SM, 0)).Children(func() { chat.Latest(t) })
 			in := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column)), s.Gap(theme.XS))
 			in.Children(func() {
+				ui.Show(func() bool { return w.Roster.Find(t.Whale).Main }, func() { // 小鲸的窗口是汇总处
+					w.inbox.Digest(w.cards.Get, func(id int64) { w.sv.Whales.Seen(id, nil) })
+				})
 				w.stopped(t.Whale)
 				w.trouble(t.Whale)
 				chat.Composer(t, w.Peek, hint, chat.Adds{Files: func() { w.attachPicked(t) }, Folder: func() { w.attachFolder(t) }, CanFolder: w.PickFolder != nil}, w.takeKey)
@@ -1059,10 +1048,6 @@ func (w *Window) attachFolder(t *chat.Thread) {
 
 // dropped 收下拖到输入区上的：文件进输入区，文件夹挂到这个目标上。
 func (w *Window) dropped(t *chat.Thread, paths []string) {
-	if t.Whale == fresh { // 目标还没有，文件夹先在输入区里等着，发出第一句时挂上
-		w.attach(t, paths)
-		return
-	}
 	var files []string
 	for _, p := range paths {
 		// 应用自己的文件夹交给 attach，它和拖进来的别的文件一起说「加不进来」
@@ -1110,13 +1095,6 @@ func (w *Window) hang(whale int64, dir string) {
 	w.c.ToastAction(locales.ChatFolderHung(name), locales.CommonUndo(), func() {
 		kit.Tell(locales.FoldersNotRemoved(), w.sv.Folders.Drop(whale, dir))
 	})
-}
-
-// hangAll 把空白页上放进来的文件夹挂到刚建好的目标上。
-func (w *Window) hangAll(whale int64, dirs []string) {
-	for _, d := range dirs {
-		kit.Tell(locales.FoldersNotAdded(filepath.Base(d)), w.sv.Folders.Add(whale, d))
-	}
 }
 
 func (w *Window) attach(t *chat.Thread, files []string) {

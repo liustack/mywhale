@@ -91,22 +91,6 @@ func TestAFileTheUserLooksAtGoesAlongByItsPath(t *testing.T) {
 	})
 }
 
-func TestAWhaleBeginsWithAFolder(t *testing.T) {
-	enginetest.Run(t, func(w *enginetest.World) {
-		w.NewWhale("小鲸", "")
-		dir := real(t)
-		made, _, err := w.BeginWhale(ctx, engine.Beginning{Key: "k", Attach: func(string) ([]engine.Attachment, error) {
-			return []engine.Attachment{{Name: "发票", Path: dir, MIME: engine.FolderMIME}}, nil
-		}})
-		w.Must(err)
-		w.Sleep(3 * time.Second)
-		if made.Name != "发票" || len(made.Folders) != 0 {
-			t.Errorf("made %+v", made)
-		}
-		contains(t, "what the whale is told", w.Dsh.Chat(made.ID)[0].Text, "\n- folder: "+dir+"\n")
-	})
-}
-
 // What a whale has made may be handed on to another. Nothing else of the
 // application may.
 func TestTheApplicationsOwnThingsAreKnown(t *testing.T) {

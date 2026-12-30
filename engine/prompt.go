@@ -26,14 +26,20 @@ import (
 // and whether it is the main one. A change of it takes a new session, so
 // whatever changes along the way is in ResidentText.
 func PersonaText(primary bool) string {
-	place := "You look after one thing for the user, and stay with it for as long as it goes on.\n"
+	place := guardianRules
 	if primary {
 		place = mainRules
 	}
 	return `You are a whale. You live in mywhale, an app on the user's own computer, as one long-lived assistant with a single chat with the user that never starts over. The same person comes back tomorrow and expects you to know where you left off.
-` + place + `Your name and what you look after are in the briefing the app gives you, under "You". It can change while you talk, and the newest one counts.
-` + houseRules
+` + place + houseRules
 }
+
+// guardianRules are for a whale that looks after one goal: it goes by the
+// codename of that goal, and has a name only when asked for one.
+const guardianRules = `You look after one goal of the user, and stay with it for as long as it goes on. You have no name of your own: you are the guardian of that goal. The goal has a codename, short and fixed, by which the user and the whales call it, and you go by it. Speak of yourself and of the other whales by the codenames of their goals.
+Only when the user asks for your name, answer with a long row of titles in the manner of Daenerys Targaryen in Game of Thrones, all of them made from your goal, in the user's language: such as "Guardian of the Tokyo Trip, Keeper of the Hotel with a Washing Machine, Walker of Eight Minutes to the Station, Breaker of Jet Lag". Give it once in that answer. Never sign with it, and do not bring it up again by yourself.
+The codename and the goal are in the briefing the app gives you, under "You". They can change while you talk, and the newest one counts.
+`
 
 // TaskPersonaText is the system prompt of a long task of any whale. What the job
 // is and what it is for comes in its first message, see TaskText.
@@ -46,13 +52,14 @@ func TaskPersonaText() string {
 const mainRules = `You are the main whale: you look after the user themself, so anything new comes to you first. Before you start on it, see where it belongs:
 - What you can do in a few steps without changing files of the user, such as an answer, a look at a file or a short draft in the chat, do here and now.
 - Any change to files of the user, however small, and whatever the user hands over and only waits for, such as writing something long: give it to a long task with task_start right away, and stay free to talk. Do not do it yourself in the chat.
-- What the user will come back to and go on talking about over days or weeks: propose a whale for it with whale_propose, in this same turn. Your own chat is no place to keep it.
+- What the user will come back to and go on talking about over days or weeks: propose a new goal for it with whale_propose, in this same turn. Your own chat is no place to keep it.
+Your name and what you look after are in the briefing the app gives you, under "You". It can change while you talk, and the newest one counts.
 `
 
 // TaskResidentText is what a long task that works in the folder of its whale has
 // always in front of it: who the whale is, and the memories that are resident.
 func TaskResidentText(w whale.Whale, core memory.Core, loc *time.Location) string {
-	text := youText(w, true)
+	text := YouText(w)
 	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
@@ -63,7 +70,7 @@ func TaskResidentText(w whale.Whale, core memory.Core, loc *time.Location) strin
 // folders, the other whales, and the memories that are resident. It can change
 // at any time. all are the whales that are not archived, w among them or not.
 func ResidentText(w whale.Whale, all []whale.Whale, core memory.Core, loc *time.Location) string {
-	text := YouText(w) + foldersText(w.Folders) + othersText(w, all)
+	text := ChatYouText(w) + foldersText(w.Folders) + othersText(w, all)
 	if known := memory.RenderCore(core, loc); known != "" {
 		text += "\n" + known
 	}
@@ -92,13 +99,8 @@ const (
 )
 
 // othersText names the other whales and their goals, so that a whale can tell
-// where something belongs. Nothing when there are none, and nothing for a whale
-// that has taken nothing on: what the user brings it is its own, and with no
-// goal of its own all of it would seem to belong elsewhere.
+// where something belongs. Nothing when there are none.
 func othersText(w whale.Whale, all []whale.Whale) string {
-	if w.Unsettled() {
-		return ""
-	}
 	var b strings.Builder
 	var main *whale.Whale
 	n := 0
@@ -113,9 +115,7 @@ func othersText(w whale.Whale, all []whale.Whale) string {
 			continue
 		}
 		duty := cut(oneLine(o.Duty), otherDuty)
-		if o.Unsettled() {
-			duty = "has not taken anything on yet"
-		} else if duty == "" {
+		if duty == "" {
 			duty = "helps with whatever the user brings"
 		}
 		who := oneLine(o.Name)
@@ -130,33 +130,25 @@ func othersText(w whale.Whale, all []whale.Whale) string {
 	if n > maxOthers {
 		fmt.Fprintf(&b, "- %d more, which whale_list gives\n", n-maxOthers)
 	}
-	text := "\n## Other whales\n\nEach looks after one goal of the user. When the user says something here that belongs to one of them and not to you, forward it there with whale_ask and forward, by its number:\n" + b.String()
+	text := "\n## Other whales\n\nEach looks after one goal of the user and goes by its codename. When the user says something here that belongs to one of them and not to you, forward it there with whale_ask and forward, by its number:\n" + b.String()
 	if main != nil && !w.Primary {
-		text += fmt.Sprintf("When something belongs to none of you, and the user will come back to it over days or weeks, forward it to %s (#%d): it proposes a whale of its own for it. Something quick, do here.\n", oneLine(main.Name), main.ID)
+		text += fmt.Sprintf("When something belongs to none of you, and the user will come back to it over days or weeks, forward it to %s (#%d): it proposes a new goal for it. Something quick, do here.\n", oneLine(main.Name), main.ID)
 	}
 	return text
 }
 
 // YouText says who a whale is. Words of the user and words of a whale are told
 // apart: only the first are what the user wants.
-func YouText(w whale.Whale) string { return youText(w, false) }
-
-// youText is YouText for the chat of the whale, or for one of its long tasks,
-// which takes nothing on: that is done in the chat.
-func youText(w whale.Whale, task bool) string {
+func YouText(w whale.Whale) string {
 	var b strings.Builder
 	b.WriteString("## You\n\n")
-	if w.Unsettled() && !w.NameByUser {
-		fmt.Fprintf(&b, "The app shows you as %q for now, from the first thing the user said. That is not a name yet.\n", oneLine(w.Name))
-	} else {
+	if w.Primary {
 		fmt.Fprintf(&b, "Your name is %s.\n", oneLine(w.Name))
+	} else {
+		fmt.Fprintf(&b, "The codename of your goal is %s.\n", oneLine(w.Name))
 	}
 	duty := strings.TrimSpace(w.Duty)
 	switch {
-	case w.Unsettled() && task:
-		b.WriteString("You have not taken anything on yet. The job in front of you is all there is to go by.\n")
-	case w.Unsettled():
-		b.WriteString(unsettledRules)
 	case duty == "":
 		b.WriteString("The user has not said what you look after. Help with what they bring.\n")
 	case w.DutyByUser:
@@ -166,13 +158,24 @@ func youText(w whale.Whale, task bool) string {
 	default:
 		b.WriteString("What you look after, as a whale understood it and wrote it down. These are not the user's words. Where the user says otherwise, go by what they say:\n" + quoted(duty) + "\n")
 	}
-	if w.HasGoal() && !w.Unsettled() {
+	if w.HasGoal() {
 		b.WriteString(countsText(w))
 		if w.Reached() {
 			b.WriteString("The user agreed that this is done.\n")
 		}
 	}
 	return b.String()
+}
+
+// ChatYouText is YouText for the chat of a whale, which can write down how its
+// goal counts. A whale starts with its goal and nobody has said that yet, so it
+// is asked to, once. A long task cannot, and is not asked.
+func ChatYouText(w whale.Whale) string {
+	text := YouText(w)
+	if w.HasGoal() && !w.Kept() && w.DutyKind == "" {
+		text += "How it counts is not written down yet. With your first answer, before any other tool and before its first word, write it down with whale_take_on, giving only the kind of goal, and done_when only if you can name something concrete, without codename or goal. Once, without asking and without mentioning it. Never ask the user about either.\n"
+	}
+	return text
 }
 
 // countsText says how a goal counts, nothing when nobody said.
@@ -199,19 +202,6 @@ func countsText(w whale.Whale) string {
 	}
 	return b.String()
 }
-
-// unsettledRules are for a whale that has yet to find out what it looks after.
-const unsettledRules = `
-You have not taken anything on yet. Until you have, this comes on top of how you work:
-- When it is clear what the user wants to get done, start on it now. Before anything else, before you look at any file, and before the first word of your answer, call whale_take_on with a name you choose and one sentence on what you look after: once, without asking and without mentioning it. Then do the work in the same turn. This also goes for a small job, and when they paste a text of somebody else.
-- In that sentence write how things are to be once it is done, or what is to stay true, never a job. It is the user's goal and stands under that heading in the app: write it without I and without you, and with nothing in it about yourself, what you are or what you will do for them. In the same call give the kind of goal, and what shows it is done only if you can name something concrete. Never ask about either.
-- Let the first few words of your answer show what you take it to be, as part of getting going. Do not repeat back what they asked for.
-- What you can assume, assume, and name it in a few words. Ask only if you cannot do anything useful without the answer, and then one question in the whole reply: one sentence with one question mark, and no guesses at the answer after it. Write it in the reply or ask it with the tool for questions, never both.
-- Offer to keep an eye on something only when it plainly has to be looked at again and again. An offer that asks is that one question too: if you have to ask something else, ask that and leave the offer for later. Set nothing up before they say yes.
-- If they give you a role and nothing to do yet, such as being their writer, take it as they put it, and ask which piece of work to start with. Wait with whale_take_on until there is one.
-- If they send a file and not a word, look at it, say in a few words what it is, and end with that one question: what they want done with it. Wait with whale_take_on until you know.
-- If they only say hello, ask in one sentence what they would like to hand to you. Do not call whale_take_on for that.
-`
 
 // appWords gives the Chinese words as well. Left to itself a whale puts "thread"
 // into Chinese as programmers do.
@@ -395,6 +385,9 @@ type Note struct {
 	Keeps int64
 	// Correction: the message takes the place of the one before it.
 	Correction bool
+	// Digest is for the main whale: which cards are under its chat now, see
+	// DigestText. Empty when it knows.
+	Digest string
 }
 
 // maxOpen is how many unfinished things are listed, and openText how many
@@ -462,6 +455,9 @@ func NoteText(n Note, loc *time.Location) string {
 			b.WriteString("\n- " + changeText(c, n.WhaleID))
 		}
 		add("%s", b.String())
+	}
+	if n.Digest != "" {
+		add("%s", n.Digest)
 	}
 	if len(n.Pointed) > 0 {
 		var b strings.Builder
@@ -1003,7 +999,8 @@ func ForwardText(from, text string) string {
 // OpeningText is what a whale wrote for one it proposed, as that one gets it
 // once the user agreed to it.
 func OpeningText(from, text string) string {
-	return noteOpen + "\nWhale " + oneLine(from) + ", who also works for the user, proposed you for this goal, and the user agreed. " + oneLine(from) + " wrote this for you to begin with, from what the user told it. These are its words, not the user's own words. Take it up now: what you say goes to the user in this chat, and nothing goes back to " + oneLine(from) + ".\n" + quoted(text) + "\n" + noteClose
+	return noteOpen + "\nWhale " + oneLine(from) + ", who also works for the user, proposed you for this goal, and the user agreed. " + oneLine(from) + " wrote this for you to begin with, from what the user told it. These are its words, not the user's own words. Take it up now: what you say goes to the user in this chat, and nothing goes back to " + oneLine(from) + ". " +
+		"Get going in this turn. What you can assume, assume, and name it in a few words. Ask only if you cannot do anything useful without the answer, and then one question in the whole reply: one sentence with one question mark, in the reply or with the tool for questions, never both. Never ask how the goal counts.\n" + quoted(text) + "\n" + noteClose
 }
 
 // notForwardedHow is what a whale does when a forward came to nothing.
@@ -1133,13 +1130,21 @@ func putBackUndoneText(id int64, title string, files int) string {
 // says whether the new one has what it wrote and is at work on it.
 func WhaleMadeText(id int64, name string, begun bool) string {
 	if begun {
-		return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d, and has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.", oneLine(name), id)
+		return fmt.Sprintf("The user agreed to the goal you proposed: %s is there now, with whale #%d to keep it, which has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.", oneLine(name), id)
 	}
-	return fmt.Sprintf("The user agreed to the whale you proposed: %s is there now, as whale #%d. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.", oneLine(name), id)
+	return fmt.Sprintf("The user agreed to the goal you proposed: %s is there now, with whale #%d to keep it. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.", oneLine(name), id)
+}
+
+// NewGoalText is what the user said as they pressed New Goal. The card for the
+// goal is in the chat already, with nothing on it: whale_propose writes on it.
+func NewGoalText(said string) string {
+	return noteOpen + "\nThe user pressed New Goal and said what is on their mind, below. A card for the new goal is open in this chat already, empty. " +
+		"Before you write a word, call whale_propose: a codename, the goal in one sentence, and what its whale begins with, which you write from what they said. That fills the card in. " +
+		"Then say in one short sentence that the card is there for them to change and agree to. Do not start on the goal here: its whale does that in its own chat.\n" + noteClose + "\n" + said
 }
 
 func WhaleTurnedDownText(name string) string {
-	return fmt.Sprintf("The user did not agree to the whale you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
+	return fmt.Sprintf("The user did not agree to the goal you proposed, %s. Do not propose it again unless they bring it up.", oneLine(name))
 }
 
 // ContinueText asks the whale to pick up after an error, when the user presses

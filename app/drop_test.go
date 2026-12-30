@@ -117,7 +117,7 @@ func TestFilesFromTheDockGoToTheComposer(t *testing.T) {
 	}{
 		"眼前这头": {func(*desk) {}, fake.Accounts},
 		"需要你的": {func(d *desk) { d.press(ui.Cmd|ui.Shift, ui.KeyI) }, fake.Accounts},
-		"空白页":  {func(d *desk) { d.press(ui.Cmd, ui.KeyN) }, 0},
+		"新目标":  {func(d *desk) { d.press(ui.Cmd, ui.KeyN) }, fake.Main},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := calm(t, setup{}, fake.Accounts)
@@ -129,9 +129,7 @@ func TestFilesFromTheDockGoToTheComposer(t *testing.T) {
 			if n := count(d, "报价.xlsx"); n != 1 {
 				t.Errorf("输入区里有 %d 个：%q", n, d.Texts())
 			}
-			if c.whale == 0 {
-				d.blank(t)
-			} else if name := d.win.Roster.Peek(c.whale).Name; !strings.Contains(d.title(t), name) {
+			if name := d.win.Roster.Peek(c.whale).Name; !strings.Contains(d.title(t), name) {
 				t.Errorf("停在「%s」，期望「%s」", d.title(t), name)
 			}
 			if n := len(d.world.Services().Conversations.Entries(fake.Accounts, 0, 100)); n != was || len(d.pod()) != pod {

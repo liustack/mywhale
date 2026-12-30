@@ -42,9 +42,12 @@ type Message struct {
 	Text        string
 	Attachments []Attachment
 	Spots       []Spot // what the user pointed at, for whale.KindUser
-	Amends      int64  // the message this one takes the place of, 0 for none
-	AmendedBy   int64  // the message that took the place of this one, 0 for none
-	At          time.Time
+	// NewGoal says of a message of the user that it was written for a new goal,
+	// see Outgoing.NewGoal.
+	NewGoal   bool
+	Amends    int64 // the message this one takes the place of, 0 for none
+	AmendedBy int64 // the message that took the place of this one, 0 for none
+	At        time.Time
 
 	Tool    *ToolUse      // for whale.KindTool
 	Ask     *Ask          // for whale.KindApproval and whale.KindQuestion
@@ -232,10 +235,11 @@ func (e *Engine) view(ctx context.Context, m whale.Message) (Message, error) {
 		Amends: m.Replaces, AmendedBy: m.ReplacedBy, At: m.CreatedAt}
 	switch m.Kind {
 	case whale.KindUser:
-		var err error
-		if out.Spots, err = spotsOf(m); err != nil {
+		d, err := userDataOf(m)
+		if err != nil {
 			return out, err
 		}
+		out.Spots, out.NewGoal = d.Spots, d.NewGoal
 	case whale.KindWhale:
 		if m.State == whale.StateStreaming {
 			if text, ok := e.live.get(m.ID); ok {

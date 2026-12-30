@@ -165,7 +165,7 @@ func TestAWhaleWithSomethingInHandIsNotWrappedUp(t *testing.T) {
 		}
 
 		w.Dsh.Play(id, func(turn *enginetest.Turn) {
-			turn.Ours("whale_propose", args{"name": "阿白", "duty": "x", "message": "x"})
+			turn.Ours("whale_propose", args{"codename": "阿白", "duty": "x", "message": "x"})
 		})
 		w.Say(id, "提一头")
 		w.Sleep(time.Minute)
@@ -196,7 +196,7 @@ func TestAWrappedUpWhaleIsLeftOutByTheOthers(t *testing.T) {
 			var refused, again bool
 			list, _ = turn.Ours("whale_list", args{})
 			ask, refused = turn.Ours("whale_ask", args{"whale_id": id, "message": "哪天"})
-			propose, again = turn.Ours("whale_propose", args{"name": "东京之行", "duty": "x", "message": "x"})
+			propose, again = turn.Ours("whale_propose", args{"codename": "东京之行", "duty": "x", "message": "x"})
 			if !refused || !again {
 				t.Errorf("taken: %q, %q", ask, propose)
 			}

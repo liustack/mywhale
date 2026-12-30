@@ -45,7 +45,7 @@ func TestWhatCameWhileAway(t *testing.T) {
 			t.Ours("task_start", args{"title": "整理", "brief": "整理"})
 			t.Ours("task_start", args{"title": "下载", "brief": "下载"})
 			for _, name := range []string{"阿白", "阿黑"} {
-				t.Ours("whale_propose", args{"name": name, "duty": "管账", "message": "管账"})
+				t.Ours("whale_propose", args{"codename": name, "duty": "管账", "message": "管账"})
 			}
 			t.Say("都去做了")
 		})

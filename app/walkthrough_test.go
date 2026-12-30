@@ -140,7 +140,7 @@ func TestTheEditWindowIsAForm(t *testing.T) {
 	d := calm(t, setup{}, fake.Tokyo)
 	d.command(t, "rename")
 	d.Advance(time.Second)
-	for _, name := range []string{"名字", "目标"} {
+	for _, name := range []string{"代号", "目标"} {
 		field, ok := d.AccessByRole(ui.RoleTextField, name)
 		if !ok {
 			t.Fatalf("没有「%s」这一格", name)
@@ -183,24 +183,6 @@ func TestWaitingToRestartIsSaidOnce(t *testing.T) {
 	d.Advance(time.Second)
 	if d.says("每月对账正在回话") != 0 {
 		t.Error("不等了，还在说")
-	}
-}
-
-// 鲸鱼还没给自己起名字，拿来顶替的是你那句话的开头，写进「跟谁说」里读不通。
-func TestANamelessWhaleIsNotAddressed(t *testing.T) {
-	d := calm(t, setup{}, fake.Main)
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("想学会做天然酵种面包")
-	d.press(0, ui.KeyEnter)
-	if d.holds() != "接着说" {
-		t.Errorf("还没起名，输入框写着 %q", d.holds())
-	}
-	all := d.pod()
-	id := all[len(all)-1].ID
-	d.world.TakeOn(id, "学做面包", "教会我做天然酵种面包")
-	d.Advance(time.Second)
-	if d.holds() != "跟学做面包说" {
-		t.Errorf("起好名了，输入框写着 %q", d.holds())
 	}
 }
 
@@ -288,7 +270,7 @@ func TestWhaleFormLabelsFitInEveryLanguage(t *testing.T) {
 	for _, tag := range apptest.Languages {
 		apptest.In(t, tag)
 		ui.NewTester(func() {}, 1, 1).Close() // 上一个画面定过的语言还记着，清掉
-		for _, say := range []func() string{locales.CommonFieldName, locales.WhaleJob, locales.GoalCountsField} {
+		for _, say := range []func() string{locales.CommonFieldName, locales.WhaleFieldCodename, locales.WhaleJob, locales.GoalCountsField} {
 			if w := bodyWidth(say()); w == 0 || w > theme.FormLabel {
 				t.Errorf("%s：「%s」要 %v 宽，那一列只有 %v", tag, say(), w, theme.FormLabel)
 			}

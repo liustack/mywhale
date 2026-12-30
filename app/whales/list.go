@@ -31,12 +31,14 @@ type Roster struct {
 	Leaving *ui.Signal[map[int64]bool]
 	// Amending 报告键盘是不是在对话里就地改名字和目标的那张卡片里。
 	Amending *ui.Signal[bool]
+	// Lit 是刚建好的那一行，亮一下让你看见它在哪，0 是没有。
+	Lit *ui.Signal[int64]
 }
 
 // NewRoster 读一遍 pod。别的那几个函数由窗口填。
 func NewRoster(p Pod, now func() time.Time) *Roster {
 	all := p.Whales()
-	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false), Amending: ui.NewSignal(false)}
+	return &Roster{Pod: p, Now: now, All: ui.NewSignalFunc(Here(all), nil), Archived: ui.NewSignalFunc(Away(all), nil), Shelf: ui.NewSignal(false), Amending: ui.NewSignal(false), Lit: ui.NewSignal[int64](0)}
 }
 
 // Refresh 重读一遍，自己刚改了什么时用。别处变的 Watch 会说。
@@ -54,6 +56,16 @@ func (r *Roster) Everyone() []Whale { return slices.Concat(r.All.Get(), r.Archiv
 
 // Find 找一头鲸鱼，归档了的也算，绑定里读会跟着变。没有就是零值。
 func (r *Roster) Find(id int64) Whale { return find(id, r.All.Get(), r.Archived.Get()) }
+
+// Main 是小鲸的号，还没建好是 0。
+func (r *Roster) Main() int64 {
+	for _, k := range r.All.Peek() {
+		if k.Main {
+			return k.ID
+		}
+	}
+	return 0
+}
 
 // Peek 同 Find，事件里用。
 func (r *Roster) Peek(id int64) Whale { return find(id, r.All.Peek(), r.Archived.Peek()) }
@@ -123,7 +135,43 @@ type Actions struct {
 // shelf 是「已归档」那一行在列表里的号，哪头鲸鱼都不会是它。
 const shelf int64 = math.MinInt64
 
-// List 画鲸鱼列表。at 是选中的那头。能拖着换顺序，菜单里也能一格一格挪。
+// Home 画小鲸那一行，在左栏最上面，不在目标那一列里。它守的是你，不是目标之一，所以不随谁最近说话上下挪。
+// 它是只有一行的一列，和目标那一列共用选中的那头，样子、右键、拖文件都和目标的一样。
+func Home(r *Roster, at *ui.Signal[int64], do Actions) {
+	ids := ui.NewMemoFunc(func() []int64 {
+		if i := slices.IndexFunc(r.All.Get(), func(k Whale) bool { return k.Main }); i >= 0 {
+			return []int64{r.All.Get()[i].ID}
+		}
+		return nil
+	}, slices.Equal)
+	var keys func() bool
+	list := ui.List(ids, func(id int64) int64 { return id }, func(id int64, row ui.ListRow) {
+		r.whaleRow(id, row, do, func() bool { return keys() })
+	}).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).
+		RowLabel(func(id int64) string { return r.Describe(r.Find(id)) }).
+		RowStyle(s.Of(s.Radius(theme.RadiusRow), s.Justify(s.Center))).
+		Label(locales.SidebarHome())
+	list.Style(s.Width(s.Fill), s.Shrink(0), s.Height(func() float32 { return float32(len(ids.Get())) * theme.Pt(theme.WhaleRow)() }))
+	keys = list.FocusVisible
+	ringOutside(list.Element, ids.Get, at.Get)
+	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
+}
+
+// whaleRow 是一头鲸鱼的一行：右键菜单，拖文件进来，画出来。
+func (r *Roster) whaleRow(id int64, row ui.ListRow, do Actions, keys func() bool) {
+	k := ui.NewMemo(func() Whale { return r.Find(id) })
+	row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
+	over := ui.NewSignal(false)
+	busy := func() bool { return ui.Untrack(r.Leaving.Get)[id] } // 正在删，不接
+	row.Element().OnFileDragOver(func(on bool) { over.Set(on && !busy()) }).OnFileDrop(func(files []string) {
+		if !busy() {
+			do.Give(id, files)
+		}
+	})
+	r.row(k, row, over.Get, keys)
+}
+
+// List 画目标那一列，小鲸不在里面（见 Home）。at 是选中的那头。能拖着换顺序，菜单里也能一格一格挪。
 // 归档了的跟在最后，一行标题，点了才列出来。标题在上，展开的在它底下，点的那一行不挪窝。
 func List(r *Roster, at *ui.Signal[int64], do Actions) {
 	var keys func() bool // 键盘是从 Tab 和方向键走进这一列的，不是点进来的。列表建好才接上
@@ -131,7 +179,9 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		var out []int64
 		add := func(ks []Whale) {
 			for _, k := range ks {
-				out = append(out, k.ID)
+				if !k.Main {
+					out = append(out, k.ID)
+				}
 			}
 		}
 		add(r.All.Get())
@@ -148,16 +198,7 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 			r.shelf(row)
 			return
 		}
-		k := ui.NewMemo(func() Whale { return r.Find(id) })
-		row.Element().ContextMenu(func(m *ui.Menu) { menu(m, r, r.Peek(id), do) })
-		over := ui.NewSignal(false)
-		busy := func() bool { return ui.Untrack(r.Leaving.Get)[id] } // 正在删，不接
-		row.Element().OnFileDragOver(func(on bool) { over.Set(on && !busy()) }).OnFileDrop(func(files []string) {
-			if !busy() {
-				do.Give(id, files)
-			}
-		})
-		r.row(k, row, over.Get, func() bool { return keys() })
+		r.whaleRow(id, row, do, func() bool { return keys() })
 	}).Header(func(id int64) bool { return id == shelf }).RowHeight(theme.WhaleRow).Select(at).SelectionColor(s.Transparent).MoveAnimation(theme.Slide).
 		RowLabel(func(id int64) string {
 			if id == shelf {
@@ -169,10 +210,16 @@ func List(r *Roster, at *ui.Signal[int64], do Actions) {
 		Reorder(func(rows []int, to int) { r.arrange(ui.MoveItems(ids.Peek(), rows, to)) }).
 		Label(locales.SidebarWhales())
 	list.AlwaysBounce()
-	// 不给整列画框。键盘走进来时只在选中的那行里画一圈，见 row。
-	list.FocusRing(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	keys = list.FocusVisible
+	ringOutside(list.Element, ids.Get, at.Get)
 	ui.Effect(func() { list.RowHeight(theme.WhaleRow * theme.Ratio()) })
+}
+
+// ringOutside 管键盘走进一列时那一圈画在哪。选中的那头在这一列里，只在它那行里画，见 row。
+// 选中的在另一列（小鲸那一列和目标那一列共用一个选中），这一列没有哪行能画，就照系统的做法给整列画一圈。
+func ringOutside(list ui.Element, ids func() []int64, at func() int64) {
+	ui.Effect(func() { list.FocusRing(!slices.Contains(ids(), at())) })
 }
 
 // shelf 是「已归档」那一行。
@@ -253,13 +300,21 @@ func (r *Roster) row(k *ui.Memo[Whale], at ui.ListRow, over, keys func() bool) {
 		}
 	}
 	leaving := func() bool { return r.Leaving.Get()[k.Get().ID] }
-	body := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
+	body := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(theme.RadiusRow), s.Padding(0, theme.SidebarLead-theme.SidebarInset), s.Gap(theme.SidebarInset), s.Align(s.Center), s.Position(s.Relative), s.Background(kit.Picked(chosen, lit)), s.Opacity(func() float32 {
 		if leaving() {
 			return theme.Dimmed
 		}
 		return 1
 	}))
 	body.Children(func() {
+		// 刚建好的那一行亮一下，再慢慢退回去。选中的那行本来就看得见，不再亮。
+		ui.Box().AccessHidden(true).IgnoreInput(func() bool { return true }).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Radius(theme.RadiusRow), s.Background(theme.Held),
+			ui.Animate(&ui.Transition{Animation: theme.Dawn, Opacity: true}), s.Opacity(func() float32 {
+				if r.Lit.Get() == k.Get().ID && !chosen() {
+					return 1
+				}
+				return 0
+			}))
 		kit.KeyRing(at, keys, lit)
 		name := func() string { return k.Get().Name }
 		Still(ui.Untrack(k.Get).Look, name, func() State { return k.Get().State }, theme.FaceRow)

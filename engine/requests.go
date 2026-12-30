@@ -32,9 +32,112 @@ type proposal struct {
 	Name    string `json:"name"`
 	Duty    string `json:"duty"`
 	Message string `json:"message"` // what the new whale begins with, see begin
+	// ByUser says that the user wrote the codename and the goal on the card.
+	ByUser bool `json:"by_user,omitempty"`
+	// Blank is a card the user opened with New Goal that the whale has not
+	// written on yet.
+	Blank bool `json:"blank,omitempty"`
 	// Files are what the user gave with what the whale read in the turn it
 	// proposed in. They go along to the new whale.
 	Files []Attachment `json:"files,omitempty"`
+}
+
+// ErrProposalEmpty refuses to make a whale of a card for a new goal that has no
+// codename or no goal yet.
+var ErrProposalEmpty = errors.New("engine: a new goal needs a codename and a goal")
+
+// draftGoal puts the card of a new goal into the chat of the main whale as the
+// user asks for one, with nothing on it yet: what the whale proposes fills it
+// in, see ProposeWhale. Until then it waits for nobody, and the new whale would
+// begin with what the user said. It runs on the goroutine of the conversation.
+func (c *conversation) draftGoal(said string) error {
+	e := c.e
+	detail, err := json.Marshal(proposal{Message: said, Blank: true})
+	if err != nil {
+		return err
+	}
+	r, err := e.approvals.Open(e.ctx, approval.New{WhaleID: c.whale, Kind: askApproval, Tool: AskNewWhale, Detail: detail, Standing: true, Drafting: true})
+	if err != nil {
+		return err
+	}
+	c.showRequest(r) // the user is looking at it: it is theirs, there is nothing to tell
+	return nil
+}
+
+// draft is the card of a new goal of a whale that it has not written on yet,
+// if there is one. The user may have written on it already.
+func draft(undecided []approval.Request, whaleID int64) (approval.Request, proposal, bool) {
+	for _, r := range undecided {
+		var p proposal
+		if r.Tool == AskNewWhale && r.WhaleID == whaleID && r.TaskID == 0 && json.Unmarshal(r.Detail, &p) == nil && p.Blank {
+			return r, p, true
+		}
+	}
+	return approval.Request{}, proposal{}, false
+}
+
+// AmendProposal writes the codename and the goal on the card of a new goal as
+// the user wants them. They are the user's then. The new whale begins with
+// what was written for it all the same.
+func (e *Engine) AmendProposal(ctx context.Context, askID int64, name, duty string) error {
+	name, duty = strings.TrimSpace(name), strings.Join(strings.Fields(duty), " ")
+	switch {
+	case name == "" || duty == "":
+		return ErrProposalEmpty
+	case whale.NameWidth(name) > whale.MaxNameWidth:
+		return whale.ErrNameTooLong
+	}
+	r, err := e.approvals.Get(ctx, askID)
+	if err != nil {
+		return err
+	}
+	if r.Tool != AskNewWhale {
+		return fmt.Errorf("engine: request %d is no new goal", askID)
+	}
+	all, err := e.whales.Whales(ctx, true)
+	if err != nil {
+		return err
+	}
+	for _, w := range all {
+		if strings.EqualFold(oneLine(w.Name), oneLine(name)) {
+			return whale.ErrNameTaken
+		}
+	}
+	var p proposal
+	if err := json.Unmarshal(r.Detail, &p); err != nil {
+		return err
+	}
+	if p.Name == name && p.Duty == duty {
+		return nil
+	}
+	p.Name, p.Duty, p.ByUser = name, duty, true
+	return e.amendProposal(ctx, r, p, false)
+}
+
+// amendProposal writes a card for a new goal anew and shows it so. tell is for
+// the whale that has written on it: the user hears of it as of a new card.
+func (e *Engine) amendProposal(ctx context.Context, r approval.Request, p proposal, tell bool) error {
+	detail, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	c, err := e.conversation(r.WhaleID)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, func() error {
+		now, err := e.approvals.Amend(e.ctx, r.ID, p.Duty, detail)
+		if err != nil {
+			return err
+		}
+		if card, ok := e.cards.Load(r.ID); ok {
+			c.changed(card.(int64))
+			if tell {
+				c.needsUser(now, card.(int64))
+			}
+		}
+		return nil
+	})
 }
 
 // madeFor is the key of the whale a proposal becomes.
@@ -80,9 +183,9 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 			continue
 		}
 		if w.Hidden {
-			return refuse("There is a whale called %s that the user has wrapped up. It comes back, with all it knows, when they speak to it. Tell them so if this belongs there, or propose another name.", p.Name)
+			return refuse("There is a goal with the codename %s that the user has wrapped up. Its whale comes back, with all it knows, when they speak to it. Tell them so if this belongs there, or propose another codename.", p.Name)
 		}
-		return refuse("There is a whale called %s already, see whale_list. Ask that one, or propose another name.", p.Name)
+		return refuse("There is a goal with the codename %s already, see whale_list. Ask its whale, or propose another codename.", p.Name)
 	}
 	var files []Attachment
 	for _, id := range at.heard {
@@ -92,7 +195,22 @@ func (b backend) ProposeWhale(ctx context.Context, c tools.Caller, p tools.Propo
 		}
 		files = append(files, m.Attachments...)
 	}
-	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{oneLine(p.Name), p.Duty, p.Message, files}, func(pending []approval.Request) error {
+	drafts, err := b.e.approvals.Drafts(ctx, at.whale)
+	if err != nil {
+		return err
+	}
+	pending, err := b.e.approvals.Pending(ctx)
+	if err != nil {
+		return err
+	}
+	if r, had, ok := draft(append(drafts, pending...), at.whale); ok && at.task == 0 {
+		if !had.ByUser { // what the user wrote on it stays
+			had.Name, had.Duty = oneLine(p.Name), p.Duty
+		}
+		had.Message, had.Files, had.Blank = p.Message, files, false
+		return b.e.amendProposal(ctx, r, had, true)
+	}
+	return b.e.request(ctx, at, AskNewWhale, p.Duty, proposal{Name: oneLine(p.Name), Duty: p.Duty, Message: p.Message, Files: files}, func(pending []approval.Request) error {
 		for _, r := range pending {
 			var had proposal
 			if json.Unmarshal(r.Detail, &had) == nil && strings.EqualFold(had.Name, oneLine(p.Name)) {
@@ -286,7 +404,7 @@ func (c *conversation) closeRequest(id int64) {
 // allowed: should the application go away in between, the user sees the card
 // again, and not a yes that led to nothing.
 func (c *conversation) grant(r approval.Request) error {
-	if r.Status != approval.Pending {
+	if !r.Status.Undecided() {
 		return approval.ErrDecided
 	}
 	e := c.e
@@ -296,7 +414,10 @@ func (c *conversation) grant(r approval.Request) error {
 		if err := json.Unmarshal(r.Detail, &p); err != nil {
 			return err
 		}
-		made, err := e.CreateWhale(e.ctx, NewWhale{Name: p.Name, Duty: p.Duty, ByWhale: true, Seed: rand.Text(), Key: madeFor(r)})
+		if p.Name == "" || p.Duty == "" {
+			return ErrProposalEmpty
+		}
+		made, err := e.CreateWhale(e.ctx, NewWhale{Name: p.Name, Duty: p.Duty, ByWhale: !p.ByUser, Seed: rand.Text(), Key: madeFor(r)})
 		if err != nil {
 			return err
 		}
@@ -389,7 +510,9 @@ func (c *conversation) turnDown(r approval.Request) error {
 		if err := json.Unmarshal(r.Detail, &p); err != nil {
 			return err
 		}
-		c.tellAsker(r, WhaleTurnedDownText(p.Name), false)
+		if p.Name != "" { // a card nobody wrote on yet was the user's own
+			c.tellAsker(r, WhaleTurnedDownText(p.Name), false)
+		}
 	case AskFolder:
 		var f folderWish
 		if err := json.Unmarshal(r.Detail, &f); err != nil {

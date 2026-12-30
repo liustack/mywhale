@@ -6,56 +6,41 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
-	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"golang.org/x/text/width"
 )
 
-// MaxName is how many characters a name may have. It is the one limit for all
-// who give names: the user, a whale, and the application.
-const MaxName = 20
+// MaxNameWidth is how wide a name may be, in columns, see NameWidth: ten
+// Chinese characters or twenty Latin letters, which is one line of the sidebar
+// without cutting it. It is the one limit for all who give names: the user, a
+// whale, and the application.
+const MaxNameWidth = 20
+
+// NameWidth is how many columns a name takes: a Chinese, Japanese or Korean
+// character two, a mark that goes with the character before it none, and any
+// other character one.
+func NameWidth(name string) int {
+	n := 0
+	for _, r := range name {
+		if !joins(r) {
+			n += columns(r)
+		}
+	}
+	return n
+}
 
 var (
-	ErrNameTooLong = fmt.Errorf("whale: a name has at most %d characters", MaxName)
+	ErrNameTooLong = fmt.Errorf("whale: a name is at most %d columns wide", MaxNameWidth)
 	// ErrSettled refuses a whale that writes for a second time what it looks
 	// after, without the user having asked for it.
 	ErrSettled = errors.New("whale: what it looks after is settled")
 	// ErrByUser is an ErrSettled because the user has settled it.
 	ErrByUser = fmt.Errorf("%w by the user", ErrSettled)
-	// ErrBegun refuses to begin a whale with a message that began one before.
-	ErrBegun = errors.New("whale: this message has begun a whale already")
-	// ErrHalf refuses a whale that writes down for the first time what it is
-	// called or what it looks after, and not both.
-	ErrHalf = errors.New("whale: the first time it writes both its name and its goal")
 	// ErrCountsByUser refuses a whale that changes how its goal counts, which
 	// the user has set.
 	ErrCountsByUser = errors.New("whale: the user has set how the goal counts")
 )
-
-// Unsettled says that the whale has yet to find out what it looks after.
-func (w Whale) Unsettled() bool { return !w.Primary && w.Duty == "" && !w.DutyByUser }
-
-// Beginning is a whale that comes with the first thing the user says to it.
-type Beginning struct {
-	ID          int64  // from ReserveID
-	Key         string // of the message, see NewMessage.ClientKey
-	Text        string
-	Attachments []Attachment
-	Seed        string // of its look
-	Folders     []string
-}
-
-// ReserveID gives the number of a whale that is to be. Nobody else gets it.
-func (s *Store) ReserveID(ctx context.Context) (id int64, err error) {
-	err = s.write(ctx, func(tx *sql.Tx) error {
-		id, err = nextID(ctx, tx)
-		return err
-	})
-	return id, err
-}
 
 // nextID takes the next number of the table. AUTOINCREMENT goes on from the row
 // that is kept here for it, which is there once the table had a row.
@@ -66,59 +51,6 @@ func nextID(ctx context.Context, tx *sql.Tx) (id int64, err error) {
 	}
 	err = tx.QueryRowContext(ctx, `UPDATE sqlite_sequence SET seq = seq + 1 WHERE name = 'whales' RETURNING seq`).Scan(&id)
 	return id, err
-}
-
-// Begin adds a whale together with its first message, which is on its way.
-// also writes what others keep of a new whale, in the same transaction. Its
-// name is made from the message until it has a better one.
-func (s *Store) Begin(ctx context.Context, b Beginning, also func(tx *sql.Tx) error) (w Whale, m Message, err error) {
-	err = s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := getWhale(ctx, tx, `made_for = ?`, b.Key); !errors.Is(err, ErrWhaleNotFound) {
-			return errors.Join(ErrBegun, err)
-		}
-		files := make([]string, len(b.Attachments))
-		for i, a := range b.Attachments {
-			files[i] = a.Name
-		}
-		name, key, err := freeName(ctx, tx, b.Text, files)
-		if err != nil {
-			return err
-		}
-		look, err := newLook(ctx, tx, b.Seed)
-		if err != nil {
-			return err
-		}
-		if err := insertWhale(ctx, tx, Whale{ID: b.ID, Name: name, Look: look, Permission: PermissionWorkspaceWrite, CreatedAt: s.now()}, key, b.Key); err != nil {
-			return err
-		}
-		if err := setFolders(ctx, tx, b.ID, b.Folders); err != nil {
-			return err
-		}
-		if w, err = getWhale(ctx, tx, `id = ?`, b.ID); err != nil {
-			return err
-		}
-		if m, err = s.append(ctx, tx, NewMessage{WhaleID: b.ID, Kind: KindUser, State: StateSending, Body: b.Text, ClientKey: b.Key, Attachments: b.Attachments}); err != nil {
-			return err
-		}
-		return also(tx)
-	})
-	return w, m, err
-}
-
-// Begun gives the whale that began with a message, and that message.
-func (s *Store) Begun(ctx context.Context, key string) (w Whale, m Message, err error) {
-	err = s.read(ctx, func(tx *sql.Tx) error {
-		if w, err = getWhale(ctx, tx, `made_for = ?`, key); err != nil {
-			return err
-		}
-		var id int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE whale_id = ? AND client_key = ?`, w.ID, key).Scan(&id); err != nil {
-			return err
-		}
-		m, err = getMessage(ctx, tx, id)
-		return err
-	})
-	return w, m, err
 }
 
 // Matter is what a whale writes about itself. Empty fields stay as they are.
@@ -134,10 +66,10 @@ type Matter struct {
 }
 
 // TakeOn has a whale write what it is called and what it looks after, and gives
-// it as it was and as it is. What the user has settled stays, unless they ask:
-// ErrByUser when nothing is left to write, or else the name alone stays. The
-// first time both a name and a goal are needed, ErrHalf. How the goal counts
-// needs a goal, ErrNoGoal, and stays when the user set it, ErrCountsByUser.
+// it as it was and as it is. Only how the goal counts is the whale's to write by
+// itself. A name or a goal it writes only when the user asks: ErrByUser when the
+// user wrote the goal, else ErrSettled. How the goal counts needs a goal,
+// ErrNoGoal, and stays when the user set it, ErrCountsByUser.
 // A name or a goal the same as before is no change.
 //
 // line is asked for the message in the chat that says so, which is appended in
@@ -155,22 +87,15 @@ func (s *Store) TakeOn(ctx context.Context, id int64, t Matter, line func(was, n
 			t.Duty = ""
 		}
 		counts := t.Kind != "" || t.DoneWhen != ""
-		first := was.Unsettled()
 		if !t.Asked {
 			switch {
-			case first && (t.Name == "" && !was.NameByUser || t.Duty == ""):
-				return ErrHalf
-			case first:
 			case t.Name == "" && t.Duty == "":
 			case was.DutyByUser:
 				return ErrByUser
 			default:
 				return ErrSettled
 			}
-			if first && was.NameByUser {
-				t.Name = ""
-			}
-			if counts && !first && was.CountsByUser {
+			if counts && was.CountsByUser {
 				return ErrCountsByUser
 			}
 		}
@@ -264,83 +189,10 @@ func (s *Store) Revert(ctx context.Context, id, line int64, c Change, data json.
 	return now, err
 }
 
-// nameWidth is how wide a name made from a message may be, in columns: a Latin
-// letter takes one, a Chinese character two. It is half a line of the list.
-const nameWidth = 14
-
-// freeName makes a name nobody has from the first message to a whale.
-func freeName(ctx context.Context, q querier, text string, files []string) (name, key string, err error) {
-	about := headline(text, files)
-	for n := 1; ; n++ {
-		end := ""
-		if n > 1 {
-			end = fmt.Sprintf(" %d", n)
-		}
-		name, key, err := foldName(shorten(about, nameWidth-len(end)) + end)
-		if err != nil {
-			return "", "", err
-		}
-		if err := checkNameFree(ctx, q, key, 0); !errors.Is(err, ErrNameTaken) {
-			return name, key, err
-		}
-	}
-}
-
-// headline is what a message is about at first sight: its first line that says
-// something, or else the name of its first file.
-func headline(text string, files []string) string {
-	for line := range strings.Lines(text) {
-		if line = tidyLine(line); strings.ContainsFunc(line, isWord) {
-			return line
-		}
-	}
-	if len(files) > 0 {
-		name := filepath.Base(files[0])
-		if stem := tidyLine(strings.TrimSuffix(name, filepath.Ext(name))); stem != "" {
-			return stem
-		}
-		if name = tidyLine(name); name != "" {
-			return name
-		}
-	}
-	for line := range strings.Lines(text) {
-		if line = tidyLine(line); line != "" {
-			return line
-		}
-	}
-	return "…"
-}
-
-// lookAt is how many characters of a line count for a name. A paste can have
-// one line of any length.
-const lookAt = 200
-
-// tidyLine gives the beginning of a line without the marks of Markdown in front
-// and what cannot be seen.
-func tidyLine(line string) string {
-	var b strings.Builder
-	n := 0
-	for _, r := range line {
-		if n == lookAt {
-			break
-		}
-		if n++; unicode.IsSpace(r) {
-			b.WriteByte(' ')
-		} else if unicode.IsPrint(r) || r == zeroWidthJoiner {
-			b.WriteRune(r)
-		}
-	}
-	line = strings.TrimLeft(oneLine(b.String()), "#>*-+`~= ")
-	// i18n: the marks at the end of a sentence in both languages
-	return strings.TrimRight(line, "*`~=。.!！,，:： ")
-}
-
-const zeroWidthJoiner = '\u200d'
-
-func isWord(r rune) bool { return !unicode.IsPunct(r) && !unicode.IsSpace(r) }
-
 // joins says that a character belongs to the one before it.
 func joins(r rune) bool { return unicode.Is(unicode.M, r) || r == zeroWidthJoiner }
+
+const zeroWidthJoiner = '\u200d'
 
 func columns(r rune) int {
 	switch width.LookupRune(r).Kind() {
@@ -348,34 +200,4 @@ func columns(r rune) int {
 		return 2
 	}
 	return 1
-}
-
-// shorten cuts a line to some columns, not within a Latin word if that leaves
-// enough, and not within a character that is made of several.
-func shorten(line string, most int) string {
-	used, end := 0, 0
-	for i, r := range line {
-		if used += columns(r); used > most-1 && end == 0 {
-			end = max(i, 1)
-		}
-	}
-	if used <= most {
-		return line
-	}
-	for end > 0 {
-		next, _ := utf8.DecodeRuneInString(line[end:])
-		last, size := utf8.DecodeLastRuneInString(line[:end])
-		if !joins(next) && last != zeroWidthJoiner || size == end {
-			break
-		}
-		end -= size
-	}
-	kept := line[:end]
-	if next, _ := utf8.DecodeRuneInString(line[end:]); columns(next) == 1 && isWord(next) {
-		if i := strings.LastIndexByte(kept, ' '); i > most/3 {
-			kept = kept[:i]
-		}
-	}
-	// i18n: the marks within a sentence in both languages
-	return strings.TrimRight(kept, " ,，、:：;；") + "…"
 }

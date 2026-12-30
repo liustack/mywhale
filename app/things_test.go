@@ -38,24 +38,6 @@ func calm(t testing.TB, o setup, whale int64) *desk {
 	return open(t, o)
 }
 
-// started 是空白页上发出了第一句。
-func started(t testing.TB, o setup) *desk {
-	d := calm(t, o, fake.Main)
-	d.press(ui.Cmd, ui.KeyN)
-	d.Type("想学会做天然酵种面包，从养酵种开始")
-	d.press(0, ui.KeyEnter)
-	return d
-}
-
-// named 是它答过第一句，也给自己起了名字。
-func named(t testing.TB, o setup) (d *desk, id int64) {
-	d = started(t, o)
-	all := d.pod()
-	d.step(500)
-	d.Advance(settle)
-	return d, all[len(all)-1].ID
-}
-
 // wayPage 开着记住的一件活怎么做的那一篇。
 func wayPage(t testing.TB, o setup) *desk {
 	d := calm(t, o, fake.Tokyo)
@@ -68,33 +50,59 @@ func wayPage(t testing.TB, o setup) *desk {
 func things() []thing {
 	return []thing{
 		{name: "头一次打开", file: "first", show: bare},
-		{name: "空白页", file: "blank", show: func(t testing.TB, o setup) *desk {
+		{name: "新目标", file: "new-goal", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.press(ui.Cmd, ui.KeyN)
 			return d
 		}},
-		{name: "空白页，写了字", file: "blank-typed", show: func(t testing.TB, o setup) *desk {
+		{name: "新目标，写了字", file: "new-goal-typed", show: func(t testing.TB, o setup) *desk {
 			d := calm(t, o, fake.Main)
 			d.press(ui.Cmd, ui.KeyN)
 			d.Type("想学会做天然酵种面包，从养酵种开始")
 			return d
 		}},
-		{name: "发出第一句在等", file: "joining", show: started},
-		{name: "鲸鱼起了名字", file: "named", show: func(t testing.TB, o setup) *desk { d, _ := named(t, o); return d }},
+		{name: "新目标的卡片", file: "new-goal-card", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.press(ui.Cmd, ui.KeyN)
+			d.Type("想学会做天然酵种面包，从养酵种开始")
+			d.press(0, ui.KeyEnter)
+			d.step(60)
+			d.Advance(settle)
+			return d
+		}},
+		{name: "小鲸底下的汇总", file: "digest", show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.world.Stuck(fake.Tokyo, "订酒店要填护照号", "你的护照号", false, true)
+			d.Advance(time.Second)
+			return d
+		}},
+		{name: "汇总展开了一张", file: "digest-open", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.tap(t, locales.DigestOneWaits("把 1.4 的公告放上官网"))
+			return d
+		}},
+		{name: "汇总里卡住了的那张", file: "digest-stuck", own: 1, show: func(t testing.TB, o setup) *desk {
+			d := calm(t, o, fake.Main)
+			d.world.Stuck(fake.Tokyo, "订酒店要填护照号", "你的护照号", false, true)
+			d.Advance(time.Second)
+			d.tap(t, locales.DigestOneStuck("订酒店要填护照号"))
+			return d
+		}},
+		{name: "鲸鱼改了代号", file: "named", show: func(t testing.TB, o setup) *desk { d, _ := taken(t, o); return d }},
 		{name: "鼠标在起名那一行上", file: "named-hover", show: func(t testing.TB, o setup) *desk {
-			d, _ := named(t, o)
-			a, _ := d.starts(whales.Matter{Name: "学做面包"}.Said())
+			d, _ := taken(t, o)
+			a, _ := d.starts(whales.Matter{Name: "面包"}.Said())
 			d.MoveTo(center(a.Bounds))
 			return d
 		}},
 		{name: "就地改名", file: "renaming", show: func(t testing.TB, o setup) *desk {
-			d, _ := named(t, o)
-			d.tap(t, whales.Matter{Name: "学做面包"}.Said())
+			d, _ := taken(t, o)
+			d.tap(t, whales.Matter{Name: "面包"}.Said())
 			return d
 		}},
 		{name: "改名没成", file: "renaming-refused", show: func(t testing.TB, o setup) *desk {
-			d, _ := named(t, o)
-			d.tap(t, whales.Matter{Name: "学做面包"}.Said())
+			d, _ := taken(t, o)
+			d.tap(t, whales.Matter{Name: "面包"}.Said())
 			d.press(ui.Cmd, ui.KeyA)
 			d.Type("小鲸")
 			d.press(0, ui.KeyEnter)

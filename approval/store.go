@@ -60,10 +60,13 @@ func NewStore(d *sql.DB, now func() time.Time) *Store {
 }
 
 // Open records a new request. It comes back Pending, or Allowed with
-// PreApproved set when it uses up a pre-approval.
+// PreApproved set when it uses up a pre-approval, or Drafting when asked.
 func (s *Store) Open(ctx context.Context, n New) (Request, error) {
 	if n.Kind != KindApproval && n.Kind != KindQuestion {
 		return Request{}, fmt.Errorf("%w: %q", ErrKind, n.Kind)
+	}
+	if n.Drafting && !n.Standing {
+		return Request{}, fmt.Errorf("%w: only a standing request is drafted", ErrKind)
 	}
 	if len(n.Detail) > 0 && !json.Valid(n.Detail) {
 		return Request{}, fmt.Errorf("%w: detail", ErrBadJSON)
@@ -105,6 +108,9 @@ func (s *Store) Open(ctx context.Context, n New) (Request, error) {
 			}
 		}
 		status, decided := Pending, int64(0)
+		if n.Drafting {
+			status = Drafting
+		}
 		if grant != 0 {
 			status, decided = Allowed, at
 		}
@@ -199,7 +205,7 @@ func (s *Store) decideIn(ctx context.Context, tx *sql.Tx, id int64, kind Kind, s
 	if kind != "" && r.Kind != kind {
 		return Request{}, ErrKind
 	}
-	if r.Status != Pending {
+	if !r.Status.Undecided() {
 		return Request{}, ErrDecided
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE approval SET status = ?, answer = ?, decided_at = ?, later = 0 WHERE id = ?`,
@@ -207,6 +213,34 @@ func (s *Store) decideIn(ctx context.Context, tx *sql.Tx, id int64, kind Kind, s
 		return Request{}, err
 	}
 	return get(ctx, tx, id)
+}
+
+// Amend writes what a pending request of the application itself is about
+// anew, see New.Standing: what the user sees on its card and what is done once
+// it is allowed. A draft is written then, and Pending. One a process waits for
+// is ErrKind, one that is decided ErrDecided.
+func (s *Store) Amend(ctx context.Context, id int64, summary string, detail json.RawMessage) (Request, error) {
+	if len(detail) > 0 && !json.Valid(detail) {
+		return Request{}, ErrBadJSON
+	}
+	var out Request
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		r, err := get(ctx, tx, id)
+		switch {
+		case err != nil:
+			return err
+		case !r.Standing:
+			return ErrKind
+		case !r.Status.Undecided():
+			return ErrDecided
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE approval SET summary = ?, detail = ?, status = ? WHERE id = ?`, summary, string(detail), Pending, id); err != nil {
+			return err
+		}
+		out, err = get(ctx, tx, id)
+		return err
+	})
+	return out, err
 }
 
 // Reapprove records that the user approves an expired request again. The next
@@ -288,7 +322,7 @@ func (s *Store) PutOff(ctx context.Context, id int64, until time.Time) (Request,
 		if err != nil {
 			return err
 		}
-		if r.Status != Pending {
+		if !r.Status.Undecided() {
 			return ErrDecided
 		}
 		at := int64(0)
@@ -339,6 +373,17 @@ func (s *Store) Pending(ctx context.Context) ([]Request, error) {
 	var out []Request
 	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
 		out, err = list(ctx, tx, `WHERE status = ? ORDER BY created_at, id`, Pending)
+		return err
+	})
+	return out, err
+}
+
+// Drafts lists the requests of a whale that are still being written, oldest
+// first.
+func (s *Store) Drafts(ctx context.Context, whaleID int64) ([]Request, error) {
+	var out []Request
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		out, err = list(ctx, tx, `WHERE whale_id = ? AND status = ? ORDER BY created_at, id`, whaleID, Drafting)
 		return err
 	})
 	return out, err

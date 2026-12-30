@@ -33,7 +33,7 @@ const (
 	MaxCron     = 100
 	MaxPattern  = 100
 	MaxNotLike  = 20
-	MaxName     = whale.MaxName
+	MaxName     = whale.MaxNameWidth // in columns, see whale.NameWidth
 	MaxDuty     = 500
 	MaxDoneWhen = whale.MaxDoneWhen
 	MaxStuck    = 200

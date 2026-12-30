@@ -28,40 +28,6 @@ func (w *World) Hatch() {
 	w.changed()
 }
 
-// joining 是刚建的一头要几步才接得上。
-const joining = 60
-
-// Begin 用第一句建一头，名字先用这句话的开头。
-func (t talks) Begin(d chat.Draft) (int64, error) {
-	w := t.w
-	w.mu.Lock()
-	if w.refuse {
-		w.refuse = false
-		w.mu.Unlock()
-		return 0, errors.New("fake: refused")
-	}
-	name, _, _ := strings.Cut(strings.TrimSpace(d.Text), "\n")
-	if name == "" && len(d.Attachments) > 0 {
-		name = d.Attachments[0].Name
-	}
-	k := w.enrol(kit.Fold(name, 10), "")
-	k.Unnamed = true
-	k.State, k.Doing, k.Wait = whales.Thinking, locales.OneThingWaitJoining(), locales.OneThingWaitJoining()
-	e := w.add(k.ID, chat.Entry{Kind: chat.User, Text: d.Text, Attachments: d.Attachments, Delivery: chat.Sending})
-	w.last(k.ID, cmp.Or(d.Text, name))
-	id := k.ID
-	w.mu.Unlock()
-	w.changed()
-	w.after(joining, func() {
-		w.Alter(id, func(k *whales.Whale) { k.State, k.Doing, k.Wait = whales.Idle, "", "" })
-		t.settle(id, e.ID, true)
-	})
-	if m := about(d.Text); m.name != "" {
-		w.after(joining+20, func() { w.TakeOn(id, m.name, m.duty) })
-	}
-	return id, nil
-}
-
 // topic 是演示里听得懂的一件事：听见 about 就回 says，给自己起名字。
 type topic struct{ about, name, duty, says string }
 
@@ -98,11 +64,76 @@ type proposal struct {
 	whale               int64
 }
 
+// request 是这个提议的卡片。blank 是你按了「新目标」，小鲸还没写上。
+func (p *proposal) request(id int64, at time.Time, blank bool) approvals.Request {
+	title := locales.ApprovalNewWhale(p.name)
+	if blank {
+		title = locales.ApprovalGoal()
+	}
+	return approvals.Request{ID: id, Whale: Main, Title: title, Goal: &approvals.Goal{Codename: p.name, Goal: p.duty, Blank: blank}, Verdict: approvals.Pending, At: at}
+}
+
+// blankGoal 是按了「新目标」说的那一句底下当场就有的卡片，空着等小鲸写。拿着锁叫。
+func (w *World) blankGoal(said int64, text string, files []chat.Attachment) chat.Entry {
+	p := &proposal{message: text, files: files}
+	r := p.request(w.id(), w.now(), true)
+	w.proposals[r.ID] = p
+	e := w.add(Main, chat.Entry{Kind: chat.Approval, Request: &r})
+	w.goals[said] = e.ID
+	return e
+}
+
+// fillGoal 是小鲸写上代号和目标，照它听得懂的那件事写。你已经改过的不动。
+func (w *World) fillGoal(card int64, text string) {
+	m := about(text)
+	if m.name == "" {
+		m.name, m.duty = kit.Fold(strings.TrimSpace(text), 6), strings.TrimSpace(text)
+	}
+	w.mu.Lock()
+	e := w.entry(Main, card)
+	if e == nil || e.Request == nil || e.Request.Verdict != approvals.Pending {
+		w.mu.Unlock()
+		return
+	}
+	p := w.proposals[e.Request.ID]
+	if p.name == "" {
+		p.name, p.duty = m.name, m.duty
+	}
+	r := p.request(e.Request.ID, e.Request.At, false)
+	e.Request = &r
+	ch := *e
+	w.mu.Unlock()
+	w.emit(Main, chat.Event{What: chat.Changed, Entry: ch})
+	w.changed()
+}
+
+func (d desk) AmendProposal(id int64, codename, goal string) error {
+	w := d.w
+	w.mu.Lock()
+	p := w.proposals[id]
+	if p == nil {
+		w.mu.Unlock()
+		return errNotFound
+	}
+	for _, k := range w.whales {
+		if strings.EqualFold(k.Name, codename) {
+			w.mu.Unlock()
+			return errors.New(locales.ErrorWhaleName())
+		}
+	}
+	p.name, p.duty = codename, goal
+	w.mu.Unlock()
+	return d.touch(func(e *chat.Entry) bool { return e.Request != nil && e.Request.ID == id }, func(e *chat.Entry) {
+		r := p.request(id, e.Request.At, false)
+		e.Request = &r
+	})
+}
+
 // Propose 演示小鲸提议把一件事交给一头新鲸鱼。files 是那一回合你给它的文件，同意了跟着过去。
 func (w *World) Propose(files ...chat.Attachment) {
 	w.mu.Lock()
 	p := &proposal{name: "学做面包", duty: "教会我做天然酵种面包", message: "想学会做天然酵种面包，从养酵种开始，家里只有一个小烤箱", files: files}
-	r := approvals.Request{ID: w.id(), Whale: Main, Title: locales.ApprovalNewWhale(p.name), Why: p.duty, NewWhale: true, Verdict: approvals.Pending, At: w.now()}
+	r := p.request(w.id(), w.now(), false)
 	w.proposals[r.ID] = p
 	said := w.add(Main, chat.Entry{Kind: chat.Whale, Text: "这件事要一阵子，你会常回来问，单开一头更合适。"})
 	card := w.add(Main, chat.Entry{Kind: chat.Approval, Request: &r})
@@ -110,6 +141,23 @@ func (w *World) Propose(files ...chat.Attachment) {
 	w.emit(Main, chat.Event{What: chat.Added, Entry: said})
 	w.emit(Main, chat.Event{What: chat.Added, Entry: card})
 	w.changed()
+}
+
+// Goal 是照小鲸的提议建好的一头「学做面包」，和你在卡片上按了「创建」一样。演示和测试从这里拿。
+func (w *World) Goal() int64 {
+	w.Propose()
+	w.mu.Lock()
+	var id int64
+	for at, p := range w.proposals {
+		if p.whale == 0 {
+			id = max(id, at)
+		}
+	}
+	w.mu.Unlock()
+	if err := (desk{w}).Approve(id); err != nil {
+		panic(err)
+	}
+	return desk{w}.Proposed(id)
 }
 
 // accept 照提议建一头，小鲸写的开头交给它，它开工。两边的对话里各一行。
@@ -139,13 +187,13 @@ func (d desk) Proposed(id int64) int64 {
 	return 0
 }
 
-// TakeOn 是一头鲸鱼给自己起名字，写下目标。空着的那样不动。头一回是它自己起的，后来是你要它改的。
+// TakeOn 是一头鲸鱼照你说的改了代号或目标。空着的那样不动。
 func (w *World) TakeOn(id int64, name, duty string) {
 	w.mu.Lock()
 	k := w.whale(id)
-	m := whales.Matter{Name: name, Duty: duty, Again: k.Duty != "", Back: k.Duty != ""}
+	m := whales.Matter{Name: name, Duty: duty}
 	was := change{wasName: k.Name, wasDuty: k.Duty, name: cmp.Or(name, k.Name), duty: cmp.Or(duty, k.Duty)}
-	k.Name, k.Duty, k.Unnamed = was.name, was.duty, false
+	k.Name, k.Duty = was.name, was.duty
 	e := chat.Entry{Kind: chat.Notice, Notice: chat.NoticeInfo, Matter: &m}
 	e.Text, e.Detail = m.Words()
 	e = w.add(id, e)
@@ -159,7 +207,7 @@ func (w *World) TakeOn(id int64, name, duty string) {
 func (w *World) Counts(id int64, kind whales.Kind, doneWhen string) {
 	w.mu.Lock()
 	k := w.whale(id)
-	m := whales.Matter{Back: true, Kind: kind, DoneWhen: doneWhen, Keep: kind == whales.Kept}
+	m := whales.Matter{Kind: kind, DoneWhen: doneWhen, Keep: kind == whales.Kept}
 	if kind == k.Kind {
 		m.Kind = whales.Unknown
 	}
@@ -180,7 +228,7 @@ func (t talks) ChangeBack(whale, entry int64) error {
 	w := t.w
 	w.mu.Lock()
 	e, c, ok := w.entry(whale, entry), w.changes[entry], false
-	if e != nil && e.Matter != nil && e.Matter.Back {
+	if e != nil && e.Matter != nil && !e.Matter.Backed {
 		ok = true
 	}
 	if !ok {
@@ -194,7 +242,7 @@ func (t talks) ChangeBack(whale, entry int64) error {
 	}
 	k.Name, k.Duty = c.wasName, c.wasDuty
 	m := *e.Matter
-	m.Back, m.Backed = false, true
+	m.Backed = true
 	e.Matter = &m
 	ch := *e
 	w.mu.Unlock()

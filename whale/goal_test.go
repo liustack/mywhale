@@ -131,17 +131,17 @@ func TestChangingAReachedGoalStartsItAgain(t *testing.T) {
 	}
 }
 
-// How a goal counts is written with it the first time, or after, as long as it
-// is not the user's. The name and the goal stay as they were without the user.
+// How a goal counts a whale writes by itself, as long as it is not the user's.
+// The name and the goal stay as they were without the user.
 func TestAWhaleWritesHowItsGoalCounts(t *testing.T) {
 	s, _ := openStore(t)
 	main := newWhale(t, s, "小鲸")
-	w := begin(t, s, "k", "这周五发 1.4")
-	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4"}, noLine)
-	wantErr(t, err, whale.ErrHalf)
+	w := made(t, s, "发 1.4", "把 1.4 发出去")
+	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.5"}, noLine)
+	wantErr(t, err, whale.ErrSettled)
 	_, now, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4", Duty: "把 1.4 发出去", Kind: whale.DutyEvidence}, noLine)
 	if must(t, err); now.DutyKind != whale.DutyEvidence || now.DoneWhen != "" || now.CountsByUser {
-		t.Errorf("the first time: %+v", now)
+		t.Errorf("the kind: %+v", now)
 	}
 	// Later, by itself: how it counts, and the same name and goal again.
 	_, now, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4", Duty: "把 1.4 发出去", DoneWhen: "tag 打好，安装包在 Releases 上"}, noLine)
@@ -164,8 +164,7 @@ func TestAWhaleWritesHowItsGoalCounts(t *testing.T) {
 	// No goal, no kind of goal.
 	_, _, _, err = s.TakeOn(ctx, main.ID, whale.Matter{Kind: whale.DutyKeep, Asked: true}, noLine)
 	wantErr(t, err, whale.ErrNoGoal)
-	empty := begin(t, s, "e", "随便聊聊")
-	must(t, s.UpdateWhale(ctx, empty.ID, whale.WhaleUpdate{Duty: ptr("x")}))
+	empty := made(t, s, "闲聊", "随便聊聊")
 	must(t, s.UpdateWhale(ctx, empty.ID, whale.WhaleUpdate{Duty: ptr("")}))
 	_, _, _, err = s.TakeOn(ctx, empty.ID, whale.Matter{Kind: whale.DutyUserSays}, noLine)
 	wantErr(t, err, whale.ErrNoGoal)
@@ -177,8 +176,8 @@ func TestAWhaleWritesHowItsGoalCounts(t *testing.T) {
 func TestHowItCountsIsTakenBack(t *testing.T) {
 	s, _ := openStore(t)
 	newWhale(t, s, "小鲸")
-	w := begin(t, s, "k", "这周五发 1.4")
-	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Name: "发 1.4", Duty: "把 1.4 发出去", Kind: whale.DutyUserSays}, noLine)
+	w := made(t, s, "发 1.4", "把 1.4 发出去")
+	_, _, _, err := s.TakeOn(ctx, w.ID, whale.Matter{Kind: whale.DutyUserSays}, noLine)
 	must(t, err)
 	_, _, _, err = s.TakeOn(ctx, w.ID, whale.Matter{Kind: whale.DutyEvidence, DoneWhen: "tag 打好"}, noLine)
 	must(t, err)

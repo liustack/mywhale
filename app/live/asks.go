@@ -38,6 +38,10 @@ func (d desk) Approve(id int64) error {
 	return plain(d.l.eng.Approve(d.l.ctx, id))
 }
 
+func (d desk) AmendProposal(id int64, codename, goal string) error {
+	return d.l.using(func() error { return d.l.eng.AmendProposal(d.l.ctx, id, codename, goal) })
+}
+
 func (d desk) Proposed(ask int64) (whaleID int64) {
 	id, err := d.l.eng.ProposedWhale(d.l.ctx, ask)
 	if err != nil {
@@ -84,7 +88,7 @@ func (d desk) Answer(id int64, picked []int, reply string) error {
 }
 
 var verdicts = map[engine.AskStatus]approvals.Verdict{
-	approval.Pending: approvals.Pending, approval.Allowed: approvals.Approved, approval.Denied: approvals.Denied,
+	approval.Pending: approvals.Pending, approval.Drafting: approvals.Pending, approval.Allowed: approvals.Approved, approval.Denied: approvals.Denied,
 	approval.Cancelled: approvals.Lapsed, approval.Expired: approvals.Lapsed,
 }
 
@@ -115,7 +119,7 @@ func (l *Live) stillOf(a engine.Ask) *still {
 		return s
 	}
 	s := &still{files: map[string]content{}}
-	if a.Status == approval.Pending {
+	if a.Status.Undecided() {
 		l.stills[a.ID] = s
 	}
 	return s
@@ -123,18 +127,24 @@ func (l *Live) stillOf(a engine.Ask) *still {
 
 // request 是一张审批在界面上的样子。等着定的那些只在第一次见到时读一遍要改的文件，
 // 之后一直是那一份：卡片上看到什么，批准的就是什么。
+// laid 是一张还没定的审批排好的样子，和排它时引擎给的那几样。新目标的卡片定之前还会改，改了就重排。
+type laid struct {
+	r          *approvals.Request
+	text, args string
+}
+
 func (l *Live) request(a engine.Ask) *approvals.Request {
-	if a.Status == approval.Pending {
-		if r, ok := l.asks[a.ID]; ok {
-			if !r.Later.Equal(a.Later) { // 推迟、回来都换一份，画着的那张才看得出变了
-				now := *r
+	if a.Status.Undecided() {
+		if was, ok := l.asks[a.ID]; ok && was.text == a.Text && was.args == string(a.Args) {
+			if !was.r.Later.Equal(a.Later) { // 推迟、回来都换一份，画着的那张才看得出变了
+				now := *was.r
 				now.Later = a.Later
-				l.asks[a.ID] = &now
+				was.r = &now
 			}
-			return l.asks[a.ID]
+			return was.r
 		}
 		r := l.lay(a, true)
-		l.asks[a.ID] = &r
+		l.asks[a.ID] = &laid{&r, a.Text, string(a.Args)}
 		return &r
 	}
 	delete(l.asks, a.ID)
@@ -287,10 +297,16 @@ func (l *Live) lay(a engine.Ask, whole bool) approvals.Request {
 		r.Dir = l.short(path)
 	case engine.AskNewWhale:
 		var name, duty, message string
+		var blank, mine bool
 		take("name", &name)
 		take("message", &message) // 同意以后交给它开工
-		take("duty", &duty)       // 就是理由那一段
-		r.Title, r.NewWhale = locales.ApprovalNewWhale(name), true
+		take("duty", &duty)       // 卡片上那一格
+		take("blank", &blank)
+		take("by_user", &mine) // 谁写的不用说，只是不落进原文
+		r.Title, r.Why, r.Goal = locales.ApprovalNewWhale(name), "", &approvals.Goal{Codename: name, Goal: duty, Blank: blank}
+		if blank && name == "" {
+			r.Title = locales.ApprovalGoal()
+		}
 	case engine.AskReached:
 		args = nil
 		if g := a.Reached; g != nil {
@@ -648,7 +664,7 @@ func (l *Live) readTray() error {
 		items = append(items, pending.Item{Whale: k.WhaleID, Entry: k.CardID, In: k.ID, At: k.UpdatedAt, Task: &t})
 	}
 	slices.SortStableFunc(items, func(a, b pending.Item) int { return a.At.Compare(b.At) })
-	maps.DeleteFunc(l.asks, func(id int64, _ *approvals.Request) bool { _, ok := waiting[id]; return !ok })
+	maps.DeleteFunc(l.asks, func(id int64, _ *laid) bool { _, ok := waiting[id]; return !ok })
 	maps.DeleteFunc(l.stills, func(id int64, _ *still) bool { _, ok := waiting[id]; return !ok })
 	l.mu.Lock()
 	l.waiting = waiting
@@ -657,4 +673,47 @@ func (l *Live) readTray() error {
 		l.trayW.tell()
 	}
 	return nil
+}
+
+// 小鲸对话底下的卡片。
+
+type digest struct{ l *Live }
+
+func (d digest) Cards() []pending.Card {
+	d.l.mu.Lock()
+	defer d.l.mu.Unlock()
+	return slices.Clone(d.l.digest)
+}
+
+func (d digest) Watch(fn func()) (stop func()) { return d.l.digestW.watch(fn) }
+
+func (l *Live) readDigest() error {
+	all, err := l.eng.Digest(l.ctx)
+	if err != nil {
+		return reading(locales.ReadInbox, err)
+	}
+	out := make([]pending.Card, len(all))
+	for i, c := range all {
+		out[i] = pending.Card{Whale: c.WhaleID, Name: c.Name, Waits: things(c.Waits, true), Done: things(c.Done, false), Stuck: things(c.Stuck, false)}
+	}
+	if swap(&l.mu, &l.digest, out) {
+		l.digestW.tell()
+	}
+	return nil
+}
+
+// things 是卡片上的几件。要你批准、回答的认它的号，等你定的支线认那条支线，有结果了的支线不是要你定的。
+func things(all []engine.DigestItem, waits bool) []pending.Thing {
+	out := make([]pending.Thing, len(all))
+	for i, it := range all {
+		t := pending.Thing{Task: it.Task, Entry: it.Message, Title: it.Title, At: it.At}
+		switch {
+		case it.Ask != 0:
+			t.Key = pending.Key{Ask: it.Ask}
+		case waits:
+			t.Key = pending.Key{Task: it.Task}
+		}
+		out[i] = t
+	}
+	return out
 }

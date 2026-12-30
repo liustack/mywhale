@@ -290,11 +290,11 @@ func TestWindowForward(t *testing.T) {
 		d.shows("跟小鲸说")
 		d.shows("改成四月的了")
 		d.hides("记进三月的账了")
-		if said := d.mine(one); len(said) != 1 {
+		if said := d.mine(one); len(said) != 2 { // 开新目标的那一句，和转发走的那一句
 			t.Errorf("卡片上回的那句不该经过小鲸，小鲸听到的是 %q", said)
 		}
-		if said := d.mine(two); len(said) != 2 {
-			t.Errorf("每月对账该听到转发来的和卡片上回的两句，听到的是 %q", said)
+		if said := d.mine(two); !slices.Equal(said, []string{"user sent: 记到四月"}) { // 转发来的和小鲸写的开头都不算你在那里说的
+			t.Errorf("每月对账那里你说过的只该有卡片上回的那句，是 %q", said)
 		}
 
 		d.press("去每月对账那边")
@@ -340,7 +340,7 @@ func TestWindowPeek(t *testing.T) {
 		d.shows("跟小鲸说")
 		d.press("打开")
 		d.pass(time.Second)
-		d.shows("接着说")
+		d.shows("跟每月对账说")
 		d.hides("跟小鲸说")
 		d.hides("打开")
 	})
@@ -356,13 +356,13 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 			t.Ours("folder_request", map[string]any{"path": dir, "reason": "发票都在那"})
 		}
 		whale := func(t *enginetest.Turn) {
-			t.Ours("whale_propose", map[string]any{"name": "每月对账", "duty": "每个月底对一遍账", "message": "每个月底对一遍账"})
+			t.Ours("whale_propose", map[string]any{"codename": "每月对账", "duty": "每个月底对一遍账", "message": "每个月底对一遍账"})
 		}
 		for _, c := range []struct {
 			ask             enginetest.Scene
 			press           string
 			folders, whales int
-		}{{folder, "拒绝", 0, 1}, {folder, "批准", 1, 1}, {whale, "拒绝", 1, 1}, {whale, "批准", 1, 2}} {
+		}{{folder, "拒绝", 0, 1}, {folder, "批准", 1, 1}, {whale, "不建了", 1, 1}, {whale, "创建", 1, 2}} {
 			was := [2]int{len(d.sv.Folders.Folders()), len(d.sv.Whales.Whales())}
 			d.Dsh.Play(id, c.ask)
 			d.must(d.ui.Focus("跟小鲸说"))
@@ -377,7 +377,7 @@ func TestWindowNothingNewWithoutYou(t *testing.T) {
 				t.Errorf("点了%s，文件夹 %d 个，鲸鱼 %d 头，应当是 %d 和 %d", c.press, f, w, c.folders, c.whales)
 			}
 		}
-		d.shows("跟每月对账说") // 点头以后人就在它那里
+		d.shows("跟小鲸说") // 建好了人还在小鲸这里
 	})
 }
 

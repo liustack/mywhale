@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/liustack/mywhale/app"
-	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/artifacts"
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/memories"
@@ -60,17 +59,18 @@ type Live struct {
 	talks   map[int64]*talk // 主对话，按鲸鱼
 	insides map[int64]*talk // 后台任务里的对话，按后台任务
 	status  map[int64]engine.Status
-	handed  map[int64]map[string]int64   // 每头鲸鱼交过的文件是几号产物
-	cards   map[int64]int64              // 后台任务的卡片在主对话里的哪一条
-	asks    map[int64]*approvals.Request // 等着定的审批
-	stills  map[int64]*still             // 它们要改的东西，是来问的那一刻读的
-	broken  map[string]bool              // 正读不出来的东西，只说一次
+	handed  map[int64]map[string]int64 // 每头鲸鱼交过的文件是几号产物
+	cards   map[int64]int64            // 后台任务的卡片在主对话里的哪一条
+	asks    map[int64]*laid            // 等着定的审批
+	stills  map[int64]*still           // 它们要改的东西，是来问的那一刻读的
+	broken  map[string]bool            // 正读不出来的东西，只说一次
 
 	// mu 只护着下面这几份列表，拿着它不做别的事。
 	mu       sync.Mutex
 	all      []engine.Whale
 	pod      []whales.Whale
 	items    []pending.Item
+	digest   []pending.Card // 小鲸对话底下的卡片
 	waiting  map[int64]engine.Ask
 	problems []health.Item
 	blocked  bool // 系统不让弹通知
@@ -87,6 +87,7 @@ type Live struct {
 	files    lists[artifacts.File]
 
 	podW, trayW, healthW, memoryW, boardW signal
+	digestW                               signal
 	folderW, purseW, bellW, browserW      signal
 	modelW                                signal
 	screenW                               signal
@@ -100,7 +101,7 @@ type Live struct {
 func New(c Config) (*Live, error) {
 	l := &Live{
 		Config: c, eng: c.Engine, sub: c.Engine.Subscribe(), turn: make(gate, 1),
-		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*approvals.Request{}, stills: map[int64]*still{},
+		talks: map[int64]*talk{}, status: map[int64]engine.Status{}, asks: map[int64]*laid{}, stills: map[int64]*still{},
 		broken: map[string]bool{}, insides: map[int64]*talk{}, handed: map[int64]map[string]int64{}, cards: map[int64]int64{},
 		works:   works{got: map[int64]tasks.Task{}, of: map[int64][]int64{}, drafts: map[int64]string{}},
 		waiting: map[int64]engine.Ask{}, memories: map[int64][]memories.Memory{}, became: map[int64]map[int64]int64{}, unseen: map[int64]func(whales.Missed){},
@@ -167,7 +168,7 @@ func (l *Live) Close() {
 // Services 是界面要的那一组。
 func (l *Live) Services() app.Services {
 	return app.Services{
-		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Memories: book{l}, Health: monitor{l},
+		Whales: pod{l}, Conversations: talks{l}, Desk: desk{l}, Pending: tray{l}, Digest: digest{l}, Memories: book{l}, Health: monitor{l},
 		Tasks: board{l}, Routines: agenda{l}, Artifacts: shelf{l}, Folders: cabinet{l}, Spending: purse{l}, Notices: bell{l}, Models: choice{l},
 		Updates: l.Updates, News: l.News, Now: l.Now, Faults: l.faults.watch,
 		Skills: library{l}, Connectors: rack{l}, Computer: control{l}, Diaries: diaries{l}, Browsers: browsers{l}, Pages: looks{l}, Screen: screen{l},
@@ -298,7 +299,7 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 
 // reload 全部重读一遍，和手上的比，说出差在哪。拿着 turn 叫。
 func (l *Live) reload() error {
-	err := errors.Join(l.readPod(), l.readTray())
+	err := errors.Join(l.readPod(), l.readTray(), l.readDigest())
 	l.mu.Lock()
 	all := l.all
 	owners := make([]int64, 0, len(l.memories))
@@ -340,6 +341,9 @@ func (l *Live) refresh(d dirt) {
 	}
 	if d.tray {
 		l.check("waiting", l.readTray())
+	}
+	if d.pod || d.tray { // 有结果了的支线是对话里多了一条，看过了是鲸鱼变了
+		l.check("digest", l.readDigest())
 	}
 	if d.health {
 		l.readHealth()

@@ -1875,6 +1875,24 @@ func (msgs Messages) SidebarWhales() string {
 	return Catalog.Format(msgs.locale, "sidebarWhales", nil)
 }
 
+// SidebarHome says "Home"
+// in the language the app shows.
+//
+// VoiceOver: the one-row list at the top of the sidebar with the first
+// whale, which looks after the user and is no goal.
+func SidebarHome() string {
+	return Catalog.Say("sidebarHome", nil)
+}
+
+// SidebarHome says "Home"
+// in the language of msgs.
+//
+// VoiceOver: the one-row list at the top of the sidebar with the first
+// whale, which looks after the user and is no goal.
+func (msgs Messages) SidebarHome() string {
+	return Catalog.Format(msgs.locale, "sidebarHome", nil)
+}
+
 // SidebarRecents says "Recents"
 // in the language the app shows.
 //
@@ -4075,7 +4093,7 @@ func (msgs Messages) WhaleJob() string {
 	return Catalog.Format(msgs.locale, "whaleJob", nil)
 }
 
-// WhaleNameless says "Unnamed whale"
+// WhaleNameless says "Whale without a codename"
 // in the language the app shows.
 //
 // VoiceOver reads this of the portrait in the dialog.
@@ -4083,12 +4101,32 @@ func WhaleNameless() string {
 	return Catalog.Say("whaleNameless", nil)
 }
 
-// WhaleNameless says "Unnamed whale"
+// WhaleNameless says "Whale without a codename"
 // in the language of msgs.
 //
 // VoiceOver reads this of the portrait in the dialog.
 func (msgs Messages) WhaleNameless() string {
 	return Catalog.Format(msgs.locale, "whaleNameless", nil)
+}
+
+// WhaleFieldCodename says "Codename"
+// in the language the app shows.
+//
+// Label of the field for the codename of a goal: short and fixed, what the
+// user and the whales call it. A whale goes by the codename of its goal and
+// has no name of its own.
+func WhaleFieldCodename() string {
+	return Catalog.Say("whaleFieldCodename", nil)
+}
+
+// WhaleFieldCodename says "Codename"
+// in the language of msgs.
+//
+// Label of the field for the codename of a goal: short and fixed, what the
+// user and the whales call it. A whale goes by the codename of its goal and
+// has no name of its own.
+func (msgs Messages) WhaleFieldCodename() string {
+	return Catalog.Format(msgs.locale, "whaleFieldCodename", nil)
 }
 
 // WhaleStateThinking says "Thinking"
@@ -5015,20 +5053,20 @@ func (msgs Messages) NoticesApproveWrite(name string) string {
 	return Catalog.Format(msgs.locale, "noticesApproveWrite", map[string]any{"name": name})
 }
 
-// NoticesApproveWhale says "Approve New Whale “{name}”"
+// NoticesApproveWhale says "Approve New Goal “{name}”"
 // in the language the app shows.
 //
-// Button on a system notification: approves a whale that was proposed. Next
-// to it is Deny.
+// Button on a system notification: approves a goal that was proposed, name
+// is its codename. Next to it is Deny.
 func NoticesApproveWhale(name string) string {
 	return Catalog.Say("noticesApproveWhale", map[string]any{"name": name})
 }
 
-// NoticesApproveWhale says "Approve New Whale “{name}”"
+// NoticesApproveWhale says "Approve New Goal “{name}”"
 // in the language of msgs.
 //
-// Button on a system notification: approves a whale that was proposed. Next
-// to it is Deny.
+// Button on a system notification: approves a goal that was proposed, name
+// is its codename. Next to it is Deny.
 func (msgs Messages) NoticesApproveWhale(name string) string {
 	return Catalog.Format(msgs.locale, "noticesApproveWhale", map[string]any{"name": name})
 }
@@ -9629,24 +9667,6 @@ func (msgs Messages) ChatHint(name string) string {
 	return Catalog.Format(msgs.locale, "chatHint", map[string]any{"name": name})
 }
 
-// ChatHintUnnamed says "Keep going"
-// in the language the app shows.
-//
-// Hint in the empty message field, in place of chatHint, while a new whale
-// has not named itself yet: its name is still the start of what you wrote.
-func ChatHintUnnamed() string {
-	return Catalog.Say("chatHintUnnamed", nil)
-}
-
-// ChatHintUnnamed says "Keep going"
-// in the language of msgs.
-//
-// Hint in the empty message field, in place of chatHint, while a new whale
-// has not named itself yet: its name is still the start of what you wrote.
-func (msgs Messages) ChatHintUnnamed() string {
-	return Catalog.Format(msgs.locale, "chatHintUnnamed", nil)
-}
-
 // ChatAttach says "Add Files or a Folder"
 // in the language the app shows.
 //
@@ -9749,6 +9769,44 @@ func ChatSend() string {
 // The round button beside the message field.
 func (msgs Messages) ChatSend() string {
 	return Catalog.Format(msgs.locale, "chatSend", nil)
+}
+
+// ChatNewGoal says "New Goal"
+// in the language the app shows.
+//
+// Token in the message field: what you send is a new goal, and a card for
+// it appears.
+func ChatNewGoal() string {
+	return Catalog.Say("chatNewGoal", nil)
+}
+
+// ChatNewGoal says "New Goal"
+// in the language of msgs.
+//
+// Token in the message field: what you send is a new goal, and a card for
+// it appears.
+func (msgs Messages) ChatNewGoal() string {
+	return Catalog.Format(msgs.locale, "chatNewGoal", nil)
+}
+
+// ChatNewGoalCommand says "new-goal"
+// in the language the app shows.
+//
+// Slash command typed at the start of a message to the first whale, without
+// the slash, to send it as a new goal. Experienced users only. One word, no
+// spaces.
+func ChatNewGoalCommand() string {
+	return Catalog.Say("chatNewGoalCommand", nil)
+}
+
+// ChatNewGoalCommand says "new-goal"
+// in the language of msgs.
+//
+// Slash command typed at the start of a message to the first whale, without
+// the slash, to send it as a new goal. Experienced users only. One word, no
+// spaces.
+func (msgs Messages) ChatNewGoalCommand() string {
+	return Catalog.Format(msgs.locale, "chatNewGoalCommand", nil)
 }
 
 // ChatStop says "Stop"
@@ -14341,20 +14399,160 @@ func (msgs Messages) ApprovalFolderNote() string {
 	return Catalog.Format(msgs.locale, "approvalFolderNote", nil)
 }
 
-// ApprovalNewWhale says "Give this to a new whale: {name}"
+// ApprovalNewWhale says "New Goal: {name}"
 // in the language the app shows.
 //
-// Title of a card.
+// Title of a card: a whale proposes a new goal, name is its codename.
 func ApprovalNewWhale(name string) string {
 	return Catalog.Say("approvalNewWhale", map[string]any{"name": name})
 }
 
-// ApprovalNewWhale says "Give this to a new whale: {name}"
+// ApprovalNewWhale says "New Goal: {name}"
 // in the language of msgs.
 //
-// Title of a card.
+// Title of a card: a whale proposes a new goal, name is its codename.
 func (msgs Messages) ApprovalNewWhale(name string) string {
 	return Catalog.Format(msgs.locale, "approvalNewWhale", map[string]any{"name": name})
+}
+
+// ApprovalGoal says "New Goal"
+// in the language the app shows.
+//
+// Heading of the card where the user writes down a new goal: its codename
+// and one sentence.
+func ApprovalGoal() string {
+	return Catalog.Say("approvalGoal", nil)
+}
+
+// ApprovalGoal says "New Goal"
+// in the language of msgs.
+//
+// Heading of the card where the user writes down a new goal: its codename
+// and one sentence.
+func (msgs Messages) ApprovalGoal() string {
+	return Catalog.Format(msgs.locale, "approvalGoal", nil)
+}
+
+// ApprovalGoalWriting says "Writing…"
+// in the language the app shows.
+//
+// Placeholder of the codename and goal fields of a new goal card while the
+// whale fills them in.
+func ApprovalGoalWriting() string {
+	return Catalog.Say("approvalGoalWriting", nil)
+}
+
+// ApprovalGoalWriting says "Writing…"
+// in the language of msgs.
+//
+// Placeholder of the codename and goal fields of a new goal card while the
+// whale fills them in.
+func (msgs Messages) ApprovalGoalWriting() string {
+	return Catalog.Format(msgs.locale, "approvalGoalWriting", nil)
+}
+
+// ApprovalGoalDrop says "Discard"
+// in the language the app shows.
+//
+// Button on a new goal card: create nothing.
+func ApprovalGoalDrop() string {
+	return Catalog.Say("approvalGoalDrop", nil)
+}
+
+// ApprovalGoalDrop says "Discard"
+// in the language of msgs.
+//
+// Button on a new goal card: create nothing.
+func (msgs Messages) ApprovalGoalDrop() string {
+	return Catalog.Format(msgs.locale, "approvalGoalDrop", nil)
+}
+
+// ApprovalGoalCreate says "Create"
+// in the language the app shows.
+//
+// Button on a new goal card: create the goal with its own whale.
+func ApprovalGoalCreate() string {
+	return Catalog.Say("approvalGoalCreate", nil)
+}
+
+// ApprovalGoalCreate says "Create"
+// in the language of msgs.
+//
+// Button on a new goal card: create the goal with its own whale.
+func (msgs Messages) ApprovalGoalCreate() string {
+	return Catalog.Format(msgs.locale, "approvalGoalCreate", nil)
+}
+
+// ApprovalGoalLabel says "Ready to create: {name}"
+// in the language the app shows.
+//
+// Outside the card of a new goal that Little Whale has written: in the
+// sidebar, the pill and for screen readers. name is the codename
+func ApprovalGoalLabel(name string) string {
+	return Catalog.Say("approvalGoalLabel", map[string]any{"name": name})
+}
+
+// ApprovalGoalLabel says "Ready to create: {name}"
+// in the language of msgs.
+//
+// Outside the card of a new goal that Little Whale has written: in the
+// sidebar, the pill and for screen readers. name is the codename
+func (msgs Messages) ApprovalGoalLabel(name string) string {
+	return Catalog.Format(msgs.locale, "approvalGoalLabel", map[string]any{"name": name})
+}
+
+// ApprovalGoalBrief says "Ready to create"
+// in the language the app shows.
+//
+// Where there is room for only a few words: a new goal waits for you to
+// press Create
+func ApprovalGoalBrief() string {
+	return Catalog.Say("approvalGoalBrief", nil)
+}
+
+// ApprovalGoalBrief says "Ready to create"
+// in the language of msgs.
+//
+// Where there is room for only a few words: a new goal waits for you to
+// press Create
+func (msgs Messages) ApprovalGoalBrief() string {
+	return Catalog.Format(msgs.locale, "approvalGoalBrief", nil)
+}
+
+// ApprovalGoalMade says "Created"
+// in the language the app shows.
+//
+// The line left in the chat once the user pressed Create on the card of a
+// new goal, before the codename
+func ApprovalGoalMade() string {
+	return Catalog.Say("approvalGoalMade", nil)
+}
+
+// ApprovalGoalMade says "Created"
+// in the language of msgs.
+//
+// The line left in the chat once the user pressed Create on the card of a
+// new goal, before the codename
+func (msgs Messages) ApprovalGoalMade() string {
+	return Catalog.Format(msgs.locale, "approvalGoalMade", nil)
+}
+
+// ApprovalGoalDropped says "Discarded"
+// in the language the app shows.
+//
+// The line left in the chat once the user pressed Discard on the card of a
+// new goal, before the codename
+func ApprovalGoalDropped() string {
+	return Catalog.Say("approvalGoalDropped", nil)
+}
+
+// ApprovalGoalDropped says "Discarded"
+// in the language of msgs.
+//
+// The line left in the chat once the user pressed Discard on the card of a
+// new goal, before the codename
+func (msgs Messages) ApprovalGoalDropped() string {
+	return Catalog.Format(msgs.locale, "approvalGoalDropped", nil)
 }
 
 // ApprovalBrowser says "In the browser: {action}"
@@ -18655,6 +18853,166 @@ func InboxEmpty() string {
 // On the empty page.
 func (msgs Messages) InboxEmpty() string {
 	return Catalog.Format(msgs.locale, "inboxEmpty", nil)
+}
+
+// DigestLabel says "Your goals"
+// in the language the app shows.
+//
+// Accessibility label of the cards under Little Whale's chat: one card for
+// each goal that has something for the user.
+func DigestLabel() string {
+	return Catalog.Say("digestLabel", nil)
+}
+
+// DigestLabel says "Your goals"
+// in the language of msgs.
+//
+// Accessibility label of the cards under Little Whale's chat: one card for
+// each goal that has something for the user.
+func (msgs Messages) DigestLabel() string {
+	return Catalog.Format(msgs.locale, "digestLabel", nil)
+}
+
+// DigestWaits says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language the app shows.
+//
+// On a folded goal card under Little Whale's chat: how many things wait for
+// the user. Joined with joinPause.
+func DigestWaits(count int) string {
+	return Catalog.Say("digestWaits", map[string]any{"count": count})
+}
+
+// DigestWaits says "{count, plural, one {# waiting for you} other {# waiting for you}}"
+// in the language of msgs.
+//
+// On a folded goal card under Little Whale's chat: how many things wait for
+// the user. Joined with joinPause.
+func (msgs Messages) DigestWaits(count int) string {
+	return Catalog.Format(msgs.locale, "digestWaits", map[string]any{"count": count})
+}
+
+// DigestDone says "{count, plural, one {# has a result} other {# have results}}"
+// in the language the app shows.
+//
+// On a folded goal card: how many long tasks came to a result, or say the
+// goal came true. Not 'done': some only say so.
+func DigestDone(count int) string {
+	return Catalog.Say("digestDone", map[string]any{"count": count})
+}
+
+// DigestDone says "{count, plural, one {# has a result} other {# have results}}"
+// in the language of msgs.
+//
+// On a folded goal card: how many long tasks came to a result, or say the
+// goal came true. Not 'done': some only say so.
+func (msgs Messages) DigestDone(count int) string {
+	return Catalog.Format(msgs.locale, "digestDone", map[string]any{"count": count})
+}
+
+// DigestStuck says "{count, plural, one {Stuck in # place} other {Stuck in # places}}"
+// in the language the app shows.
+//
+// On a folded goal card: how many places the whale says it is stuck on its
+// goal.
+func DigestStuck(count int) string {
+	return Catalog.Say("digestStuck", map[string]any{"count": count})
+}
+
+// DigestStuck says "{count, plural, one {Stuck in # place} other {Stuck in # places}}"
+// in the language of msgs.
+//
+// On a folded goal card: how many places the whale says it is stuck on its
+// goal.
+func (msgs Messages) DigestStuck(count int) string {
+	return Catalog.Format(msgs.locale, "digestStuck", map[string]any{"count": count})
+}
+
+// DigestOneWaits says "Waiting for you: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, which waits for the user.
+// title is the whale's words for it.
+func DigestOneWaits(title string) string {
+	return Catalog.Say("digestOneWaits", map[string]any{"title": title})
+}
+
+// DigestOneWaits says "Waiting for you: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, which waits for the user.
+// title is the whale's words for it.
+func (msgs Messages) DigestOneWaits(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneWaits", map[string]any{"title": title})
+}
+
+// DigestOneDone says "Has a result: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, a long task that came to a
+// result or a goal that came true.
+func DigestOneDone(title string) string {
+	return Catalog.Say("digestOneDone", map[string]any{"title": title})
+}
+
+// DigestOneDone says "Has a result: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, a long task that came to a
+// result or a goal that came true.
+func (msgs Messages) DigestOneDone(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneDone", map[string]any{"title": title})
+}
+
+// DigestOneStuck says "Stuck: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, where the whale is stuck.
+func DigestOneStuck(title string) string {
+	return Catalog.Say("digestOneStuck", map[string]any{"title": title})
+}
+
+// DigestOneStuck says "Stuck: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, where the whale is stuck.
+func (msgs Messages) DigestOneStuck(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneStuck", map[string]any{"title": title})
+}
+
+// DigestOneMissed says "Missed: {title}"
+// in the language the app shows.
+//
+// On a folded goal card with one thing on it, where the whale says the goal
+// was missed.
+func DigestOneMissed(title string) string {
+	return Catalog.Say("digestOneMissed", map[string]any{"title": title})
+}
+
+// DigestOneMissed says "Missed: {title}"
+// in the language of msgs.
+//
+// On a folded goal card with one thing on it, where the whale says the goal
+// was missed.
+func (msgs Messages) DigestOneMissed(title string) string {
+	return Catalog.Format(msgs.locale, "digestOneMissed", map[string]any{"title": title})
+}
+
+// DigestSeen says "Got It"
+// in the language the app shows.
+//
+// Button under the long tasks that came to a result on a goal card. Takes
+// them off the card.
+func DigestSeen() string {
+	return Catalog.Say("digestSeen", nil)
+}
+
+// DigestSeen says "Got It"
+// in the language of msgs.
+//
+// Button under the long tasks that came to a result on a goal card. Takes
+// them off the card.
+func (msgs Messages) DigestSeen() string {
+	return Catalog.Format(msgs.locale, "digestSeen", nil)
 }
 
 // InboxToChat says "Go to the chat with {name}"
@@ -27277,7 +27635,7 @@ func (msgs Messages) ErrorRunActive() string {
 	return Catalog.Format(msgs.locale, "errorRunActive", nil)
 }
 
-// ErrorWhaleName says "Another whale already has this name."
+// ErrorWhaleName says "Another goal already has this codename."
 // in the language the app shows.
 //
 // Saving a whale.
@@ -27285,12 +27643,28 @@ func ErrorWhaleName() string {
 	return Catalog.Say("errorWhaleName", nil)
 }
 
-// ErrorWhaleName says "Another whale already has this name."
+// ErrorWhaleName says "Another goal already has this codename."
 // in the language of msgs.
 //
 // Saving a whale.
 func (msgs Messages) ErrorWhaleName() string {
 	return Catalog.Format(msgs.locale, "errorWhaleName", nil)
+}
+
+// ErrorGoalEmpty says "A new goal needs a codename and a goal."
+// in the language the app shows.
+//
+// Error: Create was pressed on a new goal card with a field left empty.
+func ErrorGoalEmpty() string {
+	return Catalog.Say("errorGoalEmpty", nil)
+}
+
+// ErrorGoalEmpty says "A new goal needs a codename and a goal."
+// in the language of msgs.
+//
+// Error: Create was pressed on a new goal card with a field left empty.
+func (msgs Messages) ErrorGoalEmpty() string {
+	return Catalog.Format(msgs.locale, "errorGoalEmpty", nil)
 }
 
 // ErrorWhaleNameless says "Give it a name first."
@@ -28467,36 +28841,20 @@ func (msgs Messages) OneThingAsk() string {
 	return Catalog.Format(msgs.locale, "oneThingAsk", nil)
 }
 
-// OneThingHint says "Say what it’s about"
+// OneThingNameTooLong says "Too long: up to 20 letters, or 10 Chinese characters"
 // in the language the app shows.
 //
-// Placeholder of the message field on the empty page where a new whale
-// starts, below oneThingAsk
-func OneThingHint() string {
-	return Catalog.Say("oneThingHint", nil)
-}
-
-// OneThingHint says "Say what it’s about"
-// in the language of msgs.
-//
-// Placeholder of the message field on the empty page where a new whale
-// starts, below oneThingAsk
-func (msgs Messages) OneThingHint() string {
-	return Catalog.Format(msgs.locale, "oneThingHint", nil)
-}
-
-// OneThingNameTooLong says "That name is too long"
-// in the language the app shows.
-//
-// Shown when a whale cannot be named so.
+// Shown when a codename is wider than one line of the sidebar: a Chinese,
+// Japanese or Korean character counts twice.
 func OneThingNameTooLong() string {
 	return Catalog.Say("oneThingNameTooLong", nil)
 }
 
-// OneThingNameTooLong says "That name is too long"
+// OneThingNameTooLong says "Too long: up to 20 letters, or 10 Chinese characters"
 // in the language of msgs.
 //
-// Shown when a whale cannot be named so.
+// Shown when a codename is wider than one line of the sidebar: a Chinese,
+// Japanese or Korean character counts twice.
 func (msgs Messages) OneThingNameTooLong() string {
 	return Catalog.Format(msgs.locale, "oneThingNameTooLong", nil)
 }
@@ -28699,36 +29057,38 @@ func (msgs Messages) GoalMissedStepDid(count int) string {
 	return Catalog.Format(msgs.locale, "goalMissedStepDid", map[string]any{"count": count})
 }
 
-// OneThingNamed says "Named “{name}”"
+// OneThingRenamed says "Codename changed to “{name}”"
 // in the language the app shows.
 //
-// In the chat, once, when a new whale knows what it looks after.
-func OneThingNamed(name string) string {
-	return Catalog.Say("oneThingNamed", map[string]any{"name": name})
-}
-
-// OneThingNamed says "Named “{name}”"
-// in the language of msgs.
-//
-// In the chat, once, when a new whale knows what it looks after.
-func (msgs Messages) OneThingNamed(name string) string {
-	return Catalog.Format(msgs.locale, "oneThingNamed", map[string]any{"name": name})
-}
-
-// OneThingRenamed says "Renamed “{name}”"
-// in the language the app shows.
-//
-// In the chat, when the user asked it for another name.
+// In the chat, when the user asked for another codename.
 func OneThingRenamed(name string) string {
 	return Catalog.Say("oneThingRenamed", map[string]any{"name": name})
 }
 
-// OneThingRenamed says "Renamed “{name}”"
+// OneThingRenamed says "Codename changed to “{name}”"
 // in the language of msgs.
 //
-// In the chat, when the user asked it for another name.
+// In the chat, when the user asked for another codename.
 func (msgs Messages) OneThingRenamed(name string) string {
 	return Catalog.Format(msgs.locale, "oneThingRenamed", map[string]any{"name": name})
+}
+
+// OneThingMainRenamed says "Renamed “{name}”"
+// in the language the app shows.
+//
+// In the chat of the first whale, which has a name of its own, when the
+// user asked it for another name.
+func OneThingMainRenamed(name string) string {
+	return Catalog.Say("oneThingMainRenamed", map[string]any{"name": name})
+}
+
+// OneThingMainRenamed says "Renamed “{name}”"
+// in the language of msgs.
+//
+// In the chat of the first whale, which has a name of its own, when the
+// user asked it for another name.
+func (msgs Messages) OneThingMainRenamed(name string) string {
+	return Catalog.Format(msgs.locale, "oneThingMainRenamed", map[string]any{"name": name})
 }
 
 // OneThingLooksAfter says "Goal: {text}"

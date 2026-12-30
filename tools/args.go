@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/liustack/mywhale/whale"
 )
 
 // Refusal is an error the model should read, one sentence saying what to do
@@ -143,6 +145,14 @@ func (c *check) text(name string, v *string, max int, required bool) {
 		c.fail("%s is required.", name)
 	case n > max:
 		c.fail("%s is too long: %d characters, the limit is %d.", name, n, max)
+	}
+}
+
+// codename trims *v and checks how wide it is, see whale.NameWidth.
+func (c *check) codename(name string, v *string, required bool) {
+	c.text(name, v, MaxName, required)
+	if n := whale.NameWidth(*v); c.err == nil && n > MaxName {
+		c.fail("%s is too long: %d columns, the limit is %d, a Chinese, Japanese or Korean character taking 2. Make it shorter.", name, n, MaxName)
 	}
 }
 

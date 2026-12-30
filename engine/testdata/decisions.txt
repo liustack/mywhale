@@ -1,6 +1,10 @@
 The user agreed: /a/发票 is open to you now. To change anything in it, start a task there with task_start and folder.
 The user agreed: /a/发票 is open to your whale now. This task still changes only the folder it works in, so change nothing there. Say in the result what is to be done there: the whale starts a task in that folder.
 The user did not agree to let you change /a/发票. Do not ask for it again unless they bring it up.
-The user agreed to the whale you proposed: 阿白 is there now, as whale #2, and has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.
-The user agreed to the whale you proposed: 阿白 is there now, as whale #2. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.
-The user did not agree to the whale you proposed, 阿白. Do not propose it again unless they bring it up.
+The user agreed to the goal you proposed: 阿白 is there now, with whale #2 to keep it, which has begun with what you wrote for it. It answers the user in its own chat, and nothing comes back to you.
+The user agreed to the goal you proposed: 阿白 is there now, with whale #2 to keep it. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.
+The user did not agree to the goal you proposed, 阿白. Do not propose it again unless they bring it up.
+<mywhale-note>
+The user pressed New Goal and said what is on their mind, below. A card for the new goal is open in this chat already, empty. Before you write a word, call whale_propose: a codename, the goal in one sentence, and what its whale begins with, which you write from what they said. That fills the card in. Then say in one short sentence that the card is there for them to change and agree to. Do not start on the goal here: its whale does that in its own chat.
+</mywhale-note>
+我想三月底去东京

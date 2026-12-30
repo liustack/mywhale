@@ -103,7 +103,7 @@ func TestJumpFindsWhalesCommandsAndWords(t *testing.T) {
 	}
 }
 
-// 还没接事的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。接了事就不再给。右栏一开始就有。
+// 目标被你清空的鲸鱼，空对话里有三句能点的话，点了写进输入框，不替你发。有了目标就不再给。右栏一开始就有。
 func TestNewbornOffersAFirstMove(t *testing.T) {
 	d := open(t, setup{saved: app.Saved{Whale: fake.Newborn}})
 	if !d.HasText("记忆与其他") {
@@ -224,7 +224,7 @@ func TestApprovalKeysStayOutOfYourTyping(t *testing.T) {
 		"输入框": func(d *desk) {},
 		"查找":  func(d *desk) { d.press(ui.Cmd, ui.KeyF) },
 		"跳转":  func(d *desk) { d.press(ui.Cmd, ui.KeyK) },
-		"空白页": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
+		"新目标": func(d *desk) { d.press(ui.Cmd, ui.KeyN) },
 		"编辑":  func(d *desk) { d.command(t, "rename"); d.Advance(time.Second) },
 	} {
 		d := open(t, setup{saved: app.Saved{Whale: fake.Release}})
@@ -401,7 +401,7 @@ func TestPanelsFoldAndComeBack(t *testing.T) {
 	for _, c := range []struct {
 		key  ui.Key
 		text string
-	}{{ui.KeyS, "练口语"}, {ui.KeyI, "催问邮件.md"}} {
+	}{{ui.KeyS, "Podcast"}, {ui.KeyI, "催问邮件.md"}} { // 底下汇总的卡片上有别的几头，Podcast 没有事
 		if !d.HasText(c.text) {
 			t.Fatalf("一开始应当看得到%s", c.text)
 		}
@@ -869,7 +869,7 @@ func TestInspectorButtonOpensTheInspector(t *testing.T) {
 		where string
 		mods  ui.Modifiers
 		key   ui.Key
-	}{{"需要你的", ui.Cmd | ui.Shift, ui.KeyI}, {"空白页", ui.Cmd, ui.KeyN}} {
+	}{{"需要你的", ui.Cmd | ui.Shift, ui.KeyI}} {
 		d.press(k.mods, k.key)
 		for _, a := range d.AccessAll() {
 			if a.Role == ui.RoleButton && strings.HasSuffix(a.Name, "右栏") {
