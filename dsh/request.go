@@ -303,6 +303,14 @@ func (s *Session) Let(ctx context.Context, id string, yes bool) error {
 
 func result(answers []Answer) obj { return obj{"kind": "result", "value": obj{"answers": answers}} }
 
+// Refuse turns a QuestionAsked down before the user sees it, and tells the
+// model why.
+func (s *Session) Refuse(ctx context.Context, id, why string) error {
+	return s.c.answer(ctx, s.id, id, questionRequest, obj{"kind": "rejected", "error": obj{
+		"name": "Error", "message": why, "code": "REFUSED",
+	}})
+}
+
 // Decline tells the model that the user does not want to answer.
 func (s *Session) Decline(ctx context.Context, id string) error {
 	return s.c.answer(ctx, s.id, id, questionRequest, obj{"kind": "rejected", "error": obj{

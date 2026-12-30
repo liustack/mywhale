@@ -467,3 +467,35 @@ func TestAQuestionSaysWhatTheWhaleSuggests(t *testing.T) {
 		}
 	})
 }
+
+// Two things asked as one question leave the user one box to answer both in.
+// Such a question goes to nobody: the whale hears that each is to be a
+// question of its own, and asked so, each gets a card of its own. A question
+// mark in an address does not count.
+func TestAQuestionAsksOneThing(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var why string
+		var got []engine.Answer
+		w.Dsh.Play(id, func(t *enginetest.Turn) {
+			_, why = t.TryQuestion(engine.Question{ID: "mail", Text: "这封邮件要发给谁？落款用什么名字？"})
+			got = t.Question(
+				engine.Question{ID: "to", Text: "这封邮件要发给谁？"},
+				engine.Question{ID: "sign", Text: "落款用 https://a.test/?n=1 上的名字吗?"},
+			)
+			t.Say("好")
+		})
+		w.Say(id, "写封报销邮件")
+		contains(t, "what the whale is told", why, "more than one", "questions")
+		asks, err := w.Waiting(ctx)
+		w.Must(err)
+		if len(asks) != 2 || asks[0].Text != "这封邮件要发给谁？" {
+			t.Fatalf("waiting: %+v", asks)
+		}
+		w.Must(w.Answer(ctx, asks[0].ID, "财务"))
+		w.Must(w.Answer(ctx, asks[1].ID, "是"))
+		if len(got) != 2 {
+			t.Errorf("dsh got %+v", got)
+		}
+	})
+}

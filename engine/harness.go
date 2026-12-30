@@ -87,6 +87,9 @@ type Harness interface {
 	// Answer answers a QuestionAsked, once, with an answer to each question.
 	// Nil says that the user will not answer.
 	Answer(ctx context.Context, askID string, answers []Answer) error
+	// Refuse turns a QuestionAsked down, once, without putting it to the
+	// user, and the model reads why.
+	Refuse(ctx context.Context, askID, why string) error
 
 	// Picture gives what a ComputerStepped names, an encoded image.
 	Picture(ctx context.Context, session, picture string) ([]byte, error)

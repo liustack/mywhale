@@ -619,7 +619,7 @@ func TaskText(b TaskBrief, loc *time.Location) string {
 	folderSkills(p, b)
 	p(`
 How it goes:
-- Work through to the end without asking whether you should go on. If you truly cannot go on without knowing something, ask with the tool for questions: your whale answers first, from the goal, the chat with the user and what it remembers, and only what it cannot answer goes to the user.
+- Work through to the end without asking whether you should go on. If you truly cannot go on without knowing something, ask with the tool for questions: your whale answers first, from the goal, the chat with the user and what it remembers, and only what it cannot answer goes to the user. Each thing you need to know is a question of its own in questions, with one question mark.
 - At each new stage, say where you are with task_progress, task_id %d.
 - If you made or changed a web page, look at it with page_check and put right what it finds before you close the task.
 - When the job is done, check the result yourself, then call task_finish with task_id %d, the result, and evidence: the files you made, or a command you ran and an exact piece of what it printed. The app looks up both. If it cannot be done, call it with failed and say why.

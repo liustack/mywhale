@@ -193,6 +193,7 @@ type asked struct {
 	call   string
 	allow  chan bool
 	answer chan []engine.Answer
+	why    string // why it was refused, see Refuse
 	done   bool
 	// withdrawn: the turn ended first. An answer that was on its way by then is
 	// none too many, and dsh/harness lets it pass as well.
@@ -1223,6 +1224,17 @@ func (h *Harness) Answer(_ context.Context, askID string, answers []engine.Answe
 	})
 }
 
+func (h *Harness) Refuse(_ context.Context, askID, why string) error {
+	return h.settle(askID, func(a *asked) {
+		if a.answer == nil {
+			h.t.Errorf("dsh: %s is an approval", askID)
+			return
+		}
+		a.why = why
+		a.answer <- nil
+	})
+}
+
 func (h *Harness) settle(askID string, f func(*asked)) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -1758,16 +1770,29 @@ func (t *Turn) Outside(tool, args, why string) bool {
 
 // Question asks the user and waits. Nil means that they did not want to answer.
 func (t *Turn) Question(qs ...engine.Question) []engine.Answer {
+	answers, _ := t.TryQuestion(qs...)
+	return answers
+}
+
+// TryQuestion is Question, and says why when the questions were refused.
+func (t *Turn) TryQuestion(qs ...engine.Question) (answers []engine.Answer, refused string) {
 	call := t.Call("ask_user_question", "{}")
 	a := &asked{call: call, answer: make(chan []engine.Answer, 1), questions: qs}
 	t.signal(engine.QuestionAsked{AskID: t.ask(a), CallID: call, Questions: qs})
 	select {
 	case answers := <-a.answer:
+		t.h.mu.Lock()
+		why := a.why
+		t.h.mu.Unlock()
+		if why != "" {
+			t.Return(call, "Error: "+why)
+			return nil, why
+		}
 		t.Return(call, "answered")
-		return answers
+		return answers, ""
 	case <-t.stop:
 		runtime.Goexit()
-		return nil
+		return nil, ""
 	}
 }
 

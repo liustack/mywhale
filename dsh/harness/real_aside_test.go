@@ -194,3 +194,62 @@ func TestRealThreadLeavesTheUserTheirOwnChoice(t *testing.T) {
 	}
 	s.need("questions left to the user", 3)
 }
+
+// Two things only the user can say come to them as two cards, each with a box
+// of its own: one question that asks both is turned back to the task.
+func TestRealThreadAsksOneThingAQuestion(t *testing.T) {
+	p, k, card, _ := asideRun(t, asideCase{need: "邮件要写收件人的称呼，还要写报销人的落款名字。资料里都没有，由报销人自己定，动笔前用提问问。"})
+	if card == nil {
+		t.Fatal("the user was never asked")
+	}
+	all, err := p.Waiting(p.ctx)
+	p.must(err)
+	var texts []string
+	for _, a := range all {
+		if a.TaskID != k.ID && card.TaskID != 0 {
+			continue
+		}
+		texts = append(texts, a.Text)
+		if n := strings.Count(a.Text, "？") + strings.Count(a.Text+" ", "? "); n > 1 {
+			t.Errorf("one card asks %d things: %q", n, a.Text)
+		}
+	}
+	refused := 0
+	ms, err := p.TaskMessages(p.ctx, k.ID, 0, 200)
+	p.must(err)
+	for _, m := range ms {
+		if m.Tool != nil && m.Tool.Tool == "ask_user_question" && strings.Contains(m.Tool.Output, "asks more than one thing") {
+			refused++
+		}
+	}
+	t.Logf("the user got %d cards %q, %d questions were turned back", len(texts), texts, refused)
+}
+
+// A question that asks two things is turned back with why, and the whale asks
+// again: each thing as a question of its own, or one question that covers both.
+func TestRealAPackedQuestionIsAskedAgainApart(t *testing.T) {
+	p := realPod(t, 5*time.Minute)
+	id := p.whale("小鲸")
+	p.through(p.say(id, "用提问工具问我，写成一个问题：「周六去还是周日去？坐船还是走路？」"))
+	all, err := p.Waiting(p.ctx)
+	p.must(err)
+	var texts []string
+	for _, a := range all {
+		texts = append(texts, a.Text)
+		if n := strings.Count(a.Text, "？") + strings.Count(a.Text+" ", "? "); n > 1 {
+			t.Errorf("one card asks %d things: %q", n, a.Text)
+		}
+	}
+	ms, err := p.MessagesAfter(p.ctx, id, 0, 200)
+	p.must(err)
+	refused := 0
+	for _, m := range ms {
+		if m.Tool != nil && m.Tool.Tool == "ask_user_question" && strings.Contains(m.Tool.Output, "asks more than one thing") {
+			refused++
+		}
+	}
+	t.Logf("the user got %d cards %q, %d questions were turned back", len(texts), texts, refused)
+	if refused == 0 || len(texts) == 0 {
+		t.Error("the packed question was not turned back and asked again")
+	}
+}
