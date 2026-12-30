@@ -141,6 +141,10 @@ var own = []db.Migration{{ID: "engine/1-tables", Stmts: []string{
 		ended_at INTEGER NOT NULL DEFAULT 0
 	)`,
 	`CREATE INDEX engine_wake_whale ON engine_wake (whale_id, status)`,
+}}, {ID: "engine/3-handoff-unread", Stmts: []string{
+	// unread is for a forward that the whale it went to has not read yet. It
+	// is sent again when the application opens, until that whale has read it.
+	`ALTER TABLE engine_handoff ADD COLUMN unread INTEGER NOT NULL DEFAULT 0`,
 }}}
 
 type store struct{ d *sql.DB }

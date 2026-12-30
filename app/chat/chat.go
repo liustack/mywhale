@@ -195,7 +195,7 @@ func (p Pace) CanStop() bool { return p == Busy || p == Waiting }
 
 // Event 是对话里的一个变化。
 type Event struct {
-	// Added、Changed 给整条，Grew 给 ID 和新增的文字，Paced 给 Pace，Drafting 给 Step。
+	// Added、Changed 给整条，Grew 给 ID 和新增的文字，Paced 给 Pace，Drafting 给 Step。Boxed 什么都不带。
 	What  EventKind
 	Entry Entry
 	Text  string
@@ -214,6 +214,8 @@ const (
 	Removed
 	Paced
 	Drafting
+	// Boxed 是应用自己往输入框里放了东西（新鲸鱼的开头没交过去），框是空的就照 Draft 重读。
+	Boxed
 )
 
 // Draft 是要发的一句话。

@@ -260,15 +260,16 @@ func (e *Engine) reshow(ids []int64) {
 }
 
 // reconcileCards ends the cards that were coming when the application went
-// away: nobody is at them any more.
+// away: nobody is at them any more. A forward that was not read yet is still
+// coming.
 func (e *Engine) reconcileCards(ctx context.Context) error {
 	all, err := e.store.handoffs(ctx, `WHERE status = ?`, HandoffDone)
 	if err != nil {
 		return err
 	}
 	for _, h := range all {
-		if !h.carded() || h.Card == nil || h.Card.State != ReplyComing {
-			continue
+		if !h.carded() || h.Card == nil || h.Card.State != ReplyComing || h.unread {
+			continue // one not read yet is sent again, see handOverAgain
 		}
 		now, err := e.store.amendHandoff(ctx, h.ID, func(x *Handoff) { x.Card.State, x.Card.Reason = ReplyNone, HandoffQuit })
 		if err != nil {

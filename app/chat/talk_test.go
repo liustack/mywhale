@@ -683,3 +683,38 @@ func TestTimelineIsDrawnAnew(t *testing.T) {
 		t.Errorf("重画以后是 %q，原来是 %q", after, before)
 	}
 }
+
+// boxing 是应用自己往输入框里放了东西的那一边：Draft 给放进去的，Watch 留下叫对话重读的口子。
+type boxing struct {
+	frozen
+	box  *chat.Draft
+	tell *func(chat.Event)
+}
+
+func (b boxing) Watch(_ int64, _ int, fn func(chat.Event)) ([]chat.Entry, chat.Pace, func()) {
+	*b.tell = fn
+	return nil, chat.Resting, func() {}
+}
+
+func (b boxing) Draft(int64) chat.Draft { return *b.box }
+
+func (b boxing) SaveDraft(_ int64, d chat.Draft) { *b.box = d }
+
+// 新鲸鱼的开头没交过去，应用把它放进输入框，开着的对话照着重读。你自己写了字的不动。
+func TestWhatTheAppPutsIntoTheBoxShows(t *testing.T) {
+	for _, typed := range []string{"", "我自己写的"} {
+		box, tell := chat.Draft{}, func(chat.Event) {}
+		src := boxing{box: &box, tell: &tell}
+		th, _ := chat.NewThread(src, 7, func(f func()) { f() })
+		th.Text.Set(typed)
+		box = chat.Draft{Text: "排一下三月底去东京的五天行程"}
+		tell(chat.Event{What: chat.Boxed})
+		want := typed
+		if typed == "" {
+			want = "排一下三月底去东京的五天行程"
+		}
+		if got := th.Text.Peek(); got != want {
+			t.Errorf("typed %q, the box holds %q, want %q", typed, got, want)
+		}
+	}
+}

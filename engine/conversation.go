@@ -823,6 +823,9 @@ func (c *conversation) messageRead(request string) {
 		u.told()
 		c.cardRead(u.outgoing)
 	}
+	if id := handoffOf(request); id != 0 {
+		c.check(c.e.store.readHandoff(c.e.ctx, id))
+	}
 	if id := messageOf(request); id != 0 {
 		// It got through, whatever was thought of it before.
 		c.outbox = slices.DeleteFunc(c.outbox, func(o outgoing) bool { return o.message == id })
@@ -1123,6 +1126,13 @@ func (c *conversation) withdraw() {
 
 func (c *conversation) undelivered(o outgoing) {
 	c.cardLost(o, noAnswer{HandoffUndelivered, ""})
+	if id := handoffOf(o.request); id != 0 {
+		if h, err := c.e.store.handoff(c.e.ctx, id); err != nil {
+			c.check(err)
+		} else if h.unread {
+			c.e.notHanded(h)
+		}
+	}
 	switch {
 	case o.bell:
 		c.wakeLost()

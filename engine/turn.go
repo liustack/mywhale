@@ -974,6 +974,9 @@ func (e *Engine) reconcile(ctx context.Context) error {
 	if err := e.reconcileCards(ctx); err != nil {
 		return err
 	}
+	if err := e.handOverAgain(ctx); err != nil {
+		return err
+	}
 	e.reconcileSkills()
 	if err := e.reconcileStopped(ctx); err != nil {
 		return err

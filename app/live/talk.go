@@ -467,3 +467,6 @@ func (t *talk) step(m engine.Message, asked engine.AskStatus) chat.Step {
 	}
 	return s
 }
+
+// boxed 是应用自己往这头鲸鱼的输入框里放了东西，叫开着它的对话重读。
+func (t *talk) boxed() { t.tell(chat.Event{What: chat.Boxed}) }

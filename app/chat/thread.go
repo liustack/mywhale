@@ -223,6 +223,12 @@ func (t *Thread) apply(ev Event) {
 		t.Pace.Set(ev.Pace)
 	case Drafting:
 		t.drafting.Set(ev.Step)
+	case Boxed:
+		if t.Text.Peek() == "" && len(t.Files.Peek()) == 0 {
+			box := t.src.Draft(t.Whale)
+			t.Text.Set(box.Text)
+			t.Files.Set(box.Attachments)
+		}
 	}
 }
 

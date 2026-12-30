@@ -302,9 +302,10 @@ func (e *Engine) request(ctx context.Context, at live, tool, reason string, args
 
 // begin hands what this whale wrote to the one it proposed, for that one to
 // begin with at once, as the user agreed to it. It goes as a forward, with the
-// user there, and is shown as this whale's words. Once the new whale has it, it
-// leaves the input box there, and this whale hears how it went: told is called
-// on its goroutine with whether the new one took it.
+// user there, and is shown as this whale's words. It is on record until the new
+// whale has read it, should the application go away in between, and goes into
+// its input box only if it cannot be handed, see notHanded. This whale hears
+// how it went: told is called on its goroutine with whether the new one took it.
 func (c *conversation) begin(made Whale, text string, files []Attachment, told func(begun bool)) error {
 	e := c.e
 	from, err := e.whales.Whale(e.ctx, c.whale)
@@ -320,9 +321,6 @@ func (c *conversation) begin(made Whale, text string, files []Attachment, told f
 	}
 	if to := e.of(who{whale: made.ID}); to != nil && to.post(func() {
 		took := to.takeRequest(h) == noAnswer{}
-		if took {
-			to.check(e.SaveDraft(e.ctx, made.ID, Draft{}))
-		}
 		c.post(func() { told(took) })
 	}) {
 		return nil
@@ -434,16 +432,6 @@ func (c *conversation) grant(r approval.Request) error {
 		}
 		files, err := e.giveFiles(c.whale, made.ID, p.Files)
 		if err != nil {
-			return err
-		}
-		// Kept in the input box until the new whale has it, files and all, so
-		// that nothing of it is lost should the application go away in
-		// between. The files lie where the new whale finds them already.
-		box := Draft{Text: p.Message}
-		for _, f := range files {
-			box.Files = append(box.Files, DraftFile{Attachment: f, InPlace: true})
-		}
-		if err := e.SaveDraft(e.ctx, made.ID, box); err != nil {
 			return err
 		}
 		if _, err := e.approvals.Allow(e.ctx, r.ID); err != nil {
