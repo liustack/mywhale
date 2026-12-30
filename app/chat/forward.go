@@ -253,6 +253,16 @@ func (v *Stage) answered(text string) {
 	})
 }
 
+// Glimpse 是一句回答露出来的开头几行，多的截掉，整块点了去对话里看全。label 是读屏念的，text 跟着它往外写变。
+func Glimpse(label, text func() string, open func()) {
+	kit.Card(func() {
+		kit.EntryButton(theme.Row, ui.Untrack(label), open, func() { kit.Icon(kit.SymVisit, theme.IconRow, theme.Secondary) }, func() {
+			ui.Text(func() string { return flat(text()) }).Style(theme.Body, theme.Passage, s.Grow(1), s.MinWidth(0), s.MaxLines(theme.ReplyLines))
+			kit.Arrow()
+		}).Label(label)
+	})
+}
+
 // flat 是收着时那几行：段落挨着排，去掉加粗和代码的记号，不留空行。
 func flat(text string) string {
 	var lines []string

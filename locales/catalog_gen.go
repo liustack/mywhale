@@ -4043,6 +4043,46 @@ func (msgs Messages) WhaleNotArchived(name string) string {
 	return Catalog.Format(msgs.locale, "whaleNotArchived", map[string]any{"name": name})
 }
 
+// WhaleHeldBack says "Didn’t archive “{name}”: {why}"
+// in the language the app shows.
+//
+// Toast when the user archives a whale that still has something in hand.
+// why is one of the reachedWhy lines. Comes with whaleStopAndArchive as its
+// button, unless it waits on another whale.
+func WhaleHeldBack(name string, why string) string {
+	return Catalog.Say("whaleHeldBack", map[string]any{"name": name, "why": why})
+}
+
+// WhaleHeldBack says "Didn’t archive “{name}”: {why}"
+// in the language of msgs.
+//
+// Toast when the user archives a whale that still has something in hand.
+// why is one of the reachedWhy lines. Comes with whaleStopAndArchive as its
+// button, unless it waits on another whale.
+func (msgs Messages) WhaleHeldBack(name string, why string) string {
+	return Catalog.Format(msgs.locale, "whaleHeldBack", map[string]any{"name": name, "why": why})
+}
+
+// WhaleStopAndArchive says "Stop and Archive"
+// in the language the app shows.
+//
+// Button on that toast: stops its turn, threads and automations, cancels
+// what still waits for the user, then archives it. Archiving can be undone
+// as always.
+func WhaleStopAndArchive() string {
+	return Catalog.Say("whaleStopAndArchive", nil)
+}
+
+// WhaleStopAndArchive says "Stop and Archive"
+// in the language of msgs.
+//
+// Button on that toast: stops its turn, threads and automations, cancels
+// what still waits for the user, then archives it. Archiving can be undone
+// as always.
+func (msgs Messages) WhaleStopAndArchive() string {
+	return Catalog.Format(msgs.locale, "whaleStopAndArchive", nil)
+}
+
 // WhaleStopped says "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it"
 // in the language the app shows.
 //
@@ -8241,38 +8281,40 @@ func (msgs Messages) ComputerRights() string {
 	return Catalog.Format(msgs.locale, "computerRights", nil)
 }
 
-// ComputerMouseAsk says "Let it use your mouse and keyboard in {app}?"
+// ComputerMouseAsk says "Let it use your mouse and keyboard?"
 // in the language the app shows.
 //
 // Question in the chat, before a whale takes the real pointer and keyboard.
-// It works in the background otherwise.
-func ComputerMouseAsk(app string) string {
-	return Catalog.Say("computerMouseAsk", map[string]any{"app": app})
+// It works in the background otherwise. A yes counts for every app the user
+// allowed, so it names none.
+func ComputerMouseAsk() string {
+	return Catalog.Say("computerMouseAsk", nil)
 }
 
-// ComputerMouseAsk says "Let it use your mouse and keyboard in {app}?"
+// ComputerMouseAsk says "Let it use your mouse and keyboard?"
 // in the language of msgs.
 //
 // Question in the chat, before a whale takes the real pointer and keyboard.
-// It works in the background otherwise.
-func (msgs Messages) ComputerMouseAsk(app string) string {
-	return Catalog.Format(msgs.locale, "computerMouseAsk", map[string]any{"app": app})
+// It works in the background otherwise. A yes counts for every app the user
+// allowed, so it names none.
+func (msgs Messages) ComputerMouseAsk() string {
+	return Catalog.Format(msgs.locale, "computerMouseAsk", nil)
 }
 
-// ComputerMouseAskAny says "Let it use your mouse and keyboard?"
+// ComputerMouseIn says "This time it’s for {app}"
 // in the language the app shows.
 //
-// The same, when the app is not known.
-func ComputerMouseAskAny() string {
-	return Catalog.Say("computerMouseAskAny", nil)
+// Below that question: the app it wants them in now.
+func ComputerMouseIn(app string) string {
+	return Catalog.Say("computerMouseIn", map[string]any{"app": app})
 }
 
-// ComputerMouseAskAny says "Let it use your mouse and keyboard?"
+// ComputerMouseIn says "This time it’s for {app}"
 // in the language of msgs.
 //
-// The same, when the app is not known.
-func (msgs Messages) ComputerMouseAskAny() string {
-	return Catalog.Format(msgs.locale, "computerMouseAskAny", nil)
+// Below that question: the app it wants them in now.
+func (msgs Messages) ComputerMouseIn(app string) string {
+	return Catalog.Format(msgs.locale, "computerMouseIn", map[string]any{"app": app})
 }
 
 // ComputerMouseSays says "It says: {words}"
@@ -16225,22 +16267,6 @@ func QuestionLabel(question string) string {
 // VoiceOver name of a card.
 func (msgs Messages) QuestionLabel(question string) string {
 	return Catalog.Format(msgs.locale, "questionLabel", map[string]any{"question": question})
-}
-
-// QuestionWaiting says "Waiting for an answer: {question}"
-// in the language the app shows.
-//
-// A line in the list of whales.
-func QuestionWaiting(question string) string {
-	return Catalog.Say("questionWaiting", map[string]any{"question": question})
-}
-
-// QuestionWaiting says "Waiting for an answer: {question}"
-// in the language of msgs.
-//
-// A line in the list of whales.
-func (msgs Messages) QuestionWaiting(question string) string {
-	return Catalog.Format(msgs.locale, "questionWaiting", map[string]any{"question": question})
 }
 
 // QuestionOwn says "Write your own answer"
@@ -24871,18 +24897,20 @@ func (msgs Messages) HealthModelGone() string {
 	return Catalog.Format(msgs.locale, "healthModelGone", nil)
 }
 
-// HealthChooseModel says "Choose Model…"
+// HealthChooseModel says "Change Model"
 // in the language the app shows.
 //
-// Button that leads to the menu of models.
+// Button that opens a menu of the models the account can use, right there.
+// Picking one switches to it and the whale goes on.
 func HealthChooseModel() string {
 	return Catalog.Say("healthChooseModel", nil)
 }
 
-// HealthChooseModel says "Choose Model…"
+// HealthChooseModel says "Change Model"
 // in the language of msgs.
 //
-// Button that leads to the menu of models.
+// Button that opens a menu of the models the account can use, right there.
+// Picking one switches to it and the whale goes on.
 func (msgs Messages) HealthChooseModel() string {
 	return Catalog.Format(msgs.locale, "healthChooseModel", nil)
 }

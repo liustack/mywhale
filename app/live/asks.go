@@ -547,7 +547,11 @@ func question(a engine.Ask) *approvals.Question {
 	}
 	switch { // 这两样的选项是代号，也只能从里面选
 	case a.Pointer:
-		q.Ask, q.Closed = pointerAsk(a.App), true
+		// 答应了管的是所有答应过的应用，标题不写哪一个，眼下是哪一个另写一行。
+		q.Ask, q.Closed = locales.ComputerMouseAsk(), true
+		if a.App != "" {
+			q.Notes = append(q.Notes, locales.ComputerMouseIn(a.App))
+		}
 		if a.Text != "" {
 			q.Notes = append(q.Notes, locales.ComputerMouseSays(a.Text))
 		}
@@ -579,14 +583,6 @@ func question(a engine.Ask) *approvals.Question {
 		q.Lapsed = true
 	}
 	return q
-}
-
-// pointerAsk 是它要用你的鼠标和键盘。说不上在哪个应用里，app 就是空的。
-func pointerAsk(app string) string {
-	if app == "" {
-		return locales.ComputerMouseAskAny()
-	}
-	return locales.ComputerMouseAsk(app)
 }
 
 // appChoice 是能不能操作一个应用的一种回答。

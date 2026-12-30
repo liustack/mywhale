@@ -7,9 +7,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/liustack/mywhale/app/approvals"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/fake"
 	"github.com/liustack/mywhale/app/tasks"
+	"github.com/liustack/mywhale/locales"
 )
 
 const askAbout = "跟东京之行说说这个文件"
@@ -209,5 +211,69 @@ func TestAFileDroppedOnAPage(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{lantern, "配色.txt"}) {
 		t.Errorf("带去的是 %q", got)
+	}
+}
+
+// 在这一页说过话，它回的最近一句露在输入框上面，最多三行，点了去对话。要你定的卡片也摆在这里，就地定，
+// 定完这一页还开着。两种打开法一样。
+func TestTheAnswerShowsUnderAPage(t *testing.T) {
+	for name, inGallery := range map[string]bool{"单独一页": false, "画廊": true} {
+		t.Run(name, func(t *testing.T) {
+			world, _ := owned(t)
+			world.Work(fake.TaskStuck, func(k *tasks.Task) { k.Left = nil })
+			v := atLantern(t, setup{gallery: inGallery, world: world}, nil)
+			v.press1(t)
+			v.waitFor(t, "网页跑起来", func() bool { return len(v.ran) == 1 })
+			v.draws(t)
+			if _, ok := v.starts("东京之行的回答："); ok {
+				t.Error("还没说话就露着回答")
+			}
+			v.write(t, askAbout, "灯笼再红一点")
+			v.press(0, ui.KeyEnter)
+			said := v.sent(t)
+			for range 400 {
+				if _, ok := v.AccessNamed("东京之行回你了"); ok {
+					break
+				}
+				v.step(1)
+			}
+			var answer string
+			for _, e := range v.world.Services().Conversations.Entries(fake.Tokyo, 0, 500) {
+				if e.ID > said.ID && e.Kind == chat.Whale && e.Text != "" {
+					answer = e.Text
+				}
+			}
+			if answer == "" {
+				t.Fatal("它没回")
+			}
+			if _, ok := v.AccessNamed(locales.ReplyLabel("东京之行", answer)); !ok {
+				t.Errorf("没露出它回的那句「%s」：%q", answer, v.Texts())
+			}
+
+			v.world.Asks(fake.Tokyo, approvals.Request{Title: "把灯笼换成大红"})
+			v.Advance(settle)
+			v.shoot(t, "card-under-"+map[bool]string{true: "gallery", false: "page"}[inGallery])
+			if err := v.Click("批准"); err != nil {
+				t.Fatalf("要你定的卡片不在这一页：%v", err)
+			}
+			v.Advance(settle)
+			approved := false
+			for _, e := range v.world.Services().Conversations.Entries(fake.Tokyo, 0, 500) {
+				approved = approved || e.Request != nil && e.Request.Title == "把灯笼换成大红" && e.Request.Verdict == approvals.Approved
+			}
+			if !approved || !v.here() {
+				t.Errorf("批准了 %v，这一页还开着 %v", approved, v.here())
+			}
+			v.shoot(t, "answer-under-"+map[bool]string{true: "gallery", false: "page"}[inGallery])
+			v.tidy(t)
+
+			if err := v.Click(locales.ReplyLabel("东京之行", answer)); err != nil {
+				t.Fatal(err)
+			}
+			v.Advance(settle)
+			if v.here() {
+				t.Error("点了那句回答，没有回到对话")
+			}
+		})
 	}
 }

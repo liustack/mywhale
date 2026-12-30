@@ -89,6 +89,20 @@ func (p pick) effort() {
 	})
 }
 
+// Instead 是选的模型这个账号用不了时，那一行上的菜单：列账号能用的，挑一个就换过去，想多深能跟过去就跟过去。
+// now 和 set 是换哪一处：自己另选过的那头鲸鱼，或者设置里给所有鲸鱼的那个。用不了的那个不在里面，也就没有打勾的。
+func Instead(r Range, now func() Choice, set func(Choice) error) func(m *ui.Menu) {
+	return func(m *ui.Menu) {
+		p, l := pick{now: now, set: set}, r.List()
+		for _, x := range l.Models {
+			it := kit.Pick(m, x.Name, false, func() { p.save(l.swap(ui.Untrack(now), x.ID)) })
+			if say := told(says, x.ID); say != "" {
+				it.Subtitle(say)
+			}
+		}
+	}
+}
+
 // Rows 是右栏「高级」里的两行：这头鲸鱼另用一个模型，另定想多深。还不知道有哪些能选时不出现。
 func Rows(r Range, now func() Choice, set func(Choice) error) {
 	p := pick{list: kit.Follow(r.Watch, r.List), now: now, set: set, follows: true}

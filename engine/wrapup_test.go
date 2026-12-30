@@ -286,3 +286,50 @@ func askNow(w *enginetest.World, whaleID, id int64) engine.Ask {
 	w.T.Fatalf("no card %d", id)
 	return engine.Ask{}
 }
+
+// Archiving a whale with something in hand can stop it first: its turn, its
+// long tasks and routines at work, and the cards it left waiting, which are
+// cancelled. What waits for another whale is not cut off, and then nothing is.
+func TestStoppingAWhaleToWrapItUp(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		w.NewWhale("小鲸", "")
+		id, other := w.NewWhale("东京之行", ""), w.NewWhale("账本", "")
+		k := w.StartTask(id, "比价", func(t *enginetest.Turn) { t.Say("在比"); t.Hang() })
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			turn.Ours("whale_propose", args{"codename": "阿白", "duty": "x", "message": "x"})
+		})
+		w.Say(id, "提一头")
+		w.Sleep(time.Minute)
+		proposal := w.Waits().MessageID
+		w.Dsh.Play(id, func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("好") })
+		w.Say(id, "排行程")
+		w.Sleep(time.Second)
+
+		w.Must(w.StopAndWrapUp(ctx, id, false))
+		if !whaleNow(w, id).Hidden {
+			t.Error("it is not put away")
+		}
+		if got := w.TaskNow(k.ID).Phase; got != engine.TaskStopped {
+			t.Errorf("the task is %s", got)
+		}
+		if m, err := w.Message(ctx, proposal); err != nil || m.Ask.Status != approval.Cancelled {
+			t.Errorf("the proposal is %+v, %v", m.Ask, err)
+		}
+		if all, err := w.Waiting(ctx); err != nil || len(all) != 0 {
+			t.Errorf("still waiting: %+v, %v", all, err)
+		}
+
+		w.Must(w.ComeBack(ctx, id))
+		k = w.StartTask(id, "订票", func(t *enginetest.Turn) { t.Say("在订"); t.Hang() })
+		w.Dsh.Play(other, func(t *enginetest.Turn) { t.Pause(time.Hour); t.Say("三千") })
+		w.Dsh.Play(id, func(turn *enginetest.Turn) { turn.Ours("whale_ask", args{"whale_id": other, "message": "多少钱"}) })
+		w.Say(id, "问问账本")
+		w.Sleep(10 * time.Second)
+		if err := w.StopAndWrapUp(ctx, id, false); !errors.Is(err, engine.ErrAtWork) || engine.HeldBy(err) != engine.BusyHandoff || whaleNow(w, id).Hidden {
+			t.Errorf("waiting for another whale: %v", err)
+		}
+		if got := w.TaskNow(k.ID).Phase; got != engine.TaskRunning {
+			t.Errorf("the task was cut off for nothing: %s", got)
+		}
+	})
+}

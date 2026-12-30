@@ -21,6 +21,7 @@ import (
 	"github.com/liustack/mywhale/app/health"
 	"github.com/liustack/mywhale/app/kit"
 	"github.com/liustack/mywhale/app/memories"
+	"github.com/liustack/mywhale/app/models"
 	"github.com/liustack/mywhale/app/pages"
 	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/routines"
@@ -105,6 +106,7 @@ type Window struct {
 	doubts   *ui.Signal[int]              // 后台任务变过几次，见 doubt
 	away     health.Problem               // 去外面办这件事了，回来替你试一次
 	put      put
+	stopping int64 // 停掉并归档的那一头，停好收起来以前人还在它那里，「已归档」那一组不跟着打开
 	side     beside
 	early    []string             // 头一次打开，小鲸还没建好就送来的文件
 	unsaid   *ui.Signal[[]func()] // 在系统通知上做了的，还没说
@@ -188,7 +190,7 @@ func NewWindow(sv Services, saved Saved) *Window {
 	w.chores.Usual, w.chores.Typical = w.usual, w.typical
 	w.inbox = pending.NewPage(w.items, deciding{sv.Desk, w}, w.replies, sv.Tasks, w.Roster)
 	w.inbox.Visit, w.inbox.Work, w.inbox.Stopped, w.inbox.Peek = w.show, w.openWork, w.halted, w.Peek
-	w.inbox.Halts, w.inbox.Fix = w.haltedBy, w.fixFor
+	w.inbox.Halts, w.inbox.Fix, w.inbox.Instead = w.haltedBy, w.fixFor, w.instead
 	w.inbox.Say = func(whale int64, text string, files []string) bool { return w.threadOf(whale).Tell(text, files...) }
 	w.inbox.Take = w.take
 	w.inbox.Purse = sv.Spending
@@ -327,7 +329,7 @@ func wants(it pending.Item) string {
 	case it.Task != nil:
 		return it.Task.Wants()
 	}
-	return locales.QuestionWaiting(it.Question.Ask)
+	return it.Question.Ask // 左栏那一行有橙点，问题本身就够，不再加「等你回答」，要紧的字在前
 }
 
 // openChore 打开正看着的鲸鱼的一条自动化。它后来删了就说一声。
@@ -768,7 +770,7 @@ func (w *Window) fix(p health.Problem) {
 		w.unsearched.Set(true)
 		return
 	}
-	if p == health.ModelGone { // 换哪个只有你能定，换了它自己接着做
+	if p == health.ModelGone { // 只在不属于哪一头鲸鱼的地方走这里，一头鲸鱼那里是 instead 那张菜单
 		w.chooseModel(w.at.Peek())
 		return
 	}
@@ -780,12 +782,22 @@ func (w *Window) fix(p health.Problem) {
 	}
 }
 
-// fixFor 是「需要你的」里一头停住了的鲸鱼卡片上那颗按钮。换模型要在它那里挑，别的就在这一页上做完。
-func (w *Window) fixFor(whale int64, p health.Problem) {
-	if p == health.ModelGone {
-		w.Go(whale)
+// fixFor 是「需要你的」里一头停住了的鲸鱼卡片上那颗按钮，就在这一页上做完。换模型是一张菜单，见 instead。
+func (w *Window) fixFor(_ int64, p health.Problem) { w.fix(p) }
+
+// instead 是一头鲸鱼选的模型用不了时那一行上的菜单，换哪个只有你能定，换了它自己接着做。
+// 自己另选过的换它自己的，跟着设置走的换设置里给所有鲸鱼的那个：那个用不了，跟着它的都卡着。
+func (w *Window) instead(whale int64) func(m *ui.Menu) {
+	r := w.sv.Models
+	r.Refresh()
+	return func(m *ui.Menu) {
+		if w.Roster.Peek(whale).Model == (models.Choice{}) {
+			models.Instead(r, func() models.Choice { return r.List().Choice }, r.Choose)(m)
+			return
+		}
+		models.Instead(r, func() models.Choice { return w.Roster.Peek(whale).Model },
+			func(c models.Choice) error { return w.Roster.Pod.SetModel(whale, c) })(m)
 	}
-	w.fix(p)
 }
 
 // haltedBy 是挡住这头停住了的鲸鱼的那个毛病。它自己说了被什么卡住的，不是应用的毛病，是 None。
@@ -994,7 +1006,10 @@ func (w *Window) talk(t *chat.Thread) {
 // trouble 是出了事的那一行，好了就收走。对话和「需要你的」底下都有，一头鲸鱼都没有时也看得到。
 func (w *Window) trouble(whale int64) {
 	ui.DynamicOn(func() health.Problem { return w.ailing(whale) }, func(p health.Problem) {
-		if p != health.None {
+		switch {
+		case p == health.ModelGone && whale != 0:
+			health.Choose(p, w.instead(whale))
+		case p != health.None:
 			health.Banner(p, func() { w.fix(p) })
 		}
 	})

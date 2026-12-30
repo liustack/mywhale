@@ -588,7 +588,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 	for p, want := range map[health.Problem]string{
 		health.Missing: "去下载", health.SignedOut: "去登录", health.OutOfCredit: "充值", health.ModelError: "再试", health.NoMemory: "再试", health.NoKit: "再试",
 		health.NotFound: "再试", health.Unfamiliar: "再试", health.Broken: "再试", health.RateLimited: "再试", health.ServerError: "再试", health.WhaleBroken: "再试",
-		health.Uploaded: "重开", health.ModelGone: "选模型…", health.NoSearch: "知道了", health.NoNotices: "打开系统设置…",
+		health.Uploaded: "重开", health.ModelGone: "换模型", health.NoSearch: "知道了", health.NoNotices: "打开系统设置…",
 	} {
 		at := fake.Main
 		if p.Alone() { // 只关一头鲸鱼的，在它那里说
@@ -599,7 +599,7 @@ func TestEveryProblemHasAWayOut(t *testing.T) {
 		d.Advance(time.Second)
 		found := false
 		for _, a := range d.AccessAll() {
-			found = found || a.Role == ui.RoleButton && strings.Contains(a.Name, want)
+			found = found || (a.Role == ui.RoleButton || a.Role == ui.RoleMenuButton || a.Role == ui.RolePopUpButton) && strings.Contains(a.Name, want) // 换模型是一张菜单
 		}
 		if !found {
 			t.Errorf("%s 时没有写着%s的按钮：%q", p, want, d.Texts())

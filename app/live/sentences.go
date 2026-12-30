@@ -429,7 +429,7 @@ func (l *Live) asking(a engine.Ask) string {
 		return locales.JoinColon(l.lay(a, false).Title, a.Text)
 	}
 	if a.Pointer {
-		return pointerAsk(a.App)
+		return locales.ComputerMouseAsk()
 	}
 	if a.App != "" {
 		return locales.ComputerAsk(a.App)

@@ -100,8 +100,8 @@ func TestTourComputerWatch(t *testing.T) {
 		d.shoot(t, "using-the-mouse"+tag)
 		d.world.Hands(computer.At{Whale: fake.Tokyo, App: "备忘录", Doing: computer.Clicking}, nil)
 		d.world.Wonders(fake.Tokyo, approvals.Question{
-			Ask: locales.ComputerMouseAsk("备忘录"), Closed: true,
-			Notes:   []string{locales.ComputerMouseSays("后台点不到「共享」，菜单打不开"), locales.ComputerMouseWarn()},
+			Ask: locales.ComputerMouseAsk(), Closed: true,
+			Notes:   []string{locales.ComputerMouseIn("备忘录"), locales.ComputerMouseSays("后台点不到「共享」，菜单打不开"), locales.ComputerMouseWarn()},
 			Options: []approvals.Option{{Title: locales.ComputerMouseYes(), Detail: locales.ComputerMouseYesMore()}, {Title: locales.ComputerDeny()}},
 		})
 		d.Advance(time.Second)

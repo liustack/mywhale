@@ -47,6 +47,8 @@ type Page struct {
 	// Fix 做它的下一步，和对话里那一行的按钮是同一件事。
 	Halts func(whale int64) health.Problem
 	Fix   func(whale int64, p health.Problem)
+	// Instead 是换模型那张菜单，选的模型用不了时那颗按钮就是它。
+	Instead func(whale int64) func(m *ui.Menu)
 
 	at   *ui.Signal[spot]
 	keys *ui.Signal[bool] // 键盘走到过当前那件，才给它画一圈
@@ -410,7 +412,10 @@ func (p *Page) stuck(whale int64) {
 			kit.Entry(theme.Row, func() {}, func() { ui.Text(k.Last).Style(theme.Body, s.Grow(1), s.MinWidth(0)) })
 		}
 		ui.DynamicOn(func() health.Problem { return p.Halts(whale) }, func(h health.Problem) {
-			if next := health.Next(h); next != "" {
+			switch next := health.Next(h); {
+			case h == health.ModelGone:
+				kit.Foot(func() { kit.MenuButton(next, kit.Prominent, p.Instead(whale)) })
+			case next != "":
 				kit.Foot(func() { kit.Button(next, kit.Prominent, func() { p.Fix(whale, h) }) })
 			}
 		})

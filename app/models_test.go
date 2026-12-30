@@ -149,27 +149,37 @@ func TestOneWhaleWithItsOwnModel(t *testing.T) {
 	}
 }
 
-// 选的模型用不了，按钮带到能换的地方：自己选过的在右栏，跟着设置的在设置里。
-func TestTheWayToAnotherModel(t *testing.T) {
+// 选的模型用不了，那一行就是一张菜单，列账号能用的，就地换。自己选过的换它自己的，跟着设置的换设置里那个，
+// 哪儿都不用去。
+func TestAnotherModelRightThere(t *testing.T) {
 	var to []app.Pane
 	d := openWith(t, setup{saved: app.Saved{Whale: fake.Accounts}, still: true}, func(w *app.Window) { w.Settings = func(p app.Pane) { to = append(to, p) } })
 	d.world.SetProblem(health.ModelGone)
 	d.Advance(settle)
-	d.tap(t, "选模型…")
-	if !slices.Equal(to, []app.Pane{app.PaneGeneral}) {
-		t.Errorf("去了 %q", to)
+	if got := d.drops(t, locales.HealthChooseModel(), pro); !slices.Equal(got, []string{flash, pro}) {
+		t.Errorf("能换的是 %q", got)
 	}
-	if err := d.world.Services().Whales.SetModel(fake.Accounts, models.Choice{Model: "deepseek-v3"}); err != nil {
+	if got := d.world.Services().Models.List().Choice; got != (models.Choice{Model: "deepseek-v4-pro"}) {
+		t.Errorf("设置里存的是 %+v", got)
+	}
+	if got := d.whale(fake.Accounts).Model; got != (models.Choice{}) {
+		t.Errorf("跟着设置的那头另存了 %+v", got)
+	}
+	if err := d.world.Services().Whales.SetModel(fake.Accounts, models.Choice{Model: "deepseek-v3", Effort: "max"}); err != nil {
 		t.Fatal(err)
 	}
-	d.press(ui.Cmd|ui.Alt, ui.KeyI)
+	d.world.SetProblem(health.ModelGone)
 	d.Advance(settle)
-	d.shows(t, "高级", false)
-	d.tap(t, "选模型…")
-	d.shows(t, "模型，deepseek-v3", true)
-	if len(to) != 1 {
-		t.Errorf("又去了设置：%q", to)
+	d.drops(t, locales.HealthChooseModel(), flash)
+	if got := d.whale(fake.Accounts).Model; got != (models.Choice{Model: "deepseek-flash", Effort: "max"}) {
+		t.Errorf("自己选过的那头存的是 %+v", got)
 	}
+	if len(to) != 0 {
+		t.Errorf("去了设置：%q", to)
+	}
+	d.shows(t, "高级", true)
+	d.shows(t, "模型", false) // 右栏也没打开
+	d.tidy(t)
 }
 
 // 给人看的：设置里那一组，右栏的「高级」收着、摊开、点开菜单。菜单由窗口自己画，真的是系统的菜单。
@@ -208,6 +218,8 @@ func TestModelLooks(t *testing.T) {
 				d.world.SetProblem(health.ModelGone)
 				d.Advance(settle)
 				d.shoot(t, "model-gone-"+tag)
+				d.tap(t, locales.HealthChooseModel())
+				d.shoot(t, "model-gone-menu-"+tag)
 			})
 		}
 	}

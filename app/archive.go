@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -22,10 +23,48 @@ type put struct {
 
 // archive 收起一头鲸鱼，done 是它的目标做成了。人正在它那里就回到最上面那头，不停在旁边那头上，免得替你把它的新消息看过了。
 func (w *Window) archive(k whales.Whale, done bool) {
-	if err := w.sv.Whales.Archive(k.ID, done); err != nil {
+	err := w.sv.Whales.Archive(k.ID, done)
+	if held := (*whales.HeldBack)(nil); errors.As(err, &held) {
+		w.heldBack(k, done, held)
+		return
+	}
+	if err != nil {
 		kit.Tell(locales.WhaleNotArchived(k.Name), err)
 		return
 	}
+	w.archived(k, done)
+}
+
+// heldBack 是要归档的那头手上还有事：提示条照实说是什么事，能先停掉的给一颗「停掉并归档」。
+// 停要等它停下来，不在界面的协程上等。停不下来的再照实说一次，这回没有按钮。
+func (w *Window) heldBack(k whales.Whale, done bool, held *whales.HeldBack) {
+	said := locales.WhaleHeldBack(k.Name, held.Why)
+	if !held.Stoppable {
+		w.Tell(said, "")
+		return
+	}
+	w.c.ToastAction(said, locales.WhaleStopAndArchive(), func() {
+		w.stopping = k.ID
+		go func() {
+			err := w.sv.Whales.StopAndArchive(k.ID, done)
+			w.c.Post(func() {
+				defer func() { w.stopping = 0 }()
+				if again := (*whales.HeldBack)(nil); errors.As(err, &again) {
+					w.Tell(locales.WhaleHeldBack(k.Name, again.Why), "")
+					return
+				}
+				if err != nil {
+					kit.Tell(locales.WhaleNotArchived(k.Name), err)
+					return
+				}
+				w.archived(k, done)
+			})
+		}()
+	})
+}
+
+// archived 是收好以后：人正在它那里就回到最上面那头，提示条和 Cmd+Z 能撤销。
+func (w *Window) archived(k whales.Whale, done bool) {
 	here := w.at.Peek() == k.ID
 	if here {
 		w.Go(w.Roster.All.Peek()[0].ID)
@@ -90,7 +129,7 @@ func (w *Window) minding() {
 			w.put = put{}
 		}
 	}, slices.Equal)
-	there := func() bool { return w.Roster.Find(w.at.Get()).Archived }
+	there := func() bool { k := w.Roster.Find(w.at.Get()); return k.Archived && k.ID != w.stopping }
 	open := func(is, _ bool) {
 		if is {
 			w.Roster.Shelf.Set(true)

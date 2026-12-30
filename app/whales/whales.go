@@ -77,6 +77,15 @@ func pick(all []Whale, archived bool) []Whale {
 	return slices.DeleteFunc(slices.Clone(all), func(k Whale) bool { return k.Archived != archived })
 }
 
+// HeldBack 是 Archive 说它手上还有事，没收起来。Why 是什么事，一句给人看的话。Stoppable 是能先停掉再收，
+// 见 Pod.StopAndArchive。在等别的鲸鱼，或者别的鲸鱼在等它，停了就断了，不能。
+type HeldBack struct {
+	Why       string
+	Stoppable bool
+}
+
+func (h *HeldBack) Error() string { return h.Why }
+
 // Pod 是鲸群。Whales 按该显示的顺序给，置顶的在前，归档了的在最后。
 type Pod interface {
 	Whales() []Whale
@@ -102,6 +111,9 @@ type Pod interface {
 	// Archive 收起一头，手上还有事的不收。done 是它的目标做成了，记下做成了，不然是放下。
 	// Unarchive 放它回来。Unreach 撤销归档时记下的做成了，你在卡片上点过的不动。
 	Archive(id int64, done bool) error
+	// StopAndArchive 是手上有事时的 Archive：先停下它那一轮、它的支线和自动化，没定的卡片作废，停好了再收。
+	// 停不下来的，或者在等别的鲸鱼、别的鲸鱼在等它的，照样是 HeldBack，什么都不收。
+	StopAndArchive(id int64, done bool) error
 	Unreach(id int64) error
 	Unarchive(id int64) error
 	// Settle 说归档时停下的例行任务接不接着。接着的话，还归档着的也一起回来，所以它也是撤销。

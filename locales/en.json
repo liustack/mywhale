@@ -1246,6 +1246,22 @@
       }
     }
   },
+  "whaleHeldBack": "Didn’t archive “{name}”: {why}",
+  "@whaleHeldBack": {
+    "description": "Toast when the user archives a whale that still has something in hand. why is one of the reachedWhy lines. Comes with whaleStopAndArchive as its button, unless it waits on another whale.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "whaleStopAndArchive": "Stop and Archive",
+  "@whaleStopAndArchive": {
+    "description": "Button on that toast: stops its turn, threads and automations, cancels what still waits for the user, then archives it. Archiving can be undone as always."
+  },
   "whaleStopped": "{count, plural, one {# automation was} other {# automations were}} turned off when you archived it",
   "@whaleStopped": {
     "description": "Above the message field when an archived whale is back, once. The button beside it is routineTurnOn.",
@@ -2538,18 +2554,18 @@
   "@computerRights": {
     "description": "Heading."
   },
-  "computerMouseAsk": "Let it use your mouse and keyboard in {app}?",
+  "computerMouseAsk": "Let it use your mouse and keyboard?",
   "@computerMouseAsk": {
-    "description": "Question in the chat, before a whale takes the real pointer and keyboard. It works in the background otherwise.",
+    "description": "Question in the chat, before a whale takes the real pointer and keyboard. It works in the background otherwise. A yes counts for every app the user allowed, so it names none."
+  },
+  "computerMouseIn": "This time it’s for {app}",
+  "@computerMouseIn": {
+    "description": "Below that question: the app it wants them in now.",
     "placeholders": {
       "app": {
         "type": "String"
       }
     }
-  },
-  "computerMouseAskAny": "Let it use your mouse and keyboard?",
-  "@computerMouseAskAny": {
-    "description": "The same, when the app is not known."
   },
   "computerMouseSays": "It says: {words}",
   "@computerMouseSays": {
@@ -5651,15 +5667,6 @@
       }
     }
   },
-  "questionWaiting": "Waiting for an answer: {question}",
-  "@questionWaiting": {
-    "description": "A line in the list of whales.",
-    "placeholders": {
-      "question": {
-        "type": "String"
-      }
-    }
-  },
   "questionOwn": "Write your own answer",
   "@questionOwn": {
     "description": "Placeholder of the field below the choices, and of the one on a notification. Also the button there that opens it, next to those of the choices."
@@ -8754,9 +8761,9 @@
   "@healthModelGone": {
     "description": "Above the message box, with healthChooseModel as the button."
   },
-  "healthChooseModel": "Choose Model…",
+  "healthChooseModel": "Change Model",
   "@healthChooseModel": {
-    "description": "Button that leads to the menu of models."
+    "description": "Button that opens a menu of the models the account can use, right there. Picking one switches to it and the whale goes on."
   },
   "noticeStopped": "Stopped",
   "@noticeStopped": {

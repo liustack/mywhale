@@ -230,11 +230,11 @@ func TestAskingForTheUsersMouseAndKeyboard(t *testing.T) {
 				t.Fatalf("等着的是 %+v", all)
 			}
 			q := all[0].Question
-			const title = "让它在「备忘录」里用你的鼠标和键盘吗？"
+			const title = "让它用你的鼠标和键盘吗？" // 答应了管的是所有答应过的应用，标题不只写一个
 			if q.Ask != title || !q.Closed || len(q.Options) != 2 || q.Options[0].Title != "可以" || q.Options[1].Title != "不行" {
 				t.Errorf("问的是 %+v", q)
 			}
-			if !slices.Equal(q.Notes, []string{"它说：后台点不到「共享」", "它用的时候，鼠标会自己动，字也会自己打出来。你一动鼠标或按键，它做完手上这一下就等你停手。"}) {
+			if !slices.Equal(q.Notes, []string{"这一次要在「备忘录」里用", "它说：后台点不到「共享」", "它用的时候，鼠标会自己动，字也会自己打出来。你一动鼠标或按键，它做完手上这一下就等你停手。"}) {
 				t.Errorf("底下写着 %q", q.Notes)
 			}
 			carded := false
