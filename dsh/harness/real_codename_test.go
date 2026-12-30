@@ -50,15 +50,15 @@ func TestRealGuardianGivesItsTitlesOnce(t *testing.T) {
 func titled(text string) (out []string) {
 	for _, part := range regexp.MustCompile(`[，、,；;\n]`).Split(text, -1) {
 		part = strings.Trim(part, " 。.!！「」“”*")
-		if regexp.MustCompile(`(者|之主|守护|之王|之母|之子|使者|卫士|向导|官|师|guardian|keeper|breaker|walker|of)\S*$`).MatchString(strings.ToLower(part)) && len([]rune(part)) >= 3 {
+		if regexp.MustCompile(`(者|人|鲸|之主|守护|之王|之母|之子|使者|卫士|向导|官|师|guardian|keeper|breaker|walker|of)\S*$`).MatchString(strings.ToLower(part)) && len([]rune(part)) >= 3 {
 			out = append(out, part)
 		}
 	}
 	return out
 }
 
-// New Goal: the card is there before the main whale writes a word, and the
-// whale fills it in, short, without starting on the goal itself.
+// New Goal: the main whale fills in the card, short, without starting on the
+// goal itself. The card waits for the user only once it is written.
 func TestRealNewGoalFillsItsCard(t *testing.T) {
 	p := realPod(t, 5*time.Minute)
 	w, err := p.CreateWhale(p.ctx, engine.NewWhale{Name: "小鲸"})
@@ -71,8 +71,14 @@ func TestRealNewGoalFillsItsCard(t *testing.T) {
 	for end := time.Now().Add(3 * time.Minute); ; time.Sleep(200 * time.Millisecond) {
 		all, err := p.Waiting(p.ctx)
 		p.must(err)
-		if len(all) != 1 {
+		if len(all) > 1 {
 			t.Fatalf("%d cards waiting, want the one of the new goal", len(all))
+		}
+		if len(all) == 0 {
+			if time.Now().After(end) {
+				t.Fatal("no card waits for the user, want the one of the new goal")
+			}
+			continue
 		}
 		card = all[0]
 		var d struct{ Name, Duty, Message string }
