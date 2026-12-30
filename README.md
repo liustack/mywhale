@@ -22,7 +22,7 @@ Something is on your mind: a state you want to make true, or one you want to kee
 
 MyWhale is a Mac app, and each whale in it keeps one goal. You just talk. It writes the goal down and remembers the whole story. It does what it can on its own, and comes to you only when there is something to ask.
 
-> **Still in development, with nothing to download yet.** This page describes what it is meant to be. [Where it stands](#where-it-stands) says how far along it is.
+> **Early and experimental.** Version 0.1.3 is on [Releases](https://github.com/liustack/mywhale/releases/latest), for Macs with Apple silicon. You need DeepSeek Harness installed and signed in. [Where it stands](#where-it-stands) says what works and what doesn't yet.
 
 ## What you can check today
 
@@ -49,9 +49,9 @@ This is an experiment, and it is not affiliated with DeepSeek.
 
 ## Where it stands
 
-The groundwork is written and tested: memory, chat history, threads, automations, approvals and keeping track of spending. The app builds and runs from source today, and the whole of it works: the chat, the whales, artifacts, the page viewer, the commands. What is left is the last mile to a release: signing and notarizing a build you can download, not the app itself. Letting a whale push a goal forward on its own, with a spending cap and a rule for when to stop, is planned but not designed yet.
+Version 0.1.3 is signed and notarized, and it updates itself. Memory, chat history, threads, automations, approvals and spending are written and tested. A whale now goes on by itself when a thread it started ends, or at a time it set, and stops at a daily spending limit. Letting a whale push a goal forward over days on its own is still being worked out.
 
-To hear when it does, click Watch on this repository, choose Custom, and tick Releases. GitHub will tell you when there is a version. The [roadmap](docs/internals/roadmap.md) lists each stage and how far it has got.
+To hear about new versions, click Watch on this repository, choose Custom, and tick Releases. GitHub will tell you when one is out. The [roadmap](docs/internals/roadmap.md) lists each stage and how far it has got.
 
 ## Read more
 
