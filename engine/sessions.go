@@ -43,6 +43,9 @@ type live struct {
 	foreign map[string]*openCall // calls to other tools that are not over
 	own     map[string]*openCall // calls to ours
 	coming  map[string]coming    // messages not read yet, by request
+	// ready are the pages that were good at a check in this turn and have not
+	// been handed over since, in the order they were, see waiting.
+	ready []string
 }
 
 // openCall is a call to a tool. One of ours goes by the name we have for it, any
@@ -100,6 +103,41 @@ func (s *sessions) closeWhale(whaleID int64) {
 	}
 }
 
+// waiting gives a page that was good at a check in the turn of w and has not
+// been handed over since, the first of them. Empty when there is none.
+func (s *sessions) waiting(w who) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.byID {
+		if l.who == w && l.running && len(l.ready) > 0 {
+			return l.ready[0]
+		}
+	}
+	return ""
+}
+
+// isReady notes that a page was good at a check in the turn of w.
+func (s *sessions) isReady(w who, path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.byID {
+		if l.who == w && l.running && !slices.Contains(l.ready, path) {
+			l.ready = append(l.ready, path)
+		}
+	}
+}
+
+// handedOver is for pages that were handed over in the turn of w.
+func (s *sessions) handedOver(w who, paths []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.byID {
+		if l.who == w {
+			l.ready = slices.DeleteFunc(l.ready, func(p string) bool { return slices.Contains(paths, p) })
+		}
+	}
+}
+
 // coming is a message on its way to a session. It only counts once the whale
 // has read it: until then it still goes by what it had in front of it.
 type coming struct {
@@ -152,7 +190,7 @@ func (s *sessions) watch(sig Signal) (w who, ok bool) {
 	}
 	switch w := sig.What.(type) {
 	case TurnStarted:
-		l.running, l.byUser, l.woke, l.heard = true, false, false, nil // see read, dsh begins turns by itself as well
+		l.running, l.byUser, l.woke, l.heard, l.ready = true, false, false, nil, nil // see read, dsh begins turns by itself as well
 	case TurnEnded:
 		l.running = false
 		clear(l.foreign)

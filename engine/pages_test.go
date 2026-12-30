@@ -421,3 +421,66 @@ func TestTheLooksOfAWhaleGoWithIt(t *testing.T) {
 		}
 	})
 }
+
+// A page that was good at a check before in the same turn, and not handed over
+// since, is to be handed over before anything is made better still: no page is
+// looked at until then, not a copy under another name either. Handing it over
+// starts over, as does the next turn.
+func TestAGoodPageIsHandedOverBeforeItIsPolished(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		path := pageFile(t, "fine", w.Dir, "whales", "1", "a.html")
+		copied := pageFile(t, "fine", w.Dir, "whales", "1", "check", "a.html")
+		var said []string
+		check := func(turn *enginetest.Turn, path string) {
+			answer, _ := turn.Ours("page_check", args{"path": path})
+			said = append(said, answer)
+		}
+		w.Dsh.Play(id, func(turn *enginetest.Turn) {
+			check(turn, path)
+			check(turn, path)
+			check(turn, copied)
+			if answer, refused := turn.Ours("present", args{"paths": []string{path}, "note": "好了"}); refused {
+				t.Errorf("present: %s", answer)
+			}
+			check(turn, copied)
+		}, func(turn *enginetest.Turn) { check(turn, path) })
+		w.Say(id, "做个页面")
+		w.Sleep(looksTime)
+		w.Say(id, "再看看")
+		w.Sleep(looksTime)
+		if len(said) != 5 {
+			t.Fatalf("checked %d times", len(said))
+		}
+		for i, back := range []bool{false, true, true, false, false} {
+			if got := strings.Contains(said[i], path+" was ready at the check before"); got != back {
+				t.Errorf("check %d: turned back as ready before %v: %s", i+1, got, said[i])
+			}
+		}
+	})
+}
+
+// A task changes pages where they are and hands none over, as task_finish looks
+// at them: it may check one after another.
+func TestATaskChecksPageAfterPage(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var said []string
+		w.StartTask(id, "改两页", func(turn *enginetest.Turn) {
+			for _, name := range []string{"a.html", "b.html", "a.html"} {
+				answer, _ := turn.Ours("page_check", args{"path": write(turn, name, "fine")})
+				said = append(said, answer)
+			}
+			turn.Done("改好了")
+		})
+		w.Sleep(looksTime)
+		if len(said) != 3 {
+			t.Fatalf("checked %d times", len(said))
+		}
+		for i, answer := range said {
+			if !strings.HasPrefix(answer, "No errors") {
+				t.Errorf("check %d: %s", i+1, answer)
+			}
+		}
+	})
+}

@@ -230,7 +230,8 @@ func (e *Engine) stillOpen() error {
 
 // CheckPage is page_check.
 func (b backend) CheckPage(ctx context.Context, c tools.Caller, path string) (tools.PageLook, error) {
-	if _, err := b.e.locate(ctx, c, "page_check"); err != nil {
+	at, err := b.e.locate(ctx, c, "page_check")
+	if err != nil {
 		return tools.PageLook{}, err
 	}
 	switch _, info, err := pageAt(path); {
@@ -241,6 +242,14 @@ func (b backend) CheckPage(ctx context.Context, c tools.Caller, path string) (to
 	case info.Size() == 0:
 		return tools.PageLook{}, refuse("%s is empty. Write the page first.", path)
 	}
+	if ready := b.e.sessions.waiting(at.who); ready != "" {
+		// Whales went on making a good page look better, check after check and
+		// copy after copy, while the user waited for it. present looks at it all
+		// the same.
+		return tools.PageLook{}, refuse("Not looked at: %s was ready at the check before, and the user has been waiting for it since. "+
+			"Hand over what they are to get with present now: the app opens it then and tells you what is wrong in it, as this would. No page is looked at here before that, a copy neither. "+
+			"What you would still make better, change afterwards and hand it over again. If it is not for the user, it needs no more checks.", ready)
+	}
 	ctx, cancel := context.WithTimeout(ctx, pagesTime)
 	defer cancel()
 	l, err := b.e.see(ctx, c.WhaleID, path)
@@ -250,7 +259,11 @@ func (b backend) CheckPage(ctx context.Context, c tools.Caller, path string) (to
 	if l.Why == page.WhyOutside {
 		return tools.PageLook{}, refuse("You may not open files in %s. Work in your own folder, or ask for that one with folder_request first.", filepath.Dir(path))
 	}
-	return pageForWhale(path, l), nil
+	out := pageForWhale(path, l)
+	if out.Good() && at.who.task == 0 { // a task may change page after page where they are, see faultyPages
+		b.e.sessions.isReady(at.who, path)
+	}
+	return out, nil
 }
 
 // whyUnseen says it to a whale. What it may be is said only where the whale can do

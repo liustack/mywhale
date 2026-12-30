@@ -101,6 +101,7 @@ func (b backend) Present(ctx context.Context, c tools.Caller, d tools.Delivery) 
 			f.Plain = !shows
 		}
 	}
+	b.e.sessions.handedOver(at.who, d.Paths)
 	var pages []tools.PageLook
 	for _, f := range files {
 		if !page.Is(f.Path) {

@@ -26,7 +26,7 @@ func TestPageCheck(t *testing.T) {
 		look tools.PageLook
 		want []string
 	}{
-		"good":     {tools.PageLook{Picture: picture}, []string{"No errors", "Look at the picture", "hand it over with present now", "afterwards", "read your code"}},
+		"good":     {tools.PageLook{Picture: picture}, []string{"No errors", "Look at the picture", "Unless it shows the page broken", "hand it over with present now", "afterwards", "read your code"}},
 		"blank":    {tools.PageLook{Picture: picture, Blank: true}, []string{"No errors, but the picture is all of one colour"}},
 		"beside":   {tools.PageLook{Picture: picture, Beside: true}, []string{"No errors", "It uses files that lie next to it", "into one file with the terminal command mywhale page build", "Look at the picture", "hand it over with present now"}},
 		"not seen": {tools.PageLook{Unseen: "it did not answer in time."}, []string{"not seen this time: it did not answer in time.", "neither that it works nor that it does not"}},
