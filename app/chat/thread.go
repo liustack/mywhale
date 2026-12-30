@@ -332,6 +332,17 @@ func (t *Thread) command(text string) (rest string, ok bool) {
 	return text, false
 }
 
+// Latest 是最近的、can 说行的那一条，跟着它变。没有就是 false。
+func (t *Thread) Latest(can func(Entry) bool) (Entry, bool) {
+	ls := t.lines.Get()
+	for i := len(ls) - 1; i >= 0; i-- {
+		if e := ls[i].entry.Get(); can(e) {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
+
 // Focus 把光标放回输入框。
 func (t *Thread) Focus() {
 	if t.field != nil {

@@ -129,6 +129,16 @@ func (p *Page) inside(id int64, card func() Card, seen func(whale int64)) {
 	})
 }
 
+// Errand 画「需要你的」里的一件，和这一页上的是同一张，在哪里定了处处都定了。定了、推迟了就什么也不画。
+// 文件那一页的输入框上面用它。
+func (p *Page) Errand(k Key) {
+	ui.Show(func() bool { _, ok := p.item(k); return ok }, func() {
+		ui.Column().Style(s.Width(s.Fill), kit.Grow).Children(func() {
+			ui.DynamicOn(func() errand { it, _ := p.item(k); return errand{spot{Key: k}, it} }, p.card)
+		})
+	})
+}
+
 // item 是「需要你的」里的那一件。推迟了的不在那里，这里也不画。
 func (p *Page) item(k Key) (Item, bool) {
 	all := p.Items.Get()

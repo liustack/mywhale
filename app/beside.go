@@ -1,10 +1,13 @@
 package app
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/liustack/mywhale/app/chat"
 	"github.com/liustack/mywhale/app/kit"
+	"github.com/liustack/mywhale/app/pending"
 	"github.com/liustack/mywhale/app/whales"
 	"github.com/liustack/mywhale/locales"
 	"github.com/liustack/mywhale/theme"
@@ -111,9 +114,45 @@ func (w *Window) pageFoot(path string, back func()) {
 			}).
 			Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(theme.Pt(theme.Column))).Children(func() {
+					w.answerUnder(id)
 					chat.Composer(t, w.Peek, hint, chat.Adds{Files: func() { w.attachPicked(t) }, Folder: func() { w.attachFolder(t) }, CanFolder: w.PickFolder != nil}, func(ui.TextKey) bool { return false })
 				})
 			})
+	})
+}
+
+// answerUnder 是在这一页问过以后，输入框上面那一块：它回的最近一句露开头几行，点了去对话。
+// 问过以后来的要你定的卡片也摆在这里，就地定，和对话里、「需要你的」里是同一张。没问过、问的不是它，就什么也没有。
+func (w *Window) answerUnder(id int64) {
+	asked := func() (int64, bool) { q := w.side.asked.Get(); return q.after, q.whale == id }
+	keys := ui.NewMemoFunc(func() []pending.Key {
+		after, ok := asked()
+		var out []pending.Key
+		for _, it := range w.items.Get() {
+			if ok && it.Whale == id && it.In == 0 && it.Task == nil && it.Entry > after {
+				out = append(out, it.Key())
+			}
+		}
+		return out
+	}, slices.Equal)
+	said := func() string {
+		after, ok := asked()
+		if !ok {
+			return ""
+		}
+		e, _ := w.threadOf(id).Latest(func(e chat.Entry) bool { return e.ID > after && e.Kind == chat.Whale && e.Text != "" })
+		return e.Text
+	}
+	ui.Show(func() bool { return len(keys.Get()) > 0 || said() != "" }, func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(theme.Pt(theme.AnswerUnder)), s.MinHeight(0), s.Shrink(1), s.MarginBottom(theme.SM)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(theme.SM)).Children(func() {
+				ui.For(keys, func(k pending.Key) pending.Key { return k }, w.inbox.Errand)
+				ui.Show(func() bool { return said() != "" }, func() {
+					name := func() string { return w.Roster.Find(id).Name }
+					chat.Glimpse(func() string { return locales.ReplyLabel(name(), said()) }, said, w.toAnswer)
+				})
+			})
+		})
 	})
 }
 
