@@ -397,7 +397,7 @@ func (s *Store) SeeAgain(ctx context.Context, id int64, path string, seen Seen) 
 		return k, false, nil
 	}
 	k.Phase = Outcome(k.Evidence)
-	if _, err := tx.ExecContext(ctx, `UPDATE task SET phase = ?, updated_at = ? WHERE id = ?`, k.Phase, s.now().UnixMilli(), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE task SET phase = ?, updated_at = ?, later = 0 WHERE id = ?`, k.Phase, s.now().UnixMilli(), id); err != nil {
 		return Task{}, false, fmt.Errorf("task: update %d: %w", id, err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -540,25 +540,24 @@ func (s *Store) Interrupted(ctx context.Context) ([]Task, error) {
 	return s.query(ctx, `WHERE phase = ? AND trial_id = 0 ORDER BY updated_at, id`, Interrupted)
 }
 
-// PutOff has one that is Interrupted come back to the user at a time, and with
-// the zero time at once. It stays as it is: nothing is decided, by this or by
-// the time passing.
+// PutOff has one come back to the user at a time, and with the zero time at
+// once. It stays as it is: nothing is decided, by this or by the time passing.
+// Whether it waits for the user at all is for the caller to know: one that
+// was cut off does, and so does one that would not stop. A move to another
+// phase takes the time away.
 func (s *Store) PutOff(ctx context.Context, id int64, until time.Time) (Task, error) {
 	at := int64(0)
 	if !until.IsZero() {
 		at = until.UnixMilli()
 	}
-	res, err := s.d.ExecContext(ctx, `UPDATE task SET later = ? WHERE id = ? AND phase = ?`, at, id, Interrupted)
+	res, err := s.d.ExecContext(ctx, `UPDATE task SET later = ? WHERE id = ?`, at, id)
 	if err != nil {
 		return Task{}, fmt.Errorf("task: put off %d: %w", id, err)
 	}
 	if n, err := res.RowsAffected(); err != nil {
 		return Task{}, fmt.Errorf("task: put off %d: %w", id, err)
 	} else if n == 0 {
-		if _, err := s.Get(ctx, id); err != nil {
-			return Task{}, err
-		}
-		return Task{}, ErrNotInterrupted
+		return Task{}, ErrNotFound
 	}
 	return s.Get(ctx, id)
 }
@@ -570,12 +569,12 @@ func (s *Store) TakeUpDue(ctx context.Context, now time.Time) ([]Task, error) {
 		return nil, fmt.Errorf("task: take up: %w", err)
 	}
 	defer tx.Rollback()
-	const due = `WHERE phase = ? AND later <> 0 AND later <= ?`
-	out, err := query(ctx, tx, due+` ORDER BY updated_at, id`, Interrupted, now.UnixMilli())
+	const due = `WHERE later <> 0 AND later <= ?`
+	out, err := query(ctx, tx, due+` ORDER BY updated_at, id`, now.UnixMilli())
 	if err != nil || len(out) == 0 {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE task SET later = 0 `+due, Interrupted, now.UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE task SET later = 0 `+due, now.UnixMilli()); err != nil {
 		return nil, fmt.Errorf("task: take up: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -590,7 +589,7 @@ func (s *Store) TakeUpDue(ctx context.Context, now time.Time) ([]Task, error) {
 // NextLater is when the next one that is put off comes back, zero for none.
 func (s *Store) NextLater(ctx context.Context) (time.Time, error) {
 	var at sql.NullInt64
-	if err := s.d.QueryRowContext(ctx, `SELECT min(later) FROM task WHERE phase = ? AND later <> 0`, Interrupted).Scan(&at); err != nil {
+	if err := s.d.QueryRowContext(ctx, `SELECT min(later) FROM task WHERE later <> 0`).Scan(&at); err != nil {
 		return time.Time{}, fmt.Errorf("task: next: %w", err)
 	}
 	if !at.Valid {

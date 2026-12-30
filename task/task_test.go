@@ -608,9 +608,6 @@ func TestPutOffAnInterruptedTask(t *testing.T) {
 	s, c := open(t)
 	k := in(t, s, task.Interrupted)
 	other := in(t, s, task.Interrupted)
-	if _, err := s.PutOff(ctx, in(t, s, task.Running).ID, c.t); !errors.Is(err, task.ErrNotInterrupted) {
-		t.Errorf("putting off one that runs: %v", err)
-	}
 	if _, err := s.PutOff(ctx, 99, c.t); !errors.Is(err, task.ErrNotFound) {
 		t.Errorf("putting off one that is not there: %v", err)
 	}

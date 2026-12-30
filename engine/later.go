@@ -59,11 +59,13 @@ func (e *Engine) TakeUp(ctx context.Context, id int64) error {
 	})
 }
 
-// PutOffTask puts a task that was cut off off until some morning, as Later
-// does a card, and says until when. Nothing is decided: it stays as it is.
+// PutOffTask puts a task that waits for the user without asking anything off
+// until some morning, as Later does a card, and says until when: one that was
+// cut off, or one that would not stop. Nothing is decided: it stays as it is,
+// and what would not stop runs on.
 func (e *Engine) PutOffTask(ctx context.Context, id int64) (until time.Time, err error) {
 	return until, e.onTask(ctx, id, func(c *conversation) error {
-		if c.work.phase != task.Interrupted {
+		if !c.work.halted() {
 			return ErrTaskGoesOn
 		}
 		until = laterFrom(e.now().In(e.cfg.Location))
@@ -78,7 +80,7 @@ func (e *Engine) PutOffTask(ctx context.Context, id int64) (until time.Time, err
 // TakeUpTask brings back a task that was put off, before its time.
 func (e *Engine) TakeUpTask(ctx context.Context, id int64) error {
 	return e.onTask(ctx, id, func(c *conversation) error {
-		if c.work.phase != task.Interrupted {
+		if !c.work.halted() {
 			return ErrTaskGoesOn
 		}
 		if _, err := e.tasks.PutOff(e.ctx, id, time.Time{}); err != nil {
@@ -124,7 +126,8 @@ func (s *schedule) takeUpDue() error {
 }
 
 // takeUpTasks brings back the tasks put off whose time has come, and tells the
-// user of them as of one that was cut off just now.
+// user of those that were cut off as of one cut off just now. One that would
+// not stop was not told of when it did not, and is not now either.
 func (s *schedule) takeUpTasks() error {
 	due, err := s.e.tasks.TakeUpDue(s.e.ctx, s.e.now())
 	if err != nil {
@@ -133,6 +136,9 @@ func (s *schedule) takeUpTasks() error {
 	for _, k := range due {
 		if err := s.e.tellTask(k.ID); err != nil && !errors.Is(err, task.ErrNotFound) {
 			return err
+		}
+		if k.Phase != task.Interrupted {
+			continue
 		}
 		m, err := s.e.whales.Card(s.e.ctx, k.WhaleID, 0, whale.KindTask, k.ID)
 		if errors.Is(err, whale.ErrMessageNotFound) || errors.Is(err, whale.ErrWhaleNotFound) {

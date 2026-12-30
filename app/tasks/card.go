@@ -130,7 +130,7 @@ func Result(t Task) string {
 	return kit.Because(Word(t.Phase), t.Summary)
 }
 
-// halting 是停不掉的：只有这里在转，能再停一次，底下是还在跑的命令。
+// halting 是停不掉的：只有这里在转，能再停一次，底下是还在跑的命令，最后能以后再说。
 func halting(task func() Task, h Hands) {
 	stop := func() { kit.Tell(locales.ChatNotStopped(), h.Board.Stop(ui.Untrack(task).ID)) }
 	kit.Entry(theme.RowTall, func() { kit.Busy(theme.Spinner) }, func() {
@@ -144,6 +144,14 @@ func halting(task func() Task, h Hands) {
 				ui.Text(l).Style(theme.Code, s.Grow(1), s.MinWidth(0), s.MaxLines(3)).Selectable()
 			}).Style(kit.Inside)
 		})
+	})
+	ui.DynamicOn(func() bool { return task().PutOff() }, func(off bool) {
+		t := ui.Untrack(task)
+		if off {
+			putOff(t, h.Board)
+			return
+		}
+		kit.Foot(func() { later(t.ID, h.Board) })
 	})
 }
 
@@ -225,10 +233,7 @@ func resume(t Task, b Board) {
 		})
 	}
 	kit.Foot(func() {
-		kit.Button(locales.ApprovalLater(), kit.Plain, func() {
-			_, err := b.PutOff(t.ID)
-			kit.Tell(locales.CommonFailed(), err)
-		})
+		later(t.ID, b)
 		ui.Spacer()
 		kit.Button(locales.TaskGiveUp(), kit.Plain, func() { kit.Tell(locales.CommonFailed(), b.Stop(t.ID)) })
 		ui.DynamicOn(spent.Get, func(over bool) {

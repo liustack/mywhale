@@ -184,3 +184,53 @@ func TestACutOffThreadCanBePutOff(t *testing.T) {
 		}
 	})
 }
+
+// One that would not stop can be put off as one cut off can. Nothing is
+// decided: what runs runs on, it is still listed, counts as put off, and comes
+// back in the morning. Once what ran has ended it is stopped, and put off no
+// more.
+func TestAThreadThatWouldNotStopCanBePutOff(t *testing.T) {
+	enginetest.Run(t, func(w *enginetest.World) {
+		id := w.NewWhale("小蓝", "")
+		var end func()
+		k := w.StartTask(id, "搬文件", func(t *enginetest.Turn) { end = t.Job("rsync"); t.Hang() })
+		w.Dsh.Do(func(f *enginetest.Faults) { f.StopLeaves = []string{"rsync"} })
+		w.Must(w.StopTask(ctx, k.ID))
+		w.Sleep(time.Minute)
+		w.Notifications()
+		until, err := w.PutOffTask(ctx, k.ID)
+		w.Must(err)
+		if got := w.TaskNow(k.ID); !got.Later.Equal(until) || len(got.Left) != 1 {
+			t.Errorf("put off until %v, left %v", got.Later, got.Left)
+		}
+		if got := halted(w); !slices.Equal(got, []int64{k.ID}) {
+			t.Errorf("waiting: %v", got)
+		}
+		if n := w.Whale(id); n.Waiting != 0 || n.PutOff != 1 {
+			t.Errorf("the whale: %d waiting, %d put off", n.Waiting, n.PutOff)
+		}
+		w.Must(w.TakeUpTask(ctx, k.ID))
+		if got := w.TaskNow(k.ID); !got.Later.IsZero() {
+			t.Errorf("taken up: %v", got.Later)
+		}
+		until, err = w.PutOffTask(ctx, k.ID)
+		w.Must(err)
+		w.Sleep(until.Sub(w.Clock()) + time.Minute)
+		if got := w.TaskNow(k.ID); !got.Later.IsZero() || len(got.Left) != 1 {
+			t.Errorf("not back in the morning: put off until %v, left %v", got.Later, got.Left)
+		}
+		if n := w.Whale(id); n.Waiting != 1 || n.PutOff != 0 {
+			t.Errorf("the whale: %d waiting, %d put off", n.Waiting, n.PutOff)
+		}
+		_, err = w.PutOffTask(ctx, k.ID)
+		w.Must(err)
+		end()
+		w.Sleep(time.Minute)
+		if got := phase(t, w, k.ID, engine.TaskStopped); !got.Later.IsZero() {
+			t.Errorf("stopped, and still put off until %v", got.Later)
+		}
+		if got := halted(w); len(got) != 0 {
+			t.Errorf("still waiting: %v", got)
+		}
+	})
+}

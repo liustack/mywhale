@@ -104,6 +104,11 @@ func (k *work) over() bool {
 	return false
 }
 
+// halted says whether it waits for the user without asking anything: it was
+// cut off, to go on or be given up, or it would not stop, to be stopped once
+// more. See PutOffTask.
+func (k *work) halted() bool { return k.phase == task.Interrupted || len(k.left) > 0 }
+
 // atWork says whether anything may still go on for the task.
 func (k *work) atWork() bool { return atWork(k.phase) }
 
@@ -632,6 +637,12 @@ func (c *conversation) closeWork() {
 	k := c.work
 	if k.closed {
 		return
+	}
+	if len(k.left) > 0 && k.over() {
+		// It waited to be stopped once more, and may have been put off: it
+		// waits no more, and is not to come back.
+		_, err := c.e.tasks.PutOff(c.e.ctx, k.id, time.Time{})
+		c.check(err)
 	}
 	k.idle()
 	c.cancelAsks()
