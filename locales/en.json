@@ -8745,9 +8745,9 @@
   "@healthModelGone": {
     "description": "Above the message box, with healthChooseModel as the button."
   },
-  "healthChooseModel": "Choose Model…",
+  "healthChooseModel": "Change Model",
   "@healthChooseModel": {
-    "description": "Button that leads to the menu of models."
+    "description": "Button that opens a menu of the models the account can use, right there. Picking one switches to it and the whale goes on."
   },
   "noticeStopped": "Stopped",
   "@noticeStopped": {

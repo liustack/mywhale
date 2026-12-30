@@ -88,6 +88,15 @@ func Gate(fix func()) {
 
 // Banner 是不挡路的问题：输入区上面一行小字，照样能翻旧对话、写草稿。
 func Banner(p Problem, fix func()) {
+	banner(p, func(next string) { kit.Button(next, kit.Quiet, fix) })
+}
+
+// Choose 同 Banner，只是下一步是一张菜单，就地挑一样，不用去别处。换模型是这样。
+func Choose(p Problem, build func(m *ui.Menu)) {
+	banner(p, func(next string) { kit.MenuButton(next, kit.Plain, build) })
+}
+
+func banner(p Problem, next func(string)) {
 	w := words[p]
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(theme.Pt(theme.HeightRegular)), s.Gap(theme.SM), s.Align(s.Center), s.Padding(0, theme.MD),
 		kit.Grow).
@@ -97,7 +106,7 @@ func Banner(p Problem, fix func()) {
 			}
 			ui.Text(w.line).Style(theme.Note, s.Grow(1), s.MinWidth(0))
 			if w.next != nil {
-				kit.Button(w.next(), kit.Quiet, fix)
+				next(w.next())
 			}
 		}).Role(ui.RoleStatus)
 }

@@ -1504,7 +1504,7 @@
   "healthNoNotices": "系统没让弹通知，窗口不在眼前时有事等你也不会提醒",
   "healthModelGoneShort": "选的模型用不了",
   "healthModelGone": "这个账号用不了选的模型，换一个才能接着做",
-  "healthChooseModel": "选模型…",
+  "healthChooseModel": "换模型",
   "noticeStopped": "已停",
   "noticeStoppedNothing": "停之前还没动手",
   "noticeStoppedDid": "停之前：{steps}",

@@ -24857,18 +24857,20 @@ func (msgs Messages) HealthModelGone() string {
 	return Catalog.Format(msgs.locale, "healthModelGone", nil)
 }
 
-// HealthChooseModel says "Choose Model…"
+// HealthChooseModel says "Change Model"
 // in the language the app shows.
 //
-// Button that leads to the menu of models.
+// Button that opens a menu of the models the account can use, right there.
+// Picking one switches to it and the whale goes on.
 func HealthChooseModel() string {
 	return Catalog.Say("healthChooseModel", nil)
 }
 
-// HealthChooseModel says "Choose Model…"
+// HealthChooseModel says "Change Model"
 // in the language of msgs.
 //
-// Button that leads to the menu of models.
+// Button that opens a menu of the models the account can use, right there.
+// Picking one switches to it and the whale goes on.
 func (msgs Messages) HealthChooseModel() string {
 	return Catalog.Format(msgs.locale, "healthChooseModel", nil)
 }
