@@ -16229,22 +16229,6 @@ func (msgs Messages) QuestionLabel(question string) string {
 	return Catalog.Format(msgs.locale, "questionLabel", map[string]any{"question": question})
 }
 
-// QuestionWaiting says "Waiting for an answer: {question}"
-// in the language the app shows.
-//
-// A line in the list of whales.
-func QuestionWaiting(question string) string {
-	return Catalog.Say("questionWaiting", map[string]any{"question": question})
-}
-
-// QuestionWaiting says "Waiting for an answer: {question}"
-// in the language of msgs.
-//
-// A line in the list of whales.
-func (msgs Messages) QuestionWaiting(question string) string {
-	return Catalog.Format(msgs.locale, "questionWaiting", map[string]any{"question": question})
-}
-
 // QuestionOwn says "Write your own answer"
 // in the language the app shows.
 //

@@ -101,7 +101,7 @@ func TestOneLineEverywhere(t *testing.T) {
 		name  string
 		line  string
 	}{
-		{fake.Main, "小鲸", "等你回答：旧版本支持到什么时候，README 里怎么写？"},
+		{fake.Main, "小鲸", "旧版本支持到什么时候，README 里怎么写？"}, // 问题本身就是在问你，橙点说在等你
 		{fake.Builds, "夜里的构建", "等你批准：删掉 30 天前的构建缓存"},
 		{fake.Tokyo, "东京之行", "停不掉：把 Tokyo Metro 和 JR East 2027 春季时刻表整站下载下来，按线路和车站分文件夹存好，再列一张目录"}, // 停不掉的支线在等你，先说它
 		{fake.Practice, "练口语", "它说做完了，文件没核对上"},

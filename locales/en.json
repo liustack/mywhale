@@ -5651,15 +5651,6 @@
       }
     }
   },
-  "questionWaiting": "Waiting for an answer: {question}",
-  "@questionWaiting": {
-    "description": "A line in the list of whales.",
-    "placeholders": {
-      "question": {
-        "type": "String"
-      }
-    }
-  },
   "questionOwn": "Write your own answer",
   "@questionOwn": {
     "description": "Placeholder of the field below the choices, and of the one on a notification. Also the button there that opens it, next to those of the choices."

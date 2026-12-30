@@ -981,7 +981,6 @@
   "approvalOwnFolder": "它自己的文件夹",
   "approvalTaskFolder": "这条支线的文件夹",
   "questionLabel": "在问你：{question}",
-  "questionWaiting": "等你回答：{question}",
   "questionOwn": "自己写一句",
   "questionAnswer": "回答",
   "questionSuggests": "它建议：{what}",

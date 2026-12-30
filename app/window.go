@@ -327,7 +327,7 @@ func wants(it pending.Item) string {
 	case it.Task != nil:
 		return it.Task.Wants()
 	}
-	return locales.QuestionWaiting(it.Question.Ask)
+	return it.Question.Ask // 左栏那一行有橙点，问题本身就够，不再加「等你回答」，要紧的字在前
 }
 
 // openChore 打开正看着的鲸鱼的一条自动化。它后来删了就说一声。
