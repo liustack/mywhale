@@ -137,13 +137,31 @@ read_when:
 
 英文照苹果的写法：
 
-- 菜单、按钮、窗口和分组的标题、左栏的项，每个实词首字母大写（Check for Updates…）。行名、状态、说明、提示、问句只大写第一个词（Open at login）。一条有两句以上的，每句都用句号收。
+- 菜单、按钮、窗口和分组的标题、左栏的项，每个实词首字母大写（Check for Updates…）。行名、状态、说明、提示、问句只大写第一个词（Open at login）。
 - 数后面带单位（8 tools, 2 off）。行尾自己说得清是什么的那种数（Memory 5）才光写数。
 - 占位字直接写例子（Weekly report），不写 Such as。
 - 点了还要再填再选的，末尾加省略号「…」。
 - Delete 是东西没了，Remove 是从列表里拿走、东西还在。Cancel 只用来关掉小窗口。
 - 用 isn’t、can’t 这样的缩写和弯引号。不用 we、please、感叹号。说鲸鱼用 it。
 - 说清出了什么事和接下来怎么样，不道歉。
+
+句末的句号照苹果的写法，中英一样，看这一条放在什么位置，不看它是一句还是半句：
+
+> "If the title is a complete sentence, use sentence-style capitalization and appropriate ending punctuation. If the title is a sentence fragment, use title-style capitalization, and don’t add ending punctuation."
+> "As with all button titles, use title-style capitalization and no ending punctuation."
+> [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts)
+>
+> "If you write complete sentences, omit ending punctuation unless it’s required to be consistent with your app’s style."
+> [Offering help](https://developer.apple.com/design/human-interface-guidelines/offering-help)
+>
+> "Choose a style for each UI element type and use it consistently throughout your app."
+> [Writing](https://developer.apple.com/design/human-interface-guidelines/writing)
+
+- **不收句号的位置：** 按钮、菜单项、开关、窗口和卡片和分组的标题（小窗口的标题除外，见下一条）、行名、格名、选项和它底下那一行、控件底下的一行说明、状态（左栏、胶囊、行旁边、对话里那一行状态）、一行里的值、占位字、鼠标停留时的说明、读屏念的名字、拼进别的句子里的那半句、证据没核对上和放不回去这类原因。这些位置写成一句完整的话也不收，问句照旧用问号。
+- **收句号的位置：** 出错的话、小窗口的正文和写成一句完整的话的小窗口标题（「MyWhale couldn’t open.」，苹果对提示框标题就这样写）、输入区上面那一行、对话里应用写的说明（断了、关了、到上限这类）、提示条、卡片上说明它的那几行、页面上「要知道的」那几行。单独一句也收。
+- 一条里有两句以上的，不管在哪个位置，每句都收，最后一句也收。
+- 收在一个值上的不收，比如「备份在 {folder}」「没做完：{problem}」，后面是路径、名字、原因。
+- 中文跟着英文：英文那条以句号收，中文以「。」收，反过来也一样。`locales/locales_test.go` 的 `TestBothLanguagesEndAlike`、`TestSentencesEndWithAPeriod` 守着后两条。
 
 ## 6. 敢试靠撤销，少打断
 

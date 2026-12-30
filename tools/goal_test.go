@@ -36,7 +36,7 @@ func TestGoalStuckAndMissed(t *testing.T) {
 		"The user sees a card. It closes when they answer. Wait for them, and do not ask again in the chat.")
 	e.ok(s, "goal_missed", args{"what": "The card was not checked by the 5th"}, "SayStuck", c,
 		tools.Stuck{Missed: true, What: "The card was not checked by the 5th"},
-		"The user sees a card. It closes when they answer. Go on with what you can do.")
+		"The user sees a card with what did not hold and what you need. It closes when they answer. Do not ask for the same in words: go on with what you can do without it.")
 	e.rejects(s,
 		bad{"goal_stuck", args{"where": "here"}, "need is required"},
 		bad{"goal_stuck", args{"need": "a key"}, "where is required"},

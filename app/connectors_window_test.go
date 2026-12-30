@@ -125,7 +125,7 @@ func TestTheBuiltInOnesHeadTheConnectors(t *testing.T) {
 	w := fake.New(func() time.Time { return noon }, 0)
 	w.Bare()
 	d := connectorsIn(t, prefsSetup{still: true, world: w})
-	if !d.row(t, "浏览器").Selected || !d.HasText("看网页不问你，要在上面动手先问你") {
+	if !d.row(t, "浏览器").Selected || !d.HasText("看网页不问你，要在上面动手先问你。") {
 		t.Errorf("一打开没停在浏览器：%q", d.Texts())
 	}
 	for _, want := range []string{"自带的", "让鲸鱼用浏览器", "把待办清单、笔记、账本这些接进来，鲸鱼就能自己去查、去改。能改东西的，用之前先问你。"} {
@@ -138,7 +138,7 @@ func TestTheBuiltInOnesHeadTheConnectors(t *testing.T) {
 	}
 	d.Key(0, ui.KeyDown)
 	d.Advance(settle)
-	if !d.row(t, "操作电脑").Selected || !d.HasText("它看得到你的屏幕，能点、能打字") {
+	if !d.row(t, "操作电脑").Selected || !d.HasText("它看得到你的屏幕，能点、能打字。") {
 		t.Errorf("往下一个，没到操作电脑：%q", d.Texts())
 	}
 	d.tidy(t)
@@ -186,7 +186,7 @@ func TestConnectorsWindowOpensAtTheOne(t *testing.T) {
 func TestAConnectorSaysWhatIsWrong(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	d.pick(t, "待办清单")
-	for _, want := range []string{"issues.example.com", "1.4 发版连不上", "它不会自己重连，要再试一次", "夜里的构建少 1 个工具", "用不了：list_issues", "下次跟练口语说话时生效"} {
+	for _, want := range []string{"issues.example.com", "1.4 发版连不上", "它不会自己重连，要再试一次。", "夜里的构建少 1 个工具", "用不了：list_issues", "下次跟练口语说话时生效"} {
 		if !d.HasText(want) {
 			t.Errorf("没写「%s」：%q", want, d.Texts())
 		}
@@ -364,15 +364,15 @@ func TestToolsReadLikeWords(t *testing.T) {
 			t.Errorf("界面上写着「%s」", text)
 		}
 	}
-	if !d.HasText("看网页不问你，要在上面动手先问你") {
+	if !d.HasText("看网页不问你，要在上面动手先问你。") {
 		t.Error("没说每次先问")
 	}
 	d.tier(t, "点一下", "直接用")
-	if !d.HasText("「点一下」不会先问你") || d.HasText("看网页不问你，要在上面动手先问你") {
+	if !d.HasText("「点一下」不会先问你。") || d.HasText("看网页不问你，要在上面动手先问你。") {
 		t.Error("改成直接用，上面没说它不会先问")
 	}
 	d.tier(t, "打字", "直接用")
-	if !d.HasText("「点一下」「打字」不会先问你") {
+	if !d.HasText("「点一下」「打字」不会先问你。") {
 		t.Error("又改了一个，上面没跟着变")
 	}
 }
@@ -431,14 +431,14 @@ func TestTheBrowserForWhalesByNameStaysOn(t *testing.T) {
 func TestAConnectorSaysWhatWontAsk(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 1400})
 	d.pick(t, "待办清单")
-	if d.HasText("不会先问你") {
+	if d.HasText("不会先问你。") {
 		t.Errorf("都会先问，却说不问：%q", d.Texts())
 	}
 	if err := d.gang(t, "能改东西的", "直接用"); err != nil {
 		t.Fatal(err)
 	}
 	d.do(t, "更多")
-	if _, ok := d.starts("能改东西的"); ok || !d.HasText("「create_issue」不会先问你") {
+	if _, ok := d.starts("能改东西的"); ok || !d.HasText("「create_issue」不会先问你。") {
 		t.Errorf("收起「更多」，没说哪个不问：%q", d.Texts())
 	}
 }
@@ -552,15 +552,15 @@ func TestComputerForWhalesByNameStaysOn(t *testing.T) {
 // 答应之前该知道的都说清，最重的排第一。开不了就说为什么，也不给开关。
 func TestComputerSaysWhatItMeans(t *testing.T) {
 	d := operating(t, prefsSetup{still: true, h: 1000}, nil)
-	for _, want := range []string{"它能删、能发、能下单，每一步不再问你。银行这类应用别答应。", "密码、系统设置和终端，谁都不许动"} {
+	for _, want := range []string{"它能删、能发、能下单，每一步不再问你。银行这类应用别答应。", "密码、系统设置和终端，谁都不许动。"} {
 		if !d.HasText(want) {
 			t.Errorf("没说「%s」", want)
 		}
 	}
-	if !d.HasText("平时在后台做，不占你的鼠标和键盘") {
+	if !d.HasText("平时在后台做，不占你的鼠标和键盘。") {
 		t.Errorf("没说鼠标和键盘归谁用：%q", d.Texts())
 	}
-	if first := d.text(t, "答应一个应用，就是答应它在里面做任何事"); first.Y > d.text(t, "它看得到你的屏幕，能点、能打字").Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你").Y {
+	if first := d.text(t, "答应一个应用，就是答应它在里面做任何事。"); first.Y > d.text(t, "它看得到你的屏幕，能点、能打字。").Y || first.Y > d.text(t, "头一次动每个应用之前，会在对话里问你。").Y {
 		t.Error("后果最重的那条应当排第一")
 	}
 	none := func(d *drawer, want string) {
@@ -692,7 +692,7 @@ func TestLeadGrowsWithTheText(t *testing.T) {
 		d.pick(t, "操作电脑")
 		plain := d.text(t, "所有鲸鱼都能用，以后新建的也能。").X // 没有图标的一行
 		want := plain + theme.LeadBox*size/theme.SizeBody + theme.SM
-		for _, s := range []string{"答应一个应用，就是答应它在里面做任何事", "它能删、能发、能下单，每一步不再问你。银行这类应用别答应。"} {
+		for _, s := range []string{"答应一个应用，就是答应它在里面做任何事。", "它能删、能发、能下单，每一步不再问你。银行这类应用别答应。"} {
 			if x := d.text(t, s).X; x < want-0.5 || x > want+0.5 {
 				t.Errorf("%v 号字，「%s」从 %v 起，该从 %v 起", size, s, x, want)
 			}
@@ -733,7 +733,7 @@ func TestStoredSecretsStayStored(t *testing.T) {
 	d := connectorsIn(t, prefsSetup{still: true, h: 900})
 	d.pick(t, "待办清单")
 	d.do(t, "编辑…")
-	if a, ok := d.AccessByRole(ui.RoleTextField, "Authorization 的内容"); !ok || a.Value != "" || a.Placeholder != "已经存着，空着就不改" {
+	if a, ok := d.AccessByRole(ui.RoleTextField, "Authorization 的内容"); !ok || a.Value != "" || a.Placeholder != "已经存着，空着就不改。" {
 		t.Errorf("密钥那一格是「%s」，提示是「%s」", a.Value, a.Placeholder)
 	}
 	got := d.wires
@@ -774,7 +774,7 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 	d.SetClipboard("```json\n{“mcpServers”: {\"tracker\": {\"url\": \"https://tracker.example.com/mcp\", \"headers\": {\"Authorization\": \"Bearer YOUR_API_KEY\"},}}}\n```")
 	d.Key(ui.Cmd, ui.KeyV)
 	d.Advance(settle)
-	if a, ok := d.focused(); !ok || a.Name != "Authorization 的内容" || !d.HasText("照配置填好了，看看下面对不对") {
+	if a, ok := d.focused(); !ok || a.Name != "Authorization 的内容" || !d.HasText("照配置填好了，看看下面对不对。") {
 		t.Errorf("粘完光标在「%s」", a.Name)
 	}
 	d.Type("tr-123")
@@ -802,7 +802,7 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 	d.SetClipboard("先去官网注册")
 	d.Key(ui.Cmd, ui.KeyV)
 	d.Advance(settle)
-	if a, _ := d.AccessByRole(ui.RoleTextField, "配置"); a.Value != "先去官网注册" || !d.HasText("认不出这一段。应当是带花括号的一整段，或者一个网址、一行命令") {
+	if a, _ := d.AccessByRole(ui.RoleTextField, "配置"); a.Value != "先去官网注册" || !d.HasText("认不出这一段。应当是带花括号的一整段，或者一个网址、一行命令。") {
 		t.Errorf("粘了不认得的，大框里是「%s」", a.Value)
 	}
 	d.do(t, "取消")
@@ -812,7 +812,7 @@ func TestPastedConfigFillsTheForm(t *testing.T) {
 	d.SetClipboard(`{"mcpServers":{"a":{"command":"a"},"b":{"command":"b"}}}`)
 	d.Key(ui.Cmd, ui.KeyV)
 	d.Advance(settle)
-	if !d.HasText("这段配置里不止一个连接器，一次粘一个") {
+	if !d.HasText("这段配置里不止一个连接器，一次粘一个。") {
 		t.Error("一次粘了两个，没说")
 	}
 }

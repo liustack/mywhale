@@ -371,7 +371,7 @@ func TestEditingKeepsHowLongToWait(t *testing.T) {
 
 // 存不下的，窗口不关，说为什么。
 func TestRefusedRoutineStaysOpen(t *testing.T) {
-	b := &book{refuse: errors.New("这个时间已经过了")}
+	b := &book{refuse: errors.New("这个时间已经过了。")}
 	tt, _ := stand(t, b, fake.Main, report, nil)
 	tap(t, tt, "新建自动化")
 	tt.Type("收发票")
@@ -379,7 +379,7 @@ func TestRefusedRoutineStaysOpen(t *testing.T) {
 	tt.Type("记一笔")
 	tt.Key(ui.Cmd, ui.KeyEnter)
 	tt.Advance(time.Second)
-	if !tt.HasText("这个时间已经过了") {
+	if !tt.HasText("这个时间已经过了。") {
 		t.Errorf("没说为什么：%q", tt.Texts())
 	}
 }
@@ -500,7 +500,7 @@ func TestTryingItOut(t *testing.T) {
 	}
 	has("没试过", "试运行", "只看不动：不改文件，不发东西，不跑命令")
 	tap(t, tt, "试一次")
-	has("在试", "正在试，什么都不会改", "停下")
+	has("在试", "正在试，什么都不会改。", "停下")
 	if len(b.run) != 0 {
 		t.Error("真的做了一次")
 	}
@@ -508,7 +508,7 @@ func TestTryingItOut(t *testing.T) {
 		b.world.Step()
 	}
 	tt.Advance(time.Second)
-	has("试完", "试完了，什么都没改", "4.1 万 token", "本来会做 2 件事", "本来要先问你 1 件事", "看过 3 样东西", "这些命令一条都没跑", "~/文稿/日报/12月28日.md", "to：me@example.com")
+	has("试完", "试完了，什么都没改。", "4.1 万 token", "本来会做 2 件事", "本来要先问你 1 件事", "看过 3 样东西", "这些命令一条都没跑", "~/文稿/日报/12月28日.md", "to：me@example.com")
 	if tt.HasText("~/文稿/日报/12月25日.md") {
 		t.Error("看过的一开始就摊开了")
 	}
@@ -519,7 +519,7 @@ func TestTryingItOut(t *testing.T) {
 	}
 	tap(t, tt, "再试一次")
 	tap(t, tt, "停下")
-	has("停下", "没试完，什么都没改", "已停")
+	has("停下", "没试完，什么都没改。", "已停")
 }
 
 // 没挡住的那一次不能说什么都没改。改过以后的旧结果要说明。
@@ -529,8 +529,8 @@ func TestATrialIsToldAsItWent(t *testing.T) {
 		x         routines.Trial
 		want, not []string
 	}{
-		{"没挡住", routines.Trial{Status: routines.Failed, Slipped: true, Why: "没有经过你同意就做了：运行 git push"}, []string{"停下了，有一步没能挡住", "git push"}, []string{"什么都没改"}},
-		{"没有要改的", routines.Trial{Status: routines.Done, Said: "今天没有新的"}, []string{"试完了，什么都没改", "今天没有新的", "本来也没有要改的、要发的"}, []string{"本来会做"}},
+		{"没挡住", routines.Trial{Status: routines.Failed, Slipped: true, Why: "没有经过你同意就做了：运行 git push"}, []string{"停下了，有一步没能挡住。", "git push"}, []string{"什么都没改"}},
+		{"没有要改的", routines.Trial{Status: routines.Done, Said: "今天没有新的"}, []string{"试完了，什么都没改。", "今天没有新的", "本来也没有要改的、要发的。"}, []string{"本来会做"}},
 		{"改过", routines.Trial{Status: routines.Done, Changed: true}, []string{"试完以后你改过它"}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {

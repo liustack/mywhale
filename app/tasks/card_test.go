@@ -98,8 +98,8 @@ func TestEveryStateOfATask(t *testing.T) {
 		fake.TaskClaimed: {says: []string{"它说做完了，错句本.md 没核对上", "没找到这个文件", "41 句，按原因分成 5 类"}, buttons: []string{"让它再查一遍"}, never: []string{"已核对", "看经过"}},
 		fake.TaskFailed:  {says: []string{"没做成：对账单加了密码，打不开"}, buttons: []string{"给它一份新的…"}, never: []string{"接着做", "再做一次", "17 分钟"}},
 		fake.TaskStopped: {says: []string{"已停", "停之前做了", "读 截图清单.txt"}, never: []string{"接着做", "看经过"}},
-		fake.TaskSpent:   {says: []string{"中断了：到上限了", "写 归类.csv"}, buttons: []string{"不做了", "放宽上限"}, never: []string{"接着做", "它不记得做到哪了，接着做会从头看起"}},
-		fake.TaskLost:    {says: []string{"停之前还没动手", "它不记得做到哪了，接着做会从头看起"}, buttons: []string{"不做了", "接着做"}, never: []string{"放宽上限"}},
+		fake.TaskSpent:   {says: []string{"中断了：到上限了", "写 归类.csv"}, buttons: []string{"不做了", "放宽上限"}, never: []string{"接着做", "它不记得做到哪了，接着做会从头看起。"}},
+		fake.TaskLost:    {says: []string{"停之前还没动手", "它不记得做到哪了，接着做会从头看起。"}, buttons: []string{"不做了", "接着做"}, never: []string{"放宽上限"}},
 	} {
 		for _, dark := range []bool{false, true} {
 			k := seeded(id)
@@ -146,7 +146,7 @@ func TestGoingOnPastTheLimit(t *testing.T) {
 		t.Errorf("接着做给的上限是 %v", h.limits)
 	}
 
-	h = &hands{refuse: errors.New("花到上限了，放宽一点再接着做")}
+	h = &hands{refuse: errors.New("花到上限了，放宽一点再接着做。")}
 	tt, _ = card(t, h, seeded(fake.TaskLost), false)
 	press(t, tt, "接着做")
 	if _, ok := tt.AccessNamed("放宽上限"); !ok || !slices.Equal(h.limits, []int64{0}) {

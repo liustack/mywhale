@@ -49,6 +49,10 @@ const (
 	CalendarsChanged EventKind = "calendars_changed"
 	// ModelsChanged says that Models is to be read again.
 	ModelsChanged EventKind = "models_changed"
+	// DraftChanged says that the input box of WhaleID is to be read again, see
+	// Draft: the engine put into it what a new whale was to begin with and
+	// could not be handed. It does so only when the box was empty.
+	DraftChanged EventKind = "draft_changed"
 	// HealthChanged says that Health is to be read again.
 	HealthChanged EventKind = "health_changed"
 	// Lost says that events before this one were dropped because the

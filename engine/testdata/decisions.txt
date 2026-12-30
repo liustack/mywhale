@@ -5,6 +5,6 @@ The user agreed to the goal you proposed: 阿白 is there now, with whale #2 to 
 The user agreed to the goal you proposed: 阿白 is there now, with whale #2 to keep it. What you wrote for it could not be handed to it yet, so it is in its input box, and it begins once the user sends that.
 The user did not agree to the goal you proposed, 阿白. Do not propose it again unless they bring it up.
 <mywhale-note>
-The user pressed New Goal and said what is on their mind, below. A card for the new goal is open in this chat already, empty. Before you write a word, call whale_propose: a codename, the goal in one sentence, and what its whale begins with, which you write from what they said. That fills the card in. Then say in one short sentence that the card is there for them to change and agree to. Do not start on the goal here: its whale does that in its own chat.
+The user pressed New Goal and said what is on their mind, below. A card for the new goal is open in this chat already, empty. Before you write a word, call whale_propose: a codename, the goal in one sentence, and what its whale begins with, which you write from what they said. That fills the card in. Then say in one short sentence what you took the goal to be, without asking anything or saying how to answer the card: they see it fill in. Do not start on the goal here: its whale does that in its own chat.
 </mywhale-note>
 我想三月底去东京

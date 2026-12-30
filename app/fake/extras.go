@@ -216,7 +216,7 @@ func (k rack) SetTools(id int64, reads bool, tier connectors.Tier) (err error) {
 		}
 		if len(on) == 0 && tier != connectors.ToolOff {
 			if on = aside; len(on) == 0 || tier == connectors.ToolDirect {
-				err = errors.New("这一组都关着，先改成先问我")
+				err = errors.New("这一组都关着，先改成先问我。")
 				return
 			}
 		}

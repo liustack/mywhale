@@ -18,14 +18,14 @@ func TestATrialInTheChatLeadsToItsPage(t *testing.T) {
 	d.tap(t, downloads)
 	d.tap(t, "再试一次")
 	d.press(0, ui.KeyEscape)
-	const now, over = "正在试「收拾下载文件夹」，什么都不会改", "试过「收拾下载文件夹」，什么都没改，本来会做 3 件事"
+	const now, over = "正在试「收拾下载文件夹」，什么都不会改。", "试过「收拾下载文件夹」，什么都没改，本来会做 3 件事。"
 	if !d.HasText(now) {
 		t.Fatalf("对话里没有在试的那一行：%q", d.Texts())
 	}
 	d.step(70)
 	d.Advance(time.Second)
 	d.tap(t, over)
-	if !d.HasText("试完了，什么都没改") {
+	if !d.HasText("试完了，什么都没改。") {
 		t.Errorf("点了没去那一页：%q", d.Texts())
 	}
 	if err := d.world.Services().Routines.Delete(952); err != nil {
@@ -33,7 +33,7 @@ func TestATrialInTheChatLeadsToItsPage(t *testing.T) {
 	}
 	d.Advance(time.Second)
 	d.tap(t, over)
-	if d.HasText("试完了，什么都没改") || !d.HasText("这条自动化不在了") {
+	if d.HasText("试完了，什么都没改。") || !d.HasText("这条自动化不在了。") {
 		t.Errorf("删了以后点它：%q", d.Texts())
 	}
 }
@@ -46,7 +46,7 @@ func TestTryingFromTheForm(t *testing.T) {
 	d.tap(t, "要它做的")
 	d.Type("写一份早报")
 	d.tap(t, "先试一次，什么都不改")
-	if !d.HasText("正在试，什么都不会改") || !d.HasText("已停用") {
+	if !d.HasText("正在试，什么都不会改。") || !d.HasText("已停用") {
 		t.Errorf("没去看它那一页：%q", d.Texts())
 	}
 }

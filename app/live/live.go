@@ -269,6 +269,10 @@ func (l *Live) take(ev engine.Event, d *dirt) {
 		d.memories[ev.WhaleID] = true
 	case engine.ModelsChanged:
 		l.modelW.tell()
+	case engine.DraftChanged:
+		if t != nil {
+			t.boxed()
+		}
 	case engine.HealthChanged:
 		d.health = true
 	case engine.Lost:

@@ -204,7 +204,7 @@ func TestAPassageThatIsGoneIsNotSent(t *testing.T) {
 	if now := l.world.Services().Conversations.Entries(fake.Tokyo, 0, 1000); len(now) != len(was) {
 		t.Fatalf("对话里多了 %+v", now[len(was):])
 	}
-	if !l.HasText("这个数不对") || !l.HasText("没发出去，这一段已经不在文件里了") {
+	if !l.HasText("这个数不对") || !l.HasText("没发出去，这一段已经不在文件里了。") {
 		t.Errorf("写着的是 %q", l.Texts())
 	}
 	l.shoot(t, "text-gone")

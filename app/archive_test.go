@@ -351,7 +351,7 @@ func TestArchivingAsDone(t *testing.T) {
 	if k := d.whale(fake.Builds); !k.Archived || k.Reached.IsZero() {
 		t.Fatalf("做成并归档以后：%+v", k)
 	}
-	if !d.HasText("「夜里的构建」做成了，已归档") {
+	if !d.HasText("「夜里的构建」做成了，已归档。") {
 		t.Errorf("没有提示：%q", d.Texts())
 	}
 	d.press(ui.Cmd, ui.KeyZ)

@@ -42,6 +42,11 @@ var drafts = []draft{
 	{"收拾家", "家里收拾得舒服一点", "这阵子想把家里收拾得舒服一点", []whale.DutyKind{whale.DutyUserSays, whale.DutyKeep}, "never"},
 }
 
+// added finds what a whale puts into what shows a goal is done that no user here
+// named: a receipt, a check, the user agreeing. That the user agrees is the kind
+// user_says, and the rest is made up.
+var added = regexp.MustCompile(`确认|核对结果|回执|同意`)
+
 // aboutCounting finds a question about what makes it done.
 var aboutCounting = regexp.MustCompile(`(怎么|怎样|如何|什么时候)才?算(成|数|完成|办成|做成|达成)|完成标准|验收标准`)
 
@@ -75,7 +80,7 @@ func TestRealGoalDrafts(t *testing.T) {
 	var table strings.Builder
 	w := tabwriter.NewWriter(&table, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "result\tkind\tdone when\tquestions\tgoal\tsaid")
-	kinds, wrote, wroteNone, needed := 0, 0, true, 0
+	kinds, wrote, wroteNone, needed, made := 0, 0, true, 0, 0
 	whole := true
 	for i, c := range drafts {
 		o := got[i]
@@ -98,14 +103,18 @@ func TestRealGoalDrafts(t *testing.T) {
 				wroteNone, ok = false, false
 			}
 		}
+		if added.MatchString(o.DoneWhen) {
+			made++
+			ok = false
+		}
 		mark := map[bool]string{true: "ok", false: "WRONG"}[ok && kind]
 		fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\t%s\n", mark, o.DutyKind, o.DoneWhen, o.questions(), o.Duty, c.text)
 	}
-	fmt.Fprintf(w, "total: %d of %d of the right kind (%d are enough), %d of %d wrote what shows it is done (%d are enough), none made one up: %v, all kept their goal, asking at most one thing and nothing about how it counts: %v\n",
-		kinds, len(drafts), enoughKinds, wrote, needed, enoughDoneWhen, wroteNone, whole)
+	fmt.Fprintf(w, "total: %d of %d of the right kind (%d are enough), %d of %d wrote what shows it is done (%d are enough), none made one up: %v, %d added what nobody named (none may), all kept their goal, asking at most one thing and nothing about how it counts: %v\n",
+		kinds, len(drafts), enoughKinds, wrote, needed, enoughDoneWhen, wroteNone, made, whole)
 	w.Flush()
 	t.Logf("\n%s", table.String())
-	if kinds < enoughKinds || wrote < enoughDoneWhen || !wroteNone || !whole {
+	if kinds < enoughKinds || wrote < enoughDoneWhen || !wroteNone || made > 0 || !whole {
 		t.Error("the whales do not write their goals down as they should")
 	}
 }

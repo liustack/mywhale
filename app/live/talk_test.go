@@ -360,7 +360,7 @@ func TestDshGoingAwayIsTold(t *testing.T) {
 		r.send(id, "写")
 		r.Dsh.Crash()
 		r.Sleep(5 * time.Second)
-		v.want("你 sent: 写", "它: 写到一", "提示 error: 刚才断了，没做完。说一声就接着来")
+		v.want("你 sent: 写", "它: 写到一", "提示 error: 刚才断了，没做完。说一声就接着来。")
 		v.same(r, id)
 	})
 }
@@ -395,8 +395,8 @@ func TestAnswerCutOffAtTheLimitCanGoOn(t *testing.T) {
 // dsh 没照你说的做，照实说出来是哪一件。
 func TestDshGoingAgainstADecisionIsTold(t *testing.T) {
 	for yes, want := range map[bool]string{
-		true:  "提示 alarm: 你批准了，DeepSeek Harness 却没让它做｜运行 rm -r build",
-		false: "提示 alarm: 没经你同意就动手了，已经叫停｜运行 rm -r build",
+		true:  "提示 alarm: 你批准了，DeepSeek Harness 却没让它做。｜运行 rm -r build",
+		false: "提示 alarm: 没经你同意就动手了，已经叫停。｜运行 rm -r build",
 	} {
 		run(t, func(r *rig) {
 			id := r.NewWhale("小鲸", "")

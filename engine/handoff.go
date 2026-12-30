@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -103,10 +104,13 @@ type handoffRow struct {
 	root    int64 // the first of all that came of one thing the user said
 	depth   int
 	outside bool
+	// unread is for a forward until the whale it went to has read it. Till
+	// then it is on record to be sent again, see handOverAgain.
+	unread bool
 }
 
 func (s store) handoffs(ctx context.Context, where string, a ...any) ([]handoffRow, error) {
-	rows, err := s.d.QueryContext(ctx, `SELECT data, parent, root, depth, outside FROM engine_handoff `+where, a...)
+	rows, err := s.d.QueryContext(ctx, `SELECT data, parent, root, depth, outside, unread FROM engine_handoff `+where, a...)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +119,7 @@ func (s store) handoffs(ctx context.Context, where string, a ...any) ([]handoffR
 	for rows.Next() {
 		var h handoffRow
 		var data []byte
-		if err := rows.Scan(&data, &h.parent, &h.root, &h.depth, &h.outside); err != nil {
+		if err := rows.Scan(&data, &h.parent, &h.root, &h.depth, &h.outside, &h.unread); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(data, &h.Handoff); err != nil {
@@ -140,8 +144,9 @@ func (s store) handoff(ctx context.Context, id int64) (handoffRow, error) {
 // addHandoff puts a request on record and gives it its number.
 func (s store) addHandoff(ctx context.Context, h *handoffRow, now time.Time) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO engine_handoff (from_whale, to_whale, parent, root, depth, outside, status, data, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?)`, h.From.ID, h.To.ID, h.parent, h.root, h.depth, h.outside, h.Status, now.UnixMilli())
+		h.unread = h.Forward
+		res, err := tx.ExecContext(ctx, `INSERT INTO engine_handoff (from_whale, to_whale, parent, root, depth, outside, status, data, created_at, unread)
+			VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)`, h.From.ID, h.To.ID, h.parent, h.root, h.depth, h.outside, h.Status, now.UnixMilli(), h.unread)
 		if err != nil {
 			return err
 		}
@@ -176,6 +181,15 @@ func (s store) changeHandoff(ctx context.Context, id int64, f func(h *Handoff)) 
 		return err
 	})
 	return h, ok && err == nil, err
+}
+
+// readHandoff notes that the whale a forward went to has read it, or will
+// never: it is not sent again.
+func (s store) readHandoff(ctx context.Context, id int64) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE engine_handoff SET unread = 0 WHERE id = ? AND unread = 1`, id)
+		return err
+	})
 }
 
 func handoffData(h Handoff) string {
@@ -306,7 +320,36 @@ func (b backend) AskWhale(ctx context.Context, c tools.Caller, a tools.Ask) erro
 // chat has a line of it.
 func (e *Engine) turnAway(h handoffRow, why noAnswer) noAnswer {
 	e.closeHandoff(h.ID, func(x *Handoff) { x.fail(why) }, !h.Forward)
+	e.notHanded(h)
 	return why
+}
+
+// notHanded is for a forward that will not get to the whale it went to. What a
+// new whale was to begin with goes into its input box then, for the user to
+// send, unless they have written something there themselves.
+func (e *Engine) notHanded(h handoffRow) {
+	if err := e.store.readHandoff(e.ctx, h.ID); err != nil {
+		e.log(fmt.Errorf("engine: handoff %d: %w", h.ID, err))
+	}
+	if !h.Opening {
+		return
+	}
+	had, err := e.whales.Draft(e.ctx, h.To.ID)
+	if err != nil || !had.Empty() {
+		if err != nil && !errors.Is(err, whale.ErrWhaleNotFound) {
+			e.log(fmt.Errorf("engine: handoff %d: %w", h.ID, err))
+		}
+		return
+	}
+	box := Draft{Text: h.Text}
+	for _, f := range h.Files {
+		box.Files = append(box.Files, DraftFile{Attachment: f, InPlace: true})
+	}
+	if err := e.SaveDraft(e.ctx, h.To.ID, box); err != nil {
+		e.log(fmt.Errorf("engine: handoff %d: %w", h.ID, err))
+		return
+	}
+	e.events.emit(Event{Kind: DraftChanged, WhaleID: h.To.ID})
 }
 
 // forwarded is a forward that is there: it is done, and the chat it was said
@@ -486,6 +529,15 @@ func (c *conversation) takeRequest(h handoffRow) noAnswer {
 	if c.quiet {
 		return c.e.turnAway(h, noAnswer{HandoffTurnedAway, ""})
 	}
+	c.handOver(h)
+	if h.Forward {
+		c.e.forwarded(h)
+	}
+	return noAnswer{}
+}
+
+// handOver gives this whale a request it has taken, to read once it is at rest.
+func (c *conversation) handOver(h handoffRow) {
 	text := HandoffText(h.From.Name, h.Text)
 	switch {
 	case h.Opening:
@@ -494,14 +546,47 @@ func (c *conversation) takeRequest(h handoffRow) noAnswer {
 		text = ForwardText(h.From.Name, h.Text)
 	}
 	c.outbox = append(c.outbox, outgoing{
-		request: fmt.Sprintf("handoff-%d", h.ID), text: text, files: h.Files, alone: true, unwatched: !h.Forward,
+		request: handoffRequest(h.ID), text: text, files: h.Files, alone: true, unwatched: !h.Forward,
 		cause: cause{message: h.Origin.MessageID, handoff: h.ID, root: h.root, outside: h.outside},
 	})
 	c.next()
-	if h.Forward {
-		c.e.forwarded(h)
+}
+
+func handoffRequest(id int64) string { return fmt.Sprintf("handoff-%d", id) }
+
+// handoffOf is the request behind a message to dsh, or 0.
+func handoffOf(request string) int64 {
+	n, ok := strings.CutPrefix(request, "handoff-")
+	id, err := strconv.ParseInt(n, 10, 64)
+	if !ok || err != nil {
+		return 0
 	}
-	return noAnswer{}
+	return id
+}
+
+// handOverAgain sends what was forwarded and not read yet when the application
+// went away: the whale it went to has it with its line already, or takes it
+// now if it had not got as far.
+func (e *Engine) handOverAgain(ctx context.Context) error {
+	all, err := e.store.handoffs(ctx, `WHERE unread = 1 AND status != ? ORDER BY id`, HandoffFailed)
+	if err != nil {
+		return err
+	}
+	for _, h := range all {
+		to := e.byWhale[h.To.ID]
+		if to == nil {
+			e.notHanded(h)
+			continue
+		}
+		to.post(func() {
+			if h.Status == HandoffOpen {
+				to.takeRequest(h)
+				return
+			}
+			to.handOver(h)
+		})
+	}
+	return nil
 }
 
 // served is for the end of a turn that was about a request.
@@ -678,10 +763,11 @@ func (e *Engine) dropHandoffs(ctx context.Context, whaleID int64) error {
 	return err
 }
 
-// reconcileHandoffs ends what was open when the application went away. Nobody
-// is set to work for it: the one who asked hears of it with the next message.
+// reconcileHandoffs ends what was open when the application went away, but for
+// forwards, which handOverAgain sends. Nobody is set to work for it: the one who
+// asked hears of it with the next message.
 func (e *Engine) reconcileHandoffs(ctx context.Context) error {
-	open, err := e.store.handoffs(ctx, `WHERE status = ? ORDER BY id`, HandoffOpen)
+	open, err := e.store.handoffs(ctx, `WHERE status = ? AND unread = 0 ORDER BY id`, HandoffOpen)
 	if err != nil {
 		return err
 	}

@@ -178,7 +178,7 @@ func TestWhatCannotBeToldApartIsNotGuessed(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.rest()
-	if len(d.got) != 0 || !d.HasText("这几个字不止一处，多选一点") {
+	if len(d.got) != 0 || !d.HasText("这几个字不止一处，多选一点。") {
 		t.Errorf("pointed at %+v, it shows %q", d.got, d.Texts())
 	}
 }

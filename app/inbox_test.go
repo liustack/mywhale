@@ -139,7 +139,7 @@ func TestNeedYouSettlesAHaltedThread(t *testing.T) {
 		d.press(0, ui.KeyDown)
 	}
 	d.Advance(time.Second)
-	for _, w := range []string{"中断了：应用关过一次，做到一半断了", "它不记得做到哪了，接着做会从头看起"} {
+	for _, w := range []string{"中断了：应用关过一次，做到一半断了", "它不记得做到哪了，接着做会从头看起。"} {
 		if !d.HasText(w) {
 			t.Errorf("没写「%s」", w)
 		}

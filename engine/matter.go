@@ -124,7 +124,7 @@ func (b backend) TakeOn(ctx context.Context, c tools.Caller, m tools.Matter) (to
 		case !h.Opening:
 			return tools.Self{}, refuse("This comes from another whale and not from the user. What you look after is settled with the user.")
 		case m.Name != "" || m.Duty != "":
-			return tools.Self{}, refuse("Your codename and your goal stay as they are written: the user agreed to them on the card. Nothing was changed. Call whale_take_on again with only kind, and done_when if you can name something concrete.")
+			return tools.Self{}, refuse("Your codename and your goal stay as they are written: the user agreed to them on the card. Nothing was changed. Call whale_take_on again with only kind, and done_when only if the user named something concrete.")
 		}
 	}
 	talk := e.of(at.who)

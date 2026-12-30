@@ -101,7 +101,7 @@ func TestAHaltedTaskIsSettledOnItsLine(t *testing.T) {
 	cut := tasks.Task{ID: 7, Title: "补齐发票", Phase: tasks.Interrupted, Summary: "应用关过一次，做到一半断了", Changed: -1, Started: noon}
 	h := &hands{}
 	tt := lineOn(t, cut, h, func(int64) {})
-	if !tt.HasText("应用关过一次，做到一半断了") || !tt.HasText("它不记得做到哪了，接着做会从头看起") {
+	if !tt.HasText("应用关过一次，做到一半断了") || !tt.HasText("它不记得做到哪了，接着做会从头看起。") {
 		t.Errorf("没说为什么停在这里，写的是 %q", tt.Texts())
 	}
 	press(t, tt, "接着做")

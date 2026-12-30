@@ -104,7 +104,7 @@ func TestAGroupOfToolsGoesThroughTheEngine(t *testing.T) {
 		if tools := r.joined()[0].Tools; !tools[0].Aside || tools[1].Aside {
 			t.Errorf("分不出哪个是单独关的：%+v", tools)
 		}
-		if err := rack.SetTools(c, false, connectors.ToolDirect); err == nil || err.Error() != "这一组都关着，先改成先问我" {
+		if err := rack.SetTools(c, false, connectors.ToolDirect); err == nil || err.Error() != "这一组都关着，先改成先问我。" {
 			t.Errorf("一步到直接用得到 %v", err)
 		}
 		is("没成", connectors.ToolOff, connectors.ToolOff)
@@ -190,13 +190,13 @@ func TestAConnectorFilledInWrong(t *testing.T) {
 			in   connectors.Definition
 			want string
 		}{
-			{connectors.Definition{Transport: connectors.Web, URL: "https://a.test"}, "还没起名字"},
-			{connectors.Definition{Title: "a", Transport: connectors.Program}, "还没写要运行哪个程序"},
-			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "a.test/mcp"}, "网址要以 https:// 或 http:// 开头"},
-			{connectors.Definition{Name: "账", Title: "a", Transport: connectors.Web, URL: "https://a.test"}, "短名只能用小写英文字母、数字和中间的短横线"},
-			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "http://a.test", Values: []connectors.Value{secret}}, "密钥只发给 https 的网址，或者这台电脑自己"},
-			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test?token=1"}, "密钥要单独放一格，勾上「保密」，不能写在命令、网址或普通的格子里"},
-			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test", Values: []connectors.Value{{Name: "KEY", Secret: true}}}, "有一格密钥还没填"},
+			{connectors.Definition{Transport: connectors.Web, URL: "https://a.test"}, "还没起名字。"},
+			{connectors.Definition{Title: "a", Transport: connectors.Program}, "还没写要运行哪个程序。"},
+			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "a.test/mcp"}, "网址要以 https:// 或 http:// 开头。"},
+			{connectors.Definition{Name: "账", Title: "a", Transport: connectors.Web, URL: "https://a.test"}, "短名只能用小写英文字母、数字和中间的短横线。"},
+			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "http://a.test", Values: []connectors.Value{secret}}, "密钥只发给 https 的网址，或者这台电脑自己。"},
+			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test?token=1"}, "密钥要单独放一格，勾上「保密」，不能写在命令、网址或普通的格子里。"},
+			{connectors.Definition{Title: "a", Transport: connectors.Web, URL: "https://a.test", Values: []connectors.Value{{Name: "KEY", Secret: true}}}, "有一格密钥还没填。"},
 		} {
 			if _, err := r.sv.Connectors.Add(c.in, false); err == nil || err.Error() != c.want {
 				t.Errorf("%+v 得到 %v，期望 %s", c.in, err, c.want)
@@ -227,7 +227,7 @@ func TestALeftoverKeyIsToldApart(t *testing.T) {
 		r.Settle()
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if len(r.faults) != 1 || r.faults[0] != "已经做好了，只是旧密钥没能从钥匙串里删掉" {
+		if len(r.faults) != 1 || r.faults[0] != "已经做好了，只是旧密钥没能从钥匙串里删掉。" {
 			t.Errorf("说的是 %q", r.faults)
 		}
 		r.faults = nil

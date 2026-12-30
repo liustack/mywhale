@@ -340,7 +340,7 @@ func TestAskingIsAnsweredInOnePlace(t *testing.T) {
 
 	u.set(waits)
 	close(u.hold)
-	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上。") })
 	sheet("下载好了", "MyWhale 1.1.0", "现在用的是 1.0.0", "更牢")
 	if d.HasText("42%") {
 		t.Error("下载好了，进度还在")
@@ -359,7 +359,7 @@ func TestAskingIsAnsweredInOnePlace(t *testing.T) {
 	d.click(t, "取消重启")
 	d.until(t, "反悔", func() bool { return u.did("cancel") })
 	u.set(func(s *update.Status) { s.Phase, s.WaitingFor = update.Ready, "" })
-	sheet("反悔了", "下载好了，重启 MyWhale 就换上")
+	sheet("反悔了", "下载好了，重启 MyWhale 就换上。")
 
 	u.set(func(s *update.Status) { s.Phase = update.Restarting })
 	sheet("要退出了", "正在重启")
@@ -581,7 +581,7 @@ func TestOnlyAskedChecksSpeak(t *testing.T) {
 	u.s.NeedsOS = ""
 	u.then = []func(*update.Status){waits}
 	d.command(t, "update")
-	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上。") })
 }
 
 func TestAskedDownloadShowsProgress(t *testing.T) {
@@ -594,7 +594,7 @@ func TestAskedDownloadShowsProgress(t *testing.T) {
 	d.command(t, "update")
 	d.until(t, "看得到进度", func() bool { return d.HasText("42%") })
 	u.set(waits)
-	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上") })
+	d.until(t, "说下载好了", func() bool { return d.HasText("下载好了，重启 MyWhale 就换上。") })
 }
 
 // 不能更新的地方说清怎么办。没有更新器的，菜单里那一项是灰的。
@@ -615,12 +615,12 @@ func TestPlacesWithoutUpdates(t *testing.T) {
 func TestALongReasonLeavesTheButtonInReach(t *testing.T) {
 	d := updating(t, &updater{}, updates.News{Problem: strings.Repeat("rename MyWhale.app: operation not permitted\n", 90), Backups: "/data/backups"})
 	d.click(t, "详情")
-	box, _ := d.AccessByRole(ui.RoleAlertDialog, "更新出了问题")
+	box, _ := d.AccessByRole(ui.RoleAlertDialog, "更新出了问题。")
 	if at := d.seen(t, "知道了"); at.Y+at.H > box.Bounds.Y+box.Bounds.H || box.Bounds.Y+box.Bounds.H > theme.WindowHeight {
 		t.Errorf("窗口 %v 高，小窗口在 %v，「知道了」在 %v", theme.WindowHeight, box.Bounds, at)
 	}
 	d.click(t, "知道了")
-	if d.HasText("更新出了问题") {
+	if d.HasText("更新出了问题。") {
 		t.Error("知道了还不收起来")
 	}
 }
@@ -675,7 +675,7 @@ func TestLaunchNews(t *testing.T) {
 	}
 
 	d = updating(t, &updater{}, updates.News{Problem: "exchange: busy", Backups: "/data/backups"})
-	if !d.HasText("更新出了问题") || !d.HasText("/data/backups") {
+	if !d.HasText("更新出了问题。") || !d.HasText("/data/backups") {
 		t.Fatalf("没说备份在哪：%q", d.Texts())
 	}
 

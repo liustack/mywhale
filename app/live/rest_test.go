@@ -69,7 +69,7 @@ func TestApprovalIsShownWholeAndDecided(t *testing.T) {
 			if n := len(r.sv.Pending.Items()); n != 0 {
 				t.Errorf("还有 %d 件", n)
 			}
-			if err := decide(q.ID); err == nil || err.Error() != "已经定过了" {
+			if err := decide(q.ID); err == nil || err.Error() != "已经定过了。" {
 				t.Errorf("定第二次得到 %v", err)
 			}
 		})
@@ -171,7 +171,7 @@ func TestASuggestedAutomationIsACard(t *testing.T) {
 		if !strings.HasPrefix(made.When, "每天 07:30") || status(o.ID) != routines.OfferTaken || len(r.sv.Routines.Routines(id)) != 1 {
 			t.Errorf("设成了 %+v，建议是 %q", made, status(o.ID))
 		}
-		if err := r.sv.Routines.Decline(o.ID); err == nil || err.Error() != "已经定过了" {
+		if err := r.sv.Routines.Decline(o.ID); err == nil || err.Error() != "已经定过了。" {
 			t.Errorf("收下以后又说不用：%v", err)
 		}
 		o = suggest("晚上的总结")
@@ -499,7 +499,7 @@ func TestQuestionWithSeveralAnswers(t *testing.T) {
 		if !many.Multi || one.Multi {
 			t.Fatalf("得到 %+v 和 %+v", many, one)
 		}
-		if err := r.sv.Desk.Answer(one.ID, []int{0, 1}, ""); err == nil || err.Error() != "这个问题只能选一个" {
+		if err := r.sv.Desk.Answer(one.ID, []int{0, 1}, ""); err == nil || err.Error() != "这个问题只能选一个。" {
 			t.Errorf("给了两个，说的是 %v", err)
 		}
 		r.must(r.sv.Desk.Answer(one.ID, []int{2}, ""))
@@ -536,7 +536,7 @@ func TestPod(t *testing.T) {
 			t.Errorf("建了三头，只说了 %d 次变化", told.Load())
 		}
 		stop()
-		if err := p.Rename(ids[2], "练口语"); err == nil || err.Error() != "已经有一个目标用这个代号了" {
+		if err := p.Rename(ids[2], "练口语"); err == nil || err.Error() != "已经有一个目标用这个代号了。" {
 			t.Errorf("重名得到 %v", err)
 		}
 		r.must(p.SetPinned(ids[2], true))
@@ -561,7 +561,7 @@ func TestPod(t *testing.T) {
 		if got := names(p.Whales()); got != "小鲸 每月对账" {
 			t.Errorf("删掉以后是 %s", got)
 		}
-		if err := p.Delete(ids[0]); err == nil || err.Error() != "「小鲸」不能删除" {
+		if err := p.Delete(ids[0]); err == nil || err.Error() != "「小鲸」不能删除。" {
 			t.Errorf("删主鲸鱼得到 %v", err)
 		}
 	})
@@ -715,7 +715,7 @@ func TestMemories(t *testing.T) {
 		if got := b.Memories(id); len(got) != 1 || got[0].Text != "周六发版" || !got[0].Confirmed || !got[0].Resident {
 			t.Errorf("找回来的是 %+v", got)
 		}
-		if err := r.sv.Conversations.Undo(id, last.ID); err == nil || err.Error() != "后来又改过，撤销不了" {
+		if err := r.sv.Conversations.Undo(id, last.ID); err == nil || err.Error() != "后来又改过，撤销不了。" {
 			t.Errorf("改过以后撤销得到 %v", err)
 		}
 	})
@@ -897,7 +897,7 @@ func TestBeforeTheEngineIsUp(t *testing.T) {
 		if n := len(v.all()); n != 3 {
 			t.Errorf("引擎没起，看到 %d 条", n)
 		}
-		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "在吗"}); err == nil || err.Error() != "还没准备好，稍等一下再试" {
+		if err := r.sv.Conversations.Send(id, chat.Draft{Text: "在吗"}); err == nil || err.Error() != "还没准备好，稍等一下再试。" {
 			t.Errorf("得到 %v", err)
 		}
 		r.sv.Whales.Seen(id, nil)

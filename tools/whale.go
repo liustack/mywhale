@@ -103,7 +103,7 @@ func (s *Server) addWhaleTools() {
 			if err := s.cfg.Backend.ProposeWhale(ctx, c, Proposal{Name: a.Name, Duty: a.Duty, Message: a.Message}); err != nil {
 				return "", err
 			}
-			return "The user sees a card. The whale is created only if they agree.", nil
+			return "The user sees a card. The whale is created only if they agree. Do not ask about it in words, and do not tell them how to answer it.", nil
 		})
 
 	add(s, Standing, "whale_take_on",
@@ -117,9 +117,10 @@ func (s *Server) addWhaleTools() {
 			"kind": choice("What kind of goal it is. evidence: it ends, and there will be proof the app can check, such as a file, a command that ran, a page. "+
 				"user_says: it ends when the user says it is done, such as a trip that is planned. "+
 				"keep: it has no end, something is to stay true, such as accounts that add up every month.", DutyKinds),
-			"done_when": str("Only if you can name something concrete: what shows it is done, or for keep that it holds. "+
-				"Which file, which command, what the user will see, in the language the user writes in. Take it from what the user said or showed you. "+
-				"If they named nothing of the kind, leave it out: that the user says it is done is the kind user_says, not a done_when. Never make one up.", MaxDoneWhen),
+			"done_when": str("Only if the user named something concrete: what shows it is done, or for keep that it holds. "+
+				"Which file, which command, what the user will see, as they said it, in the language the user writes in. "+
+				"Add nothing they did not name, such as a confirmation, a receipt or a check of your own: that the user says it is done is the kind user_says, not a done_when. "+
+				"If they named nothing of the kind, leave it out.", MaxDoneWhen),
 			"quote": str("Only for a change the user asked for: the words they asked with, copied exactly, character for character, from one of their last messages. "+
 				"Leave it out when you write how it counts by yourself.", MaxQuote),
 			"task_id": taskArg(),

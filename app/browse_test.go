@@ -105,7 +105,7 @@ func TestTakingTheBrowserFromThePanel(t *testing.T) {
 		t.Error("只是看一眼，不算接过来")
 	}
 	d.tap(t, "我来")
-	if !d.HasText("你在用，它在等") {
+	if !d.HasText("你在用，它在等。") {
 		t.Errorf("接过来以后写着 %q", d.Texts())
 	}
 	d.shoot(t, "panel-held")
@@ -123,7 +123,7 @@ func TestTheBrowserInTheDark(t *testing.T) {
 	d.Advance(time.Second)
 	d.shoot(t, "sign-in-dark")
 	d.tap(t, "我来")
-	if !d.HasText("你在用，它在等") {
+	if !d.HasText("你在用，它在等。") {
 		t.Errorf("写着 %q", d.Texts())
 	}
 	d.shoot(t, "panel-held-dark")

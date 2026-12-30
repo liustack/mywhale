@@ -957,7 +957,7 @@ func (msgs Messages) FieldDate() string {
 	return Catalog.Format(msgs.locale, "fieldDate", nil)
 }
 
-// StartNoFolder says "MyWhale can’t find a place for its data"
+// StartNoFolder says "MyWhale can’t find a place for its data."
 // in the language the app shows.
 //
 // Title of the dialog shown when the app cannot start.
@@ -965,7 +965,7 @@ func StartNoFolder() string {
 	return Catalog.Say("startNoFolder", nil)
 }
 
-// StartNoFolder says "MyWhale can’t find a place for its data"
+// StartNoFolder says "MyWhale can’t find a place for its data."
 // in the language of msgs.
 //
 // Title of the dialog shown when the app cannot start.
@@ -973,7 +973,7 @@ func (msgs Messages) StartNoFolder() string {
 	return Catalog.Format(msgs.locale, "startNoFolder", nil)
 }
 
-// StartFailed says "MyWhale couldn’t open"
+// StartFailed says "MyWhale couldn’t open."
 // in the language the app shows.
 //
 // Title of the dialog shown when the app cannot start. The reason follows
@@ -982,7 +982,7 @@ func StartFailed() string {
 	return Catalog.Say("startFailed", nil)
 }
 
-// StartFailed says "MyWhale couldn’t open"
+// StartFailed says "MyWhale couldn’t open."
 // in the language of msgs.
 //
 // Title of the dialog shown when the app cannot start. The reason follows
@@ -1023,7 +1023,7 @@ func (msgs Messages) StartStrangeFolder(path string) string {
 	return Catalog.Format(msgs.locale, "startStrangeFolder", map[string]any{"path": path})
 }
 
-// StartNewerData says "A newer MyWhale was used on this Mac"
+// StartNewerData says "A newer MyWhale was used on this Mac."
 // in the language the app shows.
 //
 // Title of the dialog shown when the data was written by a later version.
@@ -1031,7 +1031,7 @@ func StartNewerData() string {
 	return Catalog.Say("startNewerData", nil)
 }
 
-// StartNewerData says "A newer MyWhale was used on this Mac"
+// StartNewerData says "A newer MyWhale was used on this Mac."
 // in the language of msgs.
 //
 // Title of the dialog shown when the data was written by a later version.
@@ -1055,7 +1055,7 @@ func (msgs Messages) StartNewerDataDetail() string {
 	return Catalog.Format(msgs.locale, "startNewerDataDetail", nil)
 }
 
-// StartNoChats says "Your chats can’t be opened"
+// StartNoChats says "Your chats can’t be opened."
 // in the language the app shows.
 //
 // Title of the dialog shown when the database does not open.
@@ -1063,7 +1063,7 @@ func StartNoChats() string {
 	return Catalog.Say("startNoChats", nil)
 }
 
-// StartNoChats says "Your chats can’t be opened"
+// StartNoChats says "Your chats can’t be opened."
 // in the language of msgs.
 //
 // Title of the dialog shown when the database does not open.
@@ -3889,7 +3889,7 @@ func (msgs Messages) WhaleDoorSpoke() string {
 	return Catalog.Format(msgs.locale, "whaleDoorSpoke", nil)
 }
 
-// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself"
+// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself."
 // in the language the app shows.
 //
 // Under a whale: something came in for it, and the limit of what may be
@@ -3898,7 +3898,7 @@ func WhaleDoorDay() string {
 	return Catalog.Say("whaleDoorDay", nil)
 }
 
-// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself"
+// WhaleDoorDay says "Today’s limit is reached. It won’t go on by itself."
 // in the language of msgs.
 //
 // Under a whale: something came in for it, and the limit of what may be
@@ -3907,7 +3907,7 @@ func (msgs Messages) WhaleDoorDay() string {
 	return Catalog.Format(msgs.locale, "whaleDoorDay", nil)
 }
 
-// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}"
+// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you.} other {Went on # times by itself. Waiting for you.}}"
 // in the language the app shows.
 //
 // Under a whale: it went on by itself this many times since the user last
@@ -3916,7 +3916,7 @@ func WhaleDoorTurns(count int) string {
 	return Catalog.Say("whaleDoorTurns", map[string]any{"count": count})
 }
 
-// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you} other {Went on # times by itself. Waiting for you}}"
+// WhaleDoorTurns says "{count, plural, one {Went on once by itself. Waiting for you.} other {Went on # times by itself. Waiting for you.}}"
 // in the language of msgs.
 //
 // Under a whale: it went on by itself this many times since the user last
@@ -3925,7 +3925,7 @@ func (msgs Messages) WhaleDoorTurns(count int) string {
 	return Catalog.Format(msgs.locale, "whaleDoorTurns", map[string]any{"count": count})
 }
 
-// WhaleDoorStopped says "You stopped it. It won’t go on by itself"
+// WhaleDoorStopped says "You stopped it. It won’t go on by itself."
 // in the language the app shows.
 //
 // Under a whale: something came in for it after the user pressed Stop, and
@@ -3934,7 +3934,7 @@ func WhaleDoorStopped() string {
 	return Catalog.Say("whaleDoorStopped", nil)
 }
 
-// WhaleDoorStopped says "You stopped it. It won’t go on by itself"
+// WhaleDoorStopped says "You stopped it. It won’t go on by itself."
 // in the language of msgs.
 //
 // Under a whale: something came in for it after the user pressed Stop, and
@@ -4011,7 +4011,7 @@ func (msgs Messages) WhaleArchived(name string) string {
 	return Catalog.Format(msgs.locale, "whaleArchived", map[string]any{"name": name})
 }
 
-// WhaleArchivedDone says "“{name}” done and archived"
+// WhaleArchivedDone says "“{name}” done and archived."
 // in the language the app shows.
 //
 // Toast after archiving a whale as done. name is the whale.
@@ -4019,7 +4019,7 @@ func WhaleArchivedDone(name string) string {
 	return Catalog.Say("whaleArchivedDone", map[string]any{"name": name})
 }
 
-// WhaleArchivedDone says "“{name}” done and archived"
+// WhaleArchivedDone says "“{name}” done and archived."
 // in the language of msgs.
 //
 // Toast after archiving a whale as done. name is the whale.
@@ -4397,7 +4397,7 @@ func (msgs Messages) AccessNextTalk(names string) string {
 	return Catalog.Format(msgs.locale, "accessNextTalk", map[string]any{"names": names})
 }
 
-// StarterTrip says "We’re going to Tokyo for five days in late March. Help me plan it"
+// StarterTrip says "We’re going to Tokyo for five days in late March. Help me plan it."
 // in the language the app shows.
 //
 // One of the three examples in the empty chat of a whale that takes care of
@@ -4406,7 +4406,7 @@ func StarterTrip() string {
 	return Catalog.Say("starterTrip", nil)
 }
 
-// StarterTrip says "We’re going to Tokyo for five days in late March. Help me plan it"
+// StarterTrip says "We’re going to Tokyo for five days in late March. Help me plan it."
 // in the language of msgs.
 //
 // One of the three examples in the empty chat of a whale that takes care of
@@ -5043,7 +5043,7 @@ func (msgs Messages) NoticesOffRoutineDone() string {
 	return Catalog.Format(msgs.locale, "noticesOffRoutineDone", nil)
 }
 
-// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// NoticesIsOffTaskDone says "Finished threads won’t notify you."
 // in the language the app shows.
 //
 // Message in the window after that button, with an Undo button next to it.
@@ -5051,7 +5051,7 @@ func NoticesIsOffTaskDone() string {
 	return Catalog.Say("noticesIsOffTaskDone", nil)
 }
 
-// NoticesIsOffTaskDone says "Finished threads won’t notify you"
+// NoticesIsOffTaskDone says "Finished threads won’t notify you."
 // in the language of msgs.
 //
 // Message in the window after that button, with an Undo button next to it.
@@ -5059,7 +5059,7 @@ func (msgs Messages) NoticesIsOffTaskDone() string {
 	return Catalog.Format(msgs.locale, "noticesIsOffTaskDone", nil)
 }
 
-// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you."
 // in the language the app shows.
 //
 // Message in the window after that button, with an Undo button next to it.
@@ -5067,7 +5067,7 @@ func NoticesIsOffRoutineDone() string {
 	return Catalog.Say("noticesIsOffRoutineDone", nil)
 }
 
-// NoticesIsOffRoutineDone says "Finished automations won’t notify you"
+// NoticesIsOffRoutineDone says "Finished automations won’t notify you."
 // in the language of msgs.
 //
 // Message in the window after that button, with an Undo button next to it.
@@ -5111,7 +5111,7 @@ func (msgs Messages) NoticesApproveWhale(name string) string {
 	return Catalog.Format(msgs.locale, "noticesApproveWhale", map[string]any{"name": name})
 }
 
-// NoticesNotTaken says "Your click on the notification didn’t count"
+// NoticesNotTaken says "Your click on the notification didn’t count."
 // in the language the app shows.
 //
 // Message in the window after a button of a system notification did
@@ -5120,7 +5120,7 @@ func NoticesNotTaken() string {
 	return Catalog.Say("noticesNotTaken", nil)
 }
 
-// NoticesNotTaken says "Your click on the notification didn’t count"
+// NoticesNotTaken says "Your click on the notification didn’t count."
 // in the language of msgs.
 //
 // Message in the window after a button of a system notification did
@@ -5497,7 +5497,7 @@ func (msgs Messages) SpendingWidenToday() string {
 	return Catalog.Format(msgs.locale, "spendingWidenToday", nil)
 }
 
-// SpendingWidened says "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things…"
+// SpendingWidened says "{count, plural, =0 {Raised to {tokens}.} one {Raised to {tokens}. # thing went on.} other {Raised to {tokens}. # thin…"
 // in the language the app shows.
 //
 // Toast after the user raised today's limit. count is how many threads and
@@ -5506,7 +5506,7 @@ func SpendingWidened(count int, tokens string) string {
 	return Catalog.Say("spendingWidened", map[string]any{"count": count, "tokens": tokens})
 }
 
-// SpendingWidened says "{count, plural, =0 {Raised to {tokens}} one {Raised to {tokens}. # thing went on} other {Raised to {tokens}. # things…"
+// SpendingWidened says "{count, plural, =0 {Raised to {tokens}.} one {Raised to {tokens}. # thing went on.} other {Raised to {tokens}. # thin…"
 // in the language of msgs.
 //
 // Toast after the user raised today's limit. count is how many threads and
@@ -6285,7 +6285,7 @@ func (msgs Messages) ConnectorFormSave() string {
 	return Catalog.Format(msgs.locale, "connectorFormSave", nil)
 }
 
-// ConnectorFormUnsaved says "What you filled in wasn’t saved"
+// ConnectorFormUnsaved says "What you filled in wasn’t saved."
 // in the language the app shows.
 //
 // Message after closing the dialog, with a button to go on.
@@ -6293,7 +6293,7 @@ func ConnectorFormUnsaved() string {
 	return Catalog.Say("connectorFormUnsaved", nil)
 }
 
-// ConnectorFormUnsaved says "What you filled in wasn’t saved"
+// ConnectorFormUnsaved says "What you filled in wasn’t saved."
 // in the language of msgs.
 //
 // Message after closing the dialog, with a button to go on.
@@ -7041,7 +7041,7 @@ func (msgs Messages) ToolAllow() string {
 	return Catalog.Format(msgs.locale, "toolAllow", nil)
 }
 
-// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one"
+// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one."
 // in the language the app shows.
 //
 // Something to know before turning the browser on.
@@ -7049,7 +7049,7 @@ func BrowserDetailAsk() string {
 	return Catalog.Say("browserDetailAsk", nil)
 }
 
-// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one"
+// BrowserDetailAsk says "It looks at pages without asking, and asks before it does anything on one."
 // in the language of msgs.
 //
 // Something to know before turning the browser on.
@@ -7073,7 +7073,7 @@ func (msgs Messages) BrowserSwitch() string {
 	return Catalog.Format(msgs.locale, "browserSwitch", nil)
 }
 
-// BrowserUnasked says "{tools} won’t ask first"
+// BrowserUnasked says "{tools} won’t ask first."
 // in the language the app shows.
 //
 // Something to know. tools are quoted names or the line below.
@@ -7081,7 +7081,7 @@ func BrowserUnasked(tools string) string {
 	return Catalog.Say("browserUnasked", map[string]any{"tools": tools})
 }
 
-// BrowserUnasked says "{tools} won’t ask first"
+// BrowserUnasked says "{tools} won’t ask first."
 // in the language of msgs.
 //
 // Something to know. tools are quoted names or the line below.
@@ -7123,7 +7123,7 @@ func (msgs Messages) BrowserToolsJoin(a string, b string) string {
 	return Catalog.Format(msgs.locale, "browserToolsJoin", map[string]any{"a": a, "b": b})
 }
 
-// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you"
+// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you."
 // in the language the app shows.
 //
 // Something to know.
@@ -7131,7 +7131,7 @@ func BrowserStays() string {
 	return Catalog.Say("browserStays", nil)
 }
 
-// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you"
+// BrowserStays says "Sign in to a website once in its window, and every whale you let use the browser can act there as you."
 // in the language of msgs.
 //
 // Something to know.
@@ -7139,7 +7139,7 @@ func (msgs Messages) BrowserStays() string {
 	return Catalog.Format(msgs.locale, "browserStays", nil)
 }
 
-// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history"
+// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history."
 // in the language the app shows.
 //
 // Something to know.
@@ -7147,7 +7147,7 @@ func BrowserOwn() string {
 	return Catalog.Say("browserOwn", nil)
 }
 
-// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history"
+// BrowserOwn says "Whales have a browser profile of their own, so they can’t see your usual sign-ins or history."
 // in the language of msgs.
 //
 // Something to know.
@@ -7961,7 +7961,7 @@ func (msgs Messages) ComputerGuideShut() string {
 	return Catalog.Format(msgs.locale, "computerGuideShut", nil)
 }
 
-// ComputerNever says "Passwords, System Settings and Terminal are off limits"
+// ComputerNever says "Passwords, System Settings and Terminal are off limits."
 // in the language the app shows.
 //
 // Something to know before turning it on.
@@ -7969,7 +7969,7 @@ func ComputerNever() string {
 	return Catalog.Say("computerNever", nil)
 }
 
-// ComputerNever says "Passwords, System Settings and Terminal are off limits"
+// ComputerNever says "Passwords, System Settings and Terminal are off limits."
 // in the language of msgs.
 //
 // Something to know before turning it on.
@@ -8137,7 +8137,7 @@ func (msgs Messages) ComputerTooOldMore(version string) string {
 	return Catalog.Format(msgs.locale, "computerTooOldMore", map[string]any{"version": version})
 }
 
-// ComputerAnything says "If you allow an app, you allow everything in it"
+// ComputerAnything says "If you allow an app, you allow everything in it."
 // in the language the app shows.
 //
 // Something to know before turning it on.
@@ -8145,7 +8145,7 @@ func ComputerAnything() string {
 	return Catalog.Say("computerAnything", nil)
 }
 
-// ComputerAnything says "If you allow an app, you allow everything in it"
+// ComputerAnything says "If you allow an app, you allow everything in it."
 // in the language of msgs.
 //
 // Something to know before turning it on.
@@ -8169,7 +8169,7 @@ func (msgs Messages) ComputerAnythingMore() string {
 	return Catalog.Format(msgs.locale, "computerAnythingMore", nil)
 }
 
-// ComputerAsks says "It asks in the chat before it first uses an app"
+// ComputerAsks says "It asks in the chat before it first uses an app."
 // in the language the app shows.
 //
 // Something to know.
@@ -8177,7 +8177,7 @@ func ComputerAsks() string {
 	return Catalog.Say("computerAsks", nil)
 }
 
-// ComputerAsks says "It asks in the chat before it first uses an app"
+// ComputerAsks says "It asks in the chat before it first uses an app."
 // in the language of msgs.
 //
 // Something to know.
@@ -8233,7 +8233,7 @@ func (msgs Messages) ComputerTrustedMore() string {
 	return Catalog.Format(msgs.locale, "computerTrustedMore", nil)
 }
 
-// ComputerSees says "It sees your screen, and it can click and type"
+// ComputerSees says "It sees your screen, and it can click and type."
 // in the language the app shows.
 //
 // Something to know.
@@ -8241,7 +8241,7 @@ func ComputerSees() string {
 	return Catalog.Say("computerSees", nil)
 }
 
-// ComputerSees says "It sees your screen, and it can click and type"
+// ComputerSees says "It sees your screen, and it can click and type."
 // in the language of msgs.
 //
 // Something to know.
@@ -8415,7 +8415,7 @@ func (msgs Messages) ComputerMouseNow() string {
 	return Catalog.Format(msgs.locale, "computerMouseNow", nil)
 }
 
-// ComputerMouse says "It usually leaves your mouse and keyboard alone"
+// ComputerMouse says "It usually leaves your mouse and keyboard alone."
 // in the language the app shows.
 //
 // Something to know.
@@ -8423,7 +8423,7 @@ func ComputerMouse() string {
 	return Catalog.Say("computerMouse", nil)
 }
 
-// ComputerMouse says "It usually leaves your mouse and keyboard alone"
+// ComputerMouse says "It usually leaves your mouse and keyboard alone."
 // in the language of msgs.
 //
 // Something to know.
@@ -8943,7 +8943,7 @@ func (msgs Messages) DiaryAddOnly() string {
 	return Catalog.Format(msgs.locale, "diaryAddOnly", nil)
 }
 
-// CalendarAsks says "Whales look at your calendar without asking. They ask before they add, change or delete anything"
+// CalendarAsks says "Whales look at your calendar without asking. They ask before they add, change or delete anything."
 // in the language the app shows.
 //
 // A thing to know, on the Calendar page.
@@ -8951,7 +8951,7 @@ func CalendarAsks() string {
 	return Catalog.Say("calendarAsks", nil)
 }
 
-// CalendarAsks says "Whales look at your calendar without asking. They ask before they add, change or delete anything"
+// CalendarAsks says "Whales look at your calendar without asking. They ask before they add, change or delete anything."
 // in the language of msgs.
 //
 // A thing to know, on the Calendar page.
@@ -8959,7 +8959,7 @@ func (msgs Messages) CalendarAsks() string {
 	return Catalog.Format(msgs.locale, "calendarAsks", nil)
 }
 
-// RemindersAsks says "Whales look at your reminders without asking. They ask before they add, change, complete or delete any"
+// RemindersAsks says "Whales look at your reminders without asking. They ask before they add, change, complete or delete any."
 // in the language the app shows.
 //
 // A thing to know, on the Reminders page.
@@ -8967,7 +8967,7 @@ func RemindersAsks() string {
 	return Catalog.Say("remindersAsks", nil)
 }
 
-// RemindersAsks says "Whales look at your reminders without asking. They ask before they add, change, complete or delete any"
+// RemindersAsks says "Whales look at your reminders without asking. They ask before they add, change, complete or delete any."
 // in the language of msgs.
 //
 // A thing to know, on the Reminders page.
@@ -8975,7 +8975,7 @@ func (msgs Messages) RemindersAsks() string {
 	return Catalog.Format(msgs.locale, "remindersAsks", nil)
 }
 
-// CalendarHere says "They use the calendar on this Mac, with every account you added to it"
+// CalendarHere says "They use the calendar on this Mac, with every account you added to it."
 // in the language the app shows.
 //
 // A thing to know, on the Calendar page.
@@ -8983,7 +8983,7 @@ func CalendarHere() string {
 	return Catalog.Say("calendarHere", nil)
 }
 
-// CalendarHere says "They use the calendar on this Mac, with every account you added to it"
+// CalendarHere says "They use the calendar on this Mac, with every account you added to it."
 // in the language of msgs.
 //
 // A thing to know, on the Calendar page.
@@ -8991,7 +8991,7 @@ func (msgs Messages) CalendarHere() string {
 	return Catalog.Format(msgs.locale, "calendarHere", nil)
 }
 
-// RemindersHere says "They use the reminders on this Mac, with every account you added to them"
+// RemindersHere says "They use the reminders on this Mac, with every account you added to them."
 // in the language the app shows.
 //
 // A thing to know, on the Reminders page.
@@ -8999,7 +8999,7 @@ func RemindersHere() string {
 	return Catalog.Say("remindersHere", nil)
 }
 
-// RemindersHere says "They use the reminders on this Mac, with every account you added to them"
+// RemindersHere says "They use the reminders on this Mac, with every account you added to them."
 // in the language of msgs.
 //
 // A thing to know, on the Reminders page.
@@ -9023,7 +9023,7 @@ func (msgs Messages) DiaryHereMore() string {
 	return Catalog.Format(msgs.locale, "diaryHereMore", nil)
 }
 
-// DiarySent says "What a whale reads there goes to DeepSeek, like what you tell it"
+// DiarySent says "What a whale reads there goes to DeepSeek, like what you tell it."
 // in the language the app shows.
 //
 // A thing to know, on both pages. DeepSeek is the company whose model
@@ -9032,7 +9032,7 @@ func DiarySent() string {
 	return Catalog.Say("diarySent", nil)
 }
 
-// DiarySent says "What a whale reads there goes to DeepSeek, like what you tell it"
+// DiarySent says "What a whale reads there goes to DeepSeek, like what you tell it."
 // in the language of msgs.
 //
 // A thing to know, on both pages. DeepSeek is the company whose model
@@ -9763,7 +9763,7 @@ func (msgs Messages) ChatAttachFolder() string {
 	return Catalog.Format(msgs.locale, "chatAttachFolder", nil)
 }
 
-// ChatFolderHung says "Added “{name}”"
+// ChatFolderHung says "Added “{name}”."
 // in the language the app shows.
 //
 // Toast once a folder picked or dropped on the message field is given to
@@ -9772,7 +9772,7 @@ func ChatFolderHung(name string) string {
 	return Catalog.Say("chatFolderHung", map[string]any{"name": name})
 }
 
-// ChatFolderHung says "Added “{name}”"
+// ChatFolderHung says "Added “{name}”."
 // in the language of msgs.
 //
 // Toast once a folder picked or dropped on the message field is given to
@@ -15981,7 +15981,7 @@ func (msgs Messages) EventUntil(every string, day string) string {
 	return Catalog.Format(msgs.locale, "eventUntil", map[string]any{"every": every, "day": day})
 }
 
-// EventOnlyThis says "Only this one. The others in the series stay"
+// EventOnlyThis says "Only this one. The others in the series stay."
 // in the language the app shows.
 //
 // On the card for one event of a series.
@@ -15989,7 +15989,7 @@ func EventOnlyThis() string {
 	return Catalog.Say("eventOnlyThis", nil)
 }
 
-// EventOnlyThis says "Only this one. The others in the series stay"
+// EventOnlyThis says "Only this one. The others in the series stay."
 // in the language of msgs.
 //
 // On the card for one event of a series.
@@ -15997,7 +15997,7 @@ func (msgs Messages) EventOnlyThis() string {
 	return Catalog.Format(msgs.locale, "eventOnlyThis", nil)
 }
 
-// EventLater says "All later ones change too"
+// EventLater says "All later ones change too."
 // in the language the app shows.
 //
 // On the card for changing an event and all later ones of its series.
@@ -16005,7 +16005,7 @@ func EventLater() string {
 	return Catalog.Say("eventLater", nil)
 }
 
-// EventLater says "All later ones change too"
+// EventLater says "All later ones change too."
 // in the language of msgs.
 //
 // On the card for changing an event and all later ones of its series.
@@ -16013,7 +16013,7 @@ func (msgs Messages) EventLater() string {
 	return Catalog.Format(msgs.locale, "eventLater", nil)
 }
 
-// EventPeople says "{count, plural, one {One other person is invited} other {# other people are invited}}"
+// EventPeople says "{count, plural, one {One other person is invited.} other {# other people are invited.}}"
 // in the language the app shows.
 //
 // On the card, as those people may be told.
@@ -16021,7 +16021,7 @@ func EventPeople(count int) string {
 	return Catalog.Say("eventPeople", map[string]any{"count": count})
 }
 
-// EventPeople says "{count, plural, one {One other person is invited} other {# other people are invited}}"
+// EventPeople says "{count, plural, one {One other person is invited.} other {# other people are invited.}}"
 // in the language of msgs.
 //
 // On the card, as those people may be told.
@@ -16077,7 +16077,7 @@ func (msgs Messages) EventNoAlert() string {
 	return Catalog.Format(msgs.locale, "eventNoAlert", nil)
 }
 
-// ReminderMovesOn says "It repeats. The next one comes up as usual"
+// ReminderMovesOn says "It repeats. The next one comes up as usual."
 // in the language the app shows.
 //
 // On the card for completing a repeating reminder.
@@ -16085,7 +16085,7 @@ func ReminderMovesOn() string {
 	return Catalog.Say("reminderMovesOn", nil)
 }
 
-// ReminderMovesOn says "It repeats. The next one comes up as usual"
+// ReminderMovesOn says "It repeats. The next one comes up as usual."
 // in the language of msgs.
 //
 // On the card for completing a repeating reminder.
@@ -16093,7 +16093,7 @@ func (msgs Messages) ReminderMovesOn() string {
 	return Catalog.Format(msgs.locale, "reminderMovesOn", nil)
 }
 
-// ReminderAllGone says "It repeats. All later ones go too"
+// ReminderAllGone says "It repeats. All later ones go too."
 // in the language the app shows.
 //
 // On the card for deleting a repeating reminder.
@@ -16101,7 +16101,7 @@ func ReminderAllGone() string {
 	return Catalog.Say("reminderAllGone", nil)
 }
 
-// ReminderAllGone says "It repeats. All later ones go too"
+// ReminderAllGone says "It repeats. All later ones go too."
 // in the language of msgs.
 //
 // On the card for deleting a repeating reminder.
@@ -22813,7 +22813,7 @@ func (msgs Messages) PointPage(n int) string {
 	return Catalog.Format(msgs.locale, "pointPage", map[string]any{"n": n})
 }
 
-// PointGone says "Not sent. This text is no longer in the file"
+// PointGone says "Not sent. This text is no longer in the file."
 // in the language the app shows.
 //
 // Under a passage above the message field after sending was refused: the
@@ -22822,7 +22822,7 @@ func PointGone() string {
 	return Catalog.Say("pointGone", nil)
 }
 
-// PointGone says "Not sent. This text is no longer in the file"
+// PointGone says "Not sent. This text is no longer in the file."
 // in the language of msgs.
 //
 // Under a passage above the message field after sending was refused: the
@@ -22831,7 +22831,7 @@ func (msgs Messages) PointGone() string {
 	return Catalog.Format(msgs.locale, "pointGone", nil)
 }
 
-// PointChanged says "Not sent. The file changed, so mark it again"
+// PointChanged says "Not sent. The file changed, so mark it again."
 // in the language the app shows.
 //
 // Under a marked spot, same.
@@ -22839,7 +22839,7 @@ func PointChanged() string {
 	return Catalog.Say("pointChanged", nil)
 }
 
-// PointChanged says "Not sent. The file changed, so mark it again"
+// PointChanged says "Not sent. The file changed, so mark it again."
 // in the language of msgs.
 //
 // Under a marked spot, same.
@@ -22847,7 +22847,7 @@ func (msgs Messages) PointChanged() string {
 	return Catalog.Format(msgs.locale, "pointChanged", nil)
 }
 
-// PointNoFile says "Not sent. The file is missing"
+// PointNoFile says "Not sent. The file is missing."
 // in the language the app shows.
 //
 // Under a passage or a marked spot, same.
@@ -22855,7 +22855,7 @@ func PointNoFile() string {
 	return Catalog.Say("pointNoFile", nil)
 }
 
-// PointNoFile says "Not sent. The file is missing"
+// PointNoFile says "Not sent. The file is missing."
 // in the language of msgs.
 //
 // Under a passage or a marked spot, same.
@@ -22863,7 +22863,7 @@ func (msgs Messages) PointNoFile() string {
 	return Catalog.Format(msgs.locale, "pointNoFile", nil)
 }
 
-// PointTooLong says "Not sent. This is too long, so select less"
+// PointTooLong says "Not sent. This is too long, so select less."
 // in the language the app shows.
 //
 // Under a passage, same.
@@ -22871,7 +22871,7 @@ func PointTooLong() string {
 	return Catalog.Say("pointTooLong", nil)
 }
 
-// PointTooLong says "Not sent. This is too long, so select less"
+// PointTooLong says "Not sent. This is too long, so select less."
 // in the language of msgs.
 //
 // Under a passage, same.
@@ -22879,7 +22879,7 @@ func (msgs Messages) PointTooLong() string {
 	return Catalog.Format(msgs.locale, "pointTooLong", nil)
 }
 
-// PointUnsure says "This text appears more than once. Select a bit more"
+// PointUnsure says "This text appears more than once. Select a bit more."
 // in the language the app shows.
 //
 // Shown when the user asks to talk about a selection in a document and the
@@ -22888,7 +22888,7 @@ func PointUnsure() string {
 	return Catalog.Say("pointUnsure", nil)
 }
 
-// PointUnsure says "This text appears more than once. Select a bit more"
+// PointUnsure says "This text appears more than once. Select a bit more."
 // in the language of msgs.
 //
 // Shown when the user asks to talk about a selection in a document and the
@@ -24009,7 +24009,7 @@ func (msgs Messages) UpdateHide() string {
 	return Catalog.Format(msgs.locale, "updateHide", nil)
 }
 
-// UpdateBroken says "Something went wrong with the update"
+// UpdateBroken says "Something went wrong with the update."
 // in the language the app shows.
 //
 // Title of a dialog.
@@ -24017,7 +24017,7 @@ func UpdateBroken() string {
 	return Catalog.Say("updateBroken", nil)
 }
 
-// UpdateBroken says "Something went wrong with the update"
+// UpdateBroken says "Something went wrong with the update."
 // in the language of msgs.
 //
 // Title of a dialog.
@@ -24041,7 +24041,7 @@ func (msgs Messages) UpdateBrokenDetail(folder string) string {
 	return Catalog.Format(msgs.locale, "updateBrokenDetail", map[string]any{"folder": folder})
 }
 
-// UpdateUndone says "You’re back on the earlier version"
+// UpdateUndone says "You’re back on the earlier version."
 // in the language the app shows.
 //
 // Title of a dialog.
@@ -24049,7 +24049,7 @@ func UpdateUndone() string {
 	return Catalog.Say("updateUndone", nil)
 }
 
-// UpdateUndone says "You’re back on the earlier version"
+// UpdateUndone says "You’re back on the earlier version."
 // in the language of msgs.
 //
 // Title of a dialog.
@@ -25219,7 +25219,7 @@ func (msgs Messages) NoticeUnsure() string {
 	return Catalog.Format(msgs.locale, "noticeUnsure", nil)
 }
 
-// NoticeOverruled says "You approved this, but DeepSeek Harness didn’t let it happen"
+// NoticeOverruled says "You approved this, but DeepSeek Harness didn’t let it happen."
 // in the language the app shows.
 //
 // In the chat. What it was stands below.
@@ -25227,7 +25227,7 @@ func NoticeOverruled() string {
 	return Catalog.Say("noticeOverruled", nil)
 }
 
-// NoticeOverruled says "You approved this, but DeepSeek Harness didn’t let it happen"
+// NoticeOverruled says "You approved this, but DeepSeek Harness didn’t let it happen."
 // in the language of msgs.
 //
 // In the chat. What it was stands below.
@@ -25235,7 +25235,7 @@ func (msgs Messages) NoticeOverruled() string {
 	return Catalog.Format(msgs.locale, "noticeOverruled", nil)
 }
 
-// NoticeUnapproved says "It went ahead without your approval, so it was stopped"
+// NoticeUnapproved says "It went ahead without your approval, so it was stopped."
 // in the language the app shows.
 //
 // In the chat. What it was stands below.
@@ -25243,7 +25243,7 @@ func NoticeUnapproved() string {
 	return Catalog.Say("noticeUnapproved", nil)
 }
 
-// NoticeUnapproved says "It went ahead without your approval, so it was stopped"
+// NoticeUnapproved says "It went ahead without your approval, so it was stopped."
 // in the language of msgs.
 //
 // In the chat. What it was stands below.
@@ -26389,7 +26389,7 @@ func (msgs Messages) ProblemServer() string {
 	return Catalog.Format(msgs.locale, "problemServer", nil)
 }
 
-// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on"
+// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on."
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -26397,7 +26397,7 @@ func ProblemUploaded() string {
 	return Catalog.Say("problemUploaded", nil)
 }
 
-// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on"
+// ProblemUploaded says "DeepSeek Harness uploaded a record of your chats and was shut off. Quit MyWhale and open it again to go on."
 // in the language of msgs.
 //
 // Goes into noticeFailed.
@@ -26501,7 +26501,7 @@ func (msgs Messages) ProblemModelGone() string {
 	return Catalog.Format(msgs.locale, "problemModelGone", nil)
 }
 
-// ProblemNoPictures says "this model can’t see images. Choose another and try again"
+// ProblemNoPictures says "this model can’t see images. Choose another and try again."
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -26509,7 +26509,7 @@ func ProblemNoPictures() string {
 	return Catalog.Say("problemNoPictures", nil)
 }
 
-// ProblemNoPictures says "this model can’t see images. Choose another and try again"
+// ProblemNoPictures says "this model can’t see images. Choose another and try again."
 // in the language of msgs.
 //
 // Goes into noticeFailed.
@@ -26517,7 +26517,7 @@ func (msgs Messages) ProblemNoPictures() string {
 	return Catalog.Format(msgs.locale, "problemNoPictures", nil)
 }
 
-// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale"
+// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale."
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -26525,7 +26525,7 @@ func ProblemInboxStuck() string {
 	return Catalog.Say("problemInboxStuck", nil)
 }
 
-// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale"
+// ProblemInboxStuck says "what came in for a whale wasn’t passed on. That’s a fault in MyWhale."
 // in the language of msgs.
 //
 // Goes into noticeFailed.
@@ -26533,7 +26533,7 @@ func (msgs Messages) ProblemInboxStuck() string {
 	return Catalog.Format(msgs.locale, "problemInboxStuck", nil)
 }
 
-// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale"
+// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale."
 // in the language the app shows.
 //
 // Goes into noticeFailed.
@@ -26541,7 +26541,7 @@ func ProblemWakeStuck() string {
 	return Catalog.Say("problemWakeStuck", nil)
 }
 
-// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale"
+// ProblemWakeStuck says "it didn’t go on by itself, for no reason it could name. That’s a fault in MyWhale."
 // in the language of msgs.
 //
 // Goes into noticeFailed.

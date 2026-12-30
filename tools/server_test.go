@@ -95,7 +95,7 @@ func TestProtocolVersionsAndConnection(t *testing.T) {
 			if got := s.InitializeResult().ProtocolVersion; got != version {
 				t.Errorf("negotiated %s", got)
 			}
-			if !strings.Contains(s.InitializeResult().Instructions, "history_search") {
+			if !strings.Contains(s.InitializeResult().Instructions, "whale_take_on") {
 				t.Errorf("instructions %q", s.InitializeResult().Instructions)
 			}
 			if e.srv.Connected(7, tools.Standing) || len(e.links) != 0 {
