@@ -123,8 +123,10 @@ func onStage(mode string) int {
 // 老数据更新得久：窗口先出来说一声，更新好了还是这个窗口。更新到一半说退出，做完再退。
 // 没更新成就退出，数据还是原来的，这时窗口里不能还说在更新。
 func TestTheWindowWhileOldDataIsUpdated(t *testing.T) {
-	const last = "engine/1-tables"
-	old := slices.DeleteFunc(slices.Clone(engine.Migrations), func(m db.Migration) bool { return m.ID == last })
+	// 老数据停在 first 之前：它和排在它后面的各步都还没做。后面的步子会改它建的表，只能一起留到最后。
+	const first = "engine/1-tables"
+	at := slices.IndexFunc(engine.Migrations, func(m db.Migration) bool { return m.ID == first })
+	old := engine.Migrations[:at]
 	all := len(engine.Migrations)
 	for mode, want := range map[string]struct {
 		out      []string
@@ -133,7 +135,7 @@ func TestTheWindowWhileOldDataIsUpdated(t *testing.T) {
 	}{
 		"open":   {[]string{"window, updating: true", "open", "windows: 1"}, 0, all},
 		"quit":   {[]string{"window, updating: true", "windows: 1"}, 0, all},
-		"broken": {[]string{"window, updating: true", "对话打不开", "windows: 1"}, 1, all - 1},
+		"broken": {[]string{"window, updating: true", "对话打不开", "windows: 1"}, 1, at},
 	} {
 		t.Run(mode, func(t *testing.T) {
 			data := folder(t.TempDir())
@@ -141,7 +143,7 @@ func TestTheWindowWhileOldDataIsUpdated(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if mode == "broken" { // last 要建的表已经有了
+			if mode == "broken" { // first 要建的表已经有了
 				if _, err := d.Exec(`CREATE TABLE engine_trash (id INTEGER)`); err != nil {
 					t.Fatal(err)
 				}
